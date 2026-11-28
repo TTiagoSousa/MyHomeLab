@@ -7,6 +7,12 @@ Portuguese and Spanish, in [`releases/`](./releases).
 
 <!-- The release script (npm run release -- --prepare) adds new versions below this line. -->
 
+## [1.21.0] — 2026-11-28
+
+### Features
+- **docs**: plain folder tree with drag and drop, delete all, no maps; gmail cron jobs, custom apps, clear closed tasks
+
+
 ## [1.20.1] — 2026-11-28
 
 ### Fixes
@@ -239,3 +245,4 @@ First public release of MyHomeLab.
 [1.19.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v1.19.0
 [1.20.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v1.20.0
 [1.20.1]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v1.20.1
+[1.21.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v1.21.0
