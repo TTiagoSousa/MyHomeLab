@@ -45,7 +45,6 @@ import {
 } from './helpers/proposalTodo';
 import { TodoService } from 'src/todo/todo.service';
 import { updatesAgentKey } from 'src/agent/helpers/updatesAgentKey';
-import { docAutoGroup } from '@myhomelab/shared';
 import {
   ProposalOrganize,
   proposalChanges,
@@ -86,6 +85,7 @@ export const PROVIDER_NAMES: Record<ConnectionProvider, string> = {
   COOLIFY: 'Coolify',
   DISPATCHARR: 'Dispatcharr',
   JELLYFIN: 'Jellyfin',
+  CUSTOM_APP: 'App personalizada',
 };
 
 /** O nome de uma app ligada como aparece nas ligações: "Home Assistant · Casa" (sem repetir "Forgejo · Forgejo"). */
@@ -95,6 +95,8 @@ export const appLabel = (account: {
 }) => {
   const app = PROVIDER_NAMES[account.provider];
   const name = account.displayName?.trim();
+  // Numa app personalizada, o nome que ele lhe deu já diz tudo.
+  if (account.provider === ConnectionProvider.CUSTOM_APP && name) return name;
   return name && name.toLowerCase() !== app.toLowerCase()
     ? `${app} · ${name}`
     : app;
@@ -248,6 +250,7 @@ export class DocsService {
       links: doc.links,
       sectionId: doc.sectionId,
       parentId: doc.parentId,
+      position: doc.position,
       snippet: snippet(doc.content, words),
       updatedBy: doc.updatedBy,
       updatedAt: doc.updatedAt,
@@ -445,6 +448,34 @@ export class DocsService {
         'O documento foi apagado.',
       );
     this.changed(userId, doc);
+  }
+
+  /**
+   * Apaga todos os documentos e todas as pastas do utilizador, para recomeçar: as
+   * versões, as ligações e as propostas vão em cascata (as tarefas das propostas fecham
+   * antes). Os registos que as atualizações ainda escrevem voltam a criar-se sozinhos.
+   */
+  async removeAll(userId: string) {
+    const docs = await this.prisma.doc.findMany({ where: { userId } });
+    const pending = await this.prisma.docProposal.findMany({
+      where: { userId, status: DocProposalStatus.PENDING },
+      select: { id: true },
+    });
+    const removed = await this.prisma.doc.deleteMany({ where: { userId } });
+    await this.prisma.docProposal.deleteMany({ where: { userId } });
+    const sections = await this.prisma.docSection.deleteMany({
+      where: { userId },
+    });
+    for (const proposal of pending)
+      await this.closeProposalTodo(
+        proposal.id,
+        userId,
+        'O documento foi apagado.',
+      );
+    // Basta um aviso às atualizações preparadas: as regras mudaram todas de uma vez.
+    const rules = docs.find((doc) => doc.kind !== DocKind.LOG);
+    if (rules) this.changed(userId, rules);
+    return { docs: removed.count, sections: sections.count };
   }
 
   /** Volta a uma versão anterior (a atual fica também nas versões). */
@@ -779,8 +810,8 @@ export class DocsService {
   }
 
   /**
-   * Os documentos como aparecem na página Documentos: as secções dele (em árvore) e,
-   * para os que não estão numa secção, os grupos automáticos (docAutoGroup).
+   * Os documentos como aparecem na página Documentos: as pastas dele (em árvore) e os
+   * que estão na raiz.
    */
   async layout(userId: string) {
     const [docs, sections] = await Promise.all([
@@ -805,10 +836,7 @@ export class DocsService {
     ]);
     return {
       sections,
-      docs: docs.map((doc) => ({
-        ...doc,
-        autoGroup: docAutoGroup(doc),
-      })),
+      docs,
     };
   }
 
@@ -1344,7 +1372,6 @@ export const lisbonTime = (date: Date) =>
 
 const KIND_NAMES: Record<DocKind, string> = {
   RULES: 'regras',
-  MAP: 'mapa',
   LOG: 'registo',
 };
 

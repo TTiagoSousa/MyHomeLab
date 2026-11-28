@@ -121,6 +121,8 @@ const Private_Routes = () => {
       <Route path='MyHomeLab/Apps/StirlingPDF' element={ <Private_Page.StirlingAccounts /> } />
       <Route path='MyHomeLab/Apps/StirlingPDF/:accountId' element={ <Private_Page.StirlingAccount /> } />
       <Route path='MyHomeLab/Apps/StirlingPDF/:accountId/Connections' element={ <Private_Page.StirlingConnections /> } />
+      <Route path='MyHomeLab/Apps/Custom' element={ <Private_Page.CustomAppAccounts /> } />
+      <Route path='MyHomeLab/Apps/Custom/:accountId' element={ <Private_Page.CustomAppAccount /> } />
       <Route path='MyHomeLab/Apps/Nextcloud/:accountId/Connections' element={ <Private_Page.NextcloudConnections /> } />
       <Route path='MyHomeLab/Apps/Gmail' element={ <Private_Page.Email /> } />
       <Route path='MyHomeLab/Apps/Gmail/Rules' element={ <Private_Page.EmailRules /> } />

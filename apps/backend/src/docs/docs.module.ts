@@ -6,9 +6,8 @@ import { DocConflictsService } from './doc-conflicts.service';
 import { DocsController } from './docs.controller';
 import { DocsService } from './docs.service';
 import { ProjectsService } from './projects.service';
-import { DocMapsService } from './maps/doc-maps.service';
+import { DocLinkLabelsService } from './doc-link-labels.service';
 import { DocSectionsService } from './doc-sections.service';
-import { PrismaConnectedAccountRepository } from 'src/connected-account/repositories/prisma/prisma-connected-account-repository';
 
 @Module({
   imports: [AiCredentialModule, NotificationModule, TodoModule],
@@ -17,9 +16,8 @@ import { PrismaConnectedAccountRepository } from 'src/connected-account/reposito
     DocsService,
     ProjectsService,
     DocConflictsService,
-    DocMapsService,
+    DocLinkLabelsService,
     DocSectionsService,
-    PrismaConnectedAccountRepository,
   ],
   exports: [DocsService, ProjectsService],
 })

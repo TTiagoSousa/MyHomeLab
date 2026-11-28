@@ -56,7 +56,7 @@ const Tasks = () => {
     setUrlSearch(search);
     if (search !== searchText.trim()) setSearchText(search);
   }
-  const { tasks, loading: loadingTasks, error: tasksError, createTask, moveTask, bulkUpdate } = useBoardTasks(project?.id, filters);
+  const { tasks, loading: loadingTasks, error: tasksError, fetchTasks, createTask, moveTask, bulkUpdate } = useBoardTasks(project?.id, filters);
   const [selected, setSelected] = useState<string[]>([]);
   const boardRef = useRef<HTMLDivElement>(null);
   const [hideEmpty, setHideEmpty] = useState(loadHideEmpty);
@@ -293,6 +293,7 @@ const Tasks = () => {
             setEditingProject('edit');
           }}
           onClose={() => setShowSettings(false)}
+          onCleared={() => void fetchTasks()}
         />
       )}
     </div>

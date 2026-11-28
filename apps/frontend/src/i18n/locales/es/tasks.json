@@ -188,7 +188,10 @@
     "serverHint": "El servidor donde corren las apps de este proyecto. El agente lo usa al instalar.",
     "noServer": "Sin servidor",
     "phase": "División",
-    "phaseHint": "División: las columnas seguidas con la misma división quedan juntas en el tablero, separadas de las demás por una línea. Déjala vacía para no dividir."
+    "phaseHint": "División: las columnas seguidas con la misma división quedan juntas en el tablero, separadas de las demás por una línea. Déjala vacía para no dividir.",
+    "clearClosed": "Borrar Done y Cancelled",
+    "clearClosedHint": "Borra las tareas cerradas de este proyecto, con sus comentarios e historial. En las actualizaciones, también borra la actualización y su registro.",
+    "confirmClearClosed": "Sí, borrar las cerradas (no se puede deshacer)"
   },
   "alerts": {
     "projectCreated": "Proyecto creado.",
@@ -197,7 +200,8 @@
     "taskCreated": "Tarea {{key}} creada.",
     "taskDeleted": "Tarea borrada.",
     "bulkDone_one": "{{count}} tarea actualizada",
-    "bulkDone_other": "{{count}} tareas actualizadas"
+    "bulkDone_other": "{{count}} tareas actualizadas",
+    "closedCleared": "Tareas cerradas borradas."
   },
   "bulk": {
     "select": "Seleccionar {{key}}",

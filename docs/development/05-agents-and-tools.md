@@ -233,7 +233,11 @@ cannot stop a model that read an injected email or page:
 - **Unattended runs** (`source` other than `chat`/`terminal`, see
   `agent/helpers/unattendedTools.ts`, applied by `guardTools`): a schedule may only comment,
   ask, log, propose, update board tasks (never to Ready to update), create todos and email
-  drafts, open new updates (`update_start`, which only moves them to Waiting for study), and run read-only server commands or `systemctl restart <unit>`; a study adds
+  drafts, open new updates (`update_start`, which only moves them to Waiting for study), and run read-only server commands or bring back what fell: `systemctl start|restart <unit>`,
+  `docker start|restart <container>` (both optionally through `pct exec N --`), `pct|qm start|reboot N`,
+  and `pve_guest_power` with `start`, `reboot` or `resume` only (stopping or suspending waits for the
+  user); never a systemd `.target` unit (`poweroff.target`, `rescue.target`…) or a command with a line
+  break; a study adds
   `update_save_study`; an approved install or verify runs what it needs. Sending email,
   changing the team or prompts, editing or deleting schedules, deciding proposals and deletions
   never run unattended.
@@ -261,8 +265,13 @@ cannot stop a model that read an injected email or page:
 - `postgres_query` accepts only SELECT/WITH/VALUES/TABLE/EXPLAIN/SHOW, refuses COPY, EXPLAIN
   ANALYZE and server-side functions (`pg_terminate_backend`, `dblink`, `pg_read_file`…), and
   runs as `pg_read_all_data` when the connection allows it.
-- `docs_write` cannot write RULES documents; an old agent-owned RULES document shows as an
-  agent note.
+- `docs_write` has no `kind`: it always creates an agent note (`LOG`), never a RULES document;
+  an old agent-owned RULES document shows as an agent note.
+- **Questions and to-dos**: `board_ask_user` puts the question in Notifications (an agent notice,
+  subject `board-question:<taskId>`, closed when the user answers) and no longer opens a
+  "Responder: …" to-do. Nothing in code creates to-dos: agents decide with `todo_create` (only
+  for something the user really has to do or must not forget, checking `todo_list` first) and
+  tidy with `todo_update` what has passed.
 
 ### Adding a tool
 
@@ -289,13 +298,12 @@ destructive, how to update a given app) belongs in the user's **documents**, not
 or prompts. The documents linked to an agent and to what it is working on are listed at
 the end of the request, and the tools that change things wait until those are read with
 `docs_read`. Agents propose changes to user documents and the user approves them — the text,
-or only the arrangement (`docs_propose` `organize`: title, links, tags, section, including a new
-section). A proposal made in a chat is saved with its conversation and turn and shows up under the
+or only the arrangement (`docs_propose` `organize`: title, links, tags, folder (`section`),
+including a new folder, or `""` for the root). A proposal made in a chat is saved with its conversation and turn and shows up under the
 reply with the Approve button; the user can also just tell Jarvis they approve, and Jarvis decides
 it with `docs_decide` (chat only, only for a proposal of that conversation, never in the same turn
 the proposal was made, and always the text as proposed). `docs_layout` shows agents the Documents page exactly as the user sees it (the user's
-sections, then "Servers and apps", "Projects" and "General" — the rule lives in
-`docAutoGroup` in `@myhomelab/shared`, used by the page too), and `docs_targets` lists what a
+folders, nested, then the documents at the root — there are no automatic groups), and `docs_targets` lists what a
 document can link to, with ids. Apart from the hard brakes above, the code
 measures, executes and records — the agents, following the rules, are the brakes.
 

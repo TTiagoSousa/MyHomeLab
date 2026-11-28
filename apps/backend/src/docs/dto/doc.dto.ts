@@ -174,6 +174,21 @@ export class CreateDocSectionDto {
   parentId?: string | null;
 }
 
+/** A ordem nova entre irmãos (arrastar e largar): os ids pela ordem em que ficam. */
+export class ReorderDocsDto {
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(500)
+  @IsString({ each: true })
+  sections?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(500)
+  @IsString({ each: true })
+  docs?: string[];
+}
+
 export class UpdateDocSectionDto {
   @IsOptional()
   @IsString()

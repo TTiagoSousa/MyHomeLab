@@ -62,6 +62,9 @@ export const useBoardProjects = () => {
   const deleteProject = (id: string) =>
     run(() => http.delete(End_Points.Board_Project_Endpoint(id), { withCredentials: true }), 'tasks:alerts.projectDeleted');
 
+  const clearClosed = (id: string) =>
+    run(() => http.delete(End_Points.Board_Project_Closed_Endpoint(id), { withCredentials: true }), 'tasks:alerts.closedCleared');
+
   const addState = (projectId: string, name: string, group: StateGroup) =>
     run(() => http.post(End_Points.Board_Project_States_Endpoint(projectId), { name, group }, { withCredentials: true }));
 
@@ -96,6 +99,7 @@ export const useBoardProjects = () => {
     fetchProjects,
     saveProject,
     deleteProject,
+    clearClosed,
     addState,
     saveState,
     deleteState,

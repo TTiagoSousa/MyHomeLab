@@ -33,6 +33,8 @@ import { CreatePaperlessAccountDto } from './dto/create-paperless-account.dto';
 import { CreateStirlingAccountDto } from './dto/create-stirling-account.dto';
 import { createStirlingAccount } from './helpers/createStirlingAccount';
 import { refreshStirlingAccount } from './helpers/refreshStirlingAccount';
+import { CreateCustomAppAccountDto } from './dto/create-custom-app-account.dto';
+import { createCustomAppAccount } from './helpers/createCustomAppAccount';
 import { CreatePlaneAccountDto } from './dto/create-plane-account.dto';
 import { createPlaneAccount } from './helpers/createPlaneAccount';
 import { refreshPlaneAccount } from './helpers/refreshPlaneAccount';
@@ -470,6 +472,23 @@ export class ConnectedAccountService {
     );
     void this.checkVersion(account);
     return toAccountView(account);
+  }
+
+  /** Uma app personalizada: sem credenciais nem versão, só o monitor que nasce do endereço. */
+  async createCustomApp(dto: CreateCustomAppAccountDto, userId: string) {
+    await assertOwnServer(
+      userId,
+      dto.serverConnectionId,
+      this.connectedAccountRepository,
+    );
+    return this.connectView(
+      await createCustomAppAccount(
+        dto,
+        userId,
+        this.connectedAccountRepository,
+      ),
+      dto,
+    );
   }
 
   /** O estado do Stirling-PDF (versão, operações, administrador, MCP) e a versão nova. */

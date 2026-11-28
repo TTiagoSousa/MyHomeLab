@@ -37,8 +37,8 @@ describe('parseTemplate', () => {
 
   it('aceita comentários no fim da linha do cabeçalho', () => {
     const doc = parseTemplate(
-      '---\ntitle: X\nkind: MAP # o que existe\n---\ntexto',
+      '---\ntitle: X\nkind: RULES # o que se faz\n---\ntexto',
     );
-    expect(doc?.kind).toBe('MAP');
+    expect(doc?.kind).toBe('RULES');
   });
 });

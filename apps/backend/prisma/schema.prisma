@@ -40,6 +40,7 @@ enum ConnectionProvider {
   DISPATCHARR
   JELLYFIN
   TPLINK_ROUTER
+  CUSTOM_APP
 }
 
 // Onde é que o serviço corre. Serve para separar o que é do lab do que é de terceiros —
@@ -264,10 +265,9 @@ model ConnectedAccount {
   runFrequency RunFrequency @default(HOURLY)
   lastRunAt    DateTime?
 
-  // Regras propostas: de quanto em quanto tempo se analisam os emails sem marcadores
-  // (null = desligado), quando foi a última vez, e ao fim de quantos dias uma proposta
-  // em que não se mexeu passa a regra sozinha (null = nunca).
-  proposalFrequency               RunFrequency?
+  // Regras propostas (a análise corre pelo cron job gmail.rule_proposals): quando foi a
+  // última vez, e ao fim de quantos dias uma proposta em que não se mexeu passa a regra
+  // sozinha (null = nunca).
   lastProposalRunAt               DateTime?
   autoImplementProposalsAfterDays Int?
 
@@ -1846,7 +1846,6 @@ model AssistantPermissionSetting {
 
 enum DocKind {
   RULES // o que se pode fazer e como se faz — do utilizador; os agentes seguem e propõem
-  MAP // o que existe (servidor, máquinas, apps, portas) — mantido pelo agente
   LOG // o que se fez (estudos, instalações, comandos) — escrito pelos agentes
 }
 
@@ -1866,7 +1865,7 @@ enum DocLinkType {
   TASK // Task.id — uma tarefa do quadro
 }
 
-/// Um documento do utilizador (Markdown): regras, o mapa de um servidor ou app, ou um
+/// Um documento do utilizador (Markdown): regras e notas, ou um
 /// registo do que os agentes fizeram. Liga-se a qualquer coisa (DocLink); os agentes leem os
 /// que o pedido toca, pelos títulos, pelas etiquetas e pelo que estão ligados.
 model Doc {
@@ -1884,7 +1883,7 @@ model Doc {
   conflicts          Json?
   conflictsCheckedAt DateTime?
 
-  // A árvore: a secção do utilizador onde está (sem ela, fica nas automáticas) e o
+  // A árvore: a pasta do utilizador onde está (sem ela, fica na raiz) e o
   // documento-pai (um subdocumento mostra-se por baixo dele). A ordem entre irmãos.
   sectionId String?
   section   DocSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)

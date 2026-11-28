@@ -7,7 +7,6 @@ import {
 } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { RUN_FREQUENCY_INTERVAL_MS } from '@myhomelab/shared';
 import { PrismaService } from 'src/prisma/prisma.service';
 import {
   ConnectedAccount,
@@ -194,38 +193,6 @@ export class EmailRuleProposalService {
         implemented++;
     }
     return { implemented };
-  }
-
-  /** Para o agendador: analisa as contas cuja frequência de propostas venceu. */
-  async runDueAnalyses(): Promise<void> {
-    const accounts = (
-      await this.connectedAccounts.findAllActiveAcrossUsers()
-    ).filter(
-      (account) =>
-        account.provider === ConnectionProvider.GMAIL &&
-        account.proposalFrequency,
-    );
-    for (const account of accounts) {
-      const interval = RUN_FREQUENCY_INTERVAL_MS[account.proposalFrequency!];
-      const due =
-        !account.lastProposalRunAt ||
-        Date.now() - account.lastProposalRunAt.getTime() >= interval;
-      if (!due) continue;
-
-      const ai = await this.aiCredentials.getClient(account.userId);
-      if (!ai) continue;
-      try {
-        await this.analyze(account, ai);
-      } catch (error) {
-        this.logger.warn(
-          `Propostas de ${account.emailAddress}: ${error instanceof Error ? error.message : String(error)}`,
-        );
-        // Marca na mesma, para uma chave sem crédito não tentar de 15 em 15 minutos.
-        await this.connectedAccounts.update(account.id, {
-          lastProposalRunAt: new Date(),
-        });
-      }
-    }
   }
 
   /** Para o agendador: implementa as propostas em que ninguém mexeu há N dias. */

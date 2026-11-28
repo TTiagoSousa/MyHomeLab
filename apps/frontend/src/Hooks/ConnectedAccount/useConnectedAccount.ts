@@ -116,6 +116,11 @@ export interface CreateInfisicalAccountPayload extends AppLocationPayload {
   clientSecret: string;
 }
 
+export interface CreateCustomAppAccountPayload extends AppLocationPayload {
+  displayName: string;
+  baseUrl: string;
+}
+
 export interface CreateStirlingAccountPayload extends AppLocationPayload {
   displayName?: string;
   baseUrl: string;
@@ -429,6 +434,21 @@ export const useConnectedAccount = () => {
     }
   };
 
+  const createCustomAppAccount = async (data: CreateCustomAppAccountPayload) => {
+    setLoading(true);
+    try {
+      await http.post(End_Points.Connected_Account_Custom_App_Endpoint(), data, { withCredentials: true });
+      setAlert({ open: true, message: i18n.t('addons:alerts.customAppConnected'), type: 'success' });
+      return true;
+    } catch (error: any) {
+      const msg = error.response?.data?.message || error.message || i18n.t('common:errors.generic');
+      setAlert({ open: true, message: msg, type: 'error' });
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const createStirlingAccount = async (data: CreateStirlingAccountPayload) => {
     setLoading(true);
     try {
@@ -535,7 +555,7 @@ export const useConnectedAccount = () => {
 
   const updateProposalSettings = async (
     id: string,
-    changes: { proposalFrequency?: RunFrequency | null; autoImplementProposalsAfterDays?: number | null },
+    changes: { autoImplementProposalsAfterDays?: number | null },
   ) => {
     try {
       await http.patch(End_Points.Connected_Account_By_Id_Endpoint(id), changes, { withCredentials: true });
@@ -545,6 +565,21 @@ export const useConnectedAccount = () => {
       const msg = error.response?.data?.message || error.message || i18n.t('common:errors.generic');
       setAlert({ open: true, message: msg, type: 'error' });
       return false;
+    }
+  };
+
+  const updateCustomApp = async (id: string, changes: { displayName: string; baseUrl: string }) => {
+    setLoading(true);
+    try {
+      await http.patch(End_Points.Connected_Account_By_Id_Endpoint(id), changes, { withCredentials: true });
+      setAlert({ open: true, message: i18n.t('addons:alerts.customAppSaved'), type: 'success' });
+      return true;
+    } catch (error: any) {
+      const msg = error.response?.data?.message || error.message || i18n.t('common:errors.generic');
+      setAlert({ open: true, message: msg, type: 'error' });
+      return false;
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -565,13 +600,14 @@ export const useConnectedAccount = () => {
 
   return {
     connectGoogleAccount,
-    updateLocation,
+    updateCustomApp, updateLocation,
     createNextcloudAccount,
     createForgejoAccount,
     createOpenGymAccount,
     createGameTrackerAccount,
     createImmichAccount,
     createPaperlessAccount,
+    createCustomAppAccount,
     createStirlingAccount,
     createPlaneAccount,
     createGiteaMirrorAccount,

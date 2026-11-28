@@ -10,8 +10,7 @@ import { UpdateWithAccount } from '../app-update.types';
 const GENERAL_TAGS = ['atualizacao', 'servidor'];
 
 /**
- * As regras do próprio servidor sobre o atualizar ou o mapa dele ("Proxmox – instalar uma atualização",
- * "Mapa do servidor – como se escreve") são do host: numa app, as caixas delas
+ * As regras do próprio servidor sobre o atualizar ("Proxmox – instalar uma atualização") são do host: numa app, as caixas delas
  * misturavam-se com as da app. Ficam de fora, a não ser que também estejam ligadas à app.
  */
 const isServerOnlyProcess = (
@@ -24,7 +23,7 @@ const isServerOnlyProcess = (
       link.type === DocLinkType.GUEST,
   ) &&
   doc.tags.some((tag) =>
-    ['atualizacao', 'estudo', 'instalacao', 'guia', 'mapa'].includes(
+    ['atualizacao', 'estudo', 'instalacao', 'guia'].includes(
       normalizeText(tag),
     ),
   );

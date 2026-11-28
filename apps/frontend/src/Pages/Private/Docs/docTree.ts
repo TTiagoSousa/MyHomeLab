@@ -1,7 +1,7 @@
 import type { DocSection, DocSummary } from '../../../Hooks/Docs/docTypes';
 
 const byName = (a: DocSection, b: DocSection) => a.position - b.position || a.name.localeCompare(b.name);
-const byTitle = (a: DocSummary, b: DocSummary) => a.title.localeCompare(b.title);
+export const byPlace = (a: DocSummary, b: DocSummary) => a.position - b.position || a.title.localeCompare(b.title);
 
 export const childSections = (sections: DocSection[], parentId: string | null) =>
   sections.filter((section) => section.parentId === parentId).sort(byName);
@@ -36,12 +36,26 @@ export const childrenByParent = (docs: DocSummary[]) => {
     if (!doc.parentId || !ids.has(doc.parentId)) continue;
     map.set(doc.parentId, [...(map.get(doc.parentId) ?? []), doc]);
   }
-  for (const list of map.values()) list.sort(byTitle);
+  for (const list of map.values()) list.sort(byPlace);
   return map;
 };
 
 export const isTopLevel = (doc: DocSummary, docs: DocSummary[]) =>
   !doc.parentId || !docs.some((item) => item.id === doc.parentId);
+
+export const docSiblings = (docs: DocSummary[], sectionId: string | null, parentId: string | null) =>
+  docs
+    .filter((doc) => (parentId ? doc.parentId === parentId : doc.sectionId === sectionId && isTopLevel(doc, docs)))
+    .sort(byPlace);
+
+export const placeBefore = (ids: string[], id: string, beforeId: string | null) => {
+  const rest = ids.filter((item) => item !== id);
+  const at = beforeId ? rest.indexOf(beforeId) : -1;
+  return at < 0 ? [...rest, id] : [...rest.slice(0, at), id, ...rest.slice(at)];
+};
+
+export const isSectionInside = (sections: DocSection[], id: string, ancestorId: string) =>
+  sectionPath(sections, id).some((section) => section.id === ancestorId);
 
 export const descendantIds = (docs: DocSummary[], id: string) => {
   const found = new Set<string>([id]);

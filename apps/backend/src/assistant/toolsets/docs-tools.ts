@@ -12,27 +12,13 @@ import {
   mergeLinks,
   ProposalOrganize,
 } from 'src/docs/helpers/proposalOrganize';
-import { DOC_THING_LINK_TYPES, docAutoGroup } from '@myhomelab/shared';
 import { lisbonStamp } from 'src/utils/lisbonTime';
 
-/** Onde o utilizador vê o documento na página Documentos (a mesma regra da página). */
-function placeOf(
-  doc: { tags: string[]; links: { type: DocLinkType; label: string }[] },
-  sectionName: string | null,
-): string {
-  if (sectionName) return `na secção "${sectionName}"`;
-  const group = docAutoGroup(doc);
-  if (group === 'things') {
-    const link = doc.links.find((item) =>
-      (DOC_THING_LINK_TYPES as readonly string[]).includes(item.type),
-    );
-    return `em "Servidores e apps" → ${link?.label ?? '?'}`;
-  }
-  if (group === 'projects') {
-    const link = doc.links.find((item) => item.type === DocLinkType.PROJECT);
-    return `em "Projetos" → ${link?.label ?? '?'}`;
-  }
-  return `em "Gerais" (${doc.tags.includes('processo') ? 'tem a etiqueta processo' : 'sem ligação a servidor, máquina, app, monitor ou projeto'})`;
+/** Onde o utilizador vê o documento na página Documentos: numa pasta dele ou na raiz. */
+function placeOf(sectionName: string | null): string {
+  return sectionName
+    ? `na pasta "${sectionName}"`
+    : 'na raiz (fora das pastas)';
 }
 
 const DOC = {
@@ -68,7 +54,7 @@ export function buildDocsTools(context: AgentContext): AgentTool[] {
     {
       name: 'docs_search',
       description:
-        'Procura nos documentos do utilizador (regras, mapas dos servidores e das apps, registos) por palavras, no título, no texto, nas etiquetas e no que estão ligados. Devolve a linha do índice e um pedaço do texto.',
+        'Procura nos documentos do utilizador (regras, notas, registos) por palavras, no título, no texto, nas etiquetas e no que estão ligados. Devolve a linha do índice e um pedaço do texto.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -107,7 +93,7 @@ export function buildDocsTools(context: AgentContext): AgentTool[] {
           : null;
         return (
           `${describeDoc(doc)}\n` +
-          `Na página Documentos aparece ${placeOf(doc, section?.name ?? null)}.\n` +
+          `Na página Documentos aparece ${placeOf(section?.name ?? null)}.\n` +
           `Dono: ${doc.owner === DocOwner.USER ? 'o utilizador (não escreves; propões com docs_propose)' : 'os agentes (podes reescrever com docs_write)'}. ` +
           `Atualizado a ${lisbonStamp(doc.updatedAt)} por ${doc.updatedBy ?? '—'}.\n\n` +
           (doc.content.trim() || '(vazio)')
@@ -134,7 +120,7 @@ export function buildDocsTools(context: AgentContext): AgentTool[] {
     {
       name: 'docs_write',
       description:
-        'Cria um documento teu (dos agentes) ou reescreve um que seja dos agentes — quase sempre o mapa (MAP) de um servidor ou de uma app: o que lá existe (versões, máquinas, portas, add-ons). Cada servidor e cada app ligada já tem um "Mapa – …" gerado pelo MyHomeLab (etiqueta mapa-auto) e refeito todos os dias: nesse, mantém tudo e escreve só na secção "## Notas" do fim (o resto é reescrito). Regras não se escrevem aqui: propõem-se com docs_propose.',
+        'Cria uma nota tua (dos agentes) ou reescreve uma que seja dos agentes: o que viste e convém guardar (versões, máquinas, portas, add-ons). O que está num servidor ou numa app vê-se ao vivo com as ferramentas dele; isto é só para o que não se vê assim. Os documentos do utilizador (regras e notas dele) não se escrevem aqui: propõem-se com docs_propose. O que fizeste vai para docs_log.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -143,7 +129,6 @@ export function buildDocsTools(context: AgentContext): AgentTool[] {
             description: 'Para reescrever: o id ou o título. Omite para criar.',
           },
           title: { type: 'string' },
-          kind: { type: 'string', enum: KINDS },
           content: {
             type: 'string',
             description:
@@ -161,7 +146,6 @@ export function buildDocsTools(context: AgentContext): AgentTool[] {
       handler: async (input: {
         doc?: string;
         title?: string;
-        kind?: DocKind;
         content: string;
         summary?: string;
         tags?: string[];
@@ -170,9 +154,6 @@ export function buildDocsTools(context: AgentContext): AgentTool[] {
         const author = { kind: 'agent' as const, key: agentKey };
         // Uma regra escrita por um agente valia como uma regra dele. As regras só
         // nascem por docs_propose, que ele aprova.
-        if (input.kind === DocKind.RULES) {
-          return 'Regras não se escrevem aqui: propõe-nas com docs_propose (ele aprova). Para o que viste ou fizeste, usa MAP ou LOG.';
-        }
         if (input.doc) {
           const doc = await context.docs.findForAgent(
             context.userId,
@@ -187,7 +168,6 @@ export function buildDocsTools(context: AgentContext): AgentTool[] {
             doc.id,
             {
               title: input.title,
-              kind: input.kind,
               content: input.content,
               summary: input.summary,
               tags: input.tags,
@@ -203,7 +183,7 @@ export function buildDocsTools(context: AgentContext): AgentTool[] {
           context.userId,
           {
             title: input.title,
-            kind: input.kind ?? DocKind.MAP,
+            kind: DocKind.LOG,
             content: input.content,
             summary: input.summary,
             tags: input.tags,
@@ -264,7 +244,7 @@ export function buildDocsTools(context: AgentContext): AgentTool[] {
     {
       name: 'docs_layout',
       description:
-        'Mostra os documentos como ele os vê na página Documentos. Em cima ficam as secções dele (pastas que ele cria: "Viagens", "Casa", "Saúde"…), com os documentos de cada uma. Por baixo, os documentos que não estão numa secção, arrumados sozinhos em três grupos: "Servidores e apps" (ligados a um servidor, máquina, app ou monitor, junto dessa coisa), "Projetos" (ligados a um projeto) e "Gerais" (o resto, e sempre os da etiqueta processo, mesmo ligados). As etiquetas não criam grupos. Para tirar um documento de Gerais: põe-no numa secção, ou liga-o à app ou ao servidor certo (sem a etiqueta processo). Os registos (LOG) não aparecem aqui: ficam em Documentos → Registos. Usa isto antes de propor arrumações.',
+        'Mostra os documentos como ele os vê na página Documentos: as pastas dele (e as pastas dentro de pastas), com os documentos de cada uma, e os que estão na raiz (fora das pastas). Não há grupos automáticos: um documento só muda de sítio se for posto numa pasta. Os registos (LOG) não aparecem aqui: ficam em Documentos → Registos. Usa isto antes de propor arrumações.',
       inputSchema: { type: 'object', properties: {} },
       handler: async () => {
         const layout = await context.docs.layout(context.userId);
@@ -306,42 +286,17 @@ export function buildDocsTools(context: AgentContext): AgentTool[] {
               ];
             });
 
-        const automatic = topLevel.filter((doc) => !doc.sectionId);
-        const byFirstLink = (group: 'things' | 'projects', types: string[]) => {
-          const groups = new Map<string, typeof docs>();
-          for (const doc of automatic.filter(
-            (item) => item.autoGroup === group,
-          )) {
-            const link = doc.links.find((item) => types.includes(item.type));
-            const key = link?.label ?? '?';
-            groups.set(key, [...(groups.get(key) ?? []), doc]);
-          }
-          return [...groups.entries()]
-            .sort(([a], [b]) => a.localeCompare(b))
-            .flatMap(([label, items]) => [
-              `  ▸ ${label}`,
-              ...docLines(items, '    '),
-            ]);
-        };
-        const general = automatic.filter((doc) => doc.autoGroup === 'general');
+        const root = topLevel.filter((doc) => !doc.sectionId);
         const lines = [
-          `As tuas secções (${sections.length}):`,
+          `As tuas pastas (${sections.length}):`,
           ...(sections.length
             ? sectionLines(null, '')
             : [
-                '(nenhuma — ele cria-as em Documentos → "Nova secção", ou propões com docs_propose section)',
+                '(nenhuma — ele cria-as em Documentos → "Nova pasta", ou propões com docs_propose section)',
               ]),
           '',
-          'Automático — fora das secções:',
-          'Servidores e apps:',
-          ...byFirstLink('things', ['SERVER', 'GUEST', 'APP', 'MONITOR']),
-          'Projetos:',
-          ...byFirstLink('projects', ['PROJECT']),
-          `Gerais (${general.length}):`,
-          ...general.flatMap((doc) => [
-            ...docLines([doc], '  '),
-            `      porquê: ${doc.tags.includes('processo') ? 'tem a etiqueta processo' : 'não está ligado a servidor, máquina, app, monitor nem projeto'}`,
-          ]),
+          `Na raiz (${root.length}):`,
+          ...docLines(root, '  '),
         ];
         return lines.join('\n');
       },
@@ -384,7 +339,7 @@ export function buildDocsTools(context: AgentContext): AgentTool[] {
     {
       name: 'docs_propose',
       description:
-        'Propõe ao utilizador uma mudança num documento dele; só vale depois de ele aprovar (na tarefa ou em Documentos), e a versão anterior fica guardada. edit (o texto completo novo) é o normal: uma regra ou um ponto que faltou vai para o documento da app, na secção certa. append só para acrescentar uma secção no fim. create só quando não existe nenhum documento para aquilo. organize muda só a arrumação, sem tocar no texto: title (outro nome), add_links / remove_links, tags / add_tags / remove_tags e section. A arrumação também pode ir junto com edit, append ou create. Os ids das ligações vêm do docs_targets; onde cada documento aparece vem do docs_layout.',
+        'Propõe ao utilizador uma mudança num documento dele; só vale depois de ele aprovar (na tarefa ou em Documentos), e a versão anterior fica guardada. edit (o texto completo novo) é o normal: uma regra ou um ponto que faltou vai para o documento da app, na secção certa. append só para acrescentar uma secção no fim. create só quando não existe nenhum documento para aquilo. organize muda só a arrumação, sem tocar no texto: title (outro nome), add_links / remove_links, tags / add_tags / remove_tags e section (a pasta). A arrumação também pode ir junto com edit, append ou create. Os ids das ligações vêm do docs_targets; onde cada documento aparece vem do docs_layout.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -447,7 +402,7 @@ export function buildDocsTools(context: AgentContext): AgentTool[] {
           section: {
             type: 'string',
             description:
-              'A secção dele onde o documento passa a estar: o nome ou o id de uma que existe, um nome novo (cria-se ao aprovar), ou "" para sair das secções (volta ao automático).',
+              'A pasta dele onde o documento passa a estar: o nome ou o id de uma que existe, um nome novo (cria-se ao aprovar), ou "" para o pôr na raiz (fora das pastas).',
           },
           replaces: {
             type: 'array',
@@ -476,7 +431,7 @@ export function buildDocsTools(context: AgentContext): AgentTool[] {
         replaces?: string[];
       }) => {
         if (input.action !== 'organize' && !input.content?.trim()) {
-          return 'Falta o texto (content). Para mudar só o título, as ligações, as etiquetas ou a secção, usa action organize.';
+          return 'Falta o texto (content). Para mudar só o título, as ligações, as etiquetas ou a pasta, usa action organize.';
         }
         let task: { id: string; key: string } | undefined;
         if (input.task?.trim()) {

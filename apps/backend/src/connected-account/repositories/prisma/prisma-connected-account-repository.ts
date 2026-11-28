@@ -235,7 +235,6 @@ export class PrismaConnectedAccountRepository implements ConnectedAccountReposit
       scopes: string[];
       isActive: boolean;
       runFrequency: RunFrequency;
-      proposalFrequency: RunFrequency | null;
       lastProposalRunAt: Date;
       autoImplementProposalsAfterDays: number | null;
       lastRunAt: Date;

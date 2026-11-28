@@ -453,7 +453,7 @@ export class ServiceDownTaskService {
         title: `Estudar a falha de ${monitor.name}`.slice(0, 200),
         instruction:
           `O serviço ${monitor.name} deixou de responder: tarefa ${task.key}. ` +
-          'Segue o documento "Serviço em baixo – como se trata" (lê a tarefa com board_get).',
+          'Segue o documento "Serviço em baixo – como se trata" e os documentos da app e da máquina (os da lista no fim do pedido): descobre porque caiu e corrige tudo o que esses documentos deixam fazer sozinho; o que não deixam, ou não se desfaz, pergunta-lhe com board_ask_user. Lê a tarefa com board_get.',
         repeat: AgentScheduleRepeat.ONCE,
         runAt: now,
         nextRunAt: now,

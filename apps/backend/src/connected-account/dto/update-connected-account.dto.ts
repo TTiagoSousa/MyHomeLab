@@ -3,22 +3,34 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  Matches,
   Max,
+  MaxLength,
+  MinLength,
   Min,
   ValidateIf,
 } from 'class-validator';
 import { RunFrequency } from 'src/generated/prisma/client/client';
 
 export class UpdateConnectedAccountDto {
+  /** Só numa app personalizada: o nome que ele lhe dá. */
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(60)
+  displayName?: string;
+
+  /** Só numa app personalizada: o endereço que se vigia (http ou https). */
+  @IsOptional()
+  @IsString()
+  @Matches(/^https?:\/\/\S+$/i, {
+    message: 'O endereço tem de começar por http:// ou https://.',
+  })
+  baseUrl?: string;
+
   @IsOptional()
   @IsEnum(RunFrequency)
   runFrequency?: RunFrequency;
-
-  /** De quanto em quanto tempo se analisam os emails para propor regras; null desliga. */
-  @IsOptional()
-  @ValidateIf((_, value) => value !== null)
-  @IsEnum(RunFrequency)
-  proposalFrequency?: RunFrequency | null;
 
   /** Implementar sozinha uma proposta em que não se mexeu ao fim de N dias; null = nunca. */
   @IsOptional()

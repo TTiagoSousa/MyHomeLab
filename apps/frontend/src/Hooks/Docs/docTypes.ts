@@ -1,10 +1,10 @@
-export type DocKind = 'RULES' | 'MAP' | 'LOG';
+export type DocKind = 'RULES' | 'LOG';
 export type DocOwner = 'USER' | 'AGENT';
 export type DocLinkType = 'SERVER' | 'GUEST' | 'APP' | 'MONITOR' | 'AGENT' | 'PROJECT' | 'TASK' | 'DOC';
 export type DocProposalAction = 'EDIT' | 'APPEND' | 'CREATE' | 'ORGANIZE';
 
-export const DOC_KINDS: DocKind[] = ['RULES', 'MAP', 'LOG'];
-export const LIBRARY_KINDS: DocKind[] = ['RULES', 'MAP'];
+export const DOC_KINDS: DocKind[] = ['RULES', 'LOG'];
+export const LIBRARY_KINDS: DocKind[] = ['RULES'];
 export const ATTEMPT_KIND = 'ATTEMPT';
 export type DocListKind = DocKind | typeof ATTEMPT_KIND;
 
@@ -31,6 +31,7 @@ export interface DocSummary {
   links: DocLink[];
   sectionId: string | null;
   parentId: string | null;
+  position: number;
   snippet: string;
   updatedBy: string;
   updatedAt: string;
@@ -89,7 +90,6 @@ export interface DocSection {
   position: number;
 }
 
-export const MAP_TAG = 'mapa-auto';
 
 export interface DocTemplateSet {
   id: string;

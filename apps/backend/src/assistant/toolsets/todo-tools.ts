@@ -63,7 +63,9 @@ export function buildTodoTools(context: AgentContext): AgentTool[] {
       name: 'todo_create',
       description:
         'Cria uma tarefa na página Tarefas. A lista cria-se se ainda não existir (ex.: "Servidor"). ' +
-        'Para algo que o utilizador tem de fazer ou responder: título curto e acionável ' +
+        'Decides tu, nada a cria sozinho: só quando há mesmo algo que ele tem de fazer (sobretudo fora do MyHomeLab) ou não pode esquecer; ' +
+        'vê antes com todo_list se já existe (não dupliques). As perguntas das tarefas do quadro já lhe chegam às Notificações. ' +
+        'Título curto e acionável ' +
         '("Responder ao Jarvis sobre o Forgejo 17"), o porquê nas notas e, quando há sítio ' +
         'onde se trata, os links (caminhos do site, ex.: /MyHomeLab/Projects/<id>, ou URLs).',
       inputSchema: {
@@ -112,7 +114,8 @@ export function buildTodoTools(context: AgentContext): AgentTool[] {
       description:
         'Muda uma tarefa da página Tarefas: título, notas (ou acrescentar), prazo, prioridade, ' +
         'estado, links ou lista. Quando o assunto avança (ex.: ele respondeu), muda a tarefa para ' +
-        'o passo seguinte ou dá-a como feita, com uma nota do que aconteceu.',
+        'o passo seguinte ou dá-a como feita, com uma nota do que aconteceu. Arruma também: uma que já passou ' +
+        'ou já não faz falta (o assunto resolveu-se, era para um dia que passou) dá-a como feita com uma nota do porquê.',
       inputSchema: {
         type: 'object',
         properties: {

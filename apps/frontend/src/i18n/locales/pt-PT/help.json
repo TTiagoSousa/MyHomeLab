@@ -68,7 +68,8 @@
       ],
       "notes": [
         "As regras correm por ordem; \"Parar de avaliar mais regras\" impede as seguintes de mexerem no mesmo email.",
-        "A caixa de pesquisa por cima das regras procura por nome, marcadores, remetente, assunto e palavras (atalho /)."
+        "A caixa de pesquisa por cima das regras procura por nome, marcadores, remetente, assunto e palavras (atalho /).",
+        "Na conta, o botão Cron jobs tem três tarefas fixas, cada uma com o seu intervalo: Regras para um documento (escreve as regras da conta no documento que escolheres, guardando a versão anterior), Resumo do email (o resumo dos emails de hoje, nas Notificações) e Propostas de regras (analisa os emails sem marcador e propõe regras novas)."
       ],
       "goTo": "Ir para Email"
     },
@@ -105,7 +106,7 @@
         "A saúde dos discos (Servidores → Discos) lê o SMART através do Proxmox e precisa da permissão Sys.Audit no nó — o root@pam e o papel PVEAuditor já a têm. Discos atrás de controladoras RAID ou em caixas USB podem aparecer \"Sem SMART\".",
         "Para os agentes mexerem nas máquinas (ligar, desligar, snapshots, backups, recursos), o token precisa do papel PVEVMAdmin em Datacenter → Permissions (ou um token do root@pam sem Privilege Separation). Com o PVEAuditor só leem.",
         "Comandos: na página do servidor, em Comandos (SSH) → Ligar comandos, o MyHomeLab gera uma chave e mostra a linha para colares na shell do Proxmox. Os comandos correm logo e ficam no registo; o que o agente pode fazer (e o que nunca faz sem o teu sim) está nas regras do servidor, em Documentos.",
-        "Mapa do servidor: é um documento ligado ao servidor com o que lá existe (máquinas, discos, rede). Pede ao Jarvis para estudar o servidor e escrever o mapa — ele mantém-no em dia.",
+        "Os agentes veem o servidor ao vivo (máquinas, discos, rede). O que quiseres que saibam e não se vê assim, escreve num documento ligado ao servidor.",
         "Cron jobs (no cabeçalho do servidor): o Aviso de disco quase cheio vê o disco de cada CT e VM (nas VMs precisa do QEMU guest agent). Escolhes o limite, o intervalo (até tempo real), que máquinas, se avisa nas Notificações e se o agente trata disso: cada aviso vira uma tarefa no quadro do servidor, o agente estuda e, dentro dos limites que deres, limpa o que é seguro ou aumenta o disco de um CT; no resto fica em Waiting for reply. Responde \"sim\" na tarefa ou passa-a para In progress para aprovar."
       ],
       "goTo": "Ir para Definições"
@@ -332,20 +333,20 @@
     },
     "docs": {
       "title": "Documentos",
-      "summary": "As tuas regras e os mapas do que existe, arrumados numa árvore tua. Os agentes seguem as regras e só te propõem mudanças; o que fizeram fica no Histórico.",
+      "summary": "As tuas regras e notas, arrumadas em pastas tuas. Os agentes seguem-nas e só te propõem mudanças; o que fizeram fica no Histórico.",
       "steps": [
-        "Cria as tuas secções com + Novo → Secção (ex: Casa, Finanças, Saúde). No menu ⋯ de cada secção crias subsecções, mudas o nome ou apagas; apagar uma secção nunca apaga documentos.",
-        "Cria um documento com + Novo → Regras ou Mapa e escolhe a Secção. Em Dentro de, podes pô-lo por baixo de outro documento: fica um subdocumento.",
+        "Cria as tuas pastas com + Novo → Pasta (ex: Casa, Finanças, Saúde). No menu ⋯ de cada pasta crias subpastas (sem limite de níveis), mudas o nome ou apagas; apagar uma pasta nunca apaga documentos.",
+        "Cria um documento com + Novo → Documento e escolhe a Pasta. Em Dentro de, podes pô-lo por baixo de outro documento: fica um subdocumento.",
+        "Arrasta os documentos e as pastas para outra pasta, para cima ou para baixo para mudar a ordem, ou para \"fora das pastas\".",
         "Escreve à vontade: títulos, listas, caixas de verificação, tabelas e diagramas. Liga-o ao que interessa (um servidor, um CT ou VM, uma app, um serviço vigiado, um agente).",
         "Dá títulos e etiquetas claras e liga cada regra ao que diz respeito: é por aí que os agentes sabem que documentos ler."
       ],
       "notes": [
-        "Cada servidor e cada app ligada tem um \"Mapa – …\" feito pelo MyHomeLab e refeito todos os dias (ou já, em ⋯ → Atualizar mapas). Escreve só na secção Notas do fim: o resto é reescrito.",
-        "O que não puseres numa secção tua fica nas Automáticas, arrumado pelo que está ligado (Servidores e apps, Projetos, Gerais).",
         "Os agentes recebem o índice dos documentos e a lista dos que o pedido toca (pelos títulos, etiquetas e ligações). Têm de ler esses antes de mexer em alguma coisa.",
         "Nos teus documentos os agentes não escrevem: propõem mudanças, que aprovas ou recusas em Documentos.",
         "Cada documento guarda as versões anteriores; podes repor qualquer uma. Em ⋯ → Criar documentos sugeridos tens documentos prontos para começar.",
-        "Pede ao Jarvis \"arruma os meus documentos\": ele vê a página Documentos como tu e propõe nomes, ligações, etiquetas e secções (até secções novas). Aprovas em Documentos, uma a uma."
+        "Pede ao Jarvis \"arruma os meus documentos\": ele vê a página Documentos como tu e propõe nomes, ligações, etiquetas e pastas (até pastas novas). Aprovas em Documentos, uma a uma.",
+        "Em ⋯ → Apagar todos os documentos apagas tudo (documentos e pastas) para recomeçar. Pede para escreveres a palavra de confirmação e não se desfaz."
       ],
       "goTo": "Ir para Documentos"
     },
@@ -374,7 +375,7 @@
         "Pede ao Jarvis: \"cria a lista Servidor e mete lá: responder ao X por causa de Y, para sexta\". Quando o assunto avança, ele muda a tarefa ou dá-a como feita."
       ],
       "notes": [
-        "As perguntas das atualizações e as propostas de documentos não criam tarefas aqui: aparecem nas Notificações → Precisa de ti e decides na tarefa do quadro. As perguntas noutras tarefas do quadro abrem \"Responder: …\" aqui.",
+        "Nada cria tarefas aqui sozinho: as perguntas dos agentes (das atualizações e das outras tarefas do quadro) e as propostas de documentos aparecem nas Notificações. Os agentes só põem aqui o que tens mesmo de fazer ou não podes esquecer, e dão como feitas as que já passaram.",
         "Ficam guardadas no MyHomeLab.",
         "Em Sincronização (no topo da página) fazes grupos: em + Novo grupo dás-lhe um nome, escolhes Onde — as Tarefas do servidor (MyHomeLab), marcadas por omissão mas opcionais (um grupo pode ser só de contas), e as contas (os emails do Google Tasks e os Nextcloud), pelo menos dois sítios — e escolhes o que Sincroniza — Tudo (todas as listas dessas contas e, com o servidor, das Tarefas, também as que criares depois) ou Só estas listas (escolhidas pelo nome, ou escreves Outra lista e carregas em Juntar). Cada lista, pelo nome, fica igual em todos os sítios do grupo e, onde faltar, é criada (sem o servidor, as listas das Tarefas não mudam); a mesma lista da mesma conta só entra num grupo. Editar muda o grupo e o ✕ desfá-lo sem apagar tarefas. Sincroniza nos dois sentidos, de quanto em quanto tempo escolheres (5 min a 1 dia) ou quando carregas em Agora. Liga primeiro a conta em Apps ligadas → Google Tasks ou → Nextcloud. A prioridade, os links e a hora do prazo ficam só aqui."
       ],
@@ -392,6 +393,7 @@
       "notes": [
         "Disparos: um agente trabalha sozinho numa data ou repetido. Os estudos e os \"rever mais tarde\" das atualizações e os teus comentários também aparecem lá.",
         "Quando um agente precisa de uma resposta tua, a pergunta aparece nas Notificações → Precisa de ti. Abres a tarefa e decides com os botões no topo, ou respondes nos comentários.",
+        "Nas definições do projeto, Apagar Done e Cancelled apaga as tarefas fechadas, com os comentários e o histórico (não se desfaz). Numa atualização acabada, apaga também a atualização e o registo dela.",
         "As colunas e os módulos mudam-se nas definições do projeto (a roda dentada)."
       ],
       "goTo": "Ir para Projetos"

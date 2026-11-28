@@ -6,11 +6,13 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { TodoService } from 'src/todo/todo.service';
+import { NotificationService } from 'src/notification/notification.service';
 import {
   AgentScheduleRepeat,
   AppUpdateStatus,
   BoardStateGroup,
   DocLinkType,
+  NotificationKind,
   Prisma,
   ProjectKind,
   TaskPriority,
@@ -92,16 +94,11 @@ const DESCRIPTION_MAX = 50_000;
 const COMMENT_MAX = 20_000;
 /** A conversa de uma tarefa leva os últimos comentários e a descrição cortada. */
 /** A lista das Tarefas onde ficam as perguntas dos agentes nas tarefas dos projetos. */
-const QUESTION_LIST = 'Projetos';
 
 /** A tarefa "Responder: …" de uma pergunta (uma por tarefa do quadro). */
 const questionSubject = (taskId: string) => `board-question:${taskId}`;
 
 /** O dia de hoje (meia-noite UTC do dia em Portugal): o prazo de uma resposta. */
-const todayInLisbon = () =>
-  new Date(
-    `${new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon' }).format(new Date())}T00:00:00Z`,
-  );
 
 const CHAT_COMMENTS = 10;
 const CHAT_TEXT_MAX = 3000;
@@ -129,6 +126,8 @@ const day = (date: Date | null) =>
 export class BoardService {
   private readonly logger = new Logger(BoardService.name);
   private listeners: StateListener[] = [];
+  private purgeUpdates:
+    ((userId: string, updateIds: string[]) => Promise<unknown>) | null = null;
 
   /** A chave do agente que trata das atualizações (fica nas tarefas dele). */
   updatesAgentKey(userId: string): Promise<string> {
@@ -138,10 +137,56 @@ export class BoardService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly todos: TodoService,
+    private readonly notifications: NotificationService,
   ) {}
 
   onStateChange(listener: StateListener) {
     this.listeners.push(listener);
+  }
+
+  /** As atualizações registam aqui como apagam as suas (o quadro não as conhece). */
+  onPurgeUpdates(
+    purger: (userId: string, updateIds: string[]) => Promise<unknown>,
+  ) {
+    this.purgeUpdates = purger;
+  }
+
+  /**
+   * Apaga as tarefas fechadas (Done e Cancelled) de um projeto, com os comentários e o
+   * histórico. As de uma atualização acabada apagam-se com a atualização (o registo, as
+   * tentativas e os avisos dela). Devolve quantas se apagaram.
+   */
+  async clearClosed(userId: string, projectId: string) {
+    await this.project(userId, projectId);
+    const closed = await this.prisma.boardTask.findMany({
+      where: { userId, projectId, state: { group: { in: CLOSED_GROUPS } } },
+      select: { id: true, updateId: true },
+    });
+    const updateIds = closed
+      .map((task) => task.updateId)
+      .filter(Boolean) as string[];
+    if (updateIds.length && this.purgeUpdates)
+      await this.purgeUpdates(userId, updateIds);
+    let removed = 0;
+    for (const task of closed) {
+      const still = await this.prisma.boardTask.findUnique({
+        where: { id: task.id },
+        select: { id: true },
+      });
+      if (!still) {
+        removed += 1;
+        continue;
+      }
+      try {
+        await this.removeTask(userId, task.id);
+        removed += 1;
+      } catch (error) {
+        this.logger.warn(
+          `Tarefa ${task.id} por apagar: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+    return { removed, kept: closed.length - removed };
   }
 
   // ── Projetos ────────────────────────────────────────────────────────────
@@ -914,12 +959,20 @@ export class BoardService {
     return comment;
   }
 
-  /** Ele respondeu: a tarefa deixa de esperar e o "Responder: …" das Tarefas fica feito. */
+  /** Ele respondeu: a tarefa deixa de esperar e o aviso da pergunta fecha. */
   private async closeQuestion(userId: string, id: string) {
     await this.prisma.boardTask.update({
       where: { id },
       data: { awaitingReply: false },
     });
+    await this.notifications
+      .resolveUserSubject(
+        userId,
+        questionSubject(id),
+        NotificationKind.AGENT_NOTICE,
+      )
+      .catch(() => undefined);
+    // As perguntas antigas ainda abriam "Responder: …" em Tarefas: fecha-se também.
     await this.todos
       .closeSubject(userId, questionSubject(id), 'Respondida na tarefa.')
       .catch(() => undefined);
@@ -982,7 +1035,8 @@ export class BoardService {
 
   /**
    * O agente precisa de uma resposta: fica o comentário, a tarefa passa a esperar por
-   * ele e abre-se "Responder: …" em Tarefas (as das atualizações já têm a sua).
+   * ele e a pergunta vai para as Notificações (as das atualizações já têm a sua). Pôr
+   * alguma coisa em Tarefas é decisão do agente (todo_create), não do código.
    */
   async askUser(
     userId: string,
@@ -1012,15 +1066,16 @@ export class BoardService {
       where: { id },
       data: { awaitingReply: true },
     });
-    await this.todos.openSubject(userId, questionSubject(id), {
-      list: QUESTION_LIST,
-      title: `Responder: ${key} ${task.title}`.slice(0, 300),
-      notes: `${question}\n\nResponde na tarefa (comentário) ou no chat do Jarvis.`,
-      dueAt: todayInLisbon(),
-      dueAllDay: true,
-      priority: 'HIGH',
-      links: [`/MyHomeLab/Projects/${id}`],
-      agentName: agentKey,
+    await this.notifications.openUserSubject({
+      userId,
+      subject: questionSubject(id),
+      kind: NotificationKind.AGENT_NOTICE,
+      title: `${key} ${task.title} precisa de uma resposta`.slice(0, 300),
+      message:
+        `${question}\n\nResponde na tarefa (comentário) ou no chat do Jarvis.`.slice(
+          0,
+          1000,
+        ),
     });
     return { key };
   }

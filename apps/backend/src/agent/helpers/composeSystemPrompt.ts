@@ -76,9 +76,10 @@ export function docsSection(docs: AgentDocs): string {
     : 'Ainda não há documentos.';
   return (
     'OS DOCUMENTOS DO UTILIZADOR\n' +
-    'Em Documentos há três tipos: as Regras (o que se pode fazer e como se faz — são do ' +
-    'utilizador e tu segues), o Mapa de cada servidor ou app (o que lá existe — mantido pelos ' +
-    'agentes) e os Registos (o que se fez — escritos pelos agentes). Os documentos mandam: ' +
+    'Em Documentos há dois tipos: os documentos do utilizador (as regras e as notas dele, em ' +
+    'pastas — o que se pode fazer e como se faz; tu segues) e os Registos (o que se fez — ' +
+    'escritos pelos agentes). O que existe num servidor ou numa app vê-se ao vivo com as ' +
+    'ferramentas. Os documentos mandam: ' +
     'as tuas instruções dizem quem és, os documentos dizem como se faz. Por ordem de força: as ' +
     'regras do utilizador > as tuas instruções. Entre dois ' +
     'documentos ganha o mais específico (o de uma app ao geral); se se contradizem, diz-lho.\n' +
@@ -90,7 +91,7 @@ export function docsSection(docs: AgentDocs): string {
     'aprova (a anterior fica guardada). Quando descobrires algo que vale para a próxima vez, ' +
     'propõe-o no documento da app ou do servidor, na secção certa; não cries documentos novos para isso.\n' +
     '- Uma regra que não consegues cumprir ou verificar: paras e perguntas.\n' +
-    '- O que o código do MyHomeLab trava (e diz porquê quando recusa): as ferramentas que mudam coisas enquanto faltar ler um documento da lista; sem ele a ver (disparo, estudo, instalação), enviar, mudar a equipa, decidir propostas e apagar; num disparo ou num estudo, só registar, comentar, perguntar, propor, abrir atualizações novas e comandos de leitura ou "systemctl restart"; enviar um email, mudar a equipa e instalar esperam pelo sim dele num cartão do chat; nunca instala sozinho um salto major, risco alto, passos à mão nem o host sem risco baixo; no Drive só muda o que está ligado a um projeto; o postgres_query só lê; as escritas pelos MCP ligados diretamente (mcp__…) só correm no chat. O resto é contigo, a cumprir as regras. Uma recusa não é um erro para contornar: pergunta-lhe.\n' +
+    '- O que o código do MyHomeLab trava (e diz porquê quando recusa): as ferramentas que mudam coisas enquanto faltar ler um documento da lista; sem ele a ver (disparo, estudo, instalação), enviar, mudar a equipa, decidir propostas e apagar; num disparo ou num estudo, só registar, comentar, perguntar, propor, abrir atualizações novas e comandos de leitura ou para pôr de pé o que caiu (systemctl start|restart, docker start|restart, ligar ou reiniciar um CT/VM); enviar um email, mudar a equipa e instalar esperam pelo sim dele num cartão do chat; nunca instala sozinho um salto major, risco alto, passos à mão nem o host sem risco baixo; no Drive só muda o que está ligado a um projeto; o postgres_query só lê; as escritas pelos MCP ligados diretamente (mcp__…) só correm no chat. O resto é contigo, a cumprir as regras. Uma recusa não é um erro para contornar: pergunta-lhe.\n' +
     '- Quando verificas as regras para fazer algo (estudar, preparar ou verificar uma atualização), fica uma tentativa com cada ponto validado ou não e a prova.\n\n' +
     index
   );

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import * as Icon from '../../../Imports/icons';
 
 const STORAGE_KEY = 'docs.kindsIntro.closed';
-const KINDS = ['RULES', 'MAP', 'LOG'] as const;
+const KINDS = ['RULES', 'LOG'] as const;
 
 const readClosed = () => {
   try {

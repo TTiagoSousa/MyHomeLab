@@ -68,7 +68,8 @@
       ],
       "notes": [
         "Las reglas se ejecutan en orden; \"Dejar de evaluar más reglas\" impide que las siguientes toquen el mismo correo.",
-        "El cuadro de búsqueda encima de las reglas busca en nombres, etiquetas, remitentes, asuntos y palabras clave (atajo /)."
+        "El cuadro de búsqueda encima de las reglas busca en nombres, etiquetas, remitentes, asuntos y palabras clave (atajo /).",
+        "En la cuenta, el botón Cron jobs tiene tres tareas fijas, cada una con su intervalo: Reglas a un documento (escribe las reglas de la cuenta en el documento que elijas, guardando la versión anterior), Resumen del email (el resumen de los emails de hoy, en Notificaciones) y Propuestas de reglas (analiza los emails sin etiqueta y propone reglas nuevas)."
       ],
       "goTo": "Ir a Correo"
     },
@@ -105,7 +106,7 @@
         "La salud de los discos (Servidores → Discos) lee el SMART a través de Proxmox y necesita el permiso Sys.Audit en el nodo — root@pam y el rol PVEAuditor ya lo tienen. Los discos detrás de controladoras RAID o en cajas USB pueden aparecer \"Sin SMART\".",
         "Para que los agentes trabajen en las máquinas (encender, apagar, snapshots, copias, recursos), el token necesita el rol PVEVMAdmin en Datacenter → Permissions (o un token de root@pam sin Privilege Separation). Con PVEAuditor solo leen.",
         "Comandos: en la página del servidor, en Comandos (SSH) → Activar comandos, MyHomeLab genera una clave y muestra la línea para pegar en la shell de Proxmox. Los comandos se ejecutan enseguida y quedan registrados; lo que el agente puede hacer (y lo que nunca hace sin tu sí) está en las reglas del servidor, en Documentos.",
-        "Mapa del servidor: es un documento vinculado al servidor con lo que hay en él (máquinas, discos, red). Pide a Jarvis que estudie el servidor y escriba el mapa — lo mantiene al día.",
+        "Los agentes ven el servidor en directo (máquinas, discos, red). Lo que quieras que sepan y no se vea así, escríbelo en un documento enlazado al servidor.",
         "Cron jobs (en la cabecera del servidor): el Aviso de disco casi lleno mira el disco de cada CT y VM (en las VMs necesita el QEMU guest agent). Eliges el límite, el intervalo (hasta tiempo real), qué máquinas, si avisa en Notificaciones y si el agente se encarga: cada aviso se convierte en una tarea en el tablero del servidor, el agente lo estudia y, dentro de los límites que pongas, limpia lo seguro o amplía el disco de un CT; en lo demás queda en Waiting for reply. Responde \"sí\" en la tarea o pásala a In progress para aprobar."
       ],
       "goTo": "Ir a Ajustes"
@@ -332,20 +333,20 @@
     },
     "docs": {
       "title": "Documentos",
-      "summary": "Tus reglas y los mapas de lo que existe, ordenados en un árbol tuyo. Los agentes siguen las reglas y solo te proponen cambios; lo que hicieron queda en el Historial.",
+      "summary": "Tus reglas y notas, ordenadas en carpetas tuyas. Los agentes las siguen y solo te proponen cambios; lo que hicieron queda en el Historial.",
       "steps": [
-        "Crea tus secciones con + Nuevo → Sección (ej: Casa, Finanzas, Salud). En el menú ⋯ de cada sección creas subsecciones, cambias el nombre o borras; borrar una sección nunca borra documentos.",
-        "Crea un documento con + Nuevo → Reglas o Mapa y elige la Sección. En Dentro de, puedes ponerlo debajo de otro documento: queda como subdocumento.",
+        "Crea tus carpetas con + Nuevo → Carpeta (ej: Casa, Finanzas, Salud). En el menú ⋯ de cada carpeta creas subcarpetas (sin límite de niveles), cambias el nombre o borras; borrar una carpeta nunca borra documentos.",
+        "Crea un documento con + Nuevo → Documento y elige la Carpeta. En Dentro de, puedes ponerlo debajo de otro documento: queda como subdocumento.",
+        "Arrastra documentos y carpetas a otra carpeta, arriba o abajo para cambiar el orden, o a \"fuera de las carpetas\".",
         "Escribe a tu aire: títulos, listas, casillas, tablas y diagramas. Enlázalo con lo que importa (un servidor, un CT o VM, una app, un servicio vigilado, un agente).",
         "Pon títulos y etiquetas claros y enlaza cada regla con lo que le corresponde: así saben los agentes qué documentos leer."
       ],
       "notes": [
-        "Cada servidor y app conectada tiene un \"Mapa – …\" hecho por MyHomeLab y rehecho cada día (o ya, en ⋯ → Actualizar mapas). Escribe solo en la sección Notas del final: el resto se reescribe.",
-        "Lo que no pongas en una sección tuya queda en Automáticas, ordenado por lo que tiene enlazado (Servidores y apps, Proyectos, Generales).",
         "Los agentes reciben el índice de documentos y la lista de los que toca la petición (por títulos, etiquetas y enlaces). Tienen que leerlos antes de cambiar nada.",
         "En tus documentos los agentes no escriben: proponen cambios, que apruebas o rechazas en Documentos.",
         "Cada documento guarda sus versiones anteriores; puedes restaurar cualquiera. En ⋯ → Crear documentos sugeridos tienes documentos listos para empezar.",
-        "Pide a Jarvis \"ordena mis documentos\": ve la página Documentos como tú y propone nombres, enlaces, etiquetas y secciones (incluso nuevas). Las apruebas en Documentos, una a una."
+        "Pide a Jarvis \"ordena mis documentos\": ve la página Documentos como tú y propone nombres, enlaces, etiquetas y carpetas (incluso nuevas). Las apruebas en Documentos, una a una.",
+        "⋯ → Borrar todos los documentos lo borra todo (documentos y carpetas) para empezar de nuevo. Pide escribir la palabra de confirmación y no se puede deshacer."
       ],
       "goTo": "Ir a Documentos"
     },
@@ -374,7 +375,7 @@
         "Pídeselo a Jarvis: \"crea la lista Servidor y pon: responder a X por Y, para el viernes\". Cuando avanza, Jarvis cambia la tarea o la da por hecha."
       ],
       "notes": [
-        "Las preguntas de las actualizaciones y las propuestas de documentos no crean tareas aquí: aparecen en Notificaciones → Te necesitan y decides en la tarea del tablero. Las preguntas en otras tareas del tablero abren \"Responder: …\" aquí.",
+        "Nada crea tareas aquí por sí solo: las preguntas de los agentes (de las actualizaciones y de las otras tareas del tablero) y las propuestas de documentos aparecen en Notificaciones. Los agentes solo ponen aquí lo que de verdad tienes que hacer o no puedes olvidar, y dan por hechas las que ya pasaron.",
         "Se guardan en MyHomeLab.",
         "En Sincronización (arriba de la página) haces grupos: en + Nuevo grupo le das un nombre, eliges Dónde — las Tareas del servidor (MyHomeLab), marcadas por defecto pero opcionales (un grupo puede ser solo de cuentas), y las cuentas (los emails de Google Tasks y los Nextcloud), al menos dos sitios — y eliges qué Sincroniza — Todo (todas las listas de esas cuentas y, con el servidor, de Tareas, también las que crees después) o Solo estas listas (elegidas por nombre, o escribes Otra lista y pulsas Añadir). Cada lista, por su nombre, queda igual en todos los sitios del grupo y, donde falte, se crea (sin el servidor, las listas de Tareas no cambian); la misma lista de la misma cuenta solo entra en un grupo. Editar cambia el grupo y la ✕ lo deshace sin borrar tareas. Se sincroniza en los dos sentidos, cada cuanto tiempo elijas (de 5 min a 1 día) o cuando pulsas Ahora. Primero conecta la cuenta en Apps conectadas → Google Tasks o → Nextcloud. La prioridad, los enlaces y la hora del plazo quedan solo aquí."
       ],
@@ -392,6 +393,7 @@
       "notes": [
         "Disparos: un agente trabaja solo en una fecha o de forma repetida. Los estudios y los \"revisar más tarde\" de las actualizaciones y tus comentarios también aparecen ahí.",
         "Cuando un agente necesita una respuesta tuya, la pregunta aparece en Notificaciones → Te necesitan. Abres la tarea y decides con los botones de arriba, o respondes en los comentarios.",
+        "En los ajustes del proyecto, Borrar Done y Cancelled borra las tareas cerradas, con sus comentarios y su historial (no se puede deshacer). En una actualización terminada, borra también la actualización y su registro.",
         "Las columnas y los módulos se cambian en los ajustes del proyecto (la rueda dentada)."
       ],
       "goTo": "Ir a Proyectos"

@@ -4,7 +4,7 @@ import http from "../../Service/httpService";
 import i18n from "../../i18n";
 import type { RunFrequency } from "@myhomelab/shared";
 
-export type ConnectionProvider = 'GMAIL' | 'OUTLOOK' | 'IMAP' | 'NEXTCLOUD' | 'FORGEJO' | 'TREK' | 'HOME_ASSISTANT' | 'ADGUARD' | 'GOOGLE_TASKS' | 'OPENGYM' | 'GAMETRACKER' | 'IMMICH' | 'PAPERLESS' | 'SOLIDTIME' | 'STIRLING_PDF' | 'GOOGLE_DRIVE' | 'PLANE' | 'GITEA_MIRROR' | 'INFISICAL' | 'VAULTWARDEN' | 'POSTGRES' | 'CLICKHOUSE' | 'NGINX_PROXY_MANAGER' | 'COOLIFY' | 'DISPATCHARR' | 'JELLYFIN' | 'TPLINK_ROUTER';
+export type ConnectionProvider = 'GMAIL' | 'OUTLOOK' | 'IMAP' | 'NEXTCLOUD' | 'FORGEJO' | 'TREK' | 'HOME_ASSISTANT' | 'ADGUARD' | 'GOOGLE_TASKS' | 'OPENGYM' | 'GAMETRACKER' | 'IMMICH' | 'PAPERLESS' | 'SOLIDTIME' | 'STIRLING_PDF' | 'GOOGLE_DRIVE' | 'PLANE' | 'GITEA_MIRROR' | 'INFISICAL' | 'VAULTWARDEN' | 'POSTGRES' | 'CLICKHOUSE' | 'NGINX_PROXY_MANAGER' | 'COOLIFY' | 'DISPATCHARR' | 'JELLYFIN' | 'TPLINK_ROUTER' | 'CUSTOM_APP';
 export type { RunFrequency } from "@myhomelab/shared";
 
 export interface ConnectedAccount {
@@ -31,7 +31,6 @@ export interface ConnectedAccount {
   scopes: string[];
   isActive: boolean;
   runFrequency: RunFrequency;
-  proposalFrequency: RunFrequency | null;
   lastProposalRunAt: string | null;
   autoImplementProposalsAfterDays: number | null;
   lastRunAt: string | null;

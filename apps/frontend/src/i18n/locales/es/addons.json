@@ -71,7 +71,9 @@
     "clickhouseConnected": "ClickHouse conectado.",
     "postgresConnected": "PostgreSQL conectado.",
     "vaultwardenConnected": "Vaultwarden conectado",
-    "infisicalConnected": "Infisical conectado"
+    "infisicalConnected": "Infisical conectado",
+    "customAppConnected": "App personalizada guardada",
+    "customAppSaved": "App personalizada guardada."
   },
   "backups": {
     "title": "Copias de seguridad",
@@ -2306,6 +2308,29 @@
       "identityNote": "Para leer y escribir secretos, la identidad necesita un rol con esos permisos en cada proyecto (ej.: Developer o Admin).",
       "replaceToken": "Cambiar el client secret",
       "updateChip": "Nueva {{version}}"
+    },
+    "customApp": {
+      "title": "App personalizada",
+      "description": "Cualquier app tuya sin integración propia: le das un nombre, la dirección y dónde corre, y MyHomeLab vigila si está en pie. Si cae, abre una tarea y llama a un agente.",
+      "connect": "App personalizada",
+      "monitorNote": "Sin credenciales ni versiones: MyHomeLab solo comprueba que la dirección responde, cada 5 minutos. Vincula documentos a la app para que el agente conozca sus reglas.",
+      "notFound": "Esta app personalizada ya no existe.",
+      "accountHint": "Nombre, dirección y dónde corre",
+      "accountDescription": "La app personalizada no guarda credenciales: MyHomeLab solo vigila si la dirección responde.",
+      "server": "Servidor",
+      "guest": "CT / VM",
+      "noServerHint": "Sin servidor no hay monitor. Elige dónde corre la app en Cuenta → Dónde corre.",
+      "monitor": {
+        "states": {
+          "UP": "En pie",
+          "DOWN": "Caída",
+          "UNKNOWN": "Sin comprobar"
+        },
+        "pending": "El monitor aún no se ha creado; aparece en la próxima ronda.",
+        "latency": "Respuesta",
+        "latencyValue": "{{ms}} ms",
+        "intervalHint": "Comprobado cada {{minutes}} minutos."
+      }
     }
   },
   "forgejoModal": {
@@ -2477,6 +2502,24 @@
         "description": "Comprueba si hay versiones nuevas de las apps instaladas en Nextcloud y, si quieres, pone cada una enseguida en el tablero.",
         "result_one": "{{count}} actualización puesta en el tablero",
         "result_other": "{{count}} actualizaciones puestas en el tablero"
+      },
+      "gmail_rules_doc": {
+        "title": "Reglas a un documento",
+        "description": "Escribe las reglas de esta cuenta, en el orden en que se ejecutan, en el documento que elijas (la versión anterior se guarda).",
+        "result_one": "{{count}} regla escrita",
+        "result_other": "{{count}} reglas escritas"
+      },
+      "gmail_summary": {
+        "title": "Resumen del email",
+        "description": "Resume los emails de hoy de esta cuenta con la IA y deja el resumen en Notificaciones.",
+        "result_one": "Resumen hecho",
+        "result_other": "Resumen hecho"
+      },
+      "gmail_rule_proposals": {
+        "title": "Propuestas de reglas",
+        "description": "Analiza los emails sin etiqueta y propone reglas nuevas, para que las aceptes o rechaces en Reglas propuestas.",
+        "result_one": "{{count}} propuesta nueva",
+        "result_other": "{{count}} propuestas nuevas"
       }
     },
     "offShort": "Desactivado",
@@ -2504,6 +2547,11 @@
       "project": "Proyecto",
       "chooseProject": "Elige el proyecto",
       "studyHint": "Entra en Espera de estudio: el disparador \"Estudiar …\" aparece solo en los Disparadores del proyecto y sigue el camino de siempre. Si el estudio lo valida todo, se instala solo; si no, espera tu sí."
+    },
+    "gmailRulesDoc": {
+      "doc": "Documento",
+      "choose": "Elige un documento",
+      "hint": "El documento se reescribe cada vez que se ejecuta: elige uno solo para las reglas."
     }
   },
   "stirlingModal": {
@@ -2648,5 +2696,17 @@
     "clientSecret": "Client Secret",
     "identityHint": "En Infisical: Organización → Access Control → Identities → Create Identity, método Universal Auth → Create Client Secret. Después añade la identidad a los proyectos (Access Control → Machine Identities). El secreto se guarda cifrado en MyHomeLab.",
     "connect": "Conectar"
+  },
+  "customAppModal": {
+    "title": "Nueva app personalizada",
+    "name": "Nombre",
+    "namePlaceholder": "p. ej.: Grafana",
+    "url": "Dirección",
+    "urlPlaceholder": "https://app.ejemplo.com",
+    "urlHint": "La dirección que MyHomeLab abre para ver si la app está en pie.",
+    "urlInvalid": "La dirección debe empezar por http:// o https://.",
+    "locationHint": "El servidor es obligatorio: es por donde el agente llega a la app cuando cae.",
+    "save": "Guardar",
+    "saveChanges": "Guardar el nombre y la dirección"
   }
 }

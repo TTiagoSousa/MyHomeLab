@@ -26,6 +26,7 @@ import { CreateGameTrackerAccountDto } from './dto/create-gametracker-account.dt
 import { CreateImmichAccountDto } from './dto/create-immich-account.dto';
 import { CreatePaperlessAccountDto } from './dto/create-paperless-account.dto';
 import { CreateStirlingAccountDto } from './dto/create-stirling-account.dto';
+import { CreateCustomAppAccountDto } from './dto/create-custom-app-account.dto';
 import { CreateSolidtimeAccountDto } from './dto/create-solidtime-account.dto';
 import { CreatePlaneAccountDto } from './dto/create-plane-account.dto';
 import { CreateGiteaMirrorAccountDto } from './dto/create-gitea-mirror-account.dto';
@@ -204,6 +205,16 @@ export class ConnectedAccountController {
     @Req() req: Request & { user: JwtPayload },
   ) {
     return this.connectedAccountService.createStirling(dto, req.user.id);
+  }
+
+  /** Uma app personalizada (nome, endereço e onde corre): o MyHomeLab só vigia se responde. */
+  @UseGuards(JwtAuthGuard)
+  @Post('custom-app')
+  connectCustomApp(
+    @Body() dto: CreateCustomAppAccountDto,
+    @Req() req: Request & { user: JwtPayload },
+  ) {
+    return this.connectedAccountService.createCustomApp(dto, req.user.id);
   }
 
   /** O estado do Stirling-PDF agora (versão, operações, administrador, MCP). */

@@ -20,11 +20,11 @@ export function studyRequest(update: UpdateWithAccount): string {
       : `. É o próprio servidor (o host Proxmox VE de ${update.hostServer?.name ?? 'servidor'}), não uma app: não há snapshot do host. ` +
         (update.hostPackages !== null
           ? `Não há versão nova do Proxmox VE: são ${update.hostPackages} pacotes do sistema (Debian) por atualizar. ` +
-            'Segue as regras do servidor (os documentos dele vêm no fim deste pedido): o mapa do servidor, update_release_notes (a lista dos pacotes, de → para), ' +
+            'Segue as regras do servidor (os documentos dele vêm no fim deste pedido), update_release_notes (a lista dos pacotes, de → para), ' +
             'quais são de segurança, se há kernel ou pacotes do Proxmox (pede reinício?), e no fim update_save_study. ' +
             'Decide: install (só com risco baixo: o MyHomeLab instala logo), recommend (a decisão é dele, em Waiting for reply) ou later. ' +
             'Sem passos à mão (manualSteps vazio): o que for preciso depois, como reiniciar, fica escrito no estudo.'
-          : 'Segue as regras do servidor (os documentos dele vêm no fim deste pedido): o mapa do servidor, update_release_notes (o changelog do pve-manager), ' +
+          : 'Segue as regras do servidor (os documentos dele vêm no fim deste pedido), update_release_notes (o changelog do pve-manager), ' +
             'update_known_issues (o fórum e o bugzilla do Proxmox não se conseguem ler: se não vier nada, escreve "não se consegue ver"; não sobe o risco nem bloqueia, e não lhe pedes para ir lá ver), os pacotes por atualizar e se há kernel novo (pede reinício), e no fim update_save_study. ' +
             'Decide: install (só com risco baixo: o MyHomeLab instala logo), recommend (a decisão é dele, em Waiting for reply) ou later. Sem passos à mão (manualSteps vazio).')) +
     (update.component && update.account?.provider === 'NEXTCLOUD'

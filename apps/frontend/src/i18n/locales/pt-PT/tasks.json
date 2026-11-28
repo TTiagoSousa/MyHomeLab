@@ -188,7 +188,10 @@
     "serverHint": "O servidor onde correm as apps deste projeto. O agente usa-o ao instalar.",
     "noServer": "Sem servidor",
     "phase": "Divisão",
-    "phaseHint": "Divisão: as colunas seguidas com a mesma divisão ficam juntas no quadro, separadas das outras por uma linha. Deixa vazio para não dividir."
+    "phaseHint": "Divisão: as colunas seguidas com a mesma divisão ficam juntas no quadro, separadas das outras por uma linha. Deixa vazio para não dividir.",
+    "clearClosed": "Apagar Done e Cancelled",
+    "clearClosedHint": "Apaga as tarefas fechadas deste projeto, com os comentários e o histórico. Nas atualizações, apaga também a atualização e o registo dela.",
+    "confirmClearClosed": "Sim, apagar as fechadas (não se desfaz)"
   },
   "alerts": {
     "projectCreated": "Projeto criado.",
@@ -197,7 +200,8 @@
     "taskCreated": "Tarefa {{key}} criada.",
     "taskDeleted": "Tarefa apagada.",
     "bulkDone_one": "{{count}} tarefa atualizada",
-    "bulkDone_other": "{{count}} tarefas atualizadas"
+    "bulkDone_other": "{{count}} tarefas atualizadas",
+    "closedCleared": "Tarefas fechadas apagadas."
   },
   "bulk": {
     "select": "Selecionar {{key}}",

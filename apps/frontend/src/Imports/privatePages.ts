@@ -51,6 +51,8 @@ export const JellyfinAccount = lazy(() => import('../Pages/Private/Apps/Jellyfin
 export const StirlingAccounts = lazy(() => import('../Pages/Private/Apps/Stirling_Accounts'));
 export const StirlingAccount = lazy(() => import('../Pages/Private/Apps/Stirling_Account'));
 export const StirlingConnections = lazy(() => import('../Pages/Private/Apps/Stirling_Connections'));
+export const CustomAppAccounts = lazy(() => import('../Pages/Private/Apps/Custom_App_Accounts'));
+export const CustomAppAccount = lazy(() => import('../Pages/Private/Apps/Custom_App_Account'));
 export const ForgejoAccounts = lazy(() => import('../Pages/Private/Apps/Forgejo_Accounts'));
 export const ForgejoAccount = lazy(() => import('../Pages/Private/Apps/Forgejo_Account'));
 export const ForgejoConnections = lazy(() => import('../Pages/Private/Apps/Forgejo_Connections'));

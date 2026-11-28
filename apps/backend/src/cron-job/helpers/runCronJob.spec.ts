@@ -29,6 +29,7 @@ const context = {
   accounts: {} as never,
   diskAlerts: {} as never,
   connected: {} as never,
+  email: {} as never,
 };
 
 describe('runCronJob', () => {

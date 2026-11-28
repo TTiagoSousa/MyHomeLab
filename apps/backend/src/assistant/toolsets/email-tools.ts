@@ -568,14 +568,14 @@ export function buildEmailTools(context: AgentContext): AgentTool[] {
         getProposalSettingsTool(
           input?.accountEmail,
           connectedAccountRepository,
+          context.cronJobs,
           userId,
         ),
     },
     {
       name: 'set_proposal_settings',
       description:
-        'Muda o cartão "Regras propostas": ligar ou desligar a análise automática, a ' +
-        'frequência, e "Implementar sozinhas após (dias)". Só muda os campos que passares.',
+        'Muda as regras propostas de uma conta: a análise automática (o cron job "Propostas de regras" da conta: ligar, desligar, de quantas em quantas horas) e "Implementar sozinhas após (dias)". Só muda os campos que passares.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -583,23 +583,13 @@ export function buildEmailTools(context: AgentContext): AgentTool[] {
           enabled: {
             type: 'boolean',
             description:
-              'false desliga a análise automática; true liga (uma vez por dia, se não disseres a frequência).',
+              'false desliga a análise automática; true liga (uma vez por dia, se não disseres every_hours).',
           },
-          frequency: {
-            type: 'string',
-            enum: [
-              'EVERY_15_MINUTES',
-              'EVERY_30_MINUTES',
-              'HOURLY',
-              'EVERY_2_HOURS',
-              'EVERY_4_HOURS',
-              'EVERY_6_HOURS',
-              'EVERY_8_HOURS',
-              'DAILY',
-              'WEEKLY',
-            ],
+          every_hours: {
+            type: 'integer',
+            enum: [0, 1, 6, 12, 24, 168],
             description:
-              'De quanto em quanto tempo se analisa (liga a análise).',
+              'De quantas em quantas horas se analisa (0 desliga; 24 = uma vez por dia; 168 = uma vez por semana).',
           },
           autoImplementAfterDays: {
             type: ['integer', 'null'],
@@ -609,7 +599,12 @@ export function buildEmailTools(context: AgentContext): AgentTool[] {
         },
       },
       handler: async (input: Parameters<typeof setProposalSettingsTool>[0]) =>
-        setProposalSettingsTool(input, connectedAccountRepository, userId),
+        setProposalSettingsTool(
+          input,
+          connectedAccountRepository,
+          context.cronJobs,
+          userId,
+        ),
     },
     {
       name: 'analyze_email_proposals',

@@ -13,6 +13,11 @@ import {
   UpdatePart,
   updateCronOptions,
 } from 'src/app-update/helpers/updateCronOptions';
+import type { EmailCronService } from 'src/email-rule-proposal/email-cron.service';
+import {
+  EMAIL_CRON_JOBS,
+  rulesDocOptions,
+} from 'src/email-rule-proposal/emailCronOptions';
 
 /** Os intervalos que se podem escolher, em minutos (0 = desligada). */
 export const CRON_INTERVALS = [0, 60, 360, 720, 1440, 10080] as const;
@@ -35,6 +40,7 @@ export interface CronJobContext {
   accounts: PrismaConnectedAccountRepository;
   diskAlerts: DiskAlertService;
   connected: ConnectedAccountService;
+  email: EmailCronService;
 }
 
 export interface CronJobResult {
@@ -92,6 +98,11 @@ const ADGUARD = {
   providers: [ConnectionProvider.ADGUARD],
 } as const;
 
+const GMAIL = {
+  kind: 'account',
+  providers: [ConnectionProvider.GMAIL],
+} as const;
+
 /** As apps self-hosted de que o MyHomeLab sabe ver a versão. */
 const VERSIONED = Object.keys(VERSION_SOURCES) as ConnectionProvider[];
 
@@ -140,6 +151,35 @@ export const CRON_JOBS: CronJobDefinition[] = [
     target: ADGUARD,
     run: adguardRefresh(true),
     onEnable: stopAdguardOwnInterval,
+  },
+  {
+    key: EMAIL_CRON_JOBS.rulesDoc,
+    target: GMAIL,
+    options: rulesDocOptions,
+    run: async (context) => ({
+      count: await context.email.rulesToDoc(
+        context.userId,
+        context.accountId!,
+        rulesDocOptions(context.options, true).docId!,
+      ),
+    }),
+  },
+  {
+    key: EMAIL_CRON_JOBS.summary,
+    target: GMAIL,
+    run: async (context) => ({
+      count: await context.email.summary(context.userId, context.accountId!),
+    }),
+  },
+  {
+    key: EMAIL_CRON_JOBS.ruleProposals,
+    target: GMAIL,
+    run: async (context) => ({
+      count: await context.email.ruleProposals(
+        context.userId,
+        context.accountId!,
+      ),
+    }),
   },
   {
     key: DISK_ALERT_JOB,

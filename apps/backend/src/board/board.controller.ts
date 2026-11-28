@@ -88,6 +88,12 @@ export class BoardController {
     await this.board.removeProject(req.user.id, id);
   }
 
+  /** Apaga as tarefas Done e Cancelled do projeto (não se desfaz). */
+  @Delete('projects/:id/closed-tasks')
+  clearClosed(@Param('id') id: string, @Req() req: AuthedRequest) {
+    return this.board.clearClosed(req.user.id, id);
+  }
+
   @Post('projects/:id/states')
   createState(
     @Param('id') id: string,

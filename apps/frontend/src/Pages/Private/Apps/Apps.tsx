@@ -38,6 +38,7 @@ const CATALOG: { kind: App_Kind; descriptionKey: string }[] = [
   { kind: 'DISPATCHARR', descriptionKey: 'apps.dispatcharr.description' },
   { kind: 'JELLYFIN', descriptionKey: 'apps.jellyfin.description' },
   { kind: 'PROXMOX', descriptionKey: 'apps.proxmox.description' },
+  { kind: 'CUSTOM_APP', descriptionKey: 'apps.customApp.description' },
 ];
 
 const Apps = () => {

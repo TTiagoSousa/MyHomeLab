@@ -21,8 +21,6 @@
     },
     "viewProposals_one": "Ver propuestas ({{count}})",
     "viewProposals_other": "Ver propuestas ({{count}})",
-    "proposalFrequency": "Analizar y proponer",
-    "proposalsOff": "Desactivado",
     "autoImplement": "Implementar solas tras (días)",
     "autoImplementNever": "Nunca",
     "autoImplementHint": "Una propuesta que no tocas durante esos días pasa a regla. Vacío = solo a mano.",
@@ -40,7 +38,9 @@
     "confirmRemove": "Desconectar cuenta",
     "loading": "Cargando…",
     "notFound": "Esta cuenta de Google ya no está conectada.",
-    "remove": "Desconectar"
+    "remove": "Desconectar",
+    "proposalsCron": "El análisis se hace con el cron job \"Propuestas de reglas\" de esta cuenta.",
+    "openCron": "Abrir los cron jobs"
   },
   "run": {
     "inbox": "Ejecutar en el Inbox",

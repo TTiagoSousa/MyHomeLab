@@ -17,9 +17,10 @@ interface Project_Settings_Props {
   actions: ReturnType<typeof useBoardProjects>;
   onEdit: () => void;
   onClose: () => void;
+  onCleared: () => void;
 }
 
-const Project_Settings = ({ project, actions, onEdit, onClose }: Project_Settings_Props) => {
+const Project_Settings = ({ project, actions, onEdit, onClose, onCleared }: Project_Settings_Props) => {
   const { t } = useTranslation('tasks');
   const [stateName, setStateName] = useState('');
   const [stateGroup, setStateGroup] = useState<StateGroup>('UNSTARTED');
@@ -29,6 +30,7 @@ const Project_Settings = ({ project, actions, onEdit, onClose }: Project_Setting
   const [cycleStart, setCycleStart] = useState('');
   const [cycleEnd, setCycleEnd] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
   const updates = project.kind === 'UPDATES';
   const { setting, saveSetting } = useUpdateSetting(updates);
   const { servers } = useServers();
@@ -220,6 +222,24 @@ const Project_Settings = ({ project, actions, onEdit, onClose }: Project_Setting
         {error && <p className='Server_Modal_Error'>{error}</p>}
 
         <div className='Server_Modal_Actions'>
+          {confirmClear ? (
+            <button
+              type='button'
+              className='Cancel_Button danger'
+              onClick={async () => {
+                const failure = await actions.clearClosed(project.id);
+                setConfirmClear(false);
+                if (failure) report(failure);
+                else onCleared();
+              }}
+            >
+              {t('settings.confirmClearClosed')}
+            </button>
+          ) : (
+            <button type='button' className='Cancel_Button' title={t('settings.clearClosedHint')} onClick={() => setConfirmClear(true)}>
+              {t('settings.clearClosed')}
+            </button>
+          )}
           {!updates &&
             (confirmDelete ? (
               <button type='button' className='Cancel_Button danger' onClick={async () => {

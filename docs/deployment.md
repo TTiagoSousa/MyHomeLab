@@ -242,7 +242,7 @@ as a folder with one subfolder per area: `agentes/`, `documentos/`, `projetos/`,
 `apps-ligadas/`, `ia/`, `servidores/`, `servicos/`, `email/`, `saude/`, `disparos/`,
 `notificacoes/`, `backups/`, `utilizadores/`, … Every database table goes whole into a
 `.jsonl` file (one JSON record per line) in its area's folder — a table with no folder yet goes
-to `outros/`, so nothing is left out. Documents (`documentos/leitura/`, by section) and agent
+to `outros/`, so nothing is left out. Documents (`documentos/leitura/`, by folder) and agent
 prompts (`agentes/*.md`) are also written as Markdown, to read. `manifest.json` lists the
 tables, rows and columns; `LEIA-ME.txt` explains the folders; `_restauro/chaves.env` holds the
 keys that make the stored logins readable (`TOKEN_ENCRYPTION_KEY`, `JWT_SECRET`,

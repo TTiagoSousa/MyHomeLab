@@ -68,7 +68,8 @@
       ],
       "notes": [
         "Rules run in order; \"Stop evaluating further rules\" keeps the next ones from touching the same email.",
-        "The search box above the rules looks in names, labels, senders, subjects and keywords (shortcut /)."
+        "The search box above the rules looks in names, labels, senders, subjects and keywords (shortcut /).",
+        "In the account, the Cron jobs button has three fixed jobs, each with its own interval: Rules to a document (writes the account's rules into the document you choose, keeping the previous version), Email summary (today's emails summarised, in Notifications) and Rule proposals (analyses emails without a label and proposes new rules)."
       ],
       "goTo": "Go to Email"
     },
@@ -105,7 +106,7 @@
         "Disk health (Servers → Disks) reads SMART through Proxmox and needs the Sys.Audit permission on the node — root@pam and the PVEAuditor role already have it. Disks behind RAID controllers or in USB enclosures may show \"No SMART\".",
         "For agents to work on the machines (start, shut down, snapshots, backups, resources), the token needs the PVEVMAdmin role in Datacenter → Permissions (or a root@pam token without Privilege Separation). With PVEAuditor they only read.",
         "Commands: on the server page, under Commands (SSH) → Enable commands, MyHomeLab generates a key and shows the line to paste in the Proxmox shell. Commands run straight away and are logged; what the agent can do (and what it never does without your yes) is in the server rules, in Documents.",
-        "Server map: a document linked to the server with what is on it (machines, disks, network). Ask Jarvis to study the server and write the map — it keeps it up to date.",
+        "Agents see the server live (machines, disks, network). Anything you want them to know that cannot be seen that way, write in a document linked to the server.",
         "Cron jobs (in the server header): the Disk almost full alert checks the disk of each CT and VM (VMs need the QEMU guest agent). You choose the limit, the interval (down to real time), which machines, whether it goes to Notifications and whether the agent handles it: each alert becomes a task on the server board, the agent studies it and, within the limits you set, cleans what is safe or grows a CT disk; otherwise it goes to Waiting for reply. Answer \"yes\" on the task or move it to In progress to approve."
       ],
       "goTo": "Go to Settings"
@@ -332,20 +333,20 @@
     },
     "docs": {
       "title": "Documents",
-      "summary": "Your rules and the maps of what exists, organised in a tree of your own. Agents follow the rules and only propose changes; what they did goes to History.",
+      "summary": "Your rules and notes, organised in folders of your own. Agents follow them and only propose changes; what they did goes to History.",
       "steps": [
-        "Create your sections with + New → Section (e.g. Home, Finance, Health). In each section's ⋯ menu you add subsections, rename or delete; deleting a section never deletes documents.",
-        "Create a document with + New → Rules or Map and pick its Section. In Inside, you can put it under another document: it becomes a sub-document.",
+        "Create your folders with + New → Folder (e.g. Home, Finance, Health). In each folder's ⋯ menu you add subfolders (any depth), rename or delete; deleting a folder never deletes documents.",
+        "Create a document with + New → Document and pick its Folder. In Inside, you can put it under another document: it becomes a sub-document.",
+        "Drag documents and folders into another folder, up or down to change the order, or to \"outside the folders\".",
         "Write freely: headings, lists, checkboxes, tables and diagrams. Link it to what it is about (a server, a CT or VM, an app, a watched service, an agent).",
         "Give clear titles and tags and link each rule to what it is about: that is how agents know which documents to read."
       ],
       "notes": [
-        "Every server and connected app has a \"Map – …\" made by MyHomeLab and rebuilt every day (or now, in ⋯ → Refresh maps). Write only in the Notes section at the end: the rest is rewritten.",
-        "Anything you do not put in a section of yours stays in Automatic, grouped by what it is linked to (Servers and apps, Projects, General).",
         "Agents get the index of documents and the list of those a request touches (by titles, tags and links). They must read those before changing anything.",
         "Agents do not write in your documents: they propose changes, which you approve or reject in Documents.",
         "Every document keeps its previous versions; you can restore any of them. ⋯ → Create suggested documents gives you ready-made ones to start with.",
-        "Ask Jarvis to \"tidy my documents\": it sees the Documents page as you do and proposes names, links, tags and sections (even new ones). You approve them in Documents, one by one."
+        "Ask Jarvis to \"tidy my documents\": it sees the Documents page as you do and proposes names, links, tags and folders (even new ones). You approve them in Documents, one by one.",
+        "⋯ → Delete all documents deletes everything (documents and folders) to start over. It asks you to type the confirmation word and cannot be undone."
       ],
       "goTo": "Go to Documents"
     },
@@ -374,7 +375,7 @@
         "Ask Jarvis: \"create the Server list and add: reply to X about Y, by Friday\". When it moves on, Jarvis changes the task or marks it done."
       ],
       "notes": [
-        "Update questions and document proposals do not create tasks here: they appear in Notifications → Needs you and you decide in the board task. Questions on other board tasks open \"Responder: …\" here.",
+        "Nothing creates tasks here on its own: the agents' questions (on updates and on other board tasks) and document proposals appear in Notifications. Agents only add here what you really have to do or must not forget, and mark as done the ones that have passed.",
         "They are stored in MyHomeLab.",
         "In Sync (top of the page) you make groups: in + New group you give it a name, pick Where — the Server Tasks (MyHomeLab), ticked by default but optional (a group can be only accounts), and the accounts (your Google Tasks emails and your Nextclouds), at least two places — and choose what it Syncs — Everything (all lists of those accounts and, with the server, of Tasks, including ones you create later) or Only these lists (picked by name, or type Another list and press Add). Each list, by name, stays the same in every place of the group and is created where it is missing (without the server, the Tasks lists do not change); the same list of the same account joins only one group. Edit changes the group and ✕ undoes it without deleting tasks. It syncs both ways, as often as you choose (5 min to 1 day) or when you press Now. First connect the account in Connected apps → Google Tasks or → Nextcloud. Priority, links and the due time stay only here."
       ],
@@ -392,6 +393,7 @@
       "notes": [
         "Triggers: an agent works on its own on a date or on repeat. Update studies, \"recheck later\" and your comments also show up there.",
         "When an agent needs an answer from you, the question appears in Notifications → Needs you. Open the task and decide with the buttons at the top, or reply in the comments.",
+        "In the project settings, Delete Done and Cancelled deletes the closed tasks, with their comments and history (cannot be undone). For a finished update it also deletes the update and its log.",
         "Columns and modules are changed in the project settings (the gear)."
       ],
       "goTo": "Go to Projects"

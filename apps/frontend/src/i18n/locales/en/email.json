@@ -21,8 +21,6 @@
     },
     "viewProposals_one": "View proposals ({{count}})",
     "viewProposals_other": "View proposals ({{count}})",
-    "proposalFrequency": "Analyse and propose",
-    "proposalsOff": "Off",
     "autoImplement": "Implement on their own after (days)",
     "autoImplementNever": "Never",
     "autoImplementHint": "A proposal you leave untouched for those days becomes a rule. Empty = only by hand.",
@@ -40,7 +38,9 @@
     "confirmRemove": "Disconnect account",
     "loading": "Loading…",
     "notFound": "This Google account is no longer connected.",
-    "remove": "Disconnect"
+    "remove": "Disconnect",
+    "proposalsCron": "The analysis runs through this account's \"Rule proposals\" cron job.",
+    "openCron": "Open the cron jobs"
   },
   "run": {
     "inbox": "Run on Inbox",

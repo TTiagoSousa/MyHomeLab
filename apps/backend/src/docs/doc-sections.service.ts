@@ -4,11 +4,15 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { CreateDocSectionDto, UpdateDocSectionDto } from './dto/doc.dto';
+import {
+  CreateDocSectionDto,
+  ReorderDocsDto,
+  UpdateDocSectionDto,
+} from './dto/doc.dto';
 
 /**
- * As secções dos Documentos que o utilizador cria ("Casa", "Casa → Rede"…), em árvore.
- * Apagar uma secção nunca apaga documentos: eles e as subsecções sobem um nível.
+ * As pastas dos Documentos que o utilizador cria ("Casa", "Casa → Rede"…), em árvore e sem
+ * limite de níveis. Apagar uma pasta nunca apaga documentos: eles e as subpastas sobem um nível.
  */
 @Injectable()
 export class DocSectionsService {
@@ -39,7 +43,7 @@ export class DocSectionsService {
       await this.findOwned(userId, parentId);
       if (await this.isInside(parentId, id)) {
         throw new BadRequestException(
-          'Uma secção não pode ir para dentro dela própria.',
+          'Uma pasta não pode ir para dentro dela própria.',
         );
       }
     }
@@ -48,6 +52,45 @@ export class DocSectionsService {
       data: { name: input.name?.trim(), parentId },
       select: { id: true, name: true, parentId: true, position: true },
     });
+  }
+
+  /**
+   * Guarda a ordem entre irmãos (pastas e documentos), pela posição na lista. Só muda o
+   * que mudou de lugar, e sem mexer na data da última edição: arrumar não é editar.
+   */
+  async reorder(userId: string, input: ReorderDocsDto) {
+    const [sections, docs] = await Promise.all([
+      this.prisma.docSection.findMany({
+        where: { userId, id: { in: input.sections ?? [] } },
+        select: { id: true, position: true, updatedAt: true },
+      }),
+      this.prisma.doc.findMany({
+        where: { userId, id: { in: input.docs ?? [] } },
+        select: { id: true, position: true, updatedAt: true },
+      }),
+    ]);
+    const moved = <T extends { id: string; position: number }>(
+      rows: T[],
+      ids: string[] | undefined,
+    ) =>
+      (ids ?? []).flatMap((id, position) => {
+        const row = rows.find((item) => item.id === id);
+        return row && row.position !== position ? [{ row, position }] : [];
+      });
+    await this.prisma.$transaction([
+      ...moved(sections, input.sections).map(({ row, position }) =>
+        this.prisma.docSection.update({
+          where: { id: row.id },
+          data: { position, updatedAt: row.updatedAt },
+        }),
+      ),
+      ...moved(docs, input.docs).map(({ row, position }) =>
+        this.prisma.doc.update({
+          where: { id: row.id },
+          data: { position, updatedAt: row.updatedAt },
+        }),
+      ),
+    ]);
   }
 
   async remove(userId: string, id: string): Promise<void> {
@@ -69,7 +112,7 @@ export class DocSectionsService {
     const section = await this.prisma.docSection.findFirst({
       where: { id, userId },
     });
-    if (!section) throw new NotFoundException('Secção não encontrada');
+    if (!section) throw new NotFoundException('Pasta não encontrada');
     return section;
   }
 

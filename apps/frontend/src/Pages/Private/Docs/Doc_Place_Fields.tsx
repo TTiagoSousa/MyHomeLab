@@ -19,7 +19,7 @@ const Doc_Place_Fields = ({ value, docId, sections, docs, onChange }: Doc_Place_
   const blocked = docId ? descendantIds(docs, docId) : new Set<string>();
   const parent = docs.find((doc) => doc.id === value.parentId);
 
-  const sectionChoices = [{ value: NONE, label: t('place.automatic') }, ...sectionOptions(sections)];
+  const sectionChoices = [{ value: NONE, label: t('place.root') }, ...sectionOptions(sections)];
   const parentChoices = [
     { value: NONE, label: t('place.noParent') },
     ...docs
@@ -38,7 +38,7 @@ const Doc_Place_Fields = ({ value, docId, sections, docs, onChange }: Doc_Place_
         {parent ? (
           <span className='Doc_Form_Static'>
             {t('place.followsParent', {
-              section: sectionPath(sections, parent.sectionId).map((section) => section.name).join(' › ') || t('place.automatic'),
+              section: sectionPath(sections, parent.sectionId).map((section) => section.name).join(' › ') || t('place.root'),
             })}
           </span>
         ) : (

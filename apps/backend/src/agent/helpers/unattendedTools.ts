@@ -55,18 +55,38 @@ const SCHEDULE = new Set([
   'disk_alert_done',
   'schedule_create',
   'server_run_command',
+  'pve_guest_power',
 ]);
 
 /** Um estudo de atualização: o de um disparo e gravar o estudo. */
 const STUDY = new Set([...SCHEDULE, 'update_save_study', 'update_check']);
 
-/** O comando que um disparo pode correr sem ele: leituras e reiniciar um serviço. */
-const RESTART_SERVICE =
-  /^(?:pct exec \d+ -- )?systemctl restart [\w@.-]+(?:\.service)?$/;
+/**
+ * O que um disparo pode correr sem ele, para pôr de pé o que caiu: leituras, ligar ou
+ * reiniciar um serviço ou um container, e ligar ou reiniciar um CT/VM. Tudo isto se
+ * desfaz sozinho; o resto (apagar, mudar configurações, repor) espera pelo sim dele.
+ */
+const START_AGAIN = [
+  /^(?:pct exec \d+ -- )?systemctl (?:start|restart) [\w@.-]+(?:\.service)?$/,
+  /^(?:pct exec \d+ -- )?docker (?:start|restart) [\w.-]+$/,
+  /^(?:pct|qm) (?:start|reboot) \d+$/,
+];
+
+/** Ligar, reiniciar ou retomar um CT/VM é seguro; desligar ou suspender não. */
+const SAFE_POWER = new Set(['start', 'reboot', 'resume']);
+
+/** Um alvo do systemd (poweroff.target, rescue.target…) desliga ou isola a máquina. */
+const SYSTEMD_TARGET = /\.target\b/i;
 
 export function unattendedCommandAllowed(command: string): boolean {
+  // Uma quebra de linha corre dois comandos: o segundo escapava à verificação.
+  if (/[\r\n]/.test(command.trim())) return false;
   const text = command.trim().replace(/\s+/g, ' ');
-  return classifyCommand(text) === 'read' || RESTART_SERVICE.test(text);
+  if (classifyCommand(text) === 'read') return true;
+  return (
+    !SYSTEMD_TARGET.test(text) &&
+    START_AGAIN.some((pattern) => pattern.test(text))
+  );
 }
 
 /**
@@ -92,7 +112,13 @@ export function unattendedBlock(
   if (toolName === 'server_run_command') {
     const command = (input as { command?: string } | null)?.command ?? '';
     if (!unattendedCommandAllowed(command)) {
-      return 'Recusado: sem ele a ver, só correm leituras e "systemctl restart <serviço>". Para o resto, pergunta-lhe com board_ask_user.';
+      return 'Recusado: sem ele a ver, só correm leituras e ligar ou reiniciar um serviço (systemctl start|restart), um container (docker start|restart) ou um CT/VM (pct|qm start|reboot). Para o resto, pergunta-lhe com board_ask_user.';
+    }
+  }
+  if (toolName === 'pve_guest_power') {
+    const action = (input as { action?: string } | null)?.action ?? '';
+    if (!SAFE_POWER.has(action)) {
+      return 'Recusado: sem ele a ver, só se liga, reinicia ou retoma um CT/VM. Desligar ou suspender precisa do sim dele (board_ask_user).';
     }
   }
   return null;

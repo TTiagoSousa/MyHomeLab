@@ -1,10 +1,8 @@
-import { randomUUID } from 'crypto';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { EmailRuleWithLabelPaths } from '../repositories/email-rule-repository';
 
-/** A etiqueta que marca o documento gerado (o título pode ser mudado por ele). */
-export const EMAIL_RULES_DOC_TAG = 'regras-gmail-auto';
-const TITLE = 'Emails – as regras do Gmail';
+/** As versões que ficam de um documento (as mesmas que nos outros). */
+const KEEP_VERSIONS = 30;
 
 const days = (count: number) => (count === 1 ? '1 dia' : `${count} dias`);
 
@@ -73,6 +71,7 @@ function actionsOf(rule: EmailRuleWithLabelPaths): string[] {
 
 /** O documento inteiro: as contas e, em cada uma, as regras pela ordem em que correm. */
 export function emailRulesContent(
+  title: string,
   accounts: { email: string; rules: EmailRuleWithLabelPaths[] }[],
   at: Date,
 ): string {
@@ -90,110 +89,79 @@ export function emailRulesContent(
     return `## ${email}\n\n${lines.join('\n\n')}`;
   });
   return [
-    `# ${TITLE}`,
-    `> **Gerado sozinho** pelo MyHomeLab a partir das regras de Apps ligadas → Gmail → Regras (atualizado a ${when}). Não se edita aqui: muda-se a regra na página do Gmail (ou pede-se ao agente) e este documento acompanha. As preferências e o porquê das regras ficam em "Emails – regras".`,
+    `# ${title}`,
+    `> **Escrito pelo cron job "Regras para um documento"** a partir das regras de Apps ligadas → Gmail → Regras (atualizado a ${when}). Cada vez que corre reescreve este documento (a versão anterior fica guardada): muda-se a regra na página do Gmail (ou pede-se ao agente), não aqui.`,
     'As regras correm de cima para baixo, em cada conta.',
     ...sections,
   ].join('\n\n');
 }
 
-const pending = new Map<string, NodeJS.Timeout>();
-
 /**
- * Volta a escrever o documento das regras do Gmail do dono desta conta. Muitas
- * mudanças seguidas (reordenar, uma proposta aprovada) dão uma só escrita: espera
- * 2 segundos. Nunca falha quem mudou a regra.
+ * O cron job "Regras para um documento": escreve as regras desta conta no documento que
+ * ele escolheu, guardando a versão anterior como os outros. Devolve quantas regras são.
  */
-export function scheduleEmailRulesDoc(
-  prisma: PrismaService,
-  accountId: string,
-) {
-  void prisma.connectedAccount
-    .findUnique({ where: { id: accountId }, select: { userId: true } })
-    .then((account) => {
-      if (!account) return;
-      clearTimeout(pending.get(account.userId));
-      pending.set(
-        account.userId,
-        setTimeout(() => {
-          pending.delete(account.userId);
-          void writeEmailRulesDoc(prisma, account.userId).catch(
-            () => undefined,
-          );
-        }, 2000),
-      );
-    })
-    .catch(() => undefined);
-}
-
-/** Escreve (ou cria) o documento, guardando a versão anterior como os outros. */
-export async function writeEmailRulesDoc(
+export async function writeAccountRulesDoc(
   prisma: PrismaService,
   userId: string,
+  accountId: string,
+  docId: string,
 ) {
-  const accounts = await prisma.connectedAccount.findMany({
-    where: { userId, emailRules: { some: {} } },
-    orderBy: { createdAt: 'asc' },
-    select: {
-      emailAddress: true,
-      emailRules: {
-        orderBy: { order: 'asc' },
-        include: { labelPaths: { orderBy: { order: 'asc' } } },
+  const [account, doc] = await Promise.all([
+    prisma.connectedAccount.findFirst({
+      where: { id: accountId, userId },
+      select: {
+        emailAddress: true,
+        emailRules: {
+          orderBy: { order: 'asc' },
+          include: { labelPaths: { orderBy: { order: 'asc' } } },
+        },
       },
-    },
-  });
+    }),
+    prisma.doc.findFirst({ where: { id: docId, userId } }),
+  ]);
+  if (!account) throw new Error('A conta já não existe.');
+  if (!doc)
+    throw new Error(
+      'O documento escolhido já não existe: escolhe outro nas opções.',
+    );
   const content = emailRulesContent(
-    accounts.map((account) => ({
-      email: account.emailAddress ?? 'Conta sem email',
-      rules: account.emailRules,
-    })),
+    doc.title,
+    [
+      {
+        email: account.emailAddress ?? 'Conta sem email',
+        rules: account.emailRules,
+      },
+    ],
     new Date(),
   );
-  const existing = await prisma.doc.findFirst({
-    where: { userId, tags: { has: EMAIL_RULES_DOC_TAG } },
-  });
-  if (existing) {
+  // A linha de cima tem a hora: só se escreve (e guarda versão) quando as regras mudam.
+  const withoutStamp = (text: string) =>
+    text.replace(/^> \*\*Escrito pelo cron job.*$/m, '');
+  if (withoutStamp(content) !== withoutStamp(doc.content)) {
     await prisma.$transaction([
       prisma.docVersion.create({
         data: {
-          docId: existing.id,
-          title: existing.title,
-          content: existing.content,
-          editedBy: existing.updatedBy ?? 'user',
+          docId: doc.id,
+          title: doc.title,
+          content: doc.content,
+          editedBy: doc.updatedBy ?? 'user',
         },
       }),
       prisma.doc.update({
-        where: { id: existing.id },
+        where: { id: doc.id },
         data: { content, updatedBy: 'MyHomeLab' },
       }),
     ]);
-    return existing.id;
+    const old = await prisma.docVersion.findMany({
+      where: { docId: doc.id },
+      orderBy: { createdAt: 'desc' },
+      skip: KEEP_VERSIONS,
+      select: { id: true },
+    });
+    if (old.length)
+      await prisma.docVersion.deleteMany({
+        where: { id: { in: old.map((version) => version.id) } },
+      });
   }
-  const admin = await prisma.agent.findFirst({
-    where: { userId, tools: { has: 'list_email_rules' } },
-    orderBy: { position: 'asc' },
-  });
-  const id = randomUUID();
-  await prisma.doc.create({
-    data: {
-      id,
-      userId,
-      title: TITLE,
-      content,
-      summary:
-        'As regras do Gmail de cada conta, pela ordem em que correm: quando se aplicam e o que fazem. Gerado sozinho a partir das regras.',
-      tags: ['email', 'regras', EMAIL_RULES_DOC_TAG],
-      // Grande (centenas de regras): não entra em todos os pedidos; o agente
-      // abre-o quando precisa (docs_search), e as regras vê-as com list_email_rules.
-      owner: 'USER',
-      kind: 'RULES',
-      updatedBy: 'MyHomeLab',
-      links: admin
-        ? {
-            create: [{ type: 'AGENT', targetId: admin.key, label: admin.name }],
-          }
-        : undefined,
-    },
-  });
-  return id;
+  return account.emailRules.length;
 }

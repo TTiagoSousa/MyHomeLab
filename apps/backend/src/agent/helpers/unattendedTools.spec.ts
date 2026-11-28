@@ -74,6 +74,27 @@ describe('o que um disparo pode alterar', () => {
       false,
     );
     expect(unattendedCommandAllowed('reboot')).toBe(false);
+    expect(unattendedCommandAllowed('pct start 210')).toBe(true);
+    expect(unattendedCommandAllowed('qm reboot 105')).toBe(true);
+    expect(
+      unattendedCommandAllowed('pct exec 210 -- docker restart immich_server'),
+    ).toBe(true);
+    expect(unattendedCommandAllowed('pct destroy 210')).toBe(false);
+    expect(
+      unattendedCommandAllowed('cat /etc/hostname\nrm -rf /var/lib/x'),
+    ).toBe(false);
+    expect(unattendedCommandAllowed('systemctl start poweroff.target')).toBe(
+      false,
+    );
+    expect(
+      unattendedCommandAllowed('pct exec 210 -- systemctl start rescue.target'),
+    ).toBe(false);
+    expect(
+      unattendedBlock('pve_guest_power', { action: 'start' }, 'schedule', true),
+    ).toBeNull();
+    expect(
+      unattendedBlock('pve_guest_power', { action: 'stop' }, 'schedule', true),
+    ).toMatch(/Recusado/);
     expect(
       unattendedBlock(
         'server_run_command',

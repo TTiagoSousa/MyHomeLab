@@ -120,6 +120,7 @@ Session cookie only: a personal token cannot list, create or revoke tokens.
 | GET | `/connected-account/:id/solidtime-status` | JWT | solidtime user, organisation and role, running timer, last 7 days, projects and clients |
 | POST | `/connected-account/stirling` | JWT | Connect Stirling-PDF with an API key |
 | GET | `/connected-account/:id/stirling-status` | JWT | Stirling-PDF operations (and how many are disabled), admin key, MCP tools and version |
+| POST | `/connected-account/custom-app` | JWT | Add a custom app: `{ displayName, baseUrl (http/https), serverConnectionId, guestVmid? }`. No credentials and no version check; the address is kept in `baseUrl`, so the app gets a service monitor (the same address again only renames it) |
 | POST | `/connected-account/plane` | JWT | Connect Plane with a personal token and a workspace |
 | GET | `/connected-account/:id/plane-status` | JWT | Plane user, workspace, edition, projects and version |
 | POST | `/connected-account/gitea-mirror` | JWT | Connect Gitea Mirror with an API key |
@@ -158,7 +159,7 @@ Session cookie only: a personal token cannot list, create or revoke tokens.
 | POST | `/servers/:id/cron-jobs/:key/run` | JWT | Run a server cron job now |
 | GET | `/connected-account/:id/gmail-stats` | JWT | Inbox counts (threads) |
 | GET | `/connected-account/:id/updates` | JWT | All tracked new versions of this app |
-| PATCH | `/connected-account/:id` | JWT | Run frequency, proposal settings, where the app runs (server / guest) |
+| PATCH | `/connected-account/:id` | JWT | Run frequency, days before an untouched Gmail proposal becomes a rule, where the app runs (server / guest); `displayName` and `baseUrl` only for a custom app (400 for any other provider). How often Gmail proposals are analysed is the `gmail.rule_proposals` cron job |
 | DELETE | `/connected-account/:id` | JWT | Disconnect (soft delete; reconnecting revives it) |
 
 ## Gmail rules · `/connected-account/:accountId/email-rule`
@@ -307,18 +308,19 @@ SSH uses trust on first use: the first connection stores the server's host key f
 | GET | `/docs` | Document index with filters and search |
 | GET | `/docs/targets` | Things a document can be linked to |
 | GET | `/docs/linked` | Documents linked to a target (`?type=&targetId=`) |
-| GET | `/docs/proposals` | Pending agent proposals, each with `changes` (title, section, links and tags it would change); `?conversationId=` keeps only those made in that chat conversation |
+| GET | `/docs/proposals` | Pending agent proposals, each with `changes` (title, folder, links and tags it would change); `?conversationId=` keeps only those made in that chat conversation |
 | POST | `/docs/proposals/:id/approve` | Approve a proposal (optionally edited); 409 while another approval of it is being applied |
 | POST | `/docs/proposals/:id/reject` | Reject a proposal |
 | GET | `/chat-approvals?conversationId=` | Pending chat cards of a conversation: an email to send, a team change or an update to install, waiting for the user's yes |
 | POST | `/chat-approvals/:id/approve` | Approve a card: sends the email, applies the team change or puts the update in Ready to update (`status` FAILED with `result` when it fails) |
 | POST | `/chat-approvals/:id/reject` | Reject a card |
 | POST | `/docs/starter` | Create any missing starter documents (general rules, process docs, one rules doc per connected app) |
-| GET | `/docs/sections` | The user's sections (`{ id, name, parentId, position }`) |
-| POST | `/docs/sections` | Create a section (`{ name, parentId? }`) |
-| PATCH | `/docs/sections/:id` | Rename or move a section (no cycles) |
-| DELETE | `/docs/sections/:id` | Delete a section; its documents and subsections move up one level |
-| POST | `/docs/maps/refresh` | Rebuild the generated maps of the user's servers and connected apps now (`{ written }`) |
+| GET | `/docs/sections` | The user's folders (`{ id, name, parentId, position }`), nested with no depth limit |
+| POST | `/docs/sections` | Create a folder (`{ name, parentId? }`) |
+| PATCH | `/docs/sections/:id` | Rename or move a folder (no cycles) |
+| DELETE | `/docs/sections/:id` | Delete a folder; its documents and subfolders move up one level |
+| PATCH | `/docs/order` | Save the order after drag and drop: `{ sections?, docs? }`, each a list of ids in their new order (writes `position`; 204) |
+| DELETE | `/docs` | Delete all the user's documents, folders and document proposals, to start over (cannot be undone; `{ docs, sections }` deleted) |
 | GET | `/docs/templates` | Template sets (installed and from the repository's `main`) |
 | POST | `/docs/templates/:id` | Create the documents of a template set (skips existing titles) |
 | POST | `/docs/:id/check-conflicts` | Compare a rules document with the other rules |
@@ -364,6 +366,7 @@ The update lifecycle itself is driven by the board and the agents' tools; see
 | POST | `/board/projects` | Create a project |
 | PATCH | `/board/projects/:id` | Update a project |
 | DELETE | `/board/projects/:id` | Delete a project and its tasks (not the updates project) |
+| DELETE | `/board/projects/:id/closed-tasks` | Delete the project's Done and Cancelled tasks with their comments and history (cannot be undone); a task of a finished update is deleted together with the update, its attempts, logs and notices. Returns `{ removed, kept }` |
 | POST | `/board/projects/:id/states` | Add a column |
 | PATCH | `/board/states/:id` | Update a column |
 | DELETE | `/board/states/:id` | Delete an empty, non-system column |

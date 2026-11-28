@@ -18,12 +18,12 @@ import { JwtPayload } from 'src/auth/jwt-payload.interface';
 import { DocLinkType } from 'src/generated/prisma/client/client';
 import { DocConflictsService } from './doc-conflicts.service';
 import { DocsService } from './docs.service';
-import { DocMapsService } from './maps/doc-maps.service';
 import {
   ApproveDocProposalDto,
   CreateDocDto,
   CreateDocSectionDto,
   ListDocsQueryDto,
+  ReorderDocsDto,
   UpdateDocDto,
   UpdateDocSectionDto,
 } from './dto/doc.dto';
@@ -38,7 +38,6 @@ export class DocsController {
   constructor(
     private readonly docs: DocsService,
     private readonly conflicts: DocConflictsService,
-    private readonly maps: DocMapsService,
     private readonly sections: DocSectionsService,
   ) {}
 
@@ -119,16 +118,23 @@ export class DocsController {
     return this.sections.update(req.user.id, id, dto);
   }
 
-  /** Apaga a secção; os documentos e as subsecções dela sobem um nível. */
+  /** A ordem nova das pastas e dos documentos (arrastar e largar). */
+  @Patch('order')
+  @HttpCode(204)
+  async reorder(@Body() dto: ReorderDocsDto, @Req() req: AuthedRequest) {
+    await this.sections.reorder(req.user.id, dto);
+  }
+
+  /** Apaga a pasta; os documentos e as subpastas dela sobem um nível. */
   @Delete('sections/:id')
   removeSection(@Param('id') id: string, @Req() req: AuthedRequest) {
     return this.sections.remove(req.user.id, id);
   }
 
-  /** Refaz já os mapas automáticos (servidores e apps ligadas). */
-  @Post('maps/refresh')
-  async refreshMaps(@Req() req: AuthedRequest) {
-    return { written: await this.maps.refreshUser(req.user.id) };
+  /** Apaga todos os documentos e todas as pastas, para recomeçar (não se desfaz). */
+  @Delete()
+  removeAll(@Req() req: AuthedRequest) {
+    return this.docs.removeAll(req.user.id);
   }
 
   @Get('templates')

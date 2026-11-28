@@ -4,37 +4,43 @@ import { PrismaConnectedAccountRepository } from 'src/connected-account/reposito
 import { updateConnectedAccount } from 'src/connected-account/helpers/updateConnectedAccount';
 import { UpdateConnectedAccountDto } from 'src/connected-account/dto/update-connected-account.dto';
 import { EmailRuleProposalService } from 'src/email-rule-proposal/email-rule-proposal.service';
-import { RunFrequency } from 'src/generated/prisma/client/client';
+import type { CronJobService } from 'src/cron-job/cron-job.service';
+import { EMAIL_CRON_JOBS } from 'src/email-rule-proposal/emailCronOptions';
 import { resolveAccount, describeRule } from './manageEmailRules';
 
-/** Os nomes que o utilizador vê no cartão "Regras propostas". */
-const FREQUENCY_NAMES: Record<RunFrequency, string> = {
-  EVERY_15_MINUTES: 'a cada 15 minutos',
-  EVERY_30_MINUTES: 'a cada 30 minutos',
-  HOURLY: 'de hora a hora',
-  EVERY_2_HOURS: 'a cada 2 horas',
-  EVERY_4_HOURS: 'a cada 4 horas',
-  EVERY_6_HOURS: 'a cada 6 horas',
-  EVERY_8_HOURS: 'a cada 8 horas',
-  DAILY: 'uma vez por dia',
-  WEEKLY: 'uma vez por semana',
-};
-
-/** Ligar sem dizer a frequência fica uma vez por dia — o mais comum no cartão. */
-const DEFAULT_FREQUENCY: RunFrequency = 'DAILY';
+/** O cron job das propostas de cada conta (Apps ligadas → Gmail → Cron jobs). */
+const JOB = EMAIL_CRON_JOBS.ruleProposals;
+const HOURS = [0, 1, 6, 12, 24, 168] as const;
 
 interface ProposalSettings {
+  id: string;
   emailAddress: string | null;
-  proposalFrequency: RunFrequency | null;
   autoImplementProposalsAfterDays: number | null;
   lastProposalRunAt: Date | null;
 }
 
-const describeSettings = (account: ProposalSettings) =>
-  `Regras propostas de ${account.emailAddress}: ` +
-  (account.proposalFrequency
-    ? `ligadas, análise ${FREQUENCY_NAMES[account.proposalFrequency]}`
-    : 'desligadas (só se analisa quando se pede)') +
+const everyText = (minutes: number) =>
+  !minutes
+    ? 'desligadas (só se analisa quando se pede)'
+    : minutes === 60
+      ? 'ligadas, análise de hora a hora'
+      : minutes === 1440
+        ? 'ligadas, análise uma vez por dia'
+        : minutes === 10080
+          ? 'ligadas, análise uma vez por semana'
+          : `ligadas, análise de ${minutes / 60} em ${minutes / 60} horas`;
+
+async function intervalOf(
+  cronJobs: CronJobService,
+  userId: string,
+  accountId: string,
+) {
+  const jobs = await cronJobs.list(userId, { kind: 'account', id: accountId });
+  return jobs.find((job) => job.key === JOB)?.intervalMinutes ?? 0;
+}
+
+const describeSettings = (account: ProposalSettings, minutes: number) =>
+  `Regras propostas de ${account.emailAddress}: ${everyText(minutes)} (é o cron job "Propostas de regras" da conta)` +
   '; implementar sozinhas: ' +
   (account.autoImplementProposalsAfterDays != null
     ? `ao fim de ${account.autoImplementProposalsAfterDays} dias sem mexer`
@@ -50,56 +56,71 @@ const describeSettings = (account: ProposalSettings) =>
 export async function getProposalSettingsTool(
   accountEmail: string | undefined,
   repository: PrismaConnectedAccountRepository,
+  cronJobs: CronJobService,
   userId: string,
 ): Promise<string> {
   const account = await resolveAccount(accountEmail, repository, userId);
-  return describeSettings(account);
+  return describeSettings(
+    account,
+    await intervalOf(cronJobs, userId, account.id),
+  );
 }
 
 /**
- * O mesmo que o cartão do site: passa pelo UpdateConnectedAccountDto, por isso os
- * limites (1 a 60 dias, frequências válidas) são exatamente os mesmos.
+ * O mesmo que o site: a análise é o cron job "Propostas de regras" da conta, e os dias
+ * passam pelo UpdateConnectedAccountDto (1 a 60, ou null = nunca).
  */
 export async function setProposalSettingsTool(
   input: {
     accountEmail?: string;
     enabled?: boolean;
-    frequency?: RunFrequency;
+    every_hours?: number;
     autoImplementAfterDays?: number | null;
   },
   repository: PrismaConnectedAccountRepository,
+  cronJobs: CronJobService,
   userId: string,
 ): Promise<string> {
-  const account = await resolveAccount(input.accountEmail, repository, userId);
-
-  const changes: UpdateConnectedAccountDto = {};
-  if (input.enabled === false) changes.proposalFrequency = null;
-  else if (input.frequency) changes.proposalFrequency = input.frequency;
-  else if (input.enabled === true && !account.proposalFrequency)
-    changes.proposalFrequency = DEFAULT_FREQUENCY;
-  if (input.autoImplementAfterDays !== undefined)
-    changes.autoImplementProposalsAfterDays = input.autoImplementAfterDays;
-
-  if (!Object.keys(changes).length) return describeSettings(account);
-
-  const errors = await validate(
-    plainToInstance(UpdateConnectedAccountDto, changes),
-  );
-  if (errors.length) {
-    throw new Error(
-      `Valores inválidos: ${errors
-        .flatMap((error) => Object.values(error.constraints ?? {}))
-        .join('; ')}. Os dias vão de 1 a 60 (ou null = nunca).`,
-    );
+  let account = await resolveAccount(input.accountEmail, repository, userId);
+  const current = await intervalOf(cronJobs, userId, account.id);
+  const hours =
+    input.enabled === false
+      ? 0
+      : input.every_hours !== undefined
+        ? input.every_hours
+        : input.enabled === true && !current
+          ? 24
+          : null;
+  if (hours !== null) {
+    if (!(HOURS as readonly number[]).includes(hours))
+      throw new Error('every_hours só pode ser 0, 1, 6, 12, 24 ou 168.');
+    await cronJobs.save(userId, { kind: 'account', id: account.id }, JOB, {
+      intervalMinutes: hours * 60,
+    });
   }
 
-  const updated = await updateConnectedAccount(
-    account.id,
-    userId,
-    changes,
-    repository,
-  );
-  return `Feito. ${describeSettings(updated)}`;
+  if (input.autoImplementAfterDays !== undefined) {
+    const changes: UpdateConnectedAccountDto = {
+      autoImplementProposalsAfterDays: input.autoImplementAfterDays,
+    };
+    const errors = await validate(
+      plainToInstance(UpdateConnectedAccountDto, changes),
+    );
+    if (errors.length) {
+      throw new Error(
+        `Valores inválidos: ${errors
+          .flatMap((error) => Object.values(error.constraints ?? {}))
+          .join('; ')}. Os dias vão de 1 a 60 (ou null = nunca).`,
+      );
+    }
+    account = await updateConnectedAccount(
+      account.id,
+      userId,
+      changes,
+      repository,
+    );
+  }
+  return `Feito. ${describeSettings(account, hours !== null ? hours * 60 : current)}`;
 }
 
 /** A regra de uma proposta vem em JSON, sem os campos que ficaram por omissão. */
@@ -133,7 +154,7 @@ export async function listEmailProposalsTool(
   const account = await resolveAccount(accountEmail, repository, userId);
   const { pending } = await proposals.list(userId, account.id);
   if (!pending.length)
-    return `Não há propostas pendentes em ${account.emailAddress}. ${describeSettings(account)}`;
+    return `Não há propostas pendentes em ${account.emailAddress}.`;
 
   return (
     `Propostas pendentes de ${account.emailAddress}:\n` +

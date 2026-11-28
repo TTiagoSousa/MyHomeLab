@@ -1,25 +1,19 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import Global_Dropdown from '../../../Components/Inputs/Global_Dropdown/Global_Dropdown';
 import Global_Input from '../../../Components/Inputs/Global_Input/Global_Input';
-import { FREQUENCY_OPTIONS } from '../../../Constants/runFrequency';
-import type { ConnectedAccount, RunFrequency } from '../../../Hooks/ConnectedAccount/useConnectedAccounts';
-
-const OFF = 'OFF';
+import { useNavigate } from 'react-router-dom';
+import type { ConnectedAccount } from '../../../Hooks/ConnectedAccount/useConnectedAccounts';
 
 interface Proposal_Settings_Props {
   account: ConnectedAccount;
-  onSave: (changes: { proposalFrequency?: RunFrequency | null; autoImplementProposalsAfterDays?: number | null }) => Promise<boolean>;
+  onSave: (changes: { autoImplementProposalsAfterDays?: number | null }) => Promise<boolean>;
 }
 
 const Proposal_Settings = ({ account, onSave }: Proposal_Settings_Props) => {
   const { t } = useTranslation('email');
   const [days, setDays] = useState(account.autoImplementProposalsAfterDays?.toString() ?? '');
 
-  const frequencyOptions = [
-    { value: OFF, label: t('account.proposalsOff') },
-    ...FREQUENCY_OPTIONS.map((option) => ({ value: option.value, label: t(option.labelKey) })),
-  ];
+  const navigate = useNavigate();
 
   const saveDays = async () => {
     const trimmed = days.trim();
@@ -34,17 +28,12 @@ const Proposal_Settings = ({ account, onSave }: Proposal_Settings_Props) => {
 
   return (
     <div className='Apps_fields'>
-      <div className='Apps_field'>
-        <label>{t('account.proposalFrequency')}</label>
-        <div className='Apps_frequency'>
-          <Global_Dropdown
-            value={account.proposalFrequency ?? OFF}
-            options={frequencyOptions}
-            onChange={(value) => onSave({ proposalFrequency: value === OFF ? null : (value as RunFrequency) })}
-            searchable={false}
-          />
-        </div>
-      </div>
+      <p className='Apps_section_note Gmail_hint'>
+        {t('account.proposalsCron')}{' '}
+        <button type='button' className='Gmail_link' onClick={() => navigate(`/MyHomeLab/Apps/Gmail/${account.id}/Cron`)}>
+          {t('account.openCron')}
+        </button>
+      </p>
 
       <div className='Apps_field'>
         <label htmlFor={`auto-implement-${account.id}`}>{t('account.autoImplement')}</label>

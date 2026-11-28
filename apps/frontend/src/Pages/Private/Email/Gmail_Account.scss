@@ -87,3 +87,13 @@
 @keyframes Gmail_stat_spin{
   to{ transform: rotate(360deg); }
 }
+
+.Gmail_link{
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent-bright);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

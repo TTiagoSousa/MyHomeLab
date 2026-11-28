@@ -3,10 +3,8 @@ import { Cron } from '@nestjs/schedule';
 import { EmailRuleProposalService } from './email-rule-proposal.service';
 
 /**
- * De 15 em 15 minutos: analisa as contas cuja frequência de propostas venceu e
- * implementa as propostas que passaram o prazo. A frequência e a data da
- * última análise são próprias (proposalFrequency / lastProposalRunAt) — não se
- * misturam com as da execução das regras.
+ * De 15 em 15 minutos: implementa as propostas que passaram o prazo. A análise
+ * (propor regras novas) corre pelo cron job "Propostas de regras" de cada conta.
  */
 @Injectable()
 export class EmailRuleProposalScheduler {
@@ -21,7 +19,6 @@ export class EmailRuleProposalScheduler {
     this.running = true;
     try {
       await this.proposals.runDueImplementations();
-      await this.proposals.runDueAnalyses();
     } catch (error) {
       this.logger.error(
         'Falha nas regras propostas',

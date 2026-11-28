@@ -24,4 +24,5 @@ export const APP_PAGES: Record<string, string> = {
   JELLYFIN: '/MyHomeLab/Apps/Jellyfin',
   TPLINK_ROUTER: '/MyHomeLab/Apps/TplinkRouter',
   STIRLING_PDF: '/MyHomeLab/Apps/StirlingPDF',
+  CUSTOM_APP: '/MyHomeLab/Apps/Custom',
 };

@@ -5,7 +5,6 @@ import {
   EmailRuleRepository,
   EmailRuleWithLabelPaths,
 } from '../email-rule-repository';
-import { scheduleEmailRulesDoc } from '../../helpers/emailRulesDoc';
 
 const labelPathsOrderBy = {
   labelPaths: { orderBy: { order: 'asc' as const } },
@@ -44,7 +43,6 @@ export class PrismaEmailRuleRepository implements EmailRuleRepository {
     },
   ): Promise<EmailRuleWithLabelPaths> {
     const { labelPaths, ...fields } = data;
-    scheduleEmailRulesDoc(this.prisma, data.accountId);
     return this.prisma.emailRule.create({
       data: {
         ...fields,
@@ -86,14 +84,11 @@ export class PrismaEmailRuleRepository implements EmailRuleRepository {
       },
       include: labelPathsOrderBy,
     });
-    // O documento das regras do Gmail acompanha cada mudança.
-    scheduleEmailRulesDoc(this.prisma, updated.accountId);
     return updated;
   }
 
   async delete(id: string): Promise<void> {
-    const deleted = await this.prisma.emailRule.delete({ where: { id } });
-    scheduleEmailRulesDoc(this.prisma, deleted.accountId);
+    await this.prisma.emailRule.delete({ where: { id } });
   }
 
   async decrementOrderAfter(accountId: string, order: number): Promise<void> {
@@ -112,6 +107,5 @@ export class PrismaEmailRuleRepository implements EmailRuleRepository {
         }),
       ),
     );
-    scheduleEmailRulesDoc(this.prisma, accountId);
   }
 }

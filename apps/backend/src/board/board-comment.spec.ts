@@ -35,8 +35,16 @@ const setup = (task: Record<string, unknown>) => {
     openSubject: jest.fn().mockResolvedValue({}),
     closeSubject: jest.fn().mockResolvedValue(null),
   };
-  const service = new BoardService(prisma as never, todos as never);
-  return { service, prisma, todos };
+  const notifications = {
+    openUserSubject: jest.fn().mockResolvedValue(undefined),
+    resolveUserSubject: jest.fn().mockResolvedValue(undefined),
+  };
+  const service = new BoardService(
+    prisma as never,
+    todos as never,
+    notifications as never,
+  );
+  return { service, prisma, todos, notifications };
 };
 
 interface ScheduleData {
@@ -104,8 +112,10 @@ describe('BoardService.comment', () => {
 });
 
 describe('BoardService.askUser', () => {
-  it('a pergunta deixa a tarefa à espera e abre "Responder" em Tarefas', async () => {
-    const { service, prisma, todos } = setup({ assignee: 'infra' });
+  it('a pergunta deixa a tarefa à espera e vai para as Notificações (não para Tarefas)', async () => {
+    const { service, prisma, todos, notifications } = setup({
+      assignee: 'infra',
+    });
     const result = await service.askUser(
       'u1',
       't1',
@@ -117,24 +127,26 @@ describe('BoardService.askUser', () => {
       where: { id: 't1' },
       data: { awaitingReply: true },
     });
-    const [userId, subject, todo] = todos.openSubject.mock.calls[0] as [
-      string,
-      string,
-      { list: string; title: string; links: string[] },
+    const [notice] = notifications.openUserSubject.mock.calls[0] as [
+      { userId: string; subject: string; title: string },
     ];
-    expect([userId, subject]).toEqual(['u1', 'board-question:t1']);
-    expect(todo.list).toBe('Projetos');
-    expect(todo.title).toBe('Responder: ATU-7 Atualizar Forgejo');
-    expect(todo.links).toEqual(['/MyHomeLab/Projects/t1']);
+    expect([notice.userId, notice.subject]).toEqual([
+      'u1',
+      'board-question:t1',
+    ]);
+    expect(notice.title).toBe(
+      'ATU-7 Atualizar Forgejo precisa de uma resposta',
+    );
+    expect(todos.openSubject).not.toHaveBeenCalled();
   });
 
   it('numa tarefa de atualização recusa (a pergunta vai pelo Waiting da atualização)', async () => {
-    const { service, prisma, todos } = setup({ assignee: 'infra' });
+    const { service, prisma, notifications } = setup({ assignee: 'infra' });
     prisma.appUpdate.findFirst.mockResolvedValue({ id: 'up1' });
     await expect(
       service.askUser('u1', 't1', 'Posso?', 'infra'),
     ).rejects.toThrow('update_set_status');
-    expect(todos.openSubject).not.toHaveBeenCalled();
+    expect(notifications.openUserSubject).not.toHaveBeenCalled();
   });
 });
 

@@ -24,6 +24,7 @@ export const APP_KINDS: Record<App_Kind, App_Kind_Info> = {
   PAPERLESS: { icon: Icon.Paperless, titleKey: 'apps.paperless.title', listPath: '/MyHomeLab/Apps/Paperless', hosting: 'selfHosted' },
   SOLIDTIME: { icon: Icon.Solidtime, titleKey: 'apps.solidtime.title', listPath: '/MyHomeLab/Apps/Solidtime', hosting: 'selfHosted' },
   STIRLING_PDF: { icon: Icon.StirlingPdf, titleKey: 'apps.stirling.title', listPath: '/MyHomeLab/Apps/StirlingPDF', hosting: 'selfHosted' },
+  CUSTOM_APP: { icon: Icon.World, titleKey: 'apps.customApp.title', listPath: '/MyHomeLab/Apps/Custom', hosting: 'selfHosted' },
   PLANE: { icon: Icon.Plane, titleKey: 'apps.plane.title', listPath: '/MyHomeLab/Apps/Plane', hosting: 'selfHosted' },
   GITEA_MIRROR: { icon: Icon.GiteaMirror, titleKey: 'apps.giteaMirror.title', listPath: '/MyHomeLab/Apps/GiteaMirror', hosting: 'selfHosted' },
   INFISICAL: { icon: Icon.Infisical, titleKey: 'apps.infisical.title', listPath: '/MyHomeLab/Apps/Infisical', hosting: 'selfHosted' },

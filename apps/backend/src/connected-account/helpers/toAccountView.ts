@@ -40,7 +40,6 @@ export function toAccountView(account: ConnectedAccount) {
     isActive: account.isActive,
     runFrequency: account.runFrequency,
     lastRunAt: account.lastRunAt,
-    proposalFrequency: account.proposalFrequency,
     lastProposalRunAt: account.lastProposalRunAt,
     autoImplementProposalsAfterDays: account.autoImplementProposalsAfterDays,
     createdAt: account.createdAt,

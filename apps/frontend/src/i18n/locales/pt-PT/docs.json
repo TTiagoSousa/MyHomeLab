@@ -15,11 +15,10 @@
     "confirmDeleteNo": "Não",
     "back": "Documentos",
     "newLinked": "Novo ligado a {{label}}",
-    "refreshMaps": "Atualizar mapas",
-    "refreshingMaps": "A atualizar…",
-    "refreshMapsHint": "Refaz já os mapas dos servidores e das apps ligadas (sozinhos, refazem-se todos os dias).",
     "more": "Mais ações",
-    "starterHint": "Juntar documentos prontos: os básicos, o exemplo ou os da comunidade."
+    "starterHint": "Juntar documentos prontos: os básicos, o exemplo ou os da comunidade.",
+    "deleteAll": "Apagar todos os documentos",
+    "deleteAllHint": "Apaga todos os documentos e todas as pastas, para recomeçar."
   },
   "sections": {
     "library": "Documentos",
@@ -47,14 +46,12 @@
     "fewer": "Menos filtros"
   },
   "kinds": {
-    "RULES": "Regras",
-    "MAP": "Mapa",
+    "RULES": "Documento",
     "LOG": "Registo",
     "ATTEMPT": "Tentativa de atualização"
   },
   "kindHints": {
-    "RULES": "O que se pode fazer e como se faz. É teu: os agentes seguem e propõem mudanças.",
-    "MAP": "O que existe num servidor ou numa app (máquinas, versões, portas). Cada servidor e app ligada já tem um, gerado pelo MyHomeLab; escreve um teu para o resto (um projeto, a rede, a casa).",
+    "RULES": "As tuas regras, notas e guias. São teus: os agentes seguem-nos e propõem mudanças.",
     "LOG": "O que se fez. Normalmente escrito pelos agentes; fica no Histórico."
   },
   "linkTypes": {
@@ -101,16 +98,9 @@
     "historyCount_other": "{{count}} entradas",
     "showOlder": "Ver os mais antigos que {{days}} dias ({{count}})"
   },
-  "groups": {
-    "general": "Gerais",
-    "things": "Servidores e apps",
-    "projects": "Projetos",
-    "addRules": "Regras",
-    "addMap": "Mapa"
-  },
   "empty": {
     "title": "Ainda não há documentos",
-    "text": "Os documentos guardam as tuas regras e o mapa dos teus servidores e apps. Começa pelos sugeridos — podes editá-los à vontade.",
+    "text": "Os documentos guardam as tuas regras e notas, arrumadas em pastas. Começa pelos sugeridos — podes editá-los à vontade.",
     "or": "ou cria um do zero"
   },
   "detail": {
@@ -122,8 +112,7 @@
     "noLinks": "Sem ligações — aplica-se a tudo.",
     "links": "Ligado a",
     "tags": "Etiquetas",
-    "agentDoc": "Mantido pelos agentes — também o podes editar.",
-    "generatedMap": "Mapa gerado pelo MyHomeLab com o que ele sabe e refeito todos os dias. Escreve só na secção Notas, no fim: o resto é reescrito."
+    "agentDoc": "Mantido pelos agentes — também o podes editar."
   },
   "form": {
     "newTitle": "Novo documento",
@@ -274,12 +263,12 @@
     "starterNone": "Já tens todos os documentos sugeridos.",
     "proposalApproved": "Proposta aprovada.",
     "proposalRejected": "Proposta recusada.",
-    "mapsRefreshed_one": "{{count}} mapa atualizado.",
-    "mapsRefreshed_other": "{{count}} mapas atualizados."
+    "deletedAll_one": "{{count}} documento apagado.",
+    "deletedAll_other": "{{count}} documentos apagados."
   },
   "linked": {
     "title": "Documentos",
-    "description": "Regras e mapa ligados a {{label}}. Os agentes leem-nos.",
+    "description": "Os documentos ligados a {{label}}. Os agentes leem-nos.",
     "empty": "Ainda não há documentos ligados.",
     "new": "Novo documento",
     "loading": "A carregar…",
@@ -411,46 +400,52 @@
     "expandDoc_other": "Mostrar os {{count}} subdocumentos",
     "subdocs_one": "{{count}} subdocumento",
     "subdocs_other": "{{count}} subdocumentos",
-    "newRulesHere": "Novas regras aqui",
-    "newMapHere": "Novo mapa aqui",
-    "newSubsection": "Nova subsecção",
+    "newRulesHere": "Novo documento aqui",
+    "newSubsection": "Nova subpasta",
     "rename": "Mudar o nome",
-    "deleteSection": "Apagar a secção",
+    "deleteSection": "Apagar a pasta",
     "sectionActions": "Ações de {{name}}",
-    "sectionName": "Nome da secção (ex: Casa)",
-    "subsectionName": "Nome da subsecção",
-    "confirmDelete": "Apagar a secção «{{name}}»? Os documentos e as subsecções dela sobem um nível; nenhum documento é apagado.",
+    "sectionName": "Nome da pasta (ex: Casa)",
+    "subsectionName": "Nome da subpasta",
+    "confirmDelete": "Apagar a pasta «{{name}}»? Os documentos e as subpastas dela sobem um nível; nenhum documento é apagado.",
     "emptySection": "Ainda sem documentos.",
     "addDoc": "Documento",
-    "newSection": "Secção",
-    "sectionsHint": "Arruma os documentos à tua maneira: cria secções (ex: Casa, Finanças, Saúde) e subsecções, e escolhe a secção de cada documento ao criá-lo ou em Editar. Um documento pode ter subdocumentos. O que não estiver numa secção tua fica nas automáticas.",
-    "automatic": "Automáticas",
-    "automaticHint": "Os documentos fora das tuas secções, arrumados pelo que estão ligados.",
+    "newSection": "Pasta",
+    "sectionsHint": "Arruma os documentos à tua maneira: cria pastas (ex: Casa, Finanças, Saúde), pastas dentro de pastas, e arrasta os documentos e as pastas para onde quiseres. Um documento pode ter subdocumentos.",
     "subdocsTitle_one": "Subdocumentos · {{count}}",
     "subdocsTitle_other": "Subdocumentos · {{count}}",
     "addSubdoc": "Subdocumento",
-    "noSubdocs": "Sem subdocumentos. Um subdocumento fica por baixo deste, na mesma secção."
+    "noSubdocs": "Sem subdocumentos. Um subdocumento fica por baixo deste, na mesma pasta.",
+    "dropToRoot": "Larga aqui para pôr fora das pastas"
   },
   "intro": {
-    "title": "Três tipos de documentos",
+    "title": "Dois tipos de documentos",
     "close": "Fechar",
-    "RULES": "Como se faz e o que se pode fazer. São teus: os agentes seguem-nas e propõem mudanças.",
-    "MAP": "O que existe e onde: máquinas, versões, contas. Cada servidor e app ligada tem um gerado sozinho.",
+    "RULES": "Os teus documentos: regras, notas e guias, nas tuas pastas. Os agentes seguem-nos e propõem mudanças.",
     "LOG": "O que se fez. Escrito pelos agentes; fica no separador Histórico."
   },
   "place": {
-    "section": "Secção",
-    "automatic": "Nas automáticas",
+    "section": "Pasta",
     "where": "Onde está",
-    "sectionHint": "Onde aparece na lista. Sem secção, fica nas automáticas, pelo que está ligado.",
+    "sectionHint": "Onde aparece na lista. Também podes arrastá-lo na lista.",
     "parent": "Dentro de",
     "noParent": "Nenhum (no topo)",
     "parentHint": "Para ser um subdocumento de outro.",
-    "followsParent": "Fica onde está o documento-pai: {{section}}"
+    "followsParent": "Fica onde está o documento-pai: {{section}}",
+    "root": "Fora das pastas"
   },
   "newMenu": {
-    "RULES": "Como se faz e o que se pode fazer.",
-    "MAP": "O que existe e onde.",
-    "section": "Uma secção tua para arrumar documentos."
+    "RULES": "Regras, notas ou um guia.",
+    "section": "Uma pasta tua para arrumar documentos."
+  },
+  "deleteAll": {
+    "title": "Apagar todos os documentos",
+    "kind": "Não se pode desfazer",
+    "text": "Apaga {{docs}} documentos e {{sections}} pastas, com as versões, as ligações e as propostas. Os registos das atualizações em curso voltam a criar-se sozinhos.",
+    "label": "Para confirmar, escreve {{word}}",
+    "word": "APAGAR",
+    "cancel": "Cancelar",
+    "confirm": "Apagar tudo",
+    "busy": "A apagar…"
   }
 }

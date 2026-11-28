@@ -188,7 +188,10 @@
     "serverHint": "The server where this project's apps run. The agent uses it when installing.",
     "noServer": "No server",
     "phase": "Section",
-    "phaseHint": "Section: consecutive columns with the same section stay together on the board, separated from the others by a line. Leave empty for no section."
+    "phaseHint": "Section: consecutive columns with the same section stay together on the board, separated from the others by a line. Leave empty for no section.",
+    "clearClosed": "Delete Done and Cancelled",
+    "clearClosedHint": "Deletes this project's closed tasks, with their comments and history. For updates, it also deletes the update and its log.",
+    "confirmClearClosed": "Yes, delete the closed ones (cannot be undone)"
   },
   "alerts": {
     "projectCreated": "Project created.",
@@ -197,7 +200,8 @@
     "taskCreated": "Task {{key}} created.",
     "taskDeleted": "Task deleted.",
     "bulkDone_one": "{{count}} task updated",
-    "bulkDone_other": "{{count}} tasks updated"
+    "bulkDone_other": "{{count}} tasks updated",
+    "closedCleared": "Closed tasks deleted."
   },
   "bulk": {
     "select": "Select {{key}}",

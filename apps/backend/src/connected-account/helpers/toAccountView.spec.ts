@@ -40,7 +40,6 @@ const account: ConnectedAccount = {
   isActive: true,
   runFrequency: RunFrequency.HOURLY,
   lastRunAt: null,
-  proposalFrequency: null,
   lastProposalRunAt: null,
   autoImplementProposalsAfterDays: null,
   disconnectedAt: null,

@@ -2,7 +2,7 @@ import { APP_PAGES } from '../../Constants/appPages';
 import type { AppNotification } from './useNotifications';
 
 export const SUMMARY_PREFIX = 'daily-summary:';
-const ASK_PREFIXES = ['update-waiting:', 'doc-proposal:'];
+const ASK_PREFIXES = ['update-waiting:', 'doc-proposal:', 'board-question:'];
 
 export const isAsk = (notification: AppNotification) => ASK_PREFIXES.some((prefix) => notification.subject?.startsWith(prefix));
 

@@ -510,7 +510,7 @@ ${CHECK_LEGEND}
 /**
  * Os documentos sugeridos para começar: as regras gerais, os processos gerais (como a
  * equipa trabalha, as atualizações, um serviço em baixo…) e um documento de regras por
- * cada app ligada que tem versão. Os mapas não se sugerem: escreve-os o agente ao estudar.
+ * cada app ligada que tem versão.
  */
 export function starterDocs(
   apps: { id: string; provider: ConnectionProvider; label: string }[],

@@ -12,7 +12,7 @@ import {
 const REMOTE =
   'https://raw.githubusercontent.com/TTiagoSousa/MyHomeLab/main/templates/docs';
 const REMOTE_TIMEOUT_MS = 5000;
-const KINDS: DocKind[] = [DocKind.RULES, DocKind.MAP];
+const KINDS: DocKind[] = [DocKind.RULES];
 const PROVIDERS = Object.values(ConnectionProvider) as string[];
 
 type Texts = Partial<Record<'pt-PT' | 'en' | 'es', string>>;

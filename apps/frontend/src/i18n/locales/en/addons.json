@@ -71,7 +71,9 @@
     "clickhouseConnected": "ClickHouse connected.",
     "postgresConnected": "PostgreSQL connected.",
     "vaultwardenConnected": "Vaultwarden connected",
-    "infisicalConnected": "Infisical connected"
+    "infisicalConnected": "Infisical connected",
+    "customAppConnected": "Custom app saved",
+    "customAppSaved": "Custom app saved."
   },
   "backups": {
     "title": "Backups",
@@ -2306,6 +2308,29 @@
       "identityNote": "To read and write secrets, the identity needs a role with those permissions in each project (e.g. Developer or Admin).",
       "replaceToken": "Change the client secret",
       "updateChip": "New {{version}}"
+    },
+    "customApp": {
+      "title": "Custom app",
+      "description": "Any app of yours without its own integration: give it a name, the address and where it runs, and MyHomeLab watches whether it is up. If it goes down, it opens a task and calls an agent.",
+      "connect": "Custom app",
+      "monitorNote": "No credentials or versions: MyHomeLab only checks that the address answers, every 5 minutes. Link documents to the app so the agent knows its rules.",
+      "notFound": "This custom app no longer exists.",
+      "accountHint": "Name, address and where it runs",
+      "accountDescription": "A custom app stores no credentials: MyHomeLab only watches whether the address answers.",
+      "server": "Server",
+      "guest": "CT / VM",
+      "noServerHint": "Without a server there is no monitor. Pick where the app runs in Account → Where it runs.",
+      "monitor": {
+        "states": {
+          "UP": "Up",
+          "DOWN": "Down",
+          "UNKNOWN": "Not checked yet"
+        },
+        "pending": "The monitor has not been created yet; it appears in the next round.",
+        "latency": "Response",
+        "latencyValue": "{{ms}} ms",
+        "intervalHint": "Checked every {{minutes}} minutes."
+      }
     }
   },
   "forgejoModal": {
@@ -2477,6 +2502,24 @@
         "description": "Checks for new versions of the apps installed in Nextcloud and, if you want, puts each one on the board right away.",
         "result_one": "{{count}} update put on the board",
         "result_other": "{{count}} updates put on the board"
+      },
+      "gmail_rules_doc": {
+        "title": "Rules to a document",
+        "description": "Writes this account's rules, in the order they run, into the document you choose (the previous version is kept).",
+        "result_one": "{{count}} rule written",
+        "result_other": "{{count}} rules written"
+      },
+      "gmail_summary": {
+        "title": "Email summary",
+        "description": "Summarises today's emails of this account with AI and leaves the summary in Notifications.",
+        "result_one": "Summary done",
+        "result_other": "Summary done"
+      },
+      "gmail_rule_proposals": {
+        "title": "Rule proposals",
+        "description": "Analyses emails without a label and proposes new rules, for you to accept or reject in Proposed rules.",
+        "result_one": "{{count}} new proposal",
+        "result_other": "{{count}} new proposals"
       }
     },
     "offShort": "Off",
@@ -2504,6 +2547,11 @@
       "project": "Project",
       "chooseProject": "Choose the project",
       "studyHint": "It goes into Waiting for study: the \"Study …\" trigger shows up by itself in the project's Triggers and follows the usual path. If the study validates everything, it installs by itself; otherwise it waits for your yes."
+    },
+    "gmailRulesDoc": {
+      "doc": "Document",
+      "choose": "Choose a document",
+      "hint": "The document is rewritten every time it runs: choose one just for the rules."
     }
   },
   "stirlingModal": {
@@ -2648,5 +2696,17 @@
     "clientSecret": "Client Secret",
     "identityHint": "In Infisical: Organization → Access Control → Identities → Create Identity, Universal Auth method → Create Client Secret. Then add the identity to the projects (Access Control → Machine Identities). The secret is stored encrypted in MyHomeLab.",
     "connect": "Connect"
+  },
+  "customAppModal": {
+    "title": "New custom app",
+    "name": "Name",
+    "namePlaceholder": "e.g. Grafana",
+    "url": "Address",
+    "urlPlaceholder": "https://app.example.com",
+    "urlHint": "The address MyHomeLab opens to see whether the app is up.",
+    "urlInvalid": "The address must start with http:// or https://.",
+    "locationHint": "The server is required: it is how the agent reaches the app when it goes down.",
+    "save": "Save",
+    "saveChanges": "Save the name and address"
   }
 }

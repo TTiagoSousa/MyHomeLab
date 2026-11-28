@@ -11,6 +11,7 @@ import { useRuleProposals } from '../../../Hooks/EmailRule/useRuleProposals';
 import { Apps_Detail_Header, Apps_Section, Frequency_Select } from '../Apps/appsShared';
 import App_Account from '../Apps/App_Account';
 import App_Settings_Menu from '../Apps/App_Settings_Menu';
+import App_Cron_Button from '../Apps/App_Cron_Button';
 import { appSettingsItems } from '../Apps/appSettingsItems';
 import { formatRelativeTime } from '../Apps/relativeTime';
 import Proposal_Settings from './Proposal_Settings';
@@ -64,9 +65,12 @@ const Gmail_Account = () => {
         title={name}
         actions={
           account && (
-            <App_Settings_Menu
-              items={appSettingsItems(['account', 'rules', 'proposals', 'agents', 'docs', 'schedules'], t, t('addons:apps.gmail.credentialsHint'))}
-            />
+            <div className='Apps_header_actions'>
+              <App_Cron_Button to={`/MyHomeLab/Apps/Gmail/${account.id}/Cron`} />
+              <App_Settings_Menu
+                items={appSettingsItems(['account', 'rules', 'proposals', 'agents', 'docs', 'schedules'], t, t('addons:apps.gmail.credentialsHint'))}
+              />
+            </div>
           )
         }
       />

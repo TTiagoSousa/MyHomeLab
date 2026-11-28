@@ -7,11 +7,13 @@ import { dateLocale } from '../../../i18n';
 import { Apps_Detail_Header } from './appsShared';
 import App_Cron_Job, { type Cron_Options_Panel_Props } from './App_Cron_Job';
 import App_Update_Cron_Options from './App_Update_Cron_Options';
+import Gmail_Rules_Doc_Options from '../Email/Gmail_Rules_Doc_Options';
 
 const UPDATE_PANELS: Record<string, ComponentType<Cron_Options_Panel_Props>> = {
   'updates.app': App_Update_Cron_Options,
   'updates.ha_components': App_Update_Cron_Options,
   'updates.nextcloud_apps': App_Update_Cron_Options,
+  'gmail.rules_doc': Gmail_Rules_Doc_Options,
 };
 
 interface App_Cron_Jobs_Props {

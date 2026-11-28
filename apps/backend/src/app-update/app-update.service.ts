@@ -167,6 +167,9 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
       this.onServerUpdatesChecked(server, result),
     );
     this.docs.onChange((userId, doc) => this.onRulesChanged(userId, doc));
+    this.board.onPurgeUpdates((userId, ids) =>
+      this.purgeFinished(userId, true, ids),
+    );
   }
 
   /**
@@ -1132,9 +1135,13 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
    * false só diz o que se apagava. Uma versão que não se instalou volta a aparecer
    * como disponível da próxima vez que se vê a versão.
    */
-  async purgeFinished(userId: string, apply: boolean) {
+  async purgeFinished(userId: string, apply: boolean, onlyIds?: string[]) {
     const finished = await this.prisma.appUpdate.findMany({
-      where: { userId, status: { in: PURGEABLE } },
+      where: {
+        userId,
+        status: { in: PURGEABLE },
+        ...(onlyIds ? { id: { in: onlyIds } } : {}),
+      },
       include: UPDATE_INCLUDE,
       orderBy: { createdAt: 'asc' },
     });

@@ -5,7 +5,8 @@ import { useDocs } from '../../../Hooks/Docs/useDocs';
 import { useDoc } from '../../../Hooks/Docs/useDoc';
 import { useDocProposals } from '../../../Hooks/Docs/useDocProposals';
 import { useDocTargets } from '../../../Hooks/Docs/useDocTargets';
-import { ATTEMPT_KIND, type DocKind, type DocLinkType, type DocTarget } from '../../../Hooks/Docs/docTypes';
+import { ATTEMPT_KIND, type DocKind, type DocLinkType, type DocSection, type DocSummary, type DocTarget } from '../../../Hooks/Docs/docTypes';
+import { useDocMoves, type DocPlace } from '../../../Hooks/Docs/useDocMoves';
 import { useUpdateAttempts } from '../../../Hooks/Updates/useUpdateAttempts';
 import Attempt_List_Item from './Attempt_List_Item';
 import Attempt_Detail from './Attempt_Detail';
@@ -22,6 +23,9 @@ import Docs_Menu from './Docs_Menu';
 import Docs_Kinds_Intro from './Docs_Kinds_Intro';
 import { useDocSections } from '../../../Hooks/Docs/useDocSections';
 import Docs_Starter_Modal from './Docs_Starter_Modal';
+import Docs_Delete_All_Modal from './Docs_Delete_All_Modal';
+import { childSections, docSiblings, isSectionInside, placeBefore } from './docTree';
+import type { Drag_Item } from './docsDrag';
 import { useDocTemplates } from '../../../Hooks/Docs/useDocTemplates';
 import { draftToPayload, emptyDraft, kindFromQuery, linkFromQuery, placeFromQuery, type DocDraft } from './docDraft';
 import './Docs.scss';
@@ -112,10 +116,12 @@ const Docs = () => {
   }, [searchText]);
 
   const docKind = (history ? (kind === ATTEMPT_KIND ? '' : 'LOG') : kind) as DocKind | '';
-  const { docs, loading, error, creatingStarter, refreshingMaps, fetchDocs, createDoc, createStarterDocs, createFromTemplate, refreshMaps } = useDocs({ search, kind: docKind, linkType, targetId, owner: author, sort });
+  const { docs, loading, error, creatingStarter, fetchDocs, createDoc, createStarterDocs, createFromTemplate } = useDocs({ search, kind: docKind, linkType, targetId, owner: author, sort });
   const { targets } = useDocTargets();
   const { docs: allDocs, fetchDocs: fetchAllDocs } = useDocs(ALL_DOCS);
-  const { sections, createSection, updateSection, deleteSection } = useDocSections();
+  const { sections, fetchSections, createSection, updateSection, deleteSection } = useDocSections();
+  const { deletingAll, moveDoc, moveSection, deleteAll } = useDocMoves();
+  const [confirmingDeleteAll, setConfirmingDeleteAll] = useState(false);
   const libraryAll = allDocs.filter((doc) => doc.kind !== 'LOG');
 
   const refreshLists = async () => {
@@ -196,11 +202,27 @@ const Docs = () => {
       if (await deleteSection(id)) await refreshLists();
     },
     newDocIn: openNewIn,
+    dropInto: (item: Drag_Item, sectionId: string) => void drop(item, { sectionId, parentId: null }, null),
+    dropBeforeSection: (item: Drag_Item, section: DocSection) => void drop(item, { sectionId: section.parentId, parentId: null }, section.id),
+    dropBeforeDoc: (item: Drag_Item, doc: DocSummary) => void drop(item, { sectionId: doc.sectionId, parentId: doc.parentId }, doc.id),
+    dropToRoot: (item: Drag_Item) => void drop(item, { sectionId: null, parentId: null }, null),
   };
 
-  const openNewFor = (target: DocTarget, newKind: DocKind) => {
-    const params = new URLSearchParams({ new: '1', linkType: target.type, targetId: target.targetId, label: target.label, newKind });
-    navigate(`${DOCS_PATH}?${params.toString()}`);
+  const drop = async (item: Drag_Item, place: DocPlace, beforeId: string | null) => {
+    if (item.kind === 'section') {
+      if (place.sectionId && isSectionInside(sections, place.sectionId, item.id)) return;
+      const siblings = childSections(sections, place.sectionId).map((section) => section.id);
+      if (await moveSection(item.id, place.sectionId, placeBefore(siblings, item.id, beforeId))) await fetchSections();
+      return;
+    }
+    const siblings = docSiblings(libraryAll, place.sectionId, place.parentId).map((doc) => doc.id);
+    if (await moveDoc(item.id, place, placeBefore(siblings, item.id, beforeId))) await refreshLists();
+  };
+
+  const confirmDeleteAll = async () => {
+    if (!(await deleteAll())) return;
+    setConfirmingDeleteAll(false);
+    await Promise.all([refreshLists(), fetchSections()]);
   };
 
   const cancelCreate = () => {
@@ -274,12 +296,10 @@ const Docs = () => {
         <Docs_Tree
           docs={libraryDocs}
           sections={sections}
-          targets={targets}
           actions={sectionActions}
           addingSection={addingSection}
           onAddingSection={setAddingSection}
           onSelect={openDoc}
-          onCreate={openNewFor}
         />
       );
     }
@@ -332,18 +352,19 @@ const Docs = () => {
             trigger={<span className='Docs_Dots' aria-hidden='true' />}
             items={[
               {
-                id: 'maps',
-                label: refreshingMaps ? t('actions.refreshingMaps') : t('actions.refreshMaps'),
-                hint: t('actions.refreshMapsHint'),
-                disabled: refreshingMaps,
-                onSelect: () => void refreshMaps().then(() => fetchAllDocs()),
-              },
-              {
                 id: 'starter',
                 label: creatingStarter ? t('actions.starterBusy') : t('actions.starter'),
                 hint: t('actions.starterHint'),
                 disabled: creatingStarter,
                 onSelect: openStarter,
+              },
+              {
+                id: 'delete-all',
+                label: t('actions.deleteAll'),
+                hint: t('actions.deleteAllHint'),
+                danger: true,
+                disabled: allDocs.length === 0 && sections.length === 0,
+                onSelect: () => setConfirmingDeleteAll(true),
               },
             ]}
           />
@@ -358,7 +379,6 @@ const Docs = () => {
             }
             items={[
               { id: 'rules', label: t('kinds.RULES'), hint: t('newMenu.RULES'), onSelect: () => openNewKind('RULES') },
-              { id: 'map', label: t('kinds.MAP'), hint: t('newMenu.MAP'), onSelect: () => openNewKind('MAP') },
               {
                 id: 'section',
                 label: t('tree.newSection'),
@@ -408,6 +428,16 @@ const Docs = () => {
         </>
       )}
 
+
+      {confirmingDeleteAll && (
+        <Docs_Delete_All_Modal
+          docs={allDocs.length}
+          sections={sections.length}
+          busy={deletingAll}
+          onConfirm={() => void confirmDeleteAll()}
+          onClose={() => setConfirmingDeleteAll(false)}
+        />
+      )}
 
       {choosingStarter && (
         <Docs_Starter_Modal

@@ -20,21 +20,23 @@ const TEAM: StarterDoc = {
 
 ## Os documentos
 - **Regras** — o que se pode fazer e como se faz. São minhas: os agentes seguem-nas e, quando falta ou está errada uma regra, propõem a mudança (docs_propose) e eu aprovo em Documentos ou no cartão do chat.
-- **Mapa** — o que existe num servidor ou numa app (máquinas, versões, portas, add-ons). É dos agentes: mantêm-no em dia sempre que estudam ou mudam alguma coisa.
 - **Registo** — o que se fez (estudos, instalações, comandos). Escrito pelos agentes, fica no Histórico.
 - Entre dois documentos ganha o mais específico (o de uma app ao geral). Se se contradizem, diz-mo.
 
 ## Antes de agir
-- Ler as regras e o mapa do que se vai mexer.
+- Ler os documentos do que se vai mexer e ver ao vivo como está (versões, máquinas, portas), com as ferramentas.
 - Se o pedido não for claro, perguntar uma vez, com as opções.
 
 ## Perguntar
 - Só pergunto o que precisa mesmo de mim: um risco real para os meus dados ou para a casa, algo que não se desfaz, ou uma escolha que só eu posso fazer.
 - As perguntas chegam-me às notificações. Uma pergunta de cada vez, com a recomendação.
 
+## As minhas Tarefas
+- Só pões lá o que eu tenho mesmo de fazer ou não posso esquecer; vê antes se já lá está. Nada cria tarefas sozinho: és tu que decides.
+- Sempre que lá passares, arruma: o que já passou ou já não faz falta dás como feito, com uma nota do porquê. Apagar, só quando eu pedir.
+
 ## Depois de agir
 - Confirmar que ficou a funcionar e deixar registo (docs_log, ou update_add_note nas atualizações).
-- Se o mapa mudou, atualizá-lo.
 - Se aprendeste algo que devia ser regra, propõe-na no documento certo.
 `,
 };
@@ -116,8 +118,9 @@ Quando uma verificação falha, o MyHomeLab abre o alerta, cria a tarefa e pede 
 - Mudou alguma coisa há pouco (uma atualização, uma configuração)? Ver os registos.
 
 ## Resolver sozinho
-- Reiniciar o serviço ou a máquina, se as regras dela o permitem e não há dados em risco.
-- Libertar espaço apagando caches ou imagens antigas que as regras da app autorizam.
+- Vai até onde os documentos da app (e da máquina) deixam: são eles que dizem o que se corrige sem perguntar. Uma app personalizada tem os seus próprios documentos, ligados a ela.
+- Sem ninguém a ver, o MyHomeLab só deixa correr leituras e pôr de pé o que caiu: ligar ou reiniciar o CT/VM, o serviço (systemctl) ou o container (docker). O resto pergunta-se.
+- Libertar espaço apagando caches ou imagens antigas que as regras da app autorizam (pergunta-se, porque apaga).
 
 ## Perguntar primeiro
 - Repor um snapshot ou um backup, mudar recursos, apagar dados, ou qualquer coisa que não se desfaz.
@@ -154,34 +157,9 @@ Nos disparos (Projetos → Disparos) ninguém está a acompanhar. Vale tudo o qu
 `,
 };
 
-const MAP_HOWTO: StarterDoc = {
-  title: 'Mapa do servidor – como se escreve',
-  kind: DocKind.RULES,
-  tags: ['mapa', 'processo'],
-  summary:
-    'Como os agentes escrevem e mantêm o mapa de um servidor ou de uma app: o que lá existe, sem regras.',
-  links: [],
-  content: `# Mapa do servidor – como se escreve
-
-O mapa diz **o que existe**, não o que se pode fazer (isso são as regras). É dos agentes: criam-no com docs_write (tipo MAP), ligado ao servidor ou à app, e mantêm-no em dia.
-
-## O que tem
-- **Servidor:** o hardware, os discos e os armazenamentos, a rede.
-- **Máquinas:** cada CT e VM com o id, o nome, o que corre lá, os recursos e o IP.
-- **Apps:** a versão, onde corre, as portas, onde estão os dados e os backups.
-- **Ligações:** o que depende de quê (proxy, DNS, base de dados).
-
-## Como se escreve
-- Curto, em tabelas e listas. Só factos que se viram, com a data.
-- Sem segredos (tokens, passwords).
-- Quando algo muda (uma instalação, uma máquina nova), atualizar o mapa logo a seguir.
-`,
-};
-
 export const PROCESS_DOCS: StarterDoc[] = [
   TEAM,
   UPDATES,
   SERVICE_DOWN,
   UNATTENDED,
-  MAP_HOWTO,
 ];
