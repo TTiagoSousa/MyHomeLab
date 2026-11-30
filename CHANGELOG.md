@@ -7,6 +7,12 @@ Portuguese and Spanish, in [`releases/`](./releases).
 
 <!-- The release script (npm run release -- --prepare) adds new versions below this line. -->
 
+## [1.21.1] — 2026-11-30
+
+### Fixes
+- **app-update**: read release notes in full and let a task comment approve an install
+
+
 ## [1.21.0] — 2026-11-28
 
 ### Features
@@ -246,3 +252,4 @@ First public release of MyHomeLab.
 [1.20.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v1.20.0
 [1.20.1]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v1.20.1
 [1.21.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v1.21.0
+[1.21.1]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v1.21.1
