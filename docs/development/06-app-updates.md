@@ -92,7 +92,8 @@ new version detected ──► available (no task yet)
    in *Waiting for reply* and shows under "Needs you" in Notifications; the user approves by
    moving it to *Ready to update* ("Yes, install"). `next: later` goes to *Recheck later*.
    Outside the study, agents can only set `READY` through a chat card the user approves
-   (`update_set_status install`); a board move by an agent is reverted.
+   (`update_set_status install`) or when the user answered in a task comment (for example "A"
+   to the agent's question); a board move by an agent is reverted.
 4. **Install.** A scheduler picks ready updates (one per user, nothing else in progress) and
    asks the first active agent with `update_run` to install it. The agent calls
    `update_prepare` (opens the attempt with the "before" points and MyHomeLab's own
@@ -130,7 +131,7 @@ without a new Proxmox VE version become their own "system packages" update.
 | `updates_list`, `update_list_new`, `update_status` | Read updates and their state |
 | `update_start` | Open an available update (creates the task, moves to study) |
 | `update_cron_list`, `update_cron_set` | Read or set each app's updates cron job (interval, "Put in a project", project); `update_cron_set` works only in chat, when the user asks |
-| `update_release_notes`, `update_known_issues` | Research for the study |
+| `update_release_notes`, `update_known_issues` | Research for the study. Release notes are never cut: a long release comes in parts (`version` + `part`) and the agent reads to the end |
 | `update_save_study` | Save the study and choose the next state |
 | `update_set_status`, `update_add_note` | Respond to the user, add notes |
 | `update_check`, `update_attempt_close` | Mark attempt points; close a stuck attempt |

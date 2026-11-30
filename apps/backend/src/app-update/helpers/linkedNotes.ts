@@ -90,16 +90,10 @@ async function securityAnnouncements(body: string): Promise<string[]> {
 /**
  * As notas de uma release, completas: em projetos onde a release só diz "See <ficheiro
  * .md>" (ex.: o Forgejo) lê-se esse ficheiro, limpo; os anúncios de segurança para que
- * aponta vêm à frente. Tudo cortado em `max` caracteres.
+ * aponta vêm à frente. Inteiras: quem as mostra é que as divide em partes.
  */
-export async function expandLinkedNotes(
-  body: string,
-  max: number,
-): Promise<string> {
+export async function expandLinkedNotes(body: string): Promise<string> {
   const notes = await notesFile(body);
   const announcements = await securityAnnouncements(notes);
-  const text = [...announcements, notes].join('\n\n');
-  return text.length > max
-    ? `${text.slice(0, max)}\n… (cortado; o resto está na release)`
-    : text;
+  return [...announcements, notes].join('\n\n');
 }

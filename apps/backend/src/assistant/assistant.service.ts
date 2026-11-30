@@ -145,7 +145,9 @@ function titleFrom(message: string): string {
 const scheduledRequest = (schedule: AgentSchedule) =>
   [
     `[Agendamento "${schedule.title}" · ${describeWhen(schedule)} · criado por ${schedule.createdBy === 'user' ? 'ele' : schedule.createdBy}]`,
-    'Estás a correr sozinho: ele não está a acompanhar e não pode responder agora. Segue os documentos — o "Quando corro sem ti", se existir, diz o que podes fazer sem ele (sem ele, faz só o que não muda nada); o que precisar dele fica para depois e diz-lho no aviso.',
+    schedule.userMessage
+      ? 'Ele acabou de escrever este comentário: são palavras dele, como no chat. O que ele pede ou aprova aqui vale (uma resposta a uma pergunta tua, como "A", é a escolha dele); responde-lhe na tarefa, onde ele lê.'
+      : 'Estás a correr sozinho: ele não está a acompanhar e não pode responder agora. Segue os documentos — o "Quando corro sem ti", se existir, diz o que podes fazer sem ele (sem ele, faz só o que não muda nada); o que precisar dele fica para depois e diz-lho no aviso.',
     schedule.linkType && schedule.targetId
       ? `Ligado a: ${schedule.targetLabel ?? schedule.targetId} (${schedule.linkType} ${schedule.targetId}).`
       : null,

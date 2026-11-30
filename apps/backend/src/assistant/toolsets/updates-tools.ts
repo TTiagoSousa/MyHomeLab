@@ -41,6 +41,15 @@ export function buildUpdatesTools(context: AgentContext): AgentTool[] {
     >,
     comment: string,
   ): Promise<string> => {
+    // Um comentário dele na tarefa ("A", "instala") é a resposta dele, escrita agora:
+    // vale como o "Sim, instalar".
+    if (context.source === 'comment') {
+      return context.updates.setStatus(
+        update,
+        'todo',
+        `Aprovado por ele num comentário na tarefa. ${comment}`,
+      );
+    }
     if (context.source !== 'chat' || !context.conversationId) {
       return 'Recusado: só o utilizador aprova uma instalação ("Sim, instalar" na tarefa ou o cartão no chat). Deixa-a em waiting com a recomendação.';
     }
@@ -279,13 +288,27 @@ export function buildUpdatesTools(context: AgentContext): AgentTool[] {
     {
       name: 'update_release_notes',
       description:
-        'As notas de todas as releases entre a versão instalada e a nova (do GitHub ou do Codeberg), da mais antiga para a mais recente.',
+        'As notas de todas as releases entre a versão instalada e a nova (do GitHub ou do Codeberg), da mais antiga para a mais recente. Uma release longa vem em partes: quando a resposta diz "continua" ou "não couberam", chama outra vez com version (e part) e lê até ao fim antes de concluir.',
       inputSchema: {
         type: 'object',
-        properties: { update: UPDATE },
+        properties: {
+          update: UPDATE,
+          version: {
+            type: 'string',
+            description: 'Só esta release, inteira (ex.: "5.2.0").',
+          },
+          part: {
+            type: 'integer',
+            minimum: 1,
+            description: 'A parte dessa release (1 por omissão).',
+          },
+        },
         required: ['update'],
       },
-      handler: withUpdate((update) => context.updates.releaseNotes(update)),
+      handler: withUpdate(
+        (update, input: { update: string; version?: string; part?: number }) =>
+          context.updates.releaseNotes(update, input.version, input.part),
+      ),
     },
     {
       name: 'update_known_issues',

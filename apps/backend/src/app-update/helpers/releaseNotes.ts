@@ -11,14 +11,23 @@ import { changelogBetween, repositoryOf } from './releaseSources';
 import { expandLinkedNotes } from './linkedNotes';
 import { nextcloudStoreApps } from 'src/nextcloud/nextcloud.client';
 
-/** Quanto texto de notas cabe: numa versão .0, numa de correção e no total. */
-const MAJOR_NOTES = 15_000;
-const PATCH_NOTES = 3_000;
-const TOTAL_NOTES = 70_000;
+/** Quanto texto de notas vai de uma vez: uma parte de uma release e o total de uma resposta. */
+const NOTES_PART = 30_000;
+const TOTAL_NOTES = 90_000;
 /** O changelog do pve-manager num salto de muitas versões de correção (ex.: 9.2.2 → 9.2.26). */
 const HOST_NOTES = 40_000;
 const isMajor = (version: string) => /\.0(\.0)?$/.test(version);
 import { updateLabel } from './updateFields';
+
+/** Uma parte (a partir de 1) das notas de uma release, com o pedido da seguinte se houver mais. */
+export const notesPart = (text: string, version: string, part: number) => {
+  const parts = Math.max(1, Math.ceil(text.length / NOTES_PART));
+  if (part > parts) return `(a release ${version} só tem ${parts} parte(s))`;
+  const slice = text.slice((part - 1) * NOTES_PART, part * NOTES_PART);
+  return part < parts
+    ? `${slice}\n… (continua: update_release_notes com version "${version}" e part ${part + 1}, de ${parts})`
+    : slice;
+};
 
 /** O changelog Debian até à versão instalada (exclusive): "pve-manager (9.2.3) trixie; …". */
 export const debianChangelogSince = (text: string, from: string) => {
@@ -95,7 +104,11 @@ async function nextcloudAppNotes(update: UpdateWithAccount): Promise<string> {
 }
 
 /** As notas entre a versão instalada e a nova: o CHANGELOG.md da peça, as releases do repositório ou, no host, o changelog do Proxmox. */
-export async function releaseNotes(update: UpdateWithAccount): Promise<string> {
+export async function releaseNotes(
+  update: UpdateWithAccount,
+  version?: string,
+  part = 1,
+): Promise<string> {
   if (!update.account) return hostReleaseNotes(update);
   if (update.component && update.account.provider === 'NEXTCLOUD')
     return nextcloudAppNotes(update);
@@ -126,18 +139,23 @@ export async function releaseNotes(update: UpdateWithAccount): Promise<string> {
     repository,
     update.fromVersion,
     update.toVersion,
+    Infinity,
   );
   if (!notes.length) {
     return `Não encontrei releases entre a ${update.fromVersion} e a ${update.toVersion} em ${repository.repo}.`;
   }
-  const bodies = await Promise.all(
-    notes.map((note) =>
-      expandLinkedNotes(
-        note.body,
-        isMajor(note.version) ? MAJOR_NOTES : PATCH_NOTES,
-      ),
-    ),
-  );
+  if (version) {
+    const note = notes.find(
+      (item) => cleanVersion(item.version) === cleanVersion(version),
+    );
+    if (!note)
+      return `A ${version} não está entre as releases desta atualização: ${notes.map((item) => item.version).join(', ')}.`;
+    const text = (await expandLinkedNotes(note.body)) || '(sem notas)';
+    return `══ ${note.version} — ${note.url} (parte ${part})\n${notesPart(text, note.version, part)}`;
+  }
+  const bodies = (
+    await Promise.all(notes.map((note) => expandLinkedNotes(note.body)))
+  ).map((text, index) => notesPart(text, notes[index].version, 1));
   // Se não cabe tudo, primeiro a versão nova e as .0, depois as outras da mais recente para trás.
   const order = notes
     .map((_, index) => index)
@@ -159,7 +177,7 @@ export async function releaseNotes(update: UpdateWithAccount): Promise<string> {
     notes
       .map(
         (note, index) =>
-          `══ ${note.version}${note.publishedAt ? ` (${note.publishedAt.slice(0, 10)})` : ''} — ${note.url}\n${shown.has(index) ? bodies[index] || '(sem notas)' : '(notas longas demais para caberem aqui: abre o link)'}`,
+          `══ ${note.version}${note.publishedAt ? ` (${note.publishedAt.slice(0, 10)})` : ''} — ${note.url}\n${shown.has(index) ? bodies[index] || '(sem notas)' : `(não couberam nesta resposta: update_release_notes com version "${note.version}")`}`,
       )
       .join('\n\n')
   );

@@ -854,8 +854,12 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
   }
 
   /** As notas entre a versão instalada e a nova. */
-  releaseNotes(update: UpdateWithAccount): Promise<string> {
-    return releaseNotes(update);
+  releaseNotes(
+    update: UpdateWithAccount,
+    version?: string,
+    part?: number,
+  ): Promise<string> {
+    return releaseNotes(update, version, part);
   }
 
   /** As issues abertas desde que a versão nova saiu. */

@@ -43,12 +43,12 @@ export const changelogBetween = (
       ).test(line),
     );
   const start = headingOf(to);
-  if (start < 0) return markdown.slice(0, 6000);
+  if (start < 0) return markdown.slice(0, 30_000);
   const end = headingOf(from);
   return lines
     .slice(start, end > start ? end : start + 80)
     .join('\n')
-    .slice(0, 8000);
+    .slice(0, 30_000);
 };
 
 export const parseRepository = (

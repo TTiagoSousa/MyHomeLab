@@ -20,7 +20,7 @@ export function installRequest(
     '2. Valida cada ponto e marca-o com update_check, com a prova. O que se resolve dentro das regras (backup, disco ou memória) resolve-se e volta a marcar-se.\n' +
     '3. Tudo validado (ou não se aplica) → update_prepare com checklist: [] e logo update_run.\n' +
     '4. Acompanha com update_status até acabar (espera sozinho até um minuto por chamada). Não acabes esta tarefa com os comandos a correr.\n' +
-    `5. Se uma corrida falhar, fica em In progress e o MyHomeLab volta ao snapshot: não é o fim. Segue "Quando falha": lê o erro e o log, percebe a causa (issues, notas, registos anteriores). Se a solução for simples e segura, corrige o documento da app (docs_write), update_prepare com os comandos corrigidos e update_run outra vez, até 3 corridas no total. Se não, update_set_status waiting com o que falhou, a causa provável, o que tentaste e as opções.\n` +
+    `5. Se uma corrida falhar, fica em In progress e o MyHomeLab volta ao snapshot: não é o fim. Segue "Quando falha": lê o erro e o log, percebe a causa (issues, notas, registos anteriores). Se a solução for simples e segura, update_prepare com os comandos corrigidos e update_run outra vez (e propõe a correção ao documento da app com docs_propose, para a próxima), até 3 corridas no total. Se não, update_set_status waiting com o que falhou, a causa provável, o que tentaste e as opções.\n` +
     '6. Um ponto que não se valida e não se resolve dentro das regras → update_attempt_close com o porquê e update_set_status waiting com a pergunta exata (é isto que lhe chega às notificações).\n' +
     'No fim, uma frase com o resultado e o que corrigiste.'
   );
