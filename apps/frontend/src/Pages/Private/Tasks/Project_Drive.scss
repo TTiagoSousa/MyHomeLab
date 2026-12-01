@@ -1,0 +1,181 @@
+@use '../../../Styles/Mixins.scss' as Mixin;
+
+.Server_Modal_Overlay .Project_Settings{
+  .Project_Drive_Connect a{
+    color: var(--accent-bright);
+    text-decoration: none;
+
+    &:hover{ text-decoration: underline; }
+  }
+
+  .Project_Drive_Browser{
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    border: 1px solid var(--hud-line);
+    border-radius: var(--ctrl-radius);
+    background: var(--input-global-background-color);
+  }
+
+  .Project_Drive_Places{
+    display: flex;
+    gap: 6px;
+
+    button{
+      @include Mixin.Ghost_Button;
+      height: 28px;
+      padding: 0 10px;
+      font-size: 12px;
+
+      &.active{
+        border-color: var(--accent-bright);
+        color: var(--accent-bright);
+      }
+    }
+  }
+
+  .Project_Drive_Crumbs{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    min-height: 22px;
+    font-size: 12px;
+
+    button{
+      padding: 2px 4px;
+      border: none;
+      background: none;
+      color: var(--accent-bright);
+      font: inherit;
+      cursor: pointer;
+
+      &:disabled{
+        color: var(--text-main);
+        cursor: default;
+      }
+    }
+  }
+
+  .Project_Drive_Separator{
+    color: var(--text-faint);
+  }
+
+  .Project_Drive_Items{
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 260px;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+
+    li{
+      display: grid;
+      grid-template-columns: 64px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 8px;
+      min-height: 32px;
+    }
+  }
+
+  .Project_Drive_Empty{
+    font-size: 12px;
+    color: var(--text-faint);
+  }
+
+  .Project_Drive_Kind{
+    padding: 3px 6px;
+    border-radius: 4px;
+    background: var(--accent-soft);
+    color: var(--accent-bright);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .03em;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .Project_Drive_Open,
+  .Project_Drive_Name{
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+    color: var(--text-main);
+  }
+
+  .Project_Drive_Open{
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0;
+    border: none;
+    background: none;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    svg{
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+      color: var(--text-soft);
+    }
+
+    span{
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    &:hover span{ color: var(--accent-bright); }
+  }
+
+  .Project_Drive_Toggle,
+  .Project_Drive_More{
+    @include Mixin.Ghost_Button;
+    height: 28px;
+    padding: 0 10px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .Project_Drive_Toggle.linked{
+    border-color: var(--accent-bright);
+    background: var(--accent-soft);
+    color: var(--accent-bright);
+  }
+
+  .Project_Drive_More{
+    align-self: flex-start;
+  }
+
+  .Project_Drive_Error{
+    color: var(--danger-color);
+  }
+
+  .Project_Drive_Subtitle{
+    margin-top: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-soft);
+  }
+
+  .Project_Drive_Linked .Project_Drive_Kind{
+    width: 64px;
+    flex-shrink: 0;
+    box-sizing: border-box;
+  }
+
+  .Project_Drive_Account{
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11.5px;
+    color: var(--text-faint);
+  }
+}

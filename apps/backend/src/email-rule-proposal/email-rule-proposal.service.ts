@@ -12,6 +12,7 @@ import {
   ConnectedAccount,
   ConnectionProvider,
   EmailRuleProposal,
+  NotificationKind,
   Prisma,
   ProposalStatus,
 } from 'src/generated/prisma/client/client';
@@ -28,6 +29,8 @@ import { AiCredentialService } from 'src/ai-credential/ai-credential.service';
 import { AI_ERRORS, aiFailure } from 'src/ai-credential/ai-providers';
 import type { AiClient } from 'src/ai-credential/ai-client';
 import { AgentActivityService } from 'src/agent-activity/agent-activity.service';
+import { NotificationService } from 'src/notification/notification.service';
+import { proposalsSubject } from './emailCronOptions';
 import { collectUnlabeledSenders } from './helpers/collectUnlabeledSenders';
 import {
   ProposalChange,
@@ -38,7 +41,13 @@ import {
 /** Nunca mais que isto pendentes por conta — uma página de propostas sem fim não ajuda ninguém. */
 const MAX_PENDING = 8;
 const RECENT_DECIDED = 50;
-const DAY_MS = 24 * 60 * 60 * 1000;
+/** Quantas propostas o aviso "Precisa de ti" lista por extenso. */
+const NOTICE_LISTED = 8;
+
+/** Como se corre uma análise: o cron "Propostas de regras" pode implantar as novas logo. */
+export interface AnalyzeOptions {
+  autoImplement?: boolean;
+}
 
 export interface AnalysisResult {
   created: number;
@@ -49,14 +58,16 @@ export interface AnalysisResult {
   unlabeled: number;
   /** O resumo do Claude sobre o que decidiu — aparece no aviso de "Analisar agora". */
   comment: string | null;
+  /** As novas que passaram logo a regra (só no modo "implantar sozinho"). */
+  implemented: number;
 }
 
 /**
- * As regras propostas: de X em X tempo (ou a pedido) o Jarvis olha para os
- * emails sem marcadores e cria, revê ou apaga propostas. O utilizador
- * implementa, edita ou rejeita; as editadas e rejeitadas a análise já não
- * toca. Opcionalmente, uma proposta em que ninguém mexeu passa a regra
- * sozinha ao fim de N dias.
+ * As regras propostas: de X em X tempo (o cron job "Propostas de regras") ou a pedido, o
+ * Jarvis olha para os emails sem marcadores e cria, revê ou apaga propostas. Consoante o
+ * modo do cron job, as novas passam logo a regra ou ficam à espera dele num aviso
+ * "Precisa de ti" (Notificações), onde as aceita ou recusa; as editadas e recusadas a
+ * análise já não toca. O aviso fecha-se quando já não há pendentes.
  */
 @Injectable()
 export class EmailRuleProposalService {
@@ -68,6 +79,7 @@ export class EmailRuleProposalService {
     private readonly emailRules: PrismaEmailRuleRepository,
     private readonly aiCredentials: AiCredentialService,
     private readonly activity: AgentActivityService,
+    private readonly notifications: NotificationService,
   ) {}
 
   async list(userId: string, accountId: string) {
@@ -89,13 +101,17 @@ export class EmailRuleProposalService {
     ]);
     return {
       lastAnalysisAt: account.lastProposalRunAt,
-      pending: pending.map((proposal) => this.toView(proposal, account)),
-      recent: recent.map((proposal) => this.toView(proposal, account)),
+      pending: pending.map((proposal) => this.toView(proposal)),
+      recent: recent.map((proposal) => this.toView(proposal)),
     };
   }
 
   /** "Analisar agora". */
-  async analyzeNow(userId: string, accountId: string): Promise<AnalysisResult> {
+  async analyzeNow(
+    userId: string,
+    accountId: string,
+    options: AnalyzeOptions = {},
+  ): Promise<AnalysisResult> {
     const account = await findConnectedAccount(
       accountId,
       userId,
@@ -114,11 +130,14 @@ export class EmailRuleProposalService {
           'Para propor regras, o Jarvis precisa da tua chave de IA (Assistente → Definições → IA).',
       });
     }
+    let result: AnalysisResult;
     try {
-      return await this.analyze(account, ai);
+      result = await this.analyze(account, ai, options);
     } catch (error) {
       throw aiFailure(error) ?? error;
     }
+    await this.syncNotice(userId, account);
+    return result;
   }
 
   async update(
@@ -139,16 +158,22 @@ export class EmailRuleProposalService {
       where: { id },
       data: { rule: rule as Prisma.InputJsonValue, userEdited: true },
     });
-    return this.toView(updated, account);
+    await this.syncNotice(userId, account);
+    return this.toView(updated);
   }
 
   async dismiss(userId: string, accountId: string, id: string): Promise<void> {
-    await findConnectedAccount(accountId, userId, this.connectedAccounts);
+    const account = await findConnectedAccount(
+      accountId,
+      userId,
+      this.connectedAccounts,
+    );
     await this.findPending(accountId, id);
     await this.prisma.emailRuleProposal.update({
       where: { id },
       data: { status: ProposalStatus.DISMISSED, decidedAt: new Date() },
     });
+    await this.syncNotice(userId, account);
   }
 
   /**
@@ -173,16 +198,29 @@ export class EmailRuleProposalService {
         userEdited: true,
       },
     });
-    return this.toView(restored, account);
+    await this.syncNotice(userId, account);
+    return this.toView(restored);
   }
 
   async implement(userId: string, accountId: string, id: string) {
-    await findConnectedAccount(accountId, userId, this.connectedAccounts);
-    return this.implementProposal(await this.findPending(accountId, id));
+    const account = await findConnectedAccount(
+      accountId,
+      userId,
+      this.connectedAccounts,
+    );
+    const created = await this.implementProposal(
+      await this.findPending(accountId, id),
+    );
+    await this.syncNotice(userId, account);
+    return created;
   }
 
   async implementAll(userId: string, accountId: string) {
-    await findConnectedAccount(accountId, userId, this.connectedAccounts);
+    const account = await findConnectedAccount(
+      accountId,
+      userId,
+      this.connectedAccounts,
+    );
     const pending = await this.prisma.emailRuleProposal.findMany({
       where: { accountId, status: ProposalStatus.PENDING },
       orderBy: { createdAt: 'asc' },
@@ -192,39 +230,76 @@ export class EmailRuleProposalService {
       if (await this.implementProposal(proposal).catch(() => null))
         implemented++;
     }
+    await this.syncNotice(userId, account);
     return { implemented };
   }
 
-  /** Para o agendador: implementa as propostas em que ninguém mexeu há N dias. */
-  async runDueImplementations(): Promise<void> {
-    const accounts = (
-      await this.connectedAccounts.findAllActiveAcrossUsers()
-    ).filter((account) => account.autoImplementProposalsAfterDays != null);
-    for (const account of accounts) {
-      const cutoff = new Date(
-        Date.now() - account.autoImplementProposalsAfterDays! * DAY_MS,
+  /**
+   * O aviso "Precisa de ti" com as propostas pendentes da conta: abre-se (ou atualiza-se)
+   * enquanto houver alguma, e fecha-se quando já não há.
+   */
+  private async syncNotice(userId: string, account: ConnectedAccount) {
+    const subject = proposalsSubject(account.id);
+    const pending = await this.prisma.emailRuleProposal.findMany({
+      where: { accountId: account.id, status: ProposalStatus.PENDING },
+      orderBy: { createdAt: 'asc' },
+      select: { rule: true, reason: true },
+    });
+    if (!pending.length) {
+      await this.notifications.resolveUserSubject(
+        userId,
+        subject,
+        NotificationKind.AGENT_NOTICE,
       );
-      const due = await this.prisma.emailRuleProposal.findMany({
-        where: {
-          accountId: account.id,
-          status: ProposalStatus.PENDING,
-          userEdited: false,
-          updatedAt: { lte: cutoff },
-        },
-      });
-      for (const proposal of due) {
-        await this.implementProposal(proposal).catch((error) =>
+      return;
+    }
+    await this.notifications.openUserSubject({
+      userId,
+      subject,
+      connectedAccountId: account.id,
+      kind: NotificationKind.AGENT_NOTICE,
+      title: `Regras propostas · ${account.emailAddress ?? 'Gmail'}`,
+      message: proposalsNoticeText(pending),
+    });
+  }
+
+  /** No modo "implantar sozinho": as novas passam logo a regra; as que falham ficam pendentes. */
+  private async implementCreated(account: ConnectedAccount, ids: string[]) {
+    const created = await this.prisma.emailRuleProposal.findMany({
+      where: { id: { in: ids }, status: ProposalStatus.PENDING },
+      orderBy: { createdAt: 'asc' },
+    });
+    const names: string[] = [];
+    for (const proposal of created) {
+      const rule = await this.implementProposal(proposal).catch(
+        (error: unknown) => {
           this.logger.warn(
             `Proposta ${proposal.id} não implementada: ${error instanceof Error ? error.message : String(error)}`,
-          ),
-        );
-      }
+          );
+          return null;
+        },
+      );
+      if (rule) names.push(ruleName(proposal.rule));
     }
+    if (names.length) {
+      await this.notifications.openUserSubject({
+        userId: account.userId,
+        subject: `email-rule-proposals-done:${account.id}`,
+        connectedAccountId: account.id,
+        kind: NotificationKind.AGENT_NOTICE,
+        title: `Regras novas · ${account.emailAddress ?? 'Gmail'}`,
+        message:
+          `O Jarvis criou ${names.length === 1 ? '1 regra nova' : `${names.length} regras novas`}: ` +
+          `${names.join(', ')}.`,
+      });
+    }
+    return names.length;
   }
 
   private async analyze(
     account: ConnectedAccount,
     ai: AiClient,
+    options: AnalyzeOptions,
   ): Promise<AnalysisResult> {
     return this.activity.trackOwner(
       account.userId,
@@ -262,11 +337,23 @@ export class EmailRuleProposalService {
           ),
         });
 
-        const result = await this.applyChanges(account.id, pending, changes);
+        const { createdIds, ...result } = await this.applyChanges(
+          account.id,
+          pending,
+          changes,
+        );
         await this.connectedAccounts.update(account.id, {
           lastProposalRunAt: new Date(),
         });
-        return { ...result, unlabeled: summary.unlabeled, comment };
+        const implemented = options.autoImplement
+          ? await this.implementCreated(account, createdIds)
+          : 0;
+        return {
+          ...result,
+          unlabeled: summary.unlabeled,
+          comment,
+          implemented,
+        };
       },
     );
   }
@@ -288,6 +375,7 @@ export class EmailRuleProposalService {
     );
     let pendingCount = pending.length;
     const result = { created: 0, updated: 0, deleted: 0, rejected: 0 };
+    const createdIds: string[] = [];
 
     for (const change of changes) {
       if (change.action === 'delete' && editable.has(change.id)) {
@@ -317,8 +405,7 @@ export class EmailRuleProposalService {
         editable.has(change.id) &&
         change.evidence
       ) {
-        // Os números atualizam-se sem contar como alteração: o relógio do
-        // "implementar ao fim de N dias" não volta ao início por causa disso.
+        // Os números atualizam-se sem contar como alteração (o updatedAt fica).
         const proposal = editable.get(change.id)!;
         await this.prisma
           .$executeRaw`UPDATE "EmailRuleProposal" SET "evidence" = ${JSON.stringify(change.evidence)}::jsonb WHERE "id" = ${proposal.id}`;
@@ -328,7 +415,7 @@ export class EmailRuleProposalService {
           result.rejected++;
           continue;
         }
-        await this.prisma.emailRuleProposal.create({
+        const proposal = await this.prisma.emailRuleProposal.create({
           data: {
             accountId,
             rule: rule as Prisma.InputJsonValue,
@@ -336,11 +423,12 @@ export class EmailRuleProposalService {
             evidence: evidenceValue(change.evidence),
           },
         });
+        createdIds.push(proposal.id);
         pendingCount++;
         result.created++;
       }
     }
-    return result;
+    return { ...result, createdIds };
   }
 
   /**
@@ -386,8 +474,7 @@ export class EmailRuleProposalService {
     return proposal;
   }
 
-  private toView(proposal: EmailRuleProposal, account: ConnectedAccount) {
-    const autoDays = account.autoImplementProposalsAfterDays;
+  private toView(proposal: EmailRuleProposal) {
     return {
       id: proposal.id,
       rule: proposal.rule,
@@ -399,15 +486,30 @@ export class EmailRuleProposalService {
       decidedAt: proposal.decidedAt,
       createdAt: proposal.createdAt,
       updatedAt: proposal.updatedAt,
-      autoImplementAt:
-        proposal.status === ProposalStatus.PENDING &&
-        !proposal.userEdited &&
-        autoDays != null
-          ? new Date(proposal.updatedAt.getTime() + autoDays * DAY_MS)
-          : null,
     };
   }
 }
+
+/** O nome da regra de uma proposta (vem em JSON). */
+const ruleName = (rule: unknown) => {
+  const name = (rule as { name?: unknown } | null)?.name;
+  return typeof name === 'string' && name.trim() ? name.trim() : 'sem nome';
+};
+
+/** O texto do aviso: as propostas pendentes, uma por linha, com o motivo. */
+export const proposalsNoticeText = (
+  pending: { rule: unknown; reason: string }[],
+) => {
+  const lines = pending
+    .slice(0, NOTICE_LISTED)
+    .map((proposal) => `• ${ruleName(proposal.rule)} — ${proposal.reason}`);
+  const more = pending.length - NOTICE_LISTED;
+  return (
+    `${pending.length === 1 ? 'Há 1 regra proposta' : `Há ${pending.length} regras propostas`} à espera que a aceites ou recuses:\n` +
+    lines.join('\n') +
+    (more > 0 ? `\n… e mais ${more}.` : '')
+  );
+};
 
 /** As evidências em JSON, ou o JSON null do Prisma quando não vêm. */
 const evidenceValue = (evidence?: ProposalEvidence) =>

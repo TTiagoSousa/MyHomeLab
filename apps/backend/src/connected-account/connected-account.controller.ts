@@ -341,6 +341,16 @@ export class ConnectedAccountController {
     return this.connectedAccountService.coolifyStatus(id, req.user.id);
   }
 
+  /** Os recursos deste Coolify, para "Onde corre → Instalada em" (só lê). */
+  @UseGuards(JwtAuthGuard)
+  @Get(':id/coolify-resources')
+  coolifyResources(
+    @Param('id') id: string,
+    @Req() req: Request & { user: JwtPayload },
+  ) {
+    return this.connectedAccountService.coolifyResources(id, req.user.id);
+  }
+
   @UseGuards(JwtAuthGuard)
   @Post('nginx-proxy-manager')
   connectNginxProxyManager(

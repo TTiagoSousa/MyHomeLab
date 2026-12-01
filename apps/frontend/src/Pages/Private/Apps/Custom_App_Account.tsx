@@ -12,23 +12,15 @@ import App_Location from './App_Location';
 import App_Summary from './App_Summary';
 import App_Settings_Menu from './App_Settings_Menu';
 import App_Modal from './App_Modal';
-import App_Linked_Cards, { type App_Linked_Panel } from './App_Linked_Cards';
-import { appSettingsItems } from './appSettingsItems';
+import App_Linked_Cards from './App_Linked_Cards';
+import { appSettingsItems, type App_Panel } from './appSettingsItems';
+import App_Location_Panel from './App_Location_Panel';
+import App_Remove_Account from './App_Remove_Account';
 import Custom_App_Edit from './Custom_App_Edit';
 import Linked_Docs from '../../../Components/Linked_Docs/Linked_Docs';
 import Agent_Access from '../../../Components/Agent_Access/Agent_Access';
 import Linked_Schedules from '../../../Components/Linked_Schedules/Linked_Schedules';
 import * as Icon from '../../../Imports/icons';
-
-type Custom_App_Panel = 'account' | App_Linked_Panel;
-
-const PANEL_SECTIONS: Record<string, Custom_App_Panel> = {
-  account: 'account',
-  location: 'account',
-  agents: 'agents',
-  docs: 'docs',
-  schedules: 'schedules',
-};
 
 const MONITOR_STATE: Record<MonitorStatus, App_Account_State> = {
   UP: 'ok',
@@ -44,7 +36,7 @@ const Custom_App_Account = () => {
   const { monitors, checkingId, checkMonitor, fetchMonitors } = useServiceMonitors();
   const { servers } = useServers();
   const { deleteConnectedAccount, loading: removing } = useConnectedAccount();
-  const [panel, setPanel] = useState<Custom_App_Panel | null>(null);
+  const [panel, setPanel] = useState<App_Panel | null>(null);
   const [linkedVersion, setLinkedVersion] = useState(0);
 
   const account = connectedAccounts.find((item) => item.id === accountId);
@@ -60,14 +52,17 @@ const Custom_App_Account = () => {
     if (account && (await deleteConnectedAccount(account.id))) navigate('/MyHomeLab/Apps/Custom');
   };
 
+  const refreshAccount = () => {
+    fetchConnectedAccounts();
+    fetchMonitors();
+  };
+
   const closePanel = () => {
     if (panel !== 'account') setLinkedVersion(linkedVersion + 1);
     setPanel(null);
   };
 
-  const menuItems = appSettingsItems(['account', 'location', 'agents', 'docs', 'schedules'], t, t('apps.customApp.accountHint')).map((item) =>
-    PANEL_SECTIONS[item.id] ? { ...item, onSelect: () => setPanel(PANEL_SECTIONS[item.id]) } : item,
-  );
+  const menuItems = appSettingsItems(t, setPanel, { accountHint: t('apps.customApp.accountHint') });
 
   return (
     <div className='Apps'>
@@ -104,6 +99,9 @@ const Custom_App_Account = () => {
                 label: t('apps.customApp.guest'),
                 value: guestLabel ?? '—',
               },
+              ...(account.hostAccountId
+                ? [{ label: t('apps.customApp.coolify'), value: account.hostResourceName ?? account.hostResourceUuid ?? '—' }]
+                : []),
               {
                 label: t('apps.customApp.monitor.latency'),
                 value: monitor?.lastLatencyMs != null ? t('apps.customApp.monitor.latencyValue', { ms: monitor.lastLatencyMs }) : '—',
@@ -123,41 +121,29 @@ const Custom_App_Account = () => {
         <App_Modal onClose={closePanel}>
           {panel === 'account' && (
             <>
-            <Custom_App_Edit
-              account={account}
-              onSaved={() => {
-                fetchConnectedAccounts();
-                fetchMonitors();
-              }}
-            />
-            <App_Account
-              icon={<Icon.World />}
-              description={t('apps.customApp.accountDescription')}
-              type={t('apps.customApp.title')}
-              name={name}
-              host={account.appBaseUrl}
-              state={state}
-              since={account.createdAt}
-              checkedAt={monitor?.lastCheckedAt ?? null}
-              checking={checking}
-              onCheck={monitor ? () => void checkMonitor(monitor.id) : undefined}
-              removing={removing}
-              onDisconnect={disconnect}
-              location={
-                <App_Location
-                  account={account}
-                  onSaved={() => {
-                    fetchConnectedAccounts();
-                    fetchMonitors();
-                  }}
-                />
-              }
-            />
+              <Custom_App_Edit account={account} onSaved={refreshAccount} />
+              <App_Account
+                icon={<Icon.World />}
+                description={t('apps.customApp.accountDescription')}
+                type={t('apps.customApp.title')}
+                name={name}
+                host={account.appBaseUrl}
+                state={state}
+                since={account.createdAt}
+                checkedAt={monitor?.lastCheckedAt ?? null}
+                checking={checking}
+                onCheck={monitor ? () => void checkMonitor(monitor.id) : undefined}
+                removing={removing}
+                onDisconnect={disconnect}
+                location={<App_Location account={account} onSaved={refreshAccount} />}
+              />
             </>
           )}
           {panel === 'agents' && <Agent_Access type='APP' targetId={account.id} label={label} />}
           {panel === 'docs' && <Linked_Docs type='APP' targetId={account.id} label={label} />}
           {panel === 'schedules' && <Linked_Schedules type='APP' targetId={account.id} label={label} />}
+          {panel === 'location' && <App_Location_Panel account={account} onSaved={refreshAccount} />}
+          {panel === 'remove' && <App_Remove_Account name={name} removing={removing} onCancel={closePanel} onConfirm={disconnect} />}
         </App_Modal>
       )}
     </div>

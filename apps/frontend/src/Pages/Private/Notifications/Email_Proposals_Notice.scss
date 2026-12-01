@@ -1,0 +1,86 @@
+@use '../../../Styles/Fonts.scss' as Font;
+@use '../../../Styles/Mixins.scss' as Mixin;
+
+.Email_Proposals_Notice {
+  align-items: flex-start;
+
+  .Email_Proposals_Notice_list{
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 6px 0 4px;
+    padding: 0;
+    list-style: none;
+  }
+
+  .Notifications_actions .Email_Proposals_Notice_all{
+    @include Mixin.Solid_Button;
+    height: 32px;
+    padding: 0 12px;
+    font-size: 12.5px;
+  }
+}
+
+.Email_Proposal_Item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--hud-line-strong);
+  border-radius: var(--ctrl-radius);
+
+  .Email_Proposal_Item_info{
+    flex: 1;
+    min-width: 200px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .Email_Proposal_Item_name{
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-main);
+  }
+
+  .Email_Proposal_Item_reason{
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--text-main);
+  }
+
+  .Email_Proposal_Item_line{
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--text-soft);
+    overflow-wrap: anywhere;
+  }
+
+  .Email_Proposal_Item_evidence{
+    font-family: Font.$font_family_mono;
+    font-size: 11px;
+    color: var(--text-faint);
+  }
+
+  .Email_Proposal_Item_actions{
+    display: flex;
+    gap: 8px;
+  }
+
+  .Email_Proposal_Item_reject{
+    @include Mixin.Ghost_Button;
+    height: 30px;
+    padding: 0 12px;
+    font-size: 12px;
+
+    &:hover:not(:disabled){ color: var(--danger-color); }
+  }
+
+  .Email_Proposal_Item_accept{
+    @include Mixin.Solid_Button;
+    height: 30px;
+    padding: 0 12px;
+    font-size: 12px;
+  }
+}

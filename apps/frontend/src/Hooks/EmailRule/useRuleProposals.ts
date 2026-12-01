@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { End_Points } from "../../Service/endPoints";
 import http from "../../Service/httpService";
 import { useAlert } from "../../Contexts/Alert_Context";
+import { announceNotificationsChanged } from "../Notifications/useNotifications";
 import i18n from "../../i18n";
 import type { EmailRulePayload } from "./useEmailRule";
 
@@ -25,7 +26,6 @@ export interface RuleProposal {
   decidedAt: string | null;
   createdAt: string;
   updatedAt: string;
-  autoImplementAt: string | null;
 }
 
 const errorMessage = (error: any): string =>
@@ -33,8 +33,6 @@ const errorMessage = (error: any): string =>
 
 export const useRuleProposals = (accountId: string | null) => {
   const [pending, setPending] = useState<RuleProposal[]>([]);
-  const [recent, setRecent] = useState<RuleProposal[]>([]);
-  const [lastAnalysisAt, setLastAnalysisAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const { setAlert } = useAlert();
@@ -45,11 +43,8 @@ export const useRuleProposals = (accountId: string | null) => {
     try {
       const response = await http.get(End_Points.Rule_Proposals_Endpoint(accountId), { withCredentials: true });
       setPending(response.data.pending);
-      setRecent(response.data.recent);
-      setLastAnalysisAt(response.data.lastAnalysisAt);
     } catch {
       setPending([]);
-      setRecent([]);
     } finally {
       setLoading(false);
     }
@@ -65,6 +60,7 @@ export const useRuleProposals = (accountId: string | null) => {
       const message = await action();
       setAlert({ open: true, message, type: 'success' });
       await fetchProposals();
+      announceNotificationsChanged();
       return true;
     } catch (error: any) {
       setAlert({ open: true, message: errorMessage(error), type: 'error' });
@@ -73,14 +69,6 @@ export const useRuleProposals = (accountId: string | null) => {
       setBusy(null);
     }
   };
-
-  const analyze = () =>
-    runAction('analyze', async () => {
-      const response = await http.post(End_Points.Rule_Proposals_Analyze_Endpoint(accountId!), {}, { withCredentials: true });
-      const { created, updated, deleted, rejected, unlabeled, comment } = response.data;
-      const summary = i18n.t('email:proposals.alerts.analyzed', { created, updated, deleted, rejected, unlabeled });
-      return comment ? `${summary} ${comment}` : summary;
-    });
 
   const implementAll = () =>
     runAction('implementAll', async () => {
@@ -100,17 +88,5 @@ export const useRuleProposals = (accountId: string | null) => {
       return i18n.t('email:proposals.alerts.dismissed');
     });
 
-  const updateProposal = (id: string, payload: EmailRulePayload) =>
-    runAction(id, async () => {
-      await http.patch(End_Points.Rule_Proposal_By_Id_Endpoint(accountId!, id), payload, { withCredentials: true });
-      return i18n.t('email:proposals.alerts.updated');
-    });
-
-  const restore = (id: string) =>
-    runAction(id, async () => {
-      await http.post(End_Points.Rule_Proposal_Restore_Endpoint(accountId!, id), {}, { withCredentials: true });
-      return i18n.t('email:proposals.alerts.restored');
-    });
-
-  return { pending, recent, lastAnalysisAt, loading, busy, fetchProposals, analyze, implementAll, implement, dismiss, restore, updateProposal };
+  return { pending, loading, busy, fetchProposals, implementAll, implement, dismiss };
 };

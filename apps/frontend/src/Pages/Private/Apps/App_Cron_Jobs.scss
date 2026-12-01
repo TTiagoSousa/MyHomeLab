@@ -71,13 +71,25 @@
   }
 
   .App_Cron_Job_controls{
-    display: flex;
+    display: grid;
+    grid-template-columns: 84px 236px 124px;
     align-items: center;
     gap: 6px;
 
-    .Dropdown_Field{ width: 170px; height: 32px; }
+    .App_Cron_Job_slot{
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
 
-    .App_Cron_Job_time{ width: 104px; height: 32px; }
+      > button{ flex: 1 1 auto; }
+      > button.icon{ flex: 0 0 32px; padding: 0; display: grid; place-items: center; }
+      > button.icon svg{ width: 12px; height: 12px; }
+    }
+
+    .Dropdown_Field{ flex: 1 1 auto; min-width: 0; height: 32px; }
+
+    .App_Cron_Job_time{ flex: 0 0 92px; height: 32px; }
 
     button{
       @include Mixin.Ghost_Button;
@@ -115,9 +127,10 @@
     .App_Cron_Job_controls{ grid-column: 1; }
 
     .App_Cron_Job_controls{
-      flex-wrap: wrap;
+      display: flex;
 
-      .Dropdown_Field{ flex: 1 1 140px; width: auto; }
+      .App_Cron_Job_slot.options:empty{ display: none; }
+      .App_Cron_Job_slot.interval{ flex: 1 1 auto; }
     }
   }
 }

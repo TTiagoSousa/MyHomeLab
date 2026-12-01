@@ -7,6 +7,7 @@ import { useBoardProjects } from '../../../Hooks/Board/useBoardProjects';
 import { useUpdateSetting } from '../../../Hooks/Board/useUpdateSetting';
 import { useServers } from '../../../Hooks/Servers/useServers';
 import Doc_Tags_Input from '../Docs/Doc_Tags_Input';
+import Project_Drive from './Project_Drive';
 import { formatDay } from './taskFormat';
 import * as Icon from '../../../Imports/icons';
 import '../../../Components/Modals/Server_Modal/Server_Modal.scss';
@@ -218,6 +219,8 @@ const Project_Settings = ({ project, actions, onEdit, onClose, onCleared }: Proj
             </button>
           </div>
         </div>
+
+        <Project_Drive projectId={project.id} />
 
         {error && <p className='Server_Modal_Error'>{error}</p>}
 

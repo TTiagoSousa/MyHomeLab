@@ -1,37 +1,10 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import type { RunFrequency } from '../../../Hooks/ConnectedAccount/useConnectedAccounts';
-import Global_Dropdown from '../../../Components/Inputs/Global_Dropdown/Global_Dropdown';
-import { FREQUENCY_OPTIONS } from '../../../Constants/runFrequency';
 import * as Icon from '../../../Imports/icons';
 import Tooltip from '../../../Components/Tooltip/Tooltip';
 import Page_Help from '../../../Components/Page_Help/Page_Help';
 import './App_Tables.scss';
-
-export const Frequency_Select = ({
-  value,
-  onChange,
-  disabled,
-}: {
-  value: RunFrequency;
-  onChange: (value: RunFrequency) => void;
-  disabled?: boolean;
-}) => {
-  const { t } = useTranslation();
-
-  return (
-    <div className='Apps_frequency'>
-      <Global_Dropdown
-        value={value}
-        options={FREQUENCY_OPTIONS.map((option) => ({ value: option.value, label: t(option.labelKey) }))}
-        onChange={(next) => onChange(next as RunFrequency)}
-        disabled={disabled}
-        searchable={false}
-      />
-    </div>
-  );
-};
 
 interface Apps_Section_Props {
   id?: string;

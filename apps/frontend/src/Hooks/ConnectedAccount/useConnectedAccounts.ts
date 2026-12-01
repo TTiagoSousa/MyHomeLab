@@ -2,10 +2,8 @@ import { useEffect, useState } from "react";
 import { End_Points } from "../../Service/endPoints";
 import http from "../../Service/httpService";
 import i18n from "../../i18n";
-import type { RunFrequency } from "@myhomelab/shared";
 
 export type ConnectionProvider = 'GMAIL' | 'OUTLOOK' | 'IMAP' | 'NEXTCLOUD' | 'FORGEJO' | 'TREK' | 'HOME_ASSISTANT' | 'ADGUARD' | 'GOOGLE_TASKS' | 'OPENGYM' | 'GAMETRACKER' | 'IMMICH' | 'PAPERLESS' | 'SOLIDTIME' | 'STIRLING_PDF' | 'GOOGLE_DRIVE' | 'PLANE' | 'GITEA_MIRROR' | 'INFISICAL' | 'VAULTWARDEN' | 'POSTGRES' | 'CLICKHOUSE' | 'NGINX_PROXY_MANAGER' | 'COOLIFY' | 'DISPATCHARR' | 'JELLYFIN' | 'TPLINK_ROUTER' | 'CUSTOM_APP';
-export type { RunFrequency } from "@myhomelab/shared";
 
 export interface ConnectedAccount {
   id: string;
@@ -27,12 +25,14 @@ export interface ConnectedAccount {
   appCheckedAt?: string | null;
   serverConnectionId?: string | null;
   guestVmid?: number | null;
+  houseId?: string | null;
+  hostAccountId?: string | null;
+  hostResourceUuid?: string | null;
+  hostResourceName?: string | null;
   tokenExpiresAt: string | null;
   scopes: string[];
   isActive: boolean;
-  runFrequency: RunFrequency;
   lastProposalRunAt: string | null;
-  autoImplementProposalsAfterDays: number | null;
   lastRunAt: string | null;
   createdAt: string;
   updatedAt: string;

@@ -132,9 +132,9 @@ for (const account of dueAccounts) {
 The `finally` matters: a failing account must not retry in a tight loop. Filter by provider
 before the loop. Schedulers assume a single backend instance (no distributed lock).
 
-Exception: the Gmail rules scheduler only records `lastRunAt` after a successful run (so the
-page never says "ran 5 min ago" when it failed) and skips a tick while the previous one is
-still running. A Google account whose access was revoked (`invalid_grant`) is set inactive
+Exception: the Gmail rules run as the `gmail.rules_run` cron job (the cron job runner never runs
+the same job twice at once), and `runEmailRules` only records `lastRunAt` after a successful run
+(so the page never says "ran 5 min ago" when it failed). A Google account whose access was revoked (`invalid_grant`) is set inactive
 with a "reconnect" notification, so it leaves the loop instead of failing forever. Every
 request to Google has a 30 s timeout.
 

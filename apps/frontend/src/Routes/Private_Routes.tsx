@@ -19,7 +19,7 @@ const Private_Routes = () => {
       <Route path='MyHomeLab/Assistant/Workflow' element={ <Private_Page.AgentsWorkflow /> } />
       <Route path='MyHomeLab/Email' element={ <Navigate to='/MyHomeLab/Apps/Gmail' replace /> } />
       <Route path='MyHomeLab/Email/:accountId' element={ <Private_Page.LegacyEmailRedirect to='rules' /> } />
-      <Route path='MyHomeLab/Email/:accountId/proposals' element={ <Private_Page.LegacyEmailRedirect to='proposals' /> } />
+      <Route path='MyHomeLab/Email/:accountId/proposals' element={ <Private_Page.LegacyEmailRedirect to='account' /> } />
       <Route path='MyHomeLab/Health' element={ <Private_Page.Health /> } />
       <Route path='MyHomeLab/Health/Sleep' element={ <Private_Page.Sleep /> } />
       <Route path='MyHomeLab/Health/Heart' element={ <Private_Page.Heart /> } />
@@ -128,7 +128,7 @@ const Private_Routes = () => {
       <Route path='MyHomeLab/Apps/Gmail/Rules' element={ <Private_Page.EmailRules /> } />
       <Route path='MyHomeLab/Apps/Gmail/Connections' element={ <Private_Page.GmailConnections /> } />
       <Route path='MyHomeLab/Apps/Gmail/:accountId' element={ <Private_Page.GmailAccount /> } />
-      <Route path='MyHomeLab/Apps/Gmail/:accountId/proposals' element={ <Private_Page.RuleProposals /> } />
+      <Route path='MyHomeLab/Apps/Gmail/:accountId/proposals' element={ <Private_Page.LegacyEmailRedirect to='account' /> } />
       <Route path='MyHomeLab/Addons' element={ <Navigate to='/MyHomeLab/Apps' replace /> } />
       <Route path='MyHomeLab/Admin' element={ <Admin_Check><Private_Page.Admin /></Admin_Check> } />
       <Route path='MyHomeLab/Settings' element={ <Private_Page.Settings /> } />

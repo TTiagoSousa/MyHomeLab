@@ -13,8 +13,10 @@ import App_Updates from './App_Updates';
 import App_Settings_Menu from './App_Settings_Menu';
 import App_Cron_Button from './App_Cron_Button';
 import App_Modal from './App_Modal';
-import App_Linked_Cards, { type App_Linked_Panel } from './App_Linked_Cards';
-import { appSettingsItems } from './appSettingsItems';
+import App_Linked_Cards from './App_Linked_Cards';
+import { appSettingsItems, type App_Panel } from './appSettingsItems';
+import App_Location_Panel from './App_Location_Panel';
+import App_Remove_Account from './App_Remove_Account';
 import Trek_Mcp_Modal from '../../../Components/Modals/Trek_Mcp_Modal/Trek_Mcp_Modal';
 import Linked_Docs from '../../../Components/Linked_Docs/Linked_Docs';
 import Agent_Access from '../../../Components/Agent_Access/Agent_Access';
@@ -24,16 +26,6 @@ import * as Icon from '../../../Imports/icons';
 
 const LOGIN_METHODS = ['password', 'oidc', 'passkey'] as const;
 
-type Trek_Panel = 'account' | App_Linked_Panel;
-
-const PANEL_SECTIONS: Record<string, Trek_Panel> = {
-  account: 'account',
-  location: 'account',
-  agents: 'agents',
-  docs: 'docs',
-  schedules: 'schedules',
-};
-
 const Trek_Account = () => {
   const { t } = useTranslation('addons');
   const { accountId } = useParams();
@@ -41,7 +33,7 @@ const Trek_Account = () => {
   const { connectedAccounts, loading, error: accountsError, fetchConnectedAccounts } = useConnectedAccounts('TREK');
   const { status, loading: checking, error, fetchStatus } = useTrekStatus(accountId);
   const { deleteConnectedAccount, loading: removing } = useConnectedAccount();
-  const [panel, setPanel] = useState<Trek_Panel | null>(null);
+  const [panel, setPanel] = useState<App_Panel | null>(null);
   const [editingMcp, setEditingMcp] = useState(false);
   const [linkedVersion, setLinkedVersion] = useState(0);
 
@@ -62,17 +54,18 @@ const Trek_Account = () => {
     setPanel(null);
   };
 
-  const menuItems = [
-    ...appSettingsItems(['account', 'location'], t, t('apps.trek.credentialsHint')),
-    {
-      id: 'mcp',
-      icon: Icon.Agents,
-      name: t('apps.trek.mcp.title'),
-      hint: mcp?.configured ? t('apps.trek.mcp.menuOn') : t('apps.trek.mcp.menuOff'),
-      onSelect: () => setEditingMcp(true),
-    },
-    ...appSettingsItems(['updates', 'agents', 'docs', 'schedules'], t),
-  ].map((item) => (PANEL_SECTIONS[item.id] ? { ...item, onSelect: () => setPanel(PANEL_SECTIONS[item.id]) } : item));
+  const menuItems = appSettingsItems(t, setPanel, {
+    accountHint: t('apps.trek.credentialsHint'),
+    extra: [
+      {
+        id: 'mcp',
+        icon: Icon.Agents,
+        name: t('apps.trek.mcp.title'),
+        hint: mcp?.configured ? t('apps.trek.mcp.menuOn') : t('apps.trek.mcp.menuOff'),
+        onSelect: () => setEditingMcp(true),
+      },
+    ],
+  });
 
   return (
     <div className='Apps'>
@@ -192,6 +185,8 @@ const Trek_Account = () => {
           {panel === 'agents' && <Agent_Access type='APP' targetId={account.id} label={label} />}
           {panel === 'docs' && <Linked_Docs type='APP' targetId={account.id} label={label} />}
           {panel === 'schedules' && <Linked_Schedules type='APP' targetId={account.id} label={label} />}
+          {panel === 'location' && <App_Location_Panel account={account} onSaved={fetchConnectedAccounts} />}
+          {panel === 'remove' && <App_Remove_Account name={name} removing={removing} onCancel={closePanel} onConfirm={disconnect} />}
         </App_Modal>
       )}
 

@@ -1,12 +1,14 @@
 import axios from 'axios';
 import { Agent } from 'https';
 import { AppIntegrationError } from 'src/integrations/app-integration.error';
+import { readInGuest } from 'src/server-connection/helpers/guestReader';
 
 // O solidtime (o registo de horas self-hosted): a API REST em <endereço>/api/v1, com um
 // token pessoal (Perfil → Tokens da API) no "Authorization: Bearer". O token age como o
 // utilizador, em cada organização com o papel que ele lá tem (owner, admin, manager,
 // employee). Cada conta ligada no MyHomeLab é uma organização (a do membro guardado em
-// username). A API não diz a versão instalada.
+// username). A API não diz a versão instalada: lê-se nos contentores, no CT onde corre
+// (solidtimeVersion), para os avisos de versão e as atualizações.
 
 /** O repositório das releases (as notas e as issues das atualizações). */
 export const SOLIDTIME_REPOSITORY = 'solidtime-io/solidtime';
@@ -308,3 +310,57 @@ export function createSolidtimeClient(baseUrl: string, token: string) {
 }
 
 export type SolidtimeClient = ReturnType<typeof createSolidtimeClient>;
+
+/**
+ * Lê, dentro do CT, a versão dos contentores do solidtime: primeiro o APP_VERSION do .env que
+ * a imagem oficial leva (/var/www/html/.env, escrito no build a partir da tag), depois a label
+ * org.opencontainers.image.version da imagem. Corre com "sh -s" (o script vai pelo stdin).
+ */
+export const SOLIDTIME_VERSION_SCRIPT = `for name in $(docker ps --format '{{.Names}}|{{.Image}}' | grep -i solidtime | cut -d'|' -f1); do
+  docker exec "$name" grep -m1 '^APP_VERSION=' /var/www/html/.env 2>/dev/null && exit 0
+  docker inspect -f 'APP_VERSION={{index .Config.Labels "org.opencontainers.image.version"}}' "$name" 2>/dev/null && exit 0
+done
+echo 'sem contentores do solidtime'
+exit 1
+`;
+
+/** "APP_VERSION=0.23.0" (ou "v0.23.0", entre aspas) → "0.23.0"; null se não houver uma versão a sério. */
+export function parseSolidtimeVersion(output: string): string | null {
+  for (const match of output.matchAll(
+    /^APP_VERSION=["']?v?(\d+\.\d+(?:\.\d+)?)["']?\s*$/gm,
+  )) {
+    if (match[1] !== '0.0.0') return match[1];
+  }
+  return null;
+}
+
+/**
+ * A versão instalada do solidtime. A API (e o HTML, e o /health-check) não a dizem: só o
+ * painel de administração (Filament) a mostra, e esse precisa de uma sessão de super admin.
+ * Por isso lê-se no servidor, nos contentores — só dá quando a conta diz onde corre (o
+ * servidor, com os comandos SSH ligados, e o CT) e o solidtime corre em Docker.
+ */
+export async function solidtimeVersion(account: {
+  serverConnectionId: string | null;
+  guestVmid: number | null;
+}): Promise<string> {
+  if (!account.serverConnectionId || !account.guestVmid) {
+    throw new AppIntegrationError(
+      'APP_NOT_SUPPORTED',
+      'O solidtime não diz a versão pela API: diz onde corre (o servidor e o CT) para a ler nos contentores.',
+    );
+  }
+  const output = await readInGuest(
+    account.serverConnectionId,
+    account.guestVmid,
+    SOLIDTIME_VERSION_SCRIPT,
+  );
+  const version = parseSolidtimeVersion(output);
+  if (!version) {
+    throw new AppIntegrationError(
+      'APP_UNREACHABLE',
+      `Não encontrei a versão nos contentores do solidtime (${output.trim().slice(0, 200)}).`,
+    );
+  }
+  return version;
+}

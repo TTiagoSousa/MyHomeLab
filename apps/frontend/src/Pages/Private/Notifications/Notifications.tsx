@@ -5,8 +5,9 @@ import './Notifications.scss';
 import { useNotifications, type AppNotification, type NotificationKind } from '../../../Hooks/Notifications/useNotifications';
 import { useCheckMonitor } from '../../../Hooks/ServiceMonitors/useCheckMonitor';
 import { dateLocale } from '../../../i18n';
-import { SUMMARY_PREFIX, askPage, isAsk, appPage } from '../../../Hooks/Notifications/notificationPage';
+import { SUMMARY_PREFIX, askPage, isAsk, isEmailProposals, appPage } from '../../../Hooks/Notifications/notificationPage';
 import Agent_Summary from './Agent_Summary';
+import Email_Proposals_Notice from './Email_Proposals_Notice';
 import Page_Help from '../../../Components/Page_Help/Page_Help';
 import * as Icon from '../../../Imports/icons';
 
@@ -36,20 +37,23 @@ const Notifications = () => {
     return WARNING_KINDS.includes(notification.kind) ? 'active update' : 'active';
   };
 
-  const renderAsk = (notification: AppNotification) => (
-    <button type='button' className='Notifications_card active notice Notifications_ask' key={notification.id} onClick={() => navigate(askPage(notification))}>
-      <span className='Notifications_dot active notice' />
-      <span className='Notifications_text'>
-        <span className='Notifications_title'>{notification.title}</span>
-        <span className='Notifications_message clamp'>{notification.message}</span>
-        <span className='Notifications_time'>{t('since', { date: formatDateTime(notification.createdAt) })}</span>
-      </span>
-      <span className='Notifications_open'>
-        {t('open')}
-        <Icon.Chevron />
-      </span>
-    </button>
-  );
+  const renderAsk = (notification: AppNotification) =>
+    isEmailProposals(notification) ? (
+      <Email_Proposals_Notice key={notification.id} notification={notification} />
+    ) : (
+      <button type='button' className='Notifications_card active notice Notifications_ask' key={notification.id} onClick={() => navigate(askPage(notification))}>
+        <span className='Notifications_dot active notice' />
+        <span className='Notifications_text'>
+          <span className='Notifications_title'>{notification.title}</span>
+          <span className='Notifications_message clamp'>{notification.message}</span>
+          <span className='Notifications_time'>{t('since', { date: formatDateTime(notification.createdAt) })}</span>
+        </span>
+        <span className='Notifications_open'>
+          {t('open')}
+          <Icon.Chevron />
+        </span>
+      </button>
+    );
 
   const renderCard = (notification: AppNotification, isActive: boolean) => (
     <div className={`Notifications_card ${stateClass(notification, isActive)}`} key={notification.id}>

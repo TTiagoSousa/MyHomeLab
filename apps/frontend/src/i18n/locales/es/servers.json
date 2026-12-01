@@ -1,5 +1,8 @@
 {
   "title": "Servidores",
+  "houses": {
+    "none": "Sin casa"
+  },
   "refresh": "Actualizar ahora",
   "manage": "Gestionar en Proxmox",
   "loading": "Leyendo el servidor…",

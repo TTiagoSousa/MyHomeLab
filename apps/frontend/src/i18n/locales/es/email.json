@@ -12,35 +12,23 @@
     "rules_other": "{{count}} reglas",
     "meta": "{{rules}} · última ejecución {{lastRun}}",
     "viewRules": "Ver reglas",
-    "frequency": "Frecuencia",
     "stats": {
       "inbox": "En la bandeja de entrada",
       "read": "Leídos",
       "all": "Todos los correos",
       "refresh": "Actualizar contadores"
     },
-    "viewProposals_one": "Ver propuestas ({{count}})",
-    "viewProposals_other": "Ver propuestas ({{count}})",
-    "autoImplement": "Implementar solas tras (días)",
-    "autoImplementNever": "Nunca",
-    "autoImplementHint": "Una propuesta que no tocas durante esos días pasa a regla. Vacío = solo a mano.",
     "sections": {
       "rules": "Reglas",
-      "proposals": "Reglas propuestas",
       "account": "Cuenta"
     },
-    "pending_one": "{{count}} pendiente",
-    "pending_other": "{{count}} pendientes",
-    "proposalsMeta": "{{pending}} · último análisis {{lastAnalysis}}",
-    "pendingProposals_one": "{{count}} propuesta",
-    "pendingProposals_other": "{{count}} propuestas",
     "cancelRemove": "Cancelar",
     "confirmRemove": "Desconectar cuenta",
     "loading": "Cargando…",
     "notFound": "Esta cuenta de Google ya no está conectada.",
     "remove": "Desconectar",
-    "proposalsCron": "El análisis se hace con el cron job \"Propuestas de reglas\" de esta cuenta.",
-    "openCron": "Abrir los cron jobs"
+    "openCron": "Abrir los cron jobs",
+    "rulesCron": "Las reglas se ejecutan solas con el cron job \"Ejecutar las reglas\" de esta cuenta: actívalo, elige el intervalo o ejecútalo ya en Cron jobs. Las reglas propuestas llegan a Notificaciones."
   },
   "run": {
     "inbox": "Ejecutar en el Inbox",
@@ -138,8 +126,7 @@
     "ruleUpdated": "Regla actualizada",
     "ruleDeleted": "Regla eliminada",
     "runResult": "{{rules}} reglas evaluadas, {{matched}} correos encontrados, {{modified}} modificados{{truncated}}",
-    "runTruncated": " (límite alcanzado, vuelve a ejecutar para continuar)",
-    "proposalSettingsSaved": "Ajustes de las reglas propuestas guardados."
+    "runTruncated": " (límite alcanzado, vuelve a ejecutar para continuar)"
   },
   "search": {
     "placeholder": "Buscar reglas — nombre, etiqueta, remitente, asunto…  ( / )",
@@ -169,18 +156,7 @@
     "noResults": "Ninguna regla coincide con la búsqueda."
   },
   "proposals": {
-    "title": "Reglas propuestas",
-    "tag": "Propuesta",
-    "edited": "Editada",
     "unnamed": "Sin nombre",
-    "intro": "Jarvis analiza los emails sin etiquetas y propone reglas. En cada análisis revisa las propuestas que no has tocado — las cambia, las borra o crea nuevas. Las que editas se quedan como las dejaste.",
-    "lastAnalysis": "Último análisis: {{date}}.",
-    "neverAnalyzed": "Aún no ha habido ningún análisis.",
-    "analyzeNow": "Analizar ahora",
-    "analyzing": "Analizando…",
-    "implementAll_one": "Implementar ({{count}})",
-    "implementAll_other": "Implementar todas ({{count}})",
-    "empty": "No hay propuestas. Pulsa Analizar ahora, o elige una frecuencia en la página Email.",
     "when": "Cuando",
     "does": "Hace",
     "conditions": {
@@ -205,28 +181,12 @@
       "stop": "detiene las reglas siguientes"
     },
     "evidence": "{{emails}} emails · {{unread}} sin leer · {{bulk}} publicidad",
-    "autoAt": "Se implementa sola el {{date}} si no la tocas.",
-    "implement": "Implementar",
-    "edit": "Editar",
-    "dismiss": "Ignorar",
-    "recent_one": "{{count}} propuesta ya decidida",
-    "recent_other": "{{count}} propuestas ya decididas",
-    "status": {
-      "IMPLEMENTED": "Implementada",
-      "DISMISSED": "Ignorada",
-      "PENDING": "Pendiente"
-    },
     "alerts": {
-      "analyzed": "Análisis hecho: {{created}} nuevas, {{updated}} revisadas, {{deleted}} borradas, {{rejected}} rechazadas ({{unlabeled}} emails sin etiqueta).",
       "implementedAll_one": "{{count}} regla creada.",
       "implementedAll_other": "{{count}} reglas creadas.",
       "implemented": "Regla creada.",
-      "dismissed": "Propuesta ignorada — no volverá a aparecer.",
-      "updated": "Propuesta guardada.",
-      "restored": "La propuesta volvió a las pendientes."
-    },
-    "restore": "Volver a proponer",
-    "decidedAt": "Decidida el {{date}}"
+      "dismissed": "Propuesta ignorada — no volverá a aparecer."
+    }
   },
   "connections": {
     "permissionsTitle": "Permisos de cada cuenta",

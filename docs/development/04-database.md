@@ -15,7 +15,7 @@ PostgreSQL, accessed through **Prisma 7**. The schema is the single source of tr
 | Updates | `AppUpdate`, `UpdateAttempt`, `UpdateAttemptCheck`, `UpdateWorkflowSetting` |
 | Board and triggers | `Project`, `BoardState`, `BoardModule`, `BoardCycle`, `BoardTask` (+ comments, links, relations, attachments, activity), `AgentSchedule`, `AgentScheduleRun` |
 | Personal tasks | `TodoList`, `Todo`, `TodoSyncSetting`, `TodoSyncGroup`, `TodoSyncLink`, `TodoSyncItem` |
-| Infrastructure | `ServerConnection`, `ServerCommand`, `ServiceMonitor`, `DiskReading`, `Notification` |
+| Infrastructure | `House` (a place; `ServerConnection.houseId` and `ConnectedAccount.houseId`, set to null when it is deleted), `ServerConnection`, `ServerCommand`, `ServiceMonitor`, `DiskReading`, `Notification` |
 | Backups | `BackupDestination`, `BackupJob`, `BackupRun` |
 | Health | sleep, heart, steps, workouts, labs, medication, nutrition, body, wellbeing, medical records… |
 

@@ -12,35 +12,23 @@
     "rules_other": "{{count}} rules",
     "meta": "{{rules}} · last run {{lastRun}}",
     "viewRules": "View rules",
-    "frequency": "Frequency",
     "stats": {
       "inbox": "In the inbox",
       "read": "Read",
       "all": "All emails",
       "refresh": "Refresh counters"
     },
-    "viewProposals_one": "View proposals ({{count}})",
-    "viewProposals_other": "View proposals ({{count}})",
-    "autoImplement": "Implement on their own after (days)",
-    "autoImplementNever": "Never",
-    "autoImplementHint": "A proposal you leave untouched for those days becomes a rule. Empty = only by hand.",
     "sections": {
       "rules": "Rules",
-      "proposals": "Proposed rules",
       "account": "Account"
     },
-    "pending_one": "{{count}} pending",
-    "pending_other": "{{count}} pending",
-    "proposalsMeta": "{{pending}} · last analysis {{lastAnalysis}}",
-    "pendingProposals_one": "{{count}} proposal",
-    "pendingProposals_other": "{{count}} proposals",
     "cancelRemove": "Cancel",
     "confirmRemove": "Disconnect account",
     "loading": "Loading…",
     "notFound": "This Google account is no longer connected.",
     "remove": "Disconnect",
-    "proposalsCron": "The analysis runs through this account's \"Rule proposals\" cron job.",
-    "openCron": "Open the cron jobs"
+    "openCron": "Open the cron jobs",
+    "rulesCron": "The rules run on their own through this account's \"Run the rules\" cron job: turn it on, pick the interval or run it now in Cron jobs. Proposed rules arrive in Notifications."
   },
   "run": {
     "inbox": "Run on Inbox",
@@ -138,8 +126,7 @@
     "ruleUpdated": "Rule updated",
     "ruleDeleted": "Rule deleted",
     "runResult": "{{rules}} rules evaluated, {{matched}} emails found, {{modified}} changed{{truncated}}",
-    "runTruncated": " (limit reached, run again to continue)",
-    "proposalSettingsSaved": "Proposed-rules settings saved."
+    "runTruncated": " (limit reached, run again to continue)"
   },
   "search": {
     "placeholder": "Search rules — name, label, sender, subject…  ( / )",
@@ -169,18 +156,7 @@
     "noResults": "No rule matches the search."
   },
   "proposals": {
-    "title": "Proposed rules",
-    "tag": "Proposed",
-    "edited": "Edited",
     "unnamed": "Unnamed",
-    "intro": "Jarvis analyses the emails without labels and proposes rules. Each analysis revisits the proposals you haven't touched — changes them, deletes them or adds new ones. The ones you edit stay as you left them.",
-    "lastAnalysis": "Last analysis: {{date}}.",
-    "neverAnalyzed": "No analysis yet.",
-    "analyzeNow": "Analyse now",
-    "analyzing": "Analysing…",
-    "implementAll_one": "Implement ({{count}})",
-    "implementAll_other": "Implement all ({{count}})",
-    "empty": "No proposals. Click Analyse now, or pick a frequency on the Email page.",
     "when": "When",
     "does": "Does",
     "conditions": {
@@ -205,28 +181,12 @@
       "stop": "stops the following rules"
     },
     "evidence": "{{emails}} emails · {{unread}} unread · {{bulk}} advertising",
-    "autoAt": "Implements itself on {{date}} unless you touch it.",
-    "implement": "Implement",
-    "edit": "Edit",
-    "dismiss": "Dismiss",
-    "recent_one": "{{count}} proposal already decided",
-    "recent_other": "{{count}} proposals already decided",
-    "status": {
-      "IMPLEMENTED": "Implemented",
-      "DISMISSED": "Dismissed",
-      "PENDING": "Pending"
-    },
     "alerts": {
-      "analyzed": "Analysis done: {{created}} new, {{updated}} revised, {{deleted}} deleted, {{rejected}} rejected ({{unlabeled}} emails without a label).",
       "implementedAll_one": "{{count}} rule created.",
       "implementedAll_other": "{{count}} rules created.",
       "implemented": "Rule created.",
-      "dismissed": "Proposal dismissed — it won't come back.",
-      "updated": "Proposal saved.",
-      "restored": "The proposal is back among the pending ones."
-    },
-    "restore": "Propose again",
-    "decidedAt": "Decided on {{date}}"
+      "dismissed": "Proposal dismissed — it won't come back."
+    }
   },
   "connections": {
     "permissionsTitle": "Permissions per account",

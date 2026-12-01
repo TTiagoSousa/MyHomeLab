@@ -290,6 +290,27 @@
         },
         "hint": "De aquí sale el grupo de la app en Apps conectadas y la máquina que usan los agentes cuando trabajan en ella.",
         "connectHint": "Indica en qué servidor y CT/VM corre: la app entra directamente en Servicios y los agentes saben dónde actuar. Sin servidor, queda fuera (puedes elegirlo después en la página de la app).",
+        "installedIn": "Instalada con",
+        "installed": {
+          "direct": "Directamente",
+          "coolify": "Coolify"
+        },
+        "coolifyAccount": "Coolify",
+        "chooseCoolify": "Elige el Coolify",
+        "noCoolify": "Aún no has conectado ningún Coolify (Apps conectadas → Coolify).",
+        "resource": "Recurso en Coolify",
+        "noResource": "Sin recurso elegido",
+        "loadingResources": "Cargando los recursos…",
+        "resourceKind": {
+          "application": "Aplicación · {{name}}",
+          "service": "Servicio · {{name}}",
+          "database": "Base de datos · {{name}}",
+          "unknown": "{{name}} (no encontrado)"
+        },
+        "coolifyHint": "Los agentes gestionan esta app a través de Coolify (la versión, las variables y el deploy), no con comandos directos en la máquina.",
+        "house": "Casa",
+        "noHouse": "Sin casa",
+        "houseHint": "La casa donde está este router. Las casas se crean en Ajustes → Casas.",
         "save": "Guardar",
         "saving": "Guardando…"
       }
@@ -823,6 +844,7 @@
       "typeName": "Proxmox VE",
       "packagesSummary_one": "{{count}} paquete por actualizar en los nodos.",
       "packagesSummary_other": "{{count}} paquetes por actualizar en los nodos.",
+      "sshOn": "Activados",
       "sshOff": "Desactivados",
       "connections": {
         "title": "Conexiones",
@@ -1045,10 +1067,23 @@
       "button": "Ajustes",
       "title": "Ajustes de la app",
       "close": "Cerrar",
+      "locationPanel": {
+        "description": "El servidor y el CT/VM donde corre esta app."
+      },
+      "removePanel": {
+        "title": "Eliminar cuenta",
+        "description": "Desconecta {{name}} de MyHomeLab.",
+        "body": "MyHomeLab olvida la dirección y la clave guardadas y deja de comprobar esta app. La app en sí no se toca.",
+        "confirm": "Eliminar"
+      },
       "items": {
         "account": {
-          "name": "Credenciales y dirección",
+          "name": "Cuenta",
           "hint": "La dirección, el usuario y la clave guardada."
+        },
+        "replace": {
+          "name": "Cambiar credenciales",
+          "hint": "Vuelve a conectar con la dirección y una clave nueva."
         },
         "location": {
           "name": "Dónde corre",
@@ -1058,25 +1093,9 @@
           "name": "Reglas",
           "hint": "Las reglas de Gmail y cada cuánto se ejecutan."
         },
-        "proposals": {
-          "name": "Reglas propuestas",
-          "hint": "Lo que MyHomeLab sugiere a partir de tus emails."
-        },
-        "updates": {
-          "name": "Actualizaciones",
-          "hint": "Las versiones nuevas y en qué punto están."
-        },
-        "agents": {
-          "name": "Agentes",
-          "hint": "Qué agentes pueden leer o cambiar esta app."
-        },
-        "docs": {
-          "name": "Documentos",
-          "hint": "Las reglas y notas vinculadas a esta app."
-        },
-        "schedules": {
-          "name": "Disparos",
-          "hint": "Los trabajos programados para esta app."
+        "remove": {
+          "name": "Eliminar cuenta",
+          "hint": "Desconecta esta app de MyHomeLab."
         },
         "credentials": {
           "name": "Credenciales y dirección",
@@ -1804,16 +1823,10 @@
       "disconnect": "Desconectar",
       "confirmDisconnect": "Confirmar: desconectar",
       "links": {
-        "title": "Vínculos a proyectos",
-        "titleFor": "Vínculos a proyectos · {{email}}",
-        "description": "Pega el enlace de una carpeta o de un archivo y elige el proyecto. Jarvis solo cambia lo que está aquí (y lo que esté dentro de las carpetas); lo que hace con cada archivo está en los documentos del proyecto.",
-        "targetPlaceholder": "Enlace de la carpeta o del archivo en Drive",
-        "projectPlaceholder": "Proyecto",
-        "add": "Vincular",
-        "remove": "Quitar",
-        "confirmRemove": "Confirmar: quitar",
-        "empty": "Aún no hay nada vinculado: Jarvis puede leer, pero no cambia nada.",
-        "noProjects": "Crea primero un proyecto en Proyectos."
+        "title": "Lo vinculado a proyectos",
+        "description": "Las carpetas y los archivos que Jarvis puede cambiar, cada uno con su proyecto. Vincula y quita en los ajustes del proyecto (Proyectos → ajustes → Google Drive); lo que hace con cada archivo está en los documentos del proyecto.",
+        "empty": "Aún no hay nada vinculado: Jarvis puede leer, pero no cambia nada. Vincula carpetas o archivos en los ajustes de un proyecto.",
+        "openProject": "Abrir proyecto"
       },
       "kinds": {
         "folder": "CARPETA",
@@ -2319,6 +2332,7 @@
       "accountDescription": "La app personalizada no guarda credenciales: MyHomeLab solo vigila si la dirección responde.",
       "server": "Servidor",
       "guest": "CT / VM",
+      "coolify": "Coolify",
       "noServerHint": "Sin servidor no hay monitor. Elige dónde corre la app en Cuenta → Dónde corre.",
       "monitor": {
         "states": {
@@ -2503,6 +2517,12 @@
         "result_one": "{{count}} actualización puesta en el tablero",
         "result_other": "{{count}} actualizaciones puestas en el tablero"
       },
+      "gmail_rules_run": {
+        "title": "Ejecutar las reglas",
+        "description": "Ejecuta las reglas de esta cuenta en la bandeja de entrada: etiquetas, leer, archivar, estrella. \"Ejecutar ahora\" las ejecuta ya.",
+        "result_one": "{{count}} correo cambiado",
+        "result_other": "{{count}} correos cambiados"
+      },
       "gmail_rules_doc": {
         "title": "Reglas a un documento",
         "description": "Escribe las reglas de esta cuenta, en el orden en que se ejecutan, en el documento que elijas (la versión anterior se guarda).",
@@ -2517,7 +2537,7 @@
       },
       "gmail_rule_proposals": {
         "title": "Propuestas de reglas",
-        "description": "Analiza los emails sin etiqueta y propone reglas nuevas, para que las aceptes o rechaces en Reglas propuestas.",
+        "description": "Analiza los correos sin etiqueta y propone reglas nuevas. Al activarlo, elige si pasan a ser reglas enseguida o si esperan a que las aceptes en Notificaciones.",
         "result_one": "{{count}} propuesta nueva",
         "result_other": "{{count}} propuestas nuevas"
       }
@@ -2552,6 +2572,12 @@
       "doc": "Documento",
       "choose": "Elige un documento",
       "hint": "El documento se reescribe cada vez que se ejecuta: elige uno solo para las reglas."
+    },
+    "gmailRuleProposals": {
+      "approve": "Esperar a que acepte",
+      "approveHint": "Las propuestas aparecen en Notificaciones, en Te necesita, donde las aceptas o rechazas una a una.",
+      "auto": "Aplicar solo",
+      "autoHint": "Las propuestas nuevas pasan a ser reglas enseguida y recibes un aviso con lo que se creó. Las que no sean válidas te esperan."
     }
   },
   "stirlingModal": {

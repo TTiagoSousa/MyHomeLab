@@ -129,6 +129,44 @@ export const getDriveFile = (token: string, id: string) =>
     `${DRIVE}/files/${encodeURIComponent(id)}?fields=${FILE_FIELDS}&supportsAllDrives=true`,
   );
 
+/** O id especial dos ficheiros partilhados com a conta (não é uma pasta do Drive). */
+export const SHARED_WITH_ME = 'shared';
+
+export interface DriveFolderListing {
+  files: DriveFile[];
+  nextPageToken?: string;
+}
+
+/**
+ * O que está diretamente numa pasta (uma página de até 100, pastas primeiro), ou o que foi
+ * partilhado com a conta quando a pasta é SHARED_WITH_ME.
+ */
+export async function listDriveFolder(
+  token: string,
+  folderId: string,
+  pageToken?: string,
+): Promise<DriveFolderListing> {
+  const shared = folderId === SHARED_WITH_ME;
+  const escaped = folderId.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  const params = new URLSearchParams({
+    q: shared
+      ? 'sharedWithMe = true and trashed = false'
+      : `'${escaped}' in parents and trashed = false`,
+    fields: 'nextPageToken,files(id,name,mimeType,modifiedTime,webViewLink)',
+    pageSize: '100',
+    supportsAllDrives: 'true',
+    includeItemsFromAllDrives: 'true',
+  });
+  // Nos partilhados o Google não aceita ordem: o helper ordena a página.
+  if (!shared) params.set('orderBy', 'folder,name');
+  if (pageToken) params.set('pageToken', pageToken);
+  const result = await call<DriveFolderListing>(
+    token,
+    `${DRIVE}/files?${params.toString()}`,
+  );
+  return { files: result.files ?? [], nextPageToken: result.nextPageToken };
+}
+
 /** Procura no Drive (nome e conteúdo), dentro de uma pasta ou em todo. */
 export async function searchDrive(
   token: string,

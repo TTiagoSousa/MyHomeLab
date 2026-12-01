@@ -7,6 +7,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
 import { UserModule } from './user/user.module';
 import { CategoryModule } from './category/category.module';
+import { HouseModule } from './house/house.module';
 import { ServiceModule } from './service/service.module';
 import { ConnectedAccountModule } from './connected-account/connected-account.module';
 import { EmailRuleModule } from './email-rule/email-rule.module';
@@ -45,6 +46,7 @@ import { AgentScheduleRunnerModule } from './agent-schedule/agent-schedule-runne
     AuthModule,
     UserModule,
     CategoryModule,
+    HouseModule,
     ServiceModule,
     ConnectedAccountModule,
     EmailRuleModule,

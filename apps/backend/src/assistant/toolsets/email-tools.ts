@@ -557,9 +557,9 @@ export function buildEmailTools(context: AgentContext): AgentTool[] {
     {
       name: 'get_proposal_settings',
       description:
-        'Mostra o cartão "Regras propostas" de uma conta Gmail: se a análise automática está ' +
-        'ligada e de quanto em quanto tempo, ao fim de quantos dias uma proposta passa a regra ' +
-        'sozinha, e quando foi a última análise.',
+        'Mostra o cron job "Propostas de regras" de uma conta Gmail: se a análise automática está ' +
+        'ligada e de quanto em quanto tempo, se as propostas novas passam logo a regra ou esperam ' +
+        'que ele as aceite (nas Notificações), e quando foi a última análise.',
       inputSchema: {
         type: 'object',
         properties: { accountEmail: ACCOUNT_EMAIL_SCHEMA },
@@ -575,7 +575,7 @@ export function buildEmailTools(context: AgentContext): AgentTool[] {
     {
       name: 'set_proposal_settings',
       description:
-        'Muda as regras propostas de uma conta: a análise automática (o cron job "Propostas de regras" da conta: ligar, desligar, de quantas em quantas horas) e "Implementar sozinhas após (dias)". Só muda os campos que passares.',
+        'Muda as regras propostas de uma conta: a análise automática (o cron job "Propostas de regras" da conta: ligar, desligar, de quantas em quantas horas) e o modo (implantar sozinho ou esperar que ele aceite). Só muda os campos que passares.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -591,10 +591,11 @@ export function buildEmailTools(context: AgentContext): AgentTool[] {
             description:
               'De quantas em quantas horas se analisa (0 desliga; 24 = uma vez por dia; 168 = uma vez por semana).',
           },
-          autoImplementAfterDays: {
-            type: ['integer', 'null'],
+          mode: {
+            type: 'string',
+            enum: ['auto', 'approve'],
             description:
-              'Ao fim de quantos dias (1 a 60) uma proposta em que ele não mexeu passa a regra sozinha; null = nunca.',
+              '"auto" = as propostas novas passam logo a regra; "approve" = esperam que ele as aceite ou recuse nas Notificações.',
           },
         },
       },

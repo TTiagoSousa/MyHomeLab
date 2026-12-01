@@ -5,7 +5,6 @@ import { useConnectedAccounts, type ConnectedAccount } from '../../../Hooks/Conn
 import { useConnectedAccount } from '../../../Hooks/ConnectedAccount/useConnectedAccount';
 import { useGoogleConnectResult } from '../../../Hooks/ConnectedAccount/useGoogleConnectResult';
 import { useEmailRules } from '../../../Hooks/EmailRule/useEmailRules';
-import { useRuleProposals } from '../../../Hooks/EmailRule/useRuleProposals';
 import { Apps_Account_Card, Apps_Empty_Card, Apps_Page } from '../Apps/appsShared';
 import { formatRelativeTime } from '../Apps/relativeTime';
 
@@ -14,7 +13,6 @@ const Gmail_Card = ({ account, onReconnect }: { account: ConnectedAccount; onRec
   const { t: tAddons } = useTranslation('addons');
   const navigate = useNavigate();
   const { emailRules } = useEmailRules(account.id);
-  const { pending: proposals } = useRuleProposals(account.id);
 
   return (
     <Apps_Account_Card
@@ -24,12 +22,7 @@ const Gmail_Card = ({ account, onReconnect }: { account: ConnectedAccount; onRec
         rules: t('account.rules', { count: emailRules.length }),
         lastRun: formatRelativeTime(account.lastRunAt, t),
       })}
-      chips={
-        (!account.isActive || proposals.length > 0) && <>
-          {!account.isActive && <span className='Apps_chip off'>{tAddons('google.reconnectChip')}</span>}
-          {proposals.length > 0 && <span className='Apps_chip update'>{t('account.pendingProposals', { count: proposals.length })}</span>}
-        </>
-      }
+      chips={!account.isActive && <span className='Apps_chip off'>{tAddons('google.reconnectChip')}</span>}
       actions={
         <>
           {!account.isActive && (

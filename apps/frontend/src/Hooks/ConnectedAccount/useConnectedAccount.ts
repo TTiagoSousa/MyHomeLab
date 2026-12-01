@@ -4,7 +4,6 @@ import http from "../../Service/httpService";
 import i18n from "../../i18n";
 import { useAlert } from "../../Contexts/Alert_Context";
 import { BASE_URL } from "../../config/urls";
-import type { RunFrequency } from "./useConnectedAccounts";
 
 interface AppLocationPayload {
   serverConnectionId?: string;
@@ -161,6 +160,15 @@ export interface CreateNextcloudAccountPayload extends AppLocationPayload {
   caldavUrl: string;
   caldavUsername: string;
   caldavPassword: string;
+}
+
+export interface Account_Location_Update {
+  serverConnectionId?: string | null;
+  guestVmid?: number | null;
+  houseId?: string | null;
+  hostAccountId?: string | null;
+  hostResourceUuid?: string | null;
+  hostResourceName?: string | null;
 }
 
 export const useConnectedAccount = () => {
@@ -539,35 +547,6 @@ export const useConnectedAccount = () => {
     }
   };
 
-  const updateRunFrequency = async (id: string, runFrequency: RunFrequency) => {
-    setLoading(true);
-    try {
-      await http.patch(End_Points.Connected_Account_By_Id_Endpoint(id), { runFrequency }, { withCredentials: true });
-      return true;
-    } catch (error: any) {
-      const msg = error.response?.data?.message || error.message || i18n.t('common:errors.generic');
-      setAlert({ open: true, message: msg, type: 'error' });
-      return false;
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const updateProposalSettings = async (
-    id: string,
-    changes: { autoImplementProposalsAfterDays?: number | null },
-  ) => {
-    try {
-      await http.patch(End_Points.Connected_Account_By_Id_Endpoint(id), changes, { withCredentials: true });
-      setAlert({ open: true, message: i18n.t('email:alerts.proposalSettingsSaved'), type: 'success' });
-      return true;
-    } catch (error: any) {
-      const msg = error.response?.data?.message || error.message || i18n.t('common:errors.generic');
-      setAlert({ open: true, message: msg, type: 'error' });
-      return false;
-    }
-  };
-
   const updateCustomApp = async (id: string, changes: { displayName: string; baseUrl: string }) => {
     setLoading(true);
     try {
@@ -583,7 +562,7 @@ export const useConnectedAccount = () => {
     }
   };
 
-  const updateLocation = async (id: string, location: { serverConnectionId: string | null; guestVmid: number | null }) => {
+  const updateLocation = async (id: string, location: Account_Location_Update) => {
     setLoading(true);
     try {
       await http.patch(End_Points.Connected_Account_By_Id_Endpoint(id), location, { withCredentials: true });
@@ -627,8 +606,6 @@ export const useConnectedAccount = () => {
     deleteConnectedAccount,
     connectGoogleTasksAccount,
     connectGoogleDriveAccount,
-    updateRunFrequency,
-    updateProposalSettings,
     loading,
   };
 };

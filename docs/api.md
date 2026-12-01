@@ -64,6 +64,17 @@ Session cookie only: a personal token cannot list, create or revoke tokens.
 | POST | `/api-tokens` | session | Create `{ name, scope: READ\|FULL, expiresInDays? }`; the response carries `token`, shown only this once |
 | DELETE | `/api-tokens/:id` | session | Revoke (204) |
 
+## Houses · `/houses`
+
+The places where the user has equipment. Proxmox servers and TP-Link routers can belong to a house; the Servers page groups servers by house.
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| GET | `/houses` | JWT | The user's houses by name `{ id, name, address, serverCount, routerCount }` |
+| POST | `/houses` | JWT | Create `{ name, address? }` (409 if the name exists) |
+| PATCH | `/houses/:id` | JWT | Rename or change the address |
+| DELETE | `/houses/:id` | JWT | Delete (204); its servers and routers are only unlinked |
+
 ## Users · `/user`
 
 | Method | Path | Auth | Purpose |
@@ -96,8 +107,10 @@ Session cookie only: a personal token cannot list, create or revoke tokens.
 |---|---|---|---|
 | GET | `/connected-account` | JWT | List connected apps (optional `?provider=`); never returns secrets. Each account carries `appHost` and `appBaseUrl` (the address as saved, without any `user:password@`). The create (`POST /connected-account/<app>`) and `PATCH` routes return the same secret-free view. Creating an account that already exists (same address, and for Forgejo the same user) updates its credentials instead of returning 409, so its history and machine link are kept |
 | GET | `/connected-account/google/connect` | JWT | Redirect to Google consent (`?kind=gmail\|tasks\|drive`) |
-| GET | `/google-drive/:accountId/links` | JWT | Drive folders and files linked to projects (Jarvis only changes these) |
-| POST | `/google-drive/:accountId/links` | JWT | Link a Drive folder or file (`target`: link or id) to a project |
+| GET | `/google-drive/links` | JWT | Drive folders and files linked to projects, all accounts (`?projectId=` for one project); Jarvis only changes these |
+| GET | `/google-drive/:accountId/links` | JWT | The same, for one account |
+| GET | `/google-drive/:accountId/browse` | JWT | Folder browser: `?folderId=` (`root` = My Drive, the default; `shared` = Shared with me; or a folder id) and `?pageToken=`; returns `{ folderId, breadcrumb, items: [{ id, name, mimeType, isFolder }], nextPageToken }` (100 per page) |
+| POST | `/google-drive/:accountId/links` | JWT | Link a Drive folder or file to a project: `{ fileId, projectId }` (or `target`, a pasted link or id) |
 | DELETE | `/google-drive/links/:id` | JWT | Remove a link |
 | GET | `/connected-account/google/callback` | public | Google OAuth callback; authorised by a signed, short-lived `state` |
 | POST | `/connected-account/nextcloud` | JWT | Connect a Nextcloud account |
@@ -131,6 +144,7 @@ Session cookie only: a personal token cannot list, create or revoke tokens.
 | GET | `/connected-account/:id/dispatcharr-status` | JWT | Dispatcharr user, channel and stream counts, M3U accounts, EPG sources, live channels, clients and version |
 | POST | `/connected-account/coolify` | JWT | Connect a Coolify instance (`baseUrl`, `apiToken`, optional `displayName` and location) |
 | GET | `/connected-account/:id/coolify-status` | JWT | Current Coolify state: team, servers and unreachable ones, projects, resource counts, unhealthy resources, MCP tool count, version |
+| GET | `/connected-account/:id/coolify-resources` | JWT | Read-only list of the Coolify's applications, services and databases `[{ uuid, name, kind }]`, for "Where it runs → Installed by" |
 | POST | `/connected-account/nginx-proxy-manager` | JWT | Connect a Nginx Proxy Manager (`baseUrl`, `email`, `password`, optional `displayName` and location) |
 | GET | `/connected-account/:id/nginx-proxy-manager-status` | JWT | Current state: user, host counts, disabled and nginx-error hosts, certificates and those expiring within 30 days, version |
 | POST | `/connected-account/tplink-router` | JWT | Connect a TP-Link router (Archer) with the local management password (`baseUrl`, optional `username` — default `admin` —, `password`, optional `displayName` and location); detects the login scheme and reads the model and firmware |
@@ -152,14 +166,14 @@ Session cookie only: a personal token cannot list, create or revoke tokens.
 | PUT | `/connected-account/:id/adguard-settings` | JWT | Set the filter refresh interval |
 | POST | `/connected-account/:id/adguard-refresh-filters` | JWT | Refresh blocklists now |
 | GET | `/connected-account/:id/cron-jobs` | JWT | The app's cron jobs (fixed tasks in code, no AI) with interval, last and next run |
-| PUT | `/connected-account/:id/cron-jobs/:key` | JWT | `{ intervalMinutes, time?, options? }` (0 = off, 60, 360, 720, 1440, 10080; with 1440, `time` is the Lisbon `HH:mm` it runs at every day, `null` = 24 h after the last run) |
+| PUT | `/connected-account/:id/cron-jobs/:key` | JWT | `{ intervalMinutes, time?, options? }` (0 = off, 60, 360, 720, 1440, 10080 — `gmail.rules_run` also takes 15 and 30; `gmail.rule_proposals` takes `options: { mode: 'auto' | 'approve' }`; with 1440, `time` is the Lisbon `HH:mm` it runs at every day, `null` = 24 h after the last run) |
 | POST | `/connected-account/:id/cron-jobs/:key/run` | JWT | Run a cron job now |
 | GET | `/servers/:id/cron-jobs` | JWT | A Proxmox server's cron jobs (the disk almost full alert) |
 | PUT | `/servers/:id/cron-jobs/:key` | JWT | `{ intervalMinutes, options? }` — the disk alert takes 0, 1, 5, 15, 30, 60 or 1440 minutes and its options |
 | POST | `/servers/:id/cron-jobs/:key/run` | JWT | Run a server cron job now |
 | GET | `/connected-account/:id/gmail-stats` | JWT | Inbox counts (threads) |
 | GET | `/connected-account/:id/updates` | JWT | All tracked new versions of this app |
-| PATCH | `/connected-account/:id` | JWT | Run frequency, days before an untouched Gmail proposal becomes a rule, where the app runs (server / guest); `displayName` and `baseUrl` only for a custom app (400 for any other provider). How often Gmail proposals are analysed is the `gmail.rule_proposals` cron job |
+| PATCH | `/connected-account/:id` | JWT | Where the app runs (server / guest), the house (`houseId`, routers; `null` clears it) and "Installed by": `hostAccountId` (one of the user's Coolify accounts, never the account itself; `null` means installed directly and clears the resource) with `hostResourceUuid` / `hostResourceName`; `displayName` and `baseUrl` only for a custom app (400 for any other provider). When the Gmail rules run is the `gmail.rules_run` cron job; how often proposals are analysed, and whether they are applied straight away, is the `gmail.rule_proposals` cron job |
 | DELETE | `/connected-account/:id` | JWT | Disconnect (soft delete; reconnecting revives it) |
 
 ## Gmail rules · `/connected-account/:accountId/email-rule`
@@ -168,13 +182,17 @@ Session cookie only: a personal token cannot list, create or revoke tokens.
 |---|---|---|
 | POST | `…/email-rule` | Create a rule (conditions + actions) |
 | GET | `…/email-rule` | List the account's rules |
-| POST | `…/email-rule/run` | Run the rules now |
+| POST | `…/email-rule/run` | Run the rules now (`scope` `INBOX` or `ALL`); the schedule is the `gmail.rules_run` cron job |
 | PATCH | `…/email-rule/reorder` | Reorder rules |
 | GET | `…/email-rule/:id` | One rule |
 | PATCH | `…/email-rule/:id` | Update a rule |
 | DELETE | `…/email-rule/:id` | Delete a rule |
 
 ## Proposed Gmail rules · `/connected-account/:accountId/email-rule-proposal`
+
+While proposals are pending, a "Needs you" notification (subject `email-rule-proposals:<accountId>`)
+lists them in Notifications, where the user accepts or rejects each one; it closes by itself when
+none are left.
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -254,8 +272,8 @@ through nginx (`X-Forwarded-For` present).
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/servers` | List the user's Proxmox servers (secrets never returned) |
-| POST | `/servers` | Add a server (API token); tested before saving |
-| PATCH | `/servers/:id` | Update a server (re-tested if the connection changes) |
+| POST | `/servers` | Add a server (API token); tested before saving; optional `houseId` |
+| PATCH | `/servers/:id` | Update a server (re-tested if the connection changes); `houseId` puts it in one of the user's houses, `null` takes it out |
 | DELETE | `/servers/:id` | Remove a server (`?force=true` if monitors use it) |
 | GET | `/servers/:id/check` | Connection check: version, nodes, guests |
 | GET | `/servers/:id/guests` | VMs and containers |

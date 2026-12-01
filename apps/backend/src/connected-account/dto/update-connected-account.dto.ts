@@ -1,5 +1,4 @@
 import {
-  IsEnum,
   IsInt,
   IsOptional,
   IsString,
@@ -10,7 +9,6 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
-import { RunFrequency } from 'src/generated/prisma/client/client';
 
 export class UpdateConnectedAccountDto {
   /** Só numa app personalizada: o nome que ele lhe dá. */
@@ -28,18 +26,6 @@ export class UpdateConnectedAccountDto {
   })
   baseUrl?: string;
 
-  @IsOptional()
-  @IsEnum(RunFrequency)
-  runFrequency?: RunFrequency;
-
-  /** Implementar sozinha uma proposta em que não se mexeu ao fim de N dias; null = nunca. */
-  @IsOptional()
-  @ValidateIf((_, value) => value !== null)
-  @IsInt()
-  @Min(1)
-  @Max(60)
-  autoImplementProposalsAfterDays?: number | null;
-
   /** O servidor onde a app corre; null tira-o. */
   @IsOptional()
   @ValidateIf((_, value) => value !== null)
@@ -53,4 +39,29 @@ export class UpdateConnectedAccountDto {
   @Min(100)
   @Max(999999999)
   guestVmid?: number | null;
+
+  /** A casa onde está (routers); null tira-a. */
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  houseId?: string | null;
+
+  /** "Instalada em": o Coolify que a instalou; null volta a "Diretamente" e limpa o recurso. */
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  hostAccountId?: string | null;
+
+  /** O recurso (aplicação, serviço ou base de dados) nesse Coolify. */
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(100)
+  hostResourceUuid?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(200)
+  hostResourceName?: string | null;
 }

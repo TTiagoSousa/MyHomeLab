@@ -40,6 +40,25 @@
     padding: 0 14px;
   }
 
+  .Servers_groups{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px 22px;
+  }
+
+  .Servers_group{
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .Servers_group_title{
+    @include Mixin.Hud_Label(9px);
+    color: var(--text-soft);
+  }
+
   .Servers_tabs{
     display: flex;
     gap: 8px;

@@ -8,6 +8,7 @@ export interface App_Settings_Item {
   icon: ComponentType;
   name: string;
   hint: string;
+  danger?: boolean;
   onSelect: () => void;
 }
 
@@ -48,11 +49,12 @@ const App_Settings_Menu = ({ items }: { items: App_Settings_Item[] }) => {
       {open && (
         <div className='App_Settings_Menu_panel' role='menu'>
           <span className='App_Settings_Menu_title'>{t('apps.appSettings.title')}</span>
-          {items.map(({ id, icon: ItemIcon, name, hint, onSelect }) => (
+          {items.map(({ id, icon: ItemIcon, name, hint, danger, onSelect }) => (
             <button
               key={id}
               type='button'
               role='menuitem'
+              className={danger ? 'danger' : undefined}
               onClick={() => {
                 setOpen(false);
                 onSelect();

@@ -37,11 +37,15 @@ export function toAccountView(account: ConnectedAccount) {
     // Onde corre: o servidor e o CT/VM (apps do servidor).
     serverConnectionId: account.serverConnectionId,
     guestVmid: account.guestVmid,
+    // "Instalada em": o Coolify que a instalou e o recurso de lá (null = diretamente).
+    hostAccountId: account.hostAccountId,
+    hostResourceUuid: account.hostResourceUuid,
+    hostResourceName: account.hostResourceName,
+    // A casa onde está (routers).
+    houseId: account.houseId,
     isActive: account.isActive,
-    runFrequency: account.runFrequency,
     lastRunAt: account.lastRunAt,
     lastProposalRunAt: account.lastProposalRunAt,
-    autoImplementProposalsAfterDays: account.autoImplementProposalsAfterDays,
     createdAt: account.createdAt,
     updatedAt: account.updatedAt,
   };

@@ -13,23 +13,15 @@ import App_Updates from './App_Updates';
 import App_Settings_Menu from './App_Settings_Menu';
 import App_Cron_Button from './App_Cron_Button';
 import App_Modal from './App_Modal';
-import App_Linked_Cards, { type App_Linked_Panel } from './App_Linked_Cards';
-import { appSettingsItems } from './appSettingsItems';
+import App_Linked_Cards from './App_Linked_Cards';
+import { appSettingsItems, type App_Panel } from './appSettingsItems';
+import App_Location_Panel from './App_Location_Panel';
+import App_Remove_Account from './App_Remove_Account';
 import Linked_Docs from '../../../Components/Linked_Docs/Linked_Docs';
 import Agent_Access from '../../../Components/Agent_Access/Agent_Access';
 import Update_Attempts from '../../../Components/Update_Attempts/Update_Attempts';
 import Linked_Schedules from '../../../Components/Linked_Schedules/Linked_Schedules';
 import * as Icon from '../../../Imports/icons';
-
-type Nextcloud_Panel = 'account' | App_Linked_Panel;
-
-const PANEL_SECTIONS: Record<string, Nextcloud_Panel> = {
-  account: 'account',
-  location: 'account',
-  agents: 'agents',
-  docs: 'docs',
-  schedules: 'schedules',
-};
 
 const Nextcloud_Account = () => {
   const { t } = useTranslation('addons');
@@ -38,7 +30,7 @@ const Nextcloud_Account = () => {
   const { connectedAccounts, loading, error: accountsError, fetchConnectedAccounts } = useConnectedAccounts('NEXTCLOUD');
   const { status, loading: checking, error, fetchStatus } = useNextcloudStatus(accountId);
   const { deleteConnectedAccount, loading: removing } = useConnectedAccount();
-  const [panel, setPanel] = useState<Nextcloud_Panel | null>(null);
+  const [panel, setPanel] = useState<App_Panel | null>(null);
   const [linkedVersion, setLinkedVersion] = useState(0);
 
   const account = connectedAccounts.find((item) => item.id === accountId);
@@ -63,9 +55,7 @@ const Nextcloud_Account = () => {
     return t('apps.nextcloud.appCount', { count: status.apps, updates: status.appUpdates.length });
   };
 
-  const menuItems = appSettingsItems(['account', 'location', 'updates', 'agents', 'docs', 'schedules'], t, t('apps.nextcloud.credentialsHint')).map((item) =>
-    PANEL_SECTIONS[item.id] ? { ...item, onSelect: () => setPanel(PANEL_SECTIONS[item.id]) } : item,
-  );
+  const menuItems = appSettingsItems(t, setPanel, { accountHint: t('apps.nextcloud.credentialsHint') });
 
   return (
     <div className='Apps'>
@@ -171,6 +161,8 @@ const Nextcloud_Account = () => {
           {panel === 'agents' && <Agent_Access type='APP' targetId={account.id} label={label} />}
           {panel === 'docs' && <Linked_Docs type='APP' targetId={account.id} label={label} />}
           {panel === 'schedules' && <Linked_Schedules type='APP' targetId={account.id} label={label} />}
+          {panel === 'location' && <App_Location_Panel account={account} onSaved={fetchConnectedAccounts} />}
+          {panel === 'remove' && <App_Remove_Account name={name} removing={removing} onCancel={closePanel} onConfirm={disconnect} />}
         </App_Modal>
       )}
     </div>

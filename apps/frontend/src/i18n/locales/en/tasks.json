@@ -191,7 +191,24 @@
     "phaseHint": "Section: consecutive columns with the same section stay together on the board, separated from the others by a line. Leave empty for no section.",
     "clearClosed": "Delete Done and Cancelled",
     "clearClosedHint": "Deletes this project's closed tasks, with their comments and history. For updates, it also deletes the update and its log.",
-    "confirmClearClosed": "Yes, delete the closed ones (cannot be undone)"
+    "confirmClearClosed": "Yes, delete the closed ones (cannot be undone)",
+    "drive": {
+      "title": "Google Drive",
+      "noAccount": "No Google Drive connected yet.",
+      "connect": "Connect in Apps → Google Drive",
+      "hint": "Jarvis reads all of Drive, but only changes what is linked to a project (the file, or everything inside a linked folder).",
+      "linked": "Linked to this project",
+      "noLinks": "Nothing linked to this project yet.",
+      "root": "My Drive",
+      "shared": "Shared with me",
+      "path": "Path",
+      "link": "Link",
+      "linkedItem": "Linked ✓",
+      "insideLinked": "This folder is already linked: everything inside it counts.",
+      "emptyFolder": "This folder is empty.",
+      "loading": "Loading…",
+      "more": "Show more"
+    }
   },
   "alerts": {
     "projectCreated": "Project created.",

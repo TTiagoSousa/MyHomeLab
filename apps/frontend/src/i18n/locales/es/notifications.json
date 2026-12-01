@@ -24,5 +24,15 @@
   "needsYou_one": "Te necesita · {{count}}",
   "needsYou_other": "Te necesitan · {{count}}",
   "warnings_one": "Avisos · {{count}}",
-  "warnings_other": "Avisos · {{count}}"
+  "warnings_other": "Avisos · {{count}}",
+  "emailProposals": {
+    "intro_one": "Jarvis propone {{count}} regla a partir de tus correos sin etiqueta. Acepta para crearla, o rechaza para que no se vuelva a proponer.",
+    "intro_other": "Jarvis propone {{count}} reglas a partir de tus correos sin etiqueta. Acepta para crearlas, o rechaza para que no se vuelvan a proponer.",
+    "empty": "Ya no hay propuestas pendientes.",
+    "accept": "Aceptar",
+    "reject": "Rechazar",
+    "acceptAll_one": "Aceptar ({{count}})",
+    "acceptAll_other": "Aceptar todas ({{count}})",
+    "viewRules": "Ver reglas"
+  }
 }

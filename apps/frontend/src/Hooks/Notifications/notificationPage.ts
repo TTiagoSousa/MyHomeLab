@@ -2,9 +2,15 @@ import { APP_PAGES } from '../../Constants/appPages';
 import type { AppNotification } from './useNotifications';
 
 export const SUMMARY_PREFIX = 'daily-summary:';
-const ASK_PREFIXES = ['update-waiting:', 'doc-proposal:', 'board-question:'];
+export const EMAIL_PROPOSALS_PREFIX = 'email-rule-proposals:';
+const ASK_PREFIXES = ['update-waiting:', 'doc-proposal:', 'board-question:', EMAIL_PROPOSALS_PREFIX];
 
 export const isAsk = (notification: AppNotification) => ASK_PREFIXES.some((prefix) => notification.subject?.startsWith(prefix));
+
+export const isEmailProposals = (notification: AppNotification) => Boolean(notification.subject?.startsWith(EMAIL_PROPOSALS_PREFIX));
+
+export const emailProposalsAccount = (notification: AppNotification) =>
+  notification.subject?.slice(EMAIL_PROPOSALS_PREFIX.length) || null;
 
 export const askPage = (notification: AppNotification) => {
   const [, , taskId] = notification.subject?.split(':') ?? [];

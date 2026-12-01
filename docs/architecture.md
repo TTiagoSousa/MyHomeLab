@@ -147,12 +147,16 @@ and tools.
   every 6 or 12 hours, daily, weekly; daily can also take a Lisbon time to run at). A scheduler checks every minute and runs the due ones one at
   a time, recording the result. AdGuard has two: refresh the blocklists and refresh the allowlists;
   turning one on sets AdGuard's own refresh interval to "never" so lists are not fetched twice.
-  Each Gmail account has three (Gmail account page → Cron jobs): **Rules to a document**
+  Each Gmail account has four (Gmail account page → Cron jobs): **Run the rules**
+  (`gmail.rules_run`, runs the account's rules on the inbox, from every 15 minutes to weekly;
+  "Run now" runs them at once), **Rules to a document**
   (`gmail.rules_doc`, writes that account's rules into a document the user picks, keeping the
   previous version), **Email summary** (`gmail.summary`, an AI summary of today's emails left
   in Notifications, one notice per account and day that updates) and **Rule proposals**
-  (`gmail.rule_proposals`, analyses unlabelled emails and proposes rules; the 15-minute
-  scheduler only auto-implements proposals that passed their deadline).
+  (`gmail.rule_proposals`, analyses unlabelled emails and proposes rules; when turned on the user
+  picks the mode: "Apply on its own" turns the new proposals into rules right away and leaves a
+  notice with what was created, "Wait for me to accept" opens a "Needs you" notification where
+  each proposal is accepted or rejected; it closes when none are pending).
   Every self-hosted app with version detection has an **updates** cron job (Home Assistant and
   Nextcloud have a second one for their add-ons/HACS/firmware or their Nextcloud apps): it checks
   for a new version and, with "Put in a project", puts each available update on the board straight

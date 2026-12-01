@@ -1,11 +1,11 @@
-import { plainToInstance } from 'class-transformer';
-import { validate } from 'class-validator';
 import { PrismaConnectedAccountRepository } from 'src/connected-account/repositories/prisma/prisma-connected-account-repository';
-import { updateConnectedAccount } from 'src/connected-account/helpers/updateConnectedAccount';
-import { UpdateConnectedAccountDto } from 'src/connected-account/dto/update-connected-account.dto';
 import { EmailRuleProposalService } from 'src/email-rule-proposal/email-rule-proposal.service';
 import type { CronJobService } from 'src/cron-job/cron-job.service';
-import { EMAIL_CRON_JOBS } from 'src/email-rule-proposal/emailCronOptions';
+import {
+  EMAIL_CRON_JOBS,
+  RuleProposalsMode,
+  ruleProposalsOptions,
+} from 'src/email-rule-proposal/emailCronOptions';
 import { resolveAccount, describeRule } from './manageEmailRules';
 
 /** O cron job das propostas de cada conta (Apps ligadas → Gmail → Cron jobs). */
@@ -15,8 +15,12 @@ const HOURS = [0, 1, 6, 12, 24, 168] as const;
 interface ProposalSettings {
   id: string;
   emailAddress: string | null;
-  autoImplementProposalsAfterDays: number | null;
   lastProposalRunAt: Date | null;
+}
+
+interface ProposalJob {
+  intervalMinutes: number;
+  mode: RuleProposalsMode;
 }
 
 const everyText = (minutes: number) =>
@@ -30,21 +34,25 @@ const everyText = (minutes: number) =>
           ? 'ligadas, análise uma vez por semana'
           : `ligadas, análise de ${minutes / 60} em ${minutes / 60} horas`;
 
-async function intervalOf(
+async function jobOf(
   cronJobs: CronJobService,
   userId: string,
   accountId: string,
-) {
+): Promise<ProposalJob> {
   const jobs = await cronJobs.list(userId, { kind: 'account', id: accountId });
-  return jobs.find((job) => job.key === JOB)?.intervalMinutes ?? 0;
+  const job = jobs.find((item) => item.key === JOB);
+  return {
+    intervalMinutes: job?.intervalMinutes ?? 0,
+    mode: ruleProposalsOptions(job?.options).mode,
+  };
 }
 
-const describeSettings = (account: ProposalSettings, minutes: number) =>
-  `Regras propostas de ${account.emailAddress}: ${everyText(minutes)} (é o cron job "Propostas de regras" da conta)` +
-  '; implementar sozinhas: ' +
-  (account.autoImplementProposalsAfterDays != null
-    ? `ao fim de ${account.autoImplementProposalsAfterDays} dias sem mexer`
-    : 'nunca') +
+const describeSettings = (account: ProposalSettings, job: ProposalJob) =>
+  `Regras propostas de ${account.emailAddress}: ${everyText(job.intervalMinutes)} (é o cron job "Propostas de regras" da conta)` +
+  '; as novas: ' +
+  (job.mode === 'auto'
+    ? 'passam logo a regra (implantar sozinho)'
+    : 'esperam que ele as aceite nas Notificações') +
   '; última análise: ' +
   (account.lastProposalRunAt
     ? account.lastProposalRunAt.toLocaleString('pt-PT', {
@@ -60,67 +68,49 @@ export async function getProposalSettingsTool(
   userId: string,
 ): Promise<string> {
   const account = await resolveAccount(accountEmail, repository, userId);
-  return describeSettings(
-    account,
-    await intervalOf(cronJobs, userId, account.id),
-  );
+  return describeSettings(account, await jobOf(cronJobs, userId, account.id));
 }
 
 /**
- * O mesmo que o site: a análise é o cron job "Propostas de regras" da conta, e os dias
- * passam pelo UpdateConnectedAccountDto (1 a 60, ou null = nunca).
+ * O mesmo que o site: a análise é o cron job "Propostas de regras" da conta, com o modo
+ * nas opções ("auto" implanta as novas logo; "approve" espera que ele as aceite).
  */
 export async function setProposalSettingsTool(
   input: {
     accountEmail?: string;
     enabled?: boolean;
     every_hours?: number;
-    autoImplementAfterDays?: number | null;
+    mode?: RuleProposalsMode;
   },
   repository: PrismaConnectedAccountRepository,
   cronJobs: CronJobService,
   userId: string,
 ): Promise<string> {
-  let account = await resolveAccount(input.accountEmail, repository, userId);
-  const current = await intervalOf(cronJobs, userId, account.id);
+  const account = await resolveAccount(input.accountEmail, repository, userId);
+  const current = await jobOf(cronJobs, userId, account.id);
   const hours =
     input.enabled === false
       ? 0
       : input.every_hours !== undefined
         ? input.every_hours
-        : input.enabled === true && !current
+        : input.enabled === true && !current.intervalMinutes
           ? 24
           : null;
-  if (hours !== null) {
-    if (!(HOURS as readonly number[]).includes(hours))
-      throw new Error('every_hours só pode ser 0, 1, 6, 12, 24 ou 168.');
+  if (hours !== null && !(HOURS as readonly number[]).includes(hours))
+    throw new Error('every_hours só pode ser 0, 1, 6, 12, 24 ou 168.');
+  if (input.mode !== undefined && !['auto', 'approve'].includes(input.mode))
+    throw new Error('mode só pode ser "auto" ou "approve".');
+  const next: ProposalJob = {
+    intervalMinutes: hours !== null ? hours * 60 : current.intervalMinutes,
+    mode: input.mode ?? current.mode,
+  };
+  if (hours !== null || input.mode !== undefined) {
     await cronJobs.save(userId, { kind: 'account', id: account.id }, JOB, {
-      intervalMinutes: hours * 60,
+      intervalMinutes: next.intervalMinutes,
+      options: { mode: next.mode },
     });
   }
-
-  if (input.autoImplementAfterDays !== undefined) {
-    const changes: UpdateConnectedAccountDto = {
-      autoImplementProposalsAfterDays: input.autoImplementAfterDays,
-    };
-    const errors = await validate(
-      plainToInstance(UpdateConnectedAccountDto, changes),
-    );
-    if (errors.length) {
-      throw new Error(
-        `Valores inválidos: ${errors
-          .flatMap((error) => Object.values(error.constraints ?? {}))
-          .join('; ')}. Os dias vão de 1 a 60 (ou null = nunca).`,
-      );
-    }
-    account = await updateConnectedAccount(
-      account.id,
-      userId,
-      changes,
-      repository,
-    );
-  }
-  return `Feito. ${describeSettings(account, hours !== null ? hours * 60 : current)}`;
+  return `Feito. ${describeSettings(account, next)}`;
 }
 
 /** A regra de uma proposta vem em JSON, sem os campos que ficaram por omissão. */
@@ -163,10 +153,7 @@ export async function listEmailProposalsTool(
         (proposal, index) =>
           `${index + 1}. id ${proposal.id} — ${describeProposedRule(
             proposal.rule as Record<string, unknown>,
-          )} — motivo: ${proposal.reason}` +
-          (proposal.autoImplementAt
-            ? ` — passa a regra sozinha a ${proposal.autoImplementAt.toLocaleDateString('pt-PT')}`
-            : ''),
+          )} — motivo: ${proposal.reason}`,
       )
       .join('\n')
   );

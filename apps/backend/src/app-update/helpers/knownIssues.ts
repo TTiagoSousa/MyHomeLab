@@ -5,6 +5,7 @@ import {
   releaseHistory,
 } from 'src/integrations/releases';
 import { UpdateWithAccount } from '../app-update.types';
+import { VERSION_SOURCES } from 'src/connected-account/helpers/checkAppVersion';
 import { repositoryOf } from './releaseSources';
 
 /** As issues abertas no repositório desde que a versão nova saiu, as mais comentadas primeiro. */
@@ -15,6 +16,11 @@ export async function knownIssues(update: UpdateWithAccount): Promise<string> {
       'Se não os conseguires ler, diz no estudo que ficaram por ver, e conta com isso no risco.'
     );
   }
+  // Uma app sem issues num repositório (o PostgreSQL) diz onde se veem os problemas.
+  const issuesNote = update.component
+    ? undefined
+    : VERSION_SOURCES[update.account.provider]?.issuesNote;
+  if (issuesNote) return issuesNote;
   const repository = repositoryOf(update);
   if (!repository) {
     return update.component

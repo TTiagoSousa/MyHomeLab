@@ -12,35 +12,23 @@
     "rules_other": "{{count}} regras",
     "meta": "{{rules}} · última execução {{lastRun}}",
     "viewRules": "Ver regras",
-    "frequency": "Frequência",
     "stats": {
       "inbox": "Na caixa de entrada",
       "read": "Lidos",
       "all": "Todos os e-mails",
       "refresh": "Atualizar contadores"
     },
-    "viewProposals_one": "Ver propostas ({{count}})",
-    "viewProposals_other": "Ver propostas ({{count}})",
-    "autoImplement": "Implementar sozinhas após (dias)",
-    "autoImplementNever": "Nunca",
-    "autoImplementHint": "Uma proposta em que não mexes durante esses dias passa a regra. Vazio = só à mão.",
     "sections": {
       "rules": "Regras",
-      "proposals": "Regras propostas",
       "account": "Conta"
     },
-    "pending_one": "{{count}} pendente",
-    "pending_other": "{{count}} pendentes",
-    "proposalsMeta": "{{pending}} · última análise {{lastAnalysis}}",
-    "pendingProposals_one": "{{count}} proposta",
-    "pendingProposals_other": "{{count}} propostas",
     "cancelRemove": "Cancelar",
     "confirmRemove": "Desligar conta",
     "loading": "A carregar…",
     "notFound": "Esta conta Google já não está ligada.",
     "remove": "Desligar",
-    "proposalsCron": "A análise corre pelo cron job \"Propostas de regras\" desta conta.",
-    "openCron": "Abrir os cron jobs"
+    "openCron": "Abrir os cron jobs",
+    "rulesCron": "As regras correm sozinhas pelo cron job \"Correr as regras\" desta conta: liga-o, escolhe o intervalo ou corre-o já em Cron jobs. As regras propostas chegam às Notificações."
   },
   "run": {
     "inbox": "Executar no Inbox",
@@ -138,8 +126,7 @@
     "ruleUpdated": "Regra atualizada",
     "ruleDeleted": "Regra apagada",
     "runResult": "{{rules}} regras avaliadas, {{matched}} emails encontrados, {{modified}} alterados{{truncated}}",
-    "runTruncated": " (limite atingido, corre outra vez para continuar)",
-    "proposalSettingsSaved": "Definições das regras propostas guardadas."
+    "runTruncated": " (limite atingido, corre outra vez para continuar)"
   },
   "search": {
     "placeholder": "Procurar regras — nome, marcador, remetente, assunto…  ( / )",
@@ -169,18 +156,7 @@
     "noResults": "Nenhuma regra corresponde à pesquisa."
   },
   "proposals": {
-    "title": "Regras propostas",
-    "tag": "Proposta",
-    "edited": "Editada",
     "unnamed": "Sem nome",
-    "intro": "O Jarvis analisa os emails sem marcadores e propõe regras. Em cada análise revê as propostas em que não mexeste — muda-as, apaga-as ou cria novas. As que editas ficam como as deixaste.",
-    "lastAnalysis": "Última análise: {{date}}.",
-    "neverAnalyzed": "Ainda não houve nenhuma análise.",
-    "analyzeNow": "Analisar agora",
-    "analyzing": "A analisar…",
-    "implementAll_one": "Implementar ({{count}})",
-    "implementAll_other": "Implementar todas ({{count}})",
-    "empty": "Não há propostas. Carrega em Analisar agora, ou escolhe uma frequência na página Email.",
     "when": "Quando",
     "does": "Faz",
     "conditions": {
@@ -205,28 +181,12 @@
       "stop": "para as regras seguintes"
     },
     "evidence": "{{emails}} emails · {{unread}} por ler · {{bulk}} publicidade",
-    "autoAt": "Implementa-se sozinha a {{date}}, se não mexeres nela.",
-    "implement": "Implementar",
-    "edit": "Editar",
-    "dismiss": "Ignorar",
-    "recent_one": "{{count}} proposta já decidida",
-    "recent_other": "{{count}} propostas já decididas",
-    "status": {
-      "IMPLEMENTED": "Implementada",
-      "DISMISSED": "Ignorada",
-      "PENDING": "Pendente"
-    },
     "alerts": {
-      "analyzed": "Análise feita: {{created}} novas, {{updated}} revistas, {{deleted}} apagadas, {{rejected}} recusadas ({{unlabeled}} emails sem marcador).",
       "implementedAll_one": "{{count}} regra criada.",
       "implementedAll_other": "{{count}} regras criadas.",
       "implemented": "Regra criada.",
-      "dismissed": "Proposta ignorada — não volta a aparecer.",
-      "updated": "Proposta guardada.",
-      "restored": "A proposta voltou às pendentes."
-    },
-    "restore": "Voltar a propor",
-    "decidedAt": "Decidida a {{date}}"
+      "dismissed": "Proposta ignorada — não volta a aparecer."
+    }
   },
   "connections": {
     "permissionsTitle": "Permissões de cada conta",

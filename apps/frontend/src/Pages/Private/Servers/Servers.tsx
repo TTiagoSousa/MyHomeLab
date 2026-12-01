@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import './Servers.scss';
-import { useServers } from '../../../Hooks/Servers/useServers';
+import { useServers, type ServerEntry } from '../../../Hooks/Servers/useServers';
+import { useHouses } from '../../../Hooks/Settings/useHouses';
 import { useServerDashboard } from '../../../Hooks/Servers/useServerDashboard';
 import { dateLocale } from '../../../i18n';
 import * as Icon from '../../../Imports/icons';
@@ -15,6 +16,7 @@ const Servers = () => {
   const { t } = useTranslation('servers');
   const navigate = useNavigate();
   const { servers, loading: loadingServers } = useServers();
+  const { houses } = useHouses();
   const [selectedId, setSelectedId] = useState(localStorage.getItem(SELECTED_SERVER_KEY));
 
   const selected = servers.find((server) => server.id === selectedId) ?? servers[0];
@@ -26,6 +28,25 @@ const Servers = () => {
   };
 
   const openSettings = () => navigate('/MyHomeLab/Apps/Proxmox');
+
+  const knownHouseIds = new Set(houses.map((house) => house.id));
+  const serverGroups = [
+    ...houses.map((house) => ({ id: house.id, name: house.name, servers: servers.filter((server) => server.houseId === house.id) })),
+    { id: 'none', name: t('houses.none'), servers: servers.filter((server) => !server.houseId || !knownHouseIds.has(server.houseId)) },
+  ].filter((group) => group.servers.length > 0);
+
+  const renderTab = (server: ServerEntry) => (
+    <button
+      key={server.id}
+      type='button'
+      className={server.id === selected?.id ? 'active' : ''}
+      onClick={() => handleSelect(server.id)}
+    >
+      <Icon.Server />
+      <span className='Servers_tab_name'>{server.name}</span>
+      <span className='Servers_tab_host'>{server.host}:{server.port}</span>
+    </button>
+  );
 
   const updatedAt = dashboard
     ? new Date(dashboard.fetchedAt).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' })
@@ -66,19 +87,15 @@ const Servers = () => {
         </div>
       )}
 
-      {servers.length > 0 && (
-        <div className='Servers_tabs'>
-          {servers.map((server) => (
-            <button
-              key={server.id}
-              type='button'
-              className={server.id === selected?.id ? 'active' : ''}
-              onClick={() => handleSelect(server.id)}
-            >
-              <Icon.Server />
-              <span className='Servers_tab_name'>{server.name}</span>
-              <span className='Servers_tab_host'>{server.host}:{server.port}</span>
-            </button>
+      {servers.length > 0 && houses.length === 0 && <div className='Servers_tabs'>{servers.map(renderTab)}</div>}
+
+      {servers.length > 0 && houses.length > 0 && (
+        <div className='Servers_groups'>
+          {serverGroups.map((group) => (
+            <section key={group.id} className='Servers_group'>
+              <span className='Servers_group_title'>{group.name}</span>
+              <div className='Servers_tabs'>{group.servers.map(renderTab)}</div>
+            </section>
           ))}
         </div>
       )}

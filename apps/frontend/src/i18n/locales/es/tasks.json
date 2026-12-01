@@ -191,7 +191,24 @@
     "phaseHint": "División: las columnas seguidas con la misma división quedan juntas en el tablero, separadas de las demás por una línea. Déjala vacía para no dividir.",
     "clearClosed": "Borrar Done y Cancelled",
     "clearClosedHint": "Borra las tareas cerradas de este proyecto, con sus comentarios e historial. En las actualizaciones, también borra la actualización y su registro.",
-    "confirmClearClosed": "Sí, borrar las cerradas (no se puede deshacer)"
+    "confirmClearClosed": "Sí, borrar las cerradas (no se puede deshacer)",
+    "drive": {
+      "title": "Google Drive",
+      "noAccount": "Aún no hay ningún Google Drive conectado.",
+      "connect": "Conectar en Apps → Google Drive",
+      "hint": "Jarvis lee todo el Drive, pero solo cambia lo que esté vinculado a un proyecto (el archivo, o todo lo que hay dentro de una carpeta vinculada).",
+      "linked": "Vinculados a este proyecto",
+      "noLinks": "Aún nada vinculado a este proyecto.",
+      "root": "Mi unidad",
+      "shared": "Compartidos conmigo",
+      "path": "Ruta",
+      "link": "Vincular",
+      "linkedItem": "Vinculado ✓",
+      "insideLinked": "Esta carpeta ya está vinculada: todo lo que hay dentro cuenta.",
+      "emptyFolder": "Esta carpeta está vacía.",
+      "loading": "Cargando…",
+      "more": "Mostrar más"
+    }
   },
   "alerts": {
     "projectCreated": "Proyecto creado.",

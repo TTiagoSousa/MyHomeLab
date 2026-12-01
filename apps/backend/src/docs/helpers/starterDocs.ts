@@ -90,6 +90,8 @@ const AFTER_START = [
 interface AppRules {
   name: string;
   where?: string;
+  /** Os comandos da secção "Como atualizar", quando a app não é o docker compose genérico. */
+  install?: string;
   before: string[];
   after: string[];
   never: string[];
@@ -187,6 +189,12 @@ const APP_RULES: Partial<Record<ConnectionProvider, AppRules>> = {
   },
   [ConnectionProvider.SOLIDTIME]: {
     name: 'solidtime',
+    install: [
+      '# a confirmar o vmid e a pasta do docker-compose.yml do solidtime',
+      "pct exec <vmid> -- bash -lc 'cd /opt/solidtime && docker compose pull && docker compose up -d'",
+      '# sem AUTO_DB_MIGRATE=true no laravel.env, as migrações correm à mão:',
+      "pct exec <vmid> -- bash -lc 'cd /opt/solidtime && docker compose exec -T scheduler php artisan migrate --force'",
+    ].join('\n'),
     before: [
       '🤖 As notas da versão nova não pedem passos à mão (migrações, mudanças no .env ou no docker-compose) — prova: o excerto das notas',
     ],
@@ -322,6 +330,12 @@ const APP_RULES: Partial<Record<ConnectionProvider, AppRules>> = {
   },
   [ConnectionProvider.POSTGRES]: {
     name: 'PostgreSQL',
+    install: [
+      '# a confirmar o vmid e a major instalada (ex.: 17). Só a minor da MESMA major: nunca uma major nova',
+      '# (essa pede pg_upgrade ou dump/restore, é um trabalho à parte e só com o meu sim).',
+      "pct exec <vmid> -- bash -lc 'apt-get update && apt-get install -y --only-upgrade postgresql-17 postgresql-client-17'",
+      '# o apt reinicia o serviço; confirmar: pct exec <vmid> -- systemctl is-active postgresql@17-main',
+    ].join('\n'),
     before: [
       '🤖 Há um backup (pg_dump) de cada base importante de hoje, e um snapshot do CT/VM antes de mudar de versão major — prova: a hora do último bom',
       '🤖 As notas da versão nova não pedem passos à mão (pg_upgrade/dump e restore num major novo, REINDEX, extensões a atualizar) — prova: o excerto das notas',
@@ -334,6 +348,7 @@ const APP_RULES: Partial<Record<ConnectionProvider, AppRules>> = {
       'Apagar bases de dados, esquemas ou tabelas (DROP/TRUNCATE) sem ele confirmar.',
       'Mudar papéis, passwords ou o pg_hba.conf sem ele pedir.',
       'Fechar ligações (pg_terminate_backend) das apps sem ele confirmar.',
+      'Mudar de major numa atualização (instalar o postgresql-<major nova>, pg_upgrade, dump/restore): as atualizações são só minors da mesma major.',
     ],
   },
   [ConnectionProvider.VAULTWARDEN]: {
@@ -430,7 +445,7 @@ export function appRulesContent(
 **Como atualizar** (os comandos, tal como correm no servidor Proxmox; se algo falhar, volta-se ao snapshot):
 
 \`\`\`bash
-# a confirmar — ex.: pct exec 105 -- bash -lc 'cd /opt/app && docker compose pull && docker compose up -d'
+${rules.install ?? "# a confirmar — ex.: pct exec 105 -- bash -lc 'cd /opt/app && docker compose pull && docker compose up -d'"}
 \`\`\`
 
 ${CHECK_LEGEND}

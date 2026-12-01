@@ -64,7 +64,7 @@
         "Pulsa Nueva regla. En las condiciones elige remitente, asunto o palabras clave (varias palabras tienen que aparecer todas; entre comillas es la frase exacta).",
         "Tipo de envío permite separar publicidad y boletines (correos con \"lista de correo\" o \"cancelar suscripción\") de los correos de la cuenta, aunque vengan del mismo remitente.",
         "Elige las acciones: etiquetas (rutas como Finanzas/Revolut), marcar como leído, importante, estrella, quitar de la bandeja de entrada.",
-        "Guarda y usa Ejecutar en el Inbox para comprobar que atrapa lo que quieres. Después se ejecutan solas con la frecuencia de la cuenta."
+        "Guarda y usa Ejecutar en el Inbox para comprobar que atrapa lo que quieres. Después se ejecutan solas con el cron job \"Ejecutar las reglas\" de la cuenta (Cron jobs)."
       ],
       "notes": [
         "Las reglas se ejecutan en orden; \"Dejar de evaluar más reglas\" impide que las siguientes toquen el mismo correo.",

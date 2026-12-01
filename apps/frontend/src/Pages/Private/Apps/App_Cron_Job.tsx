@@ -75,36 +75,42 @@ const App_Cron_Job = ({ job, scopeId, busy, optionsPanel: Options_Panel, onSave,
         <span>{job.intervalMinutes && job.nextRunAt ? t('cronJobs.next', { date: when(job.nextRunAt) }) : t('cronJobs.offShort')}</span>
       </div>
       <div className='App_Cron_Job_controls'>
-        <Global_Dropdown
-          value={interval}
-          options={job.intervals.map((minutes) => ({ value: String(minutes), label: t(`cronJobs.intervals.${minutes}`) }))}
-          onChange={chooseInterval}
-          disabled={busy}
-        />
-        {daily && (
-          <div className='App_Cron_Job_time' title={`${t('cronJobs.time')}: ${t('cronJobs.timeHint')}`}>
-            <Global_Input type='time' value={time} onChange={(e) => setTime(e.target.value)} disabled={busy} />
-          </div>
-        )}
-        {Options_Panel && (
-          <button type='button' className={showOptions ? 'selected' : ''} onClick={() => setShowOptions(!showOptions)} aria-expanded={showOptions}>
-            {t('cronJobs.options')}
-          </button>
-        )}
-        {changed ? (
-          <>
-            <button type='button' onClick={cancel} disabled={busy}>
-              {t('apps.cancel')}
+        <div className='App_Cron_Job_slot options'>
+          {Options_Panel && (
+            <button type='button' className={showOptions ? 'selected' : ''} onClick={() => setShowOptions(!showOptions)} aria-expanded={showOptions}>
+              {t('cronJobs.options')}
             </button>
-            <button type='button' className='active' onClick={save} disabled={busy}>
-              {t('cronJobs.save')}
+          )}
+        </div>
+        <div className='App_Cron_Job_slot interval'>
+          <Global_Dropdown
+            value={interval}
+            options={job.intervals.map((minutes) => ({ value: String(minutes), label: t(`cronJobs.intervals.${minutes}`) }))}
+            onChange={chooseInterval}
+            disabled={busy}
+          />
+          {daily && (
+            <div className='App_Cron_Job_time' title={`${t('cronJobs.time')}: ${t('cronJobs.timeHint')}`}>
+              <Global_Input type='time' value={time} onChange={(e) => setTime(e.target.value)} disabled={busy} />
+            </div>
+          )}
+        </div>
+        <div className='App_Cron_Job_slot run'>
+          {changed ? (
+            <>
+              <button type='button' className='active' onClick={save} disabled={busy}>
+                {t('cronJobs.save')}
+              </button>
+              <button type='button' className='icon' onClick={cancel} disabled={busy} title={t('apps.cancel')} aria-label={t('apps.cancel')}>
+                <Icon.Close />
+              </button>
+            </>
+          ) : (
+            <button type='button' onClick={onRun} disabled={busy || job.running}>
+              {busy || job.running ? t('cronJobs.running') : t('cronJobs.runNow')}
             </button>
-          </>
-        ) : (
-          <button type='button' onClick={onRun} disabled={busy || job.running}>
-            {busy || job.running ? t('cronJobs.running') : t('cronJobs.runNow')}
-          </button>
-        )}
+          )}
+        </div>
       </div>
       {Options_Panel && showOptions && (
         <div className='App_Cron_Job_options'>

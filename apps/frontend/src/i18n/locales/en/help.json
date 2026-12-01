@@ -64,7 +64,7 @@
         "Click New rule. In the conditions pick sender, subject or keywords (several words must all appear; in quotes it is the exact phrase).",
         "Mail type lets you split ads and newsletters (emails with a \"mailing list\" or an \"unsubscribe\" link) from account emails, even from the same sender.",
         "Choose the actions: labels (paths like Finance/Revolut), mark as read, important, star, remove from the inbox.",
-        "Save and use Run on Inbox to check it catches what you want. Afterwards they run by themselves at the account's frequency."
+        "Save and use Run on Inbox to check it catches what you want. Afterwards they run by themselves through the account's \"Run the rules\" cron job (Cron jobs)."
       ],
       "notes": [
         "Rules run in order; \"Stop evaluating further rules\" keeps the next ones from touching the same email.",

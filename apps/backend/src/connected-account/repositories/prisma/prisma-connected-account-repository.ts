@@ -7,7 +7,6 @@ import {
   DocKind,
   DocLinkType,
   NotificationKind,
-  RunFrequency,
 } from 'src/generated/prisma/client/client';
 import { encryptToken, decryptToken } from 'src/utils/crypto/token-cipher';
 
@@ -175,6 +174,15 @@ export class PrismaConnectedAccountRepository implements ConnectedAccountReposit
     return Boolean(server);
   }
 
+  /** A casa é deste utilizador (para pôr um router nela). */
+  async ownsHouse(userId: string, houseId: string): Promise<boolean> {
+    const house = await this.prisma.house.findFirst({
+      where: { id: houseId, userId },
+      select: { id: true },
+    });
+    return Boolean(house);
+  }
+
   /**
    * Ao voltar a ligar a mesma app (mesmo endereço e utilizador), os documentos que
    * estavam ligados à conta desligada passam para a nova. Devolve quantos passaram.
@@ -234,9 +242,7 @@ export class PrismaConnectedAccountRepository implements ConnectedAccountReposit
       tokenExpiresAt: Date;
       scopes: string[];
       isActive: boolean;
-      runFrequency: RunFrequency;
       lastProposalRunAt: Date;
-      autoImplementProposalsAfterDays: number | null;
       lastRunAt: Date;
       caldavUrl: string;
       caldavUsername: string;
@@ -250,6 +256,10 @@ export class PrismaConnectedAccountRepository implements ConnectedAccountReposit
       appCheckedAt: Date;
       serverConnectionId: string | null;
       guestVmid: number | null;
+      houseId: string | null;
+      hostAccountId: string | null;
+      hostResourceUuid: string | null;
+      hostResourceName: string | null;
       apiClientId: string | null;
       apiClientSecret: string | null;
       username: string;

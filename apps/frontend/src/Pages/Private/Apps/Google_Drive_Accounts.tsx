@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 import { useConnectedAccounts } from '../../../Hooks/ConnectedAccount/useConnectedAccounts';
 import { useConnectedAccount } from '../../../Hooks/ConnectedAccount/useConnectedAccount';
 import { useGoogleConnectResult } from '../../../Hooks/ConnectedAccount/useGoogleConnectResult';
-import { useBoardProjects } from '../../../Hooks/Board/useBoardProjects';
 import { Apps_Account_Card, Apps_Empty_Card, Apps_Page } from './appsShared';
 import Google_Drive_Links from './Google_Drive_Links';
 
@@ -13,7 +12,6 @@ const Google_Drive_Accounts = () => {
   const { t } = useTranslation('addons');
   const { connectedAccounts, fetchConnectedAccounts } = useConnectedAccounts('GOOGLE_DRIVE');
   const { connectGoogleDriveAccount, deleteConnectedAccount, loading } = useConnectedAccount();
-  const { projects } = useBoardProjects();
   const [confirming, setConfirming] = useState('');
   useGoogleConnectResult();
 
@@ -52,15 +50,7 @@ const Google_Drive_Accounts = () => {
               onOpen={() => window.open('https://drive.google.com/', '_blank', 'noopener')}
             />
           ))}
-          {connectedAccounts.map((account) => (
-            <Google_Drive_Links
-              key={`links-${account.id}`}
-              accountId={account.id}
-              email={account.emailAddress ?? null}
-              showEmail={connectedAccounts.length > 1}
-              projects={projects}
-            />
-          ))}
+          <Google_Drive_Links accounts={connectedAccounts} />
         </>
       ) : (
         <Apps_Empty_Card label={t('apps.googleDrive.connect')} onAdd={connectGoogleDriveAccount} />

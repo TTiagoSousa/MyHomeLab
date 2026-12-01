@@ -65,6 +65,7 @@ import { refreshNginxProxyManagerAccount } from './helpers/refreshNginxProxyMana
 import { CreateCoolifyAccountDto } from './dto/create-coolify-account.dto';
 import { createCoolifyAccount } from './helpers/createCoolifyAccount';
 import { refreshCoolifyAccount } from './helpers/refreshCoolifyAccount';
+import { listCoolifyResources } from './helpers/listCoolifyResources';
 import { CreateDispatcharrAccountDto } from './dto/create-dispatcharr-account.dto';
 import { createDispatcharrAccount } from './helpers/createDispatcharrAccount';
 import { refreshDispatcharrAccount } from './helpers/refreshDispatcharrAccount';
@@ -685,6 +686,10 @@ export class ConnectedAccountService {
     };
   }
 
+  coolifyResources(id: string, userId: string) {
+    return listCoolifyResources(id, userId, this.connectedAccountRepository);
+  }
+
   async createNginxProxyManager(
     dto: CreateNginxProxyManagerAccountDto,
     userId: string,
@@ -825,18 +830,26 @@ export class ConnectedAccountService {
     );
   }
 
-  /** O estado do PostgreSQL. */
+  /** O estado do PostgreSQL e a versão (a nova é a minor mais recente da mesma major). */
   async postgresStatus(id: string, userId: string) {
     const { account: checked, ...status } = await refreshPostgresAccount(
       id,
       userId,
       this.connectedAccountRepository,
     );
+    const account = await checkAppVersion(
+      checked,
+      this.connectedAccountRepository,
+      this.notifications,
+      this.updates,
+    );
     return {
       ...status,
       version:
         (status as { serverVersion?: string }).serverVersion ??
-        checked.appVersion,
+        account.appVersion,
+      latestVersion: account.appLatestVersion,
+      latestUrl: account.appLatestUrl,
     };
   }
 
@@ -924,14 +937,28 @@ export class ConnectedAccountService {
     );
   }
 
-  /** O estado do solidtime (a API não diz a versão instalada: não há avisos de versão). */
+  /**
+   * O estado do solidtime e a versão. A API não a diz: lê-se nos contentores, no CT onde
+   * corre (só quando a conta diz o servidor e o CT); sem isso fica a última guardada.
+   */
   async solidtimeStatus(id: string, userId: string) {
-    const { account, ...status } = await refreshSolidtimeAccount(
+    const { account: checked, ...status } = await refreshSolidtimeAccount(
       id,
       userId,
       this.connectedAccountRepository,
     );
-    return { ...status, version: account.appVersion };
+    const account = await checkAppVersion(
+      checked,
+      this.connectedAccountRepository,
+      this.notifications,
+      this.updates,
+    );
+    return {
+      ...status,
+      version: account.appVersion,
+      latestVersion: account.appLatestVersion,
+      latestUrl: account.appLatestUrl,
+    };
   }
 
   /** O estado do Paperless (utilizador do token, documentos, caixa de entrada, saúde) e a versão. */

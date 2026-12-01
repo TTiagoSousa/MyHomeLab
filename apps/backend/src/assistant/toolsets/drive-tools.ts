@@ -283,7 +283,7 @@ export function buildDriveTools(context: AgentContext): AgentTool[] {
           const session = await open(input.accountEmail);
           const links = await drive.links(context.userId, session.account.id);
           if (!links.length) {
-            return 'Não há nada do Drive ligado a projetos: posso ler, mas não mudar. Ele liga em Apps ligadas → Google Drive → Ligações a projetos.';
+            return 'Não há nada do Drive ligado a projetos: posso ler, mas não mudar. Ele liga nas definições do projeto (Projetos → definições → Google Drive).';
           }
           return links
             .map(

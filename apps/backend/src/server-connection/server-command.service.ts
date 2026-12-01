@@ -18,6 +18,7 @@ import { normalizeHost } from 'src/proxmox/proxmox.client';
 import { classifyCommand } from './helpers/commandSafety';
 import { generateSshKeys, sshExec } from './helpers/sshExec';
 import { INVENTORY_SCRIPT } from './helpers/inventoryScript';
+import { registerGuestReader } from './helpers/guestReader';
 import { snapshotBeforeCommand } from './helpers/snapshotBeforeCommand';
 import { verifySshHostKey } from './helpers/verifySshHostKey';
 import { PrismaServerHostKeyRepository } from './repositories/prisma/prisma-server-host-key-repository';
@@ -63,6 +64,9 @@ export class ServerCommandService implements OnApplicationBootstrap {
 
   /** Um reinício corta os comandos que estavam a correr: ficavam em RUNNING para sempre. */
   async onApplicationBootstrap(): Promise<void> {
+    registerGuestReader((serverId, vmid, script) =>
+      this.readInGuest(serverId, vmid, script),
+    );
     await this.prisma.serverCommand
       .updateMany({
         where: { status: ServerCommandStatus.RUNNING },
@@ -309,6 +313,35 @@ export class ServerCommandService implements OnApplicationBootstrap {
       where: { id: row.id },
       data: { status, output, exitCode, finishedAt: new Date() },
     });
+  }
+
+  /**
+   * Uma leitura dentro de um CT (o script vai pelo stdin de "pct exec <vmid> -- sh -s"),
+   * sem registo nem snapshot: só para o MyHomeLab ver coisas (ex.: a versão de uma app).
+   */
+  async readInGuest(
+    serverId: string,
+    vmid: number,
+    script: string,
+  ): Promise<string> {
+    const server = await this.prisma.serverConnection.findUnique({
+      where: { id: serverId },
+    });
+    if (!server) throw new NotFoundException('Servidor não encontrado');
+    if (!Number.isInteger(vmid) || vmid <= 0) {
+      throw new BadRequestException(`O vmid ${vmid} não é válido.`);
+    }
+    const result = await sshExec(
+      this.target(server),
+      `pct exec ${vmid} -- sh -s`,
+      { input: script, timeoutMs: 30_000, maxOutput: 4_000 },
+    );
+    if (result.exitCode !== 0) {
+      throw new Error(
+        `O CT ${vmid} respondeu ${result.exitCode ?? 'sem código'}: ${result.output.trim().slice(0, 300)}`,
+      );
+    }
+    return result.output;
   }
 
   // ── Interno ─────────────────────────────────────────────────────────────

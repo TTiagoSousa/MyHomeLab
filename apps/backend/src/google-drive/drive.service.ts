@@ -11,7 +11,12 @@ import {
   ConnectionProvider,
   DriveLink,
 } from 'src/generated/prisma/client/client';
-import { DriveFile, FOLDER, driveFileId, getDriveFile } from './drive.client';
+import { DriveFile, FOLDER, getDriveFile } from './drive.client';
+import {
+  DriveFolderPage,
+  browseDriveFolder,
+} from './helpers/browseDriveFolder';
+import { driveLinkTarget } from './helpers/driveLinkTarget';
 
 /** Até onde se sobe nas pastas para saber se um ficheiro está dentro de uma pasta ligada. */
 const MAX_DEPTH = 12;
@@ -84,21 +89,48 @@ export class DriveService {
     return account;
   }
 
-  links(userId: string, accountId?: string): Promise<DriveLinkInfo[]> {
+  links(
+    userId: string,
+    accountId?: string,
+    projectId?: string,
+  ): Promise<DriveLinkInfo[]> {
     return this.prisma.driveLink.findMany({
-      where: { userId, ...(accountId ? { accountId } : {}) },
+      where: {
+        userId,
+        ...(accountId ? { accountId } : {}),
+        ...(projectId ? { projectId } : {}),
+      },
       include: { project: { select: { id: true, name: true } } },
       orderBy: [{ project: { name: 'asc' } }, { name: 'asc' }],
     });
   }
 
-  /** Liga uma pasta ou um ficheiro (o link ou o id) a um projeto. */
+  /** O explorador do Drive de uma conta: uma página de uma pasta e o caminho até ela. */
+  async browse(
+    userId: string,
+    accountId: string,
+    folderId?: string,
+    pageToken?: string,
+  ): Promise<DriveFolderPage> {
+    const account = await this.ownAccount(userId, accountId);
+    const token = await ensureFreshAccessToken(account.id, this.accounts);
+    try {
+      return await browseDriveFolder(token, folderId || 'root', pageToken);
+    } catch (error) {
+      throw new BadRequestException(
+        `Não consegui abrir esta pasta do Drive: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
+  /** Liga uma pasta ou um ficheiro (o fileId, ou o link/id colado) a um projeto. */
   async link(
     userId: string,
     accountId: string,
-    target: string,
-    projectId: string,
+    input: { fileId?: string; target?: string; projectId: string },
   ): Promise<DriveLinkInfo> {
+    const { projectId } = input;
+    const fileId = driveLinkTarget(input);
     const account = await this.ownAccount(userId, accountId);
     const project = await this.prisma.project.findFirst({
       where: { id: projectId, userId },
@@ -108,7 +140,7 @@ export class DriveService {
     const token = await ensureFreshAccessToken(account.id, this.accounts);
     let file: DriveFile;
     try {
-      file = await getDriveFile(token, driveFileId(target));
+      file = await getDriveFile(token, fileId);
     } catch (error) {
       throw new BadRequestException(
         `Não encontrei isso no Drive: ${error instanceof Error ? error.message : String(error)}`,
@@ -206,7 +238,7 @@ export class DriveService {
     const links = await this.writableBy(session, fileId);
     if (!links.length) {
       throw new Error(
-        `não posso ${what}: não está ligado a nenhum projeto (nem está dentro de uma pasta ligada). Só altero o que ele ligar em Apps ligadas → Google Drive → Ligações a projetos. Diz-lhe isto e pede-lhe para o ligar.`,
+        `não posso ${what}: não está ligado a nenhum projeto (nem está dentro de uma pasta ligada). Só altero o que ele ligar nas definições do projeto (Projetos → definições → Google Drive). Diz-lhe isto e pede-lhe para o ligar.`,
       );
     }
     return links;

@@ -1,5 +1,8 @@
 {
   "title": "Servers",
+  "houses": {
+    "none": "No house"
+  },
   "refresh": "Refresh now",
   "manage": "Manage in Proxmox",
   "loading": "Reading the server…",

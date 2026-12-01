@@ -10,6 +10,7 @@ import { UpdateWithAccount } from '../app-update.types';
 import { changelogBetween, repositoryOf } from './releaseSources';
 import { expandLinkedNotes } from './linkedNotes';
 import { nextcloudStoreApps } from 'src/nextcloud/nextcloud.client';
+import { VERSION_SOURCES } from 'src/connected-account/helpers/checkAppVersion';
 
 /** Quanto texto de notas vai de uma vez: uma parte de uma release e o total de uma resposta. */
 const NOTES_PART = 30_000;
@@ -17,7 +18,7 @@ const TOTAL_NOTES = 90_000;
 /** O changelog do pve-manager num salto de muitas versões de correção (ex.: 9.2.2 → 9.2.26). */
 const HOST_NOTES = 40_000;
 const isMajor = (version: string) => /\.0(\.0)?$/.test(version);
-import { updateLabel } from './updateFields';
+import { appName, updateLabel } from './updateFields';
 
 /** Uma parte (a partir de 1) das notas de uma release, com o pedido da seguinte se houver mais. */
 export const notesPart = (text: string, version: string, part: number) => {
@@ -129,20 +130,29 @@ export async function releaseNotes(
       )
     );
   }
+  // Uma app sem releases num repositório (o PostgreSQL) dá as notas por si.
+  const ownHistory = update.component
+    ? undefined
+    : VERSION_SOURCES[update.account.provider]?.releaseHistory;
   const repository = repositoryOf(update);
-  if (!repository) {
+  if (!repository && !ownHistory) {
     return update.component
       ? `Esta peça não diz onde estão as releases${update.releaseUrl ? ` (as notas estão em ${update.releaseUrl})` : ''}.${update.account?.provider === 'HOME_ASSISTANT' ? ' Vê o resumo em ha_list_updates.' : ''}`
       : 'Esta app não diz onde estão as releases.';
   }
-  const notes = await releaseHistory(
-    repository,
-    update.fromVersion,
-    update.toVersion,
-    Infinity,
-  );
+  const where = repository?.repo ?? appName(update);
+  const notes = ownHistory
+    ? await ownHistory(update.fromVersion, update.toVersion)
+    : repository
+      ? await releaseHistory(
+          repository,
+          update.fromVersion,
+          update.toVersion,
+          Infinity,
+        )
+      : [];
   if (!notes.length) {
-    return `Não encontrei releases entre a ${update.fromVersion} e a ${update.toVersion} em ${repository.repo}.`;
+    return `Não encontrei releases entre a ${update.fromVersion} e a ${update.toVersion} em ${where}.`;
   }
   if (version) {
     const note = notes.find(
@@ -173,7 +183,7 @@ export async function releaseNotes(
     shown.add(index);
   }
   return (
-    `${notes.length} release(s) de ${repository.repo} entre a ${update.fromVersion} e a ${update.toVersion}:\n\n` +
+    `${notes.length} release(s) de ${where} entre a ${update.fromVersion} e a ${update.toVersion}:\n\n` +
     notes
       .map(
         (note, index) =>

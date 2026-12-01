@@ -1,37 +1,69 @@
-import type { ComponentType } from 'react';
 import type { TFunction } from 'i18next';
 import type { App_Settings_Item } from './App_Settings_Menu';
-import { scrollToSection } from './appsCatalog';
+import type { App_Linked_Panel } from './App_Linked_Cards';
 import * as Icon from '../../../Imports/icons';
 
-export type App_Settings_Section =
-  | 'account'
-  | 'location'
-  | 'rules'
-  | 'proposals'
-  | 'updates'
-  | 'agents'
-  | 'docs'
-  | 'schedules';
+export type App_Settings_Panel = 'account' | 'location' | 'remove';
 
-const SECTION_ICONS: Record<App_Settings_Section, ComponentType> = {
-  account: Icon.Profile,
-  location: Icon.Server,
-  rules: Icon.Doc,
-  proposals: Icon.Star,
-  updates: Icon.Refresh,
-  agents: Icon.Agents,
-  docs: Icon.Doc,
-  schedules: Icon.Clock,
-};
+export type App_Panel = App_Settings_Panel | App_Linked_Panel;
 
-export const sectionAnchor = (section: App_Settings_Section) => `app-${section}`;
+interface App_Settings_Options {
+  accountHint?: string;
+  onReplace?: () => void;
+  replaceHint?: string;
+  location?: boolean;
+  extra?: App_Settings_Item[];
+}
 
-export const appSettingsItems = (sections: App_Settings_Section[], t: TFunction, credentialsHint?: string): App_Settings_Item[] =>
-  sections.map((section) => ({
-    id: section,
-    icon: SECTION_ICONS[section],
-    name: t(`addons:apps.appSettings.items.${section}.name`),
-    hint: section === 'account' && credentialsHint ? credentialsHint : t(`addons:apps.appSettings.items.${section}.hint`),
-    onSelect: () => scrollToSection(sectionAnchor(section)),
-  }));
+export const appSettingsItems = (
+  t: TFunction,
+  open: (panel: App_Settings_Panel) => void,
+  { accountHint, onReplace, replaceHint, location = true, extra = [] }: App_Settings_Options = {},
+): App_Settings_Item[] => [
+  {
+    id: 'account',
+    icon: Icon.Profile,
+    name: t('addons:apps.appSettings.items.account.name'),
+    hint: accountHint ?? t('addons:apps.appSettings.items.account.hint'),
+    onSelect: () => open('account'),
+  },
+  ...(onReplace
+    ? [
+        {
+          id: 'replace',
+          icon: Icon.Refresh,
+          name: t('addons:apps.appSettings.items.replace.name'),
+          hint: replaceHint ?? t('addons:apps.appSettings.items.replace.hint'),
+          onSelect: onReplace,
+        },
+      ]
+    : []),
+  ...(location
+    ? [
+        {
+          id: 'location',
+          icon: Icon.Server,
+          name: t('addons:apps.appSettings.items.location.name'),
+          hint: t('addons:apps.appSettings.items.location.hint'),
+          onSelect: () => open('location'),
+        },
+      ]
+    : []),
+  ...extra,
+  {
+    id: 'remove',
+    icon: Icon.Logout,
+    name: t('addons:apps.appSettings.items.remove.name'),
+    hint: t('addons:apps.appSettings.items.remove.hint'),
+    danger: true,
+    onSelect: () => open('remove'),
+  },
+];
+
+export const appSettingsLink = (section: 'rules', t: TFunction, onSelect: () => void): App_Settings_Item => ({
+  id: section,
+  icon: Icon.Doc,
+  name: t(`addons:apps.appSettings.items.${section}.name`),
+  hint: t(`addons:apps.appSettings.items.${section}.hint`),
+  onSelect,
+});

@@ -5,7 +5,6 @@ import { ConnectedAccountService } from '../connected-account.service';
 import {
   ConnectedAccount,
   ConnectionProvider,
-  RunFrequency,
 } from 'src/generated/prisma/client/client';
 
 const SECRETS = {
@@ -37,11 +36,13 @@ const account: ConnectedAccount = {
   appCheckedAt: null,
   serverConnectionId: null,
   guestVmid: null,
+  houseId: null,
+  hostAccountId: null,
+  hostResourceUuid: null,
+  hostResourceName: null,
   isActive: true,
-  runFrequency: RunFrequency.HOURLY,
   lastRunAt: null,
   lastProposalRunAt: null,
-  autoImplementProposalsAfterDays: null,
   disconnectedAt: null,
   createdAt: new Date(0),
   updatedAt: new Date(0),
@@ -92,7 +93,7 @@ describe('toAccountView', () => {
       {} as never,
     );
     const view = await service.update('acc-1', 'user-1', {
-      runFrequency: RunFrequency.DAILY,
+      guestVmid: 101,
     });
     expectNoSecrets(view);
     expect(view.id).toBe('acc-1');

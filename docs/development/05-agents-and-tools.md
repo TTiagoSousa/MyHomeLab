@@ -117,7 +117,9 @@ maths on Google Sheets (`drive_sheet_query`), compare versions to see which cell
 tables, header, column types, dropdowns, conditional colours) and create files **only in folders or files linked
 to a project** (`DriveLink`, checked in code by walking the parents). New folders can be created
 anywhere (`drive_create_folder`, optionally linked to a project on creation), since a new folder
-touches nothing that already exists; moving or linking existing files stays with the user. Jarvis
+touches nothing that already exists; moving or linking existing files stays with the user, who links
+them in the project settings (Projects → project settings → Google Drive, a folder browser per
+account). Jarvis
 can also create a project on the board (`board_project_create`). What to do with each sheet
 (which columns, how to match an existing row, what to update or add) lives in the project
 documents, not in code. Downloads and exports are held in memory, so files over 20 MB are refused.

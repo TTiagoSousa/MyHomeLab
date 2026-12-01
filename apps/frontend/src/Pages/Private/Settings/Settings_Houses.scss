@@ -1,0 +1,31 @@
+@use '../../../Styles/Mixins.scss' as Mixin;
+
+.Settings .Settings_houses {
+  .Settings_houses_form,
+  .Settings_houses_edit{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+
+    .Global_Input{
+      flex: 1 1 200px;
+      height: 38px;
+    }
+  }
+
+  .Settings_houses_form{ margin-bottom: 14px; }
+
+  .Settings_houses_edit{
+    flex: 1;
+    min-width: 220px;
+    align-items: center;
+
+    .Global_Input{ height: 34px; }
+  }
+
+  .Settings_houses_add{
+    @include Mixin.Solid_Button;
+    height: 38px;
+    padding: 0 16px;
+  }
+}

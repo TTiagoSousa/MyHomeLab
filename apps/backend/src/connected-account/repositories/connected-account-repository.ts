@@ -1,7 +1,6 @@
 import {
   ConnectedAccount,
   ConnectionProvider,
-  RunFrequency,
 } from 'src/generated/prisma/client/client';
 
 export interface ConnectedAccountRepository {
@@ -46,9 +45,7 @@ export interface ConnectedAccountRepository {
       tokenExpiresAt: Date;
       scopes: string[];
       isActive: boolean;
-      runFrequency: RunFrequency;
       lastProposalRunAt: Date;
-      autoImplementProposalsAfterDays: number | null;
       lastRunAt: Date;
       caldavUrl: string;
       caldavUsername: string;

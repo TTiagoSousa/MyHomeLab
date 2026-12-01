@@ -70,7 +70,7 @@ const Tasks = () => {
 
   const [creatingIn, setCreatingIn] = useState<string | null | undefined>(undefined);
   const [editingProject, setEditingProject] = useState<'new' | 'edit' | null>(null);
-  const [showSettings, setShowSettings] = useState(false);
+  const [showSettings, setShowSettings] = useState(() => searchParams.has('settings'));
   const [creatingTrigger, setCreatingTrigger] = useState(false);
 
   const setParam = (name: string, value: string) => {
@@ -292,7 +292,10 @@ const Tasks = () => {
             setShowSettings(false);
             setEditingProject('edit');
           }}
-          onClose={() => setShowSettings(false)}
+          onClose={() => {
+            setShowSettings(false);
+            if (searchParams.has('settings')) setParam('settings', '');
+          }}
           onCleared={() => void fetchTasks()}
         />
       )}

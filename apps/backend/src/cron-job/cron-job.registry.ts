@@ -16,6 +16,7 @@ import {
 import type { EmailCronService } from 'src/email-rule-proposal/email-cron.service';
 import {
   EMAIL_CRON_JOBS,
+  ruleProposalsOptions,
   rulesDocOptions,
 } from 'src/email-rule-proposal/emailCronOptions';
 
@@ -153,6 +154,14 @@ export const CRON_JOBS: CronJobDefinition[] = [
     onEnable: stopAdguardOwnInterval,
   },
   {
+    key: EMAIL_CRON_JOBS.rulesRun,
+    target: GMAIL,
+    intervals: [0, 15, 30, 60, 360, 720, 1440, 10080],
+    run: async (context) => ({
+      count: await context.email.rulesRun(context.userId, context.accountId!),
+    }),
+  },
+  {
     key: EMAIL_CRON_JOBS.rulesDoc,
     target: GMAIL,
     options: rulesDocOptions,
@@ -174,10 +183,12 @@ export const CRON_JOBS: CronJobDefinition[] = [
   {
     key: EMAIL_CRON_JOBS.ruleProposals,
     target: GMAIL,
+    options: ruleProposalsOptions,
     run: async (context) => ({
       count: await context.email.ruleProposals(
         context.userId,
         context.accountId!,
+        ruleProposalsOptions(context.options),
       ),
     }),
   },

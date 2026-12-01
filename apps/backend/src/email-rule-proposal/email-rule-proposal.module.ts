@@ -6,7 +6,6 @@ import { NotificationModule } from 'src/notification/notification.module';
 import { EmailCronService } from './email-cron.service';
 import { EmailRuleProposalController } from './email-rule-proposal.controller';
 import { EmailRuleProposalService } from './email-rule-proposal.service';
-import { EmailRuleProposalScheduler } from './email-rule-proposal.scheduler';
 
 @Module({
   imports: [
@@ -16,11 +15,7 @@ import { EmailRuleProposalScheduler } from './email-rule-proposal.scheduler';
     NotificationModule,
   ],
   controllers: [EmailRuleProposalController],
-  providers: [
-    EmailRuleProposalService,
-    EmailRuleProposalScheduler,
-    EmailCronService,
-  ],
+  providers: [EmailRuleProposalService, EmailCronService],
   exports: [EmailRuleProposalService, EmailCronService],
 })
 export class EmailRuleProposalModule {}

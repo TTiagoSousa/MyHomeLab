@@ -1,5 +1,25 @@
 {
   "title": "Definições",
+  "houses": {
+    "title": "Casas",
+    "description": "Os sítios onde tens equipamento. Cada servidor Proxmox e cada router TP-Link pode ficar numa casa, e a página Servidores agrupa-os por casa.",
+    "name": "Nome",
+    "namePlaceholder": "Ex: Casa de Lisboa",
+    "address": "Morada (opcional)",
+    "addressPlaceholder": "Rua, número, localidade",
+    "add": "Adicionar casa",
+    "empty": "Ainda não tens casas.",
+    "counts": "{{servers}} · {{routers}}",
+    "servers_one": "{{count}} servidor",
+    "servers_other": "{{count}} servidores",
+    "routers_one": "{{count}} router",
+    "routers_other": "{{count}} routers",
+    "edit": "Editar",
+    "save": "Guardar",
+    "remove": "Apagar",
+    "confirmRemove": "Apagar mesmo",
+    "removeHint": "Os servidores e os routers desta casa ficam sem casa; não se apaga mais nada."
+  },
   "language": {
     "title": "Língua",
     "description": "A língua da interface. Fica guardada neste browser."
@@ -100,6 +120,9 @@
       "keepSecret": "Deixa em branco para manter o atual",
       "verifyTls": "Verificar o certificado HTTPS",
       "verifyTlsHint": "Desligado por omissão — o Proxmox costuma ter um certificado autoassinado.",
+      "house": "Casa",
+      "noHouse": "Sem casa",
+      "houseHint": "Agrupa os servidores na página Servidores. As casas criam-se em Definições → Casas.",
       "testing": "A testar a ligação…",
       "save": "Testar e guardar",
       "guide": {

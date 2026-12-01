@@ -39,6 +39,9 @@ export function studyRequest(update: UpdateWithAccount): string {
     (update.account?.provider === 'HOME_ASSISTANT' && !update.component
       ? ' Vê também ha_list_updates e junta ao estudo uma secção à parte, "## Dentro do Home Assistant", com o que há por atualizar lá dentro por grupo (add-ons, repositórios do HACS, firmware, outras integrações) e o que aconselhas para cada grupo.'
       : '') +
+    (update.account?.hostAccountId
+      ? ` Esta app está instalada pelo Coolify (${update.account.hostResourceName ?? update.account.hostResourceUuid ?? 'recurso por indicar'}${update.account.hostResourceUuid ? `, uuid ${update.account.hostResourceUuid}` : ''}): gere-se e atualiza-se pelo Coolify (as ferramentas coolify_*: a imagem ou a versão, as variáveis e o deploy do recurso), não com docker compose ou comandos diretos na máquina.`
+      : '') +
     before +
     ' Durante o estudo não mudas nada: só lês e medes. Se decidires install, não instalas tu aqui: o MyHomeLab põe-na em Ready to update e a instalação começa a seguir.'
   );

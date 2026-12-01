@@ -1,7 +1,7 @@
 # App updates
 
 MyHomeLab tracks new versions of the connected apps (Forgejo, Nextcloud and its apps,
-Home Assistant and its components, AdGuard Home, TREK, openGym, GamesTracker Vault, Immich, Paperless-ngx…) and of the Proxmox VE
+Home Assistant and its components, AdGuard Home, TREK, openGym, GamesTracker Vault, Immich, Paperless-ngx, solidtime, PostgreSQL…) and of the Proxmox VE
 hosts (including pending Debian packages), and handles each one as a task worked on by the
 agents. The code lives in `apps/backend/src/app-update/` and the agent tools in
 `apps/backend/src/assistant/toolsets/updates-tools.ts`.
@@ -83,7 +83,10 @@ new version detected ──► available (no task yet)
    `update_known_issues`, works through the study points and the "before updating" points with
    `update_check` (fixing the safe ones itself), and saves a
    study (summary, risk, recommendation, reasons, sources, manual steps). A failed study is
-   retried once after a delay; a second failure notifies the user.
+   retried once after a delay; a second failure notifies the user. When the app's "Where it
+   runs → Installed by" is a Coolify (`hostAccountId`, with the resource in
+   `hostResourceName` / `hostResourceUuid`), the study request says so, and the agent manages
+   the app through the `coolify_*` tools instead of commands on the machine.
 3. **Decision.** A safe update with everything validated (`next: install`, allowed by the code
    checks above) goes straight to *Ready to update* and the installer picks it up within the
    minute; the task gets a "▶ All validated: installing now" comment. When a check blocks it,
@@ -142,3 +145,19 @@ without a new Proxmox VE version become their own "system packages" update.
 - Tests for the flow live next to the code (`app-update/*.spec.ts`); run `npm test`.
 - When you add support for a new app, provide: version detection, release notes source,
   the install steps for the runner, and a starter rules document for the app.
+  Everything starts from `VERSION_SOURCES` (`connected-account/helpers/checkAppVersion.ts`):
+  `installed(account)`, `latest(installed)` and, for the notes and issues, a GitHub/Codeberg
+  `repository`. Apps without releases in a repository can provide `releaseHistory(from, to)`
+  and `issuesNote` instead. The install steps and the starter rules are in
+  `docs/helpers/starterDocs.ts` (`APP_RULES`, with an optional `install` block).
+- **solidtime** does not expose its version through the API or the web page. MyHomeLab reads it
+  inside the CT it runs in (`APP_VERSION` in the container `.env`, or the image
+  `org.opencontainers.image.version` label), over the server SSH commands. It only works when the
+  account says where it runs (server with SSH commands enabled, and the CT) and solidtime runs in
+  Docker; otherwise there is no version and no update.
+- **PostgreSQL** has no releases on GitHub. The latest version comes from
+  `https://www.postgresql.org/versions.json`, and only the newest **minor of the installed major**
+  is offered (17.5 → 17.12). A new major (pg_upgrade or dump/restore) is never offered as an
+  update: the release notes only mention it. The notes come from
+  `https://www.postgresql.org/docs/release/<version>/`, one per minor in between; the known issues
+  point to the pgsql-bugs list.

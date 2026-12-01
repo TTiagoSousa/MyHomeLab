@@ -54,6 +54,19 @@
         border-color: var(--accent);
         background: var(--accent-soft);
       }
+
+      &.danger{
+        margin-top: 4px;
+        color: var(--danger-color);
+
+        svg{ color: var(--danger-color); }
+
+        &:hover,
+        &:focus-visible{
+          border-color: var(--danger-color);
+          background: var(--danger-color-soft);
+        }
+      }
     }
   }
 

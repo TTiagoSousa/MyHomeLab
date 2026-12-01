@@ -10,6 +10,7 @@ import {
   compareVersions,
   latestCodebergRelease,
   latestGithubRelease,
+  ReleaseNote,
   ReleaseRepository,
 } from 'src/integrations/releases';
 import { fetchTrekAppConfig, TREK_REPOSITORY } from 'src/trek/trek.client';
@@ -66,16 +67,34 @@ import {
   VAULTWARDEN_REPOSITORY,
   vaultwardenVersion,
 } from 'src/vaultwarden/vaultwarden.client';
+import {
+  SOLIDTIME_REPOSITORY,
+  solidtimeVersion,
+} from 'src/solidtime/solidtime.client';
+import { postgresVersion } from 'src/postgres/postgres.client';
+import {
+  latestPostgresRelease,
+  POSTGRES_ISSUES_NOTE,
+  postgresReleaseHistory,
+} from 'src/postgres/postgres.releases';
 import { NotificationService } from 'src/notification/notification.service';
 import { isVersionString } from 'src/integrations/app-fetch';
 import { PrismaConnectedAccountRepository } from '../repositories/prisma/prisma-connected-account-repository';
 
 interface VersionSource {
   appName: string;
-  /** Onde estão as notas e as issues (o estudo das atualizações lê-as daqui). */
-  repository: ReleaseRepository;
+  /**
+   * Onde estão as notas e as issues (o estudo das atualizações lê-as daqui). Uma app sem
+   * releases num repositório (o PostgreSQL) não o tem e dá as notas em releaseHistory.
+   */
+  repository?: ReleaseRepository;
   installed: (account: ConnectedAccount) => Promise<string>;
-  latest: () => Promise<AppRelease | null>;
+  /** A versão mais recente; recebe a instalada (o PostgreSQL só oferece minors da mesma major). */
+  latest: (installed: string) => Promise<AppRelease | null>;
+  /** As notas entre a instalada (exclusive) e a nova, quando não vêm das releases do repositório. */
+  releaseHistory?: (from: string, to: string) => Promise<ReleaseNote[]>;
+  /** O que o estudo lê no lugar das issues, quando a app não as tem num repositório. */
+  issuesNote?: string;
 }
 
 /** As apps ligadas que dizem a versão que têm, e onde se vê a mais recente. */
@@ -179,6 +198,25 @@ export const VERSION_SOURCES: Partial<
       ),
     latest: () => latestClickhouseRelease(),
   },
+  [ConnectionProvider.SOLIDTIME]: {
+    appName: 'solidtime',
+    repository: { host: 'github', repo: SOLIDTIME_REPOSITORY },
+    // A API não diz a versão: lê-se nos contentores, no CT onde corre (ver solidtimeVersion).
+    installed: (account) => solidtimeVersion(account),
+    latest: () => latestGithubRelease(SOLIDTIME_REPOSITORY),
+  },
+  [ConnectionProvider.POSTGRES]: {
+    appName: 'PostgreSQL',
+    installed: (account) =>
+      postgresVersion({
+        baseUrl: account.baseUrl ?? '',
+        user: account.username ?? '',
+        password: account.accessToken ?? '',
+      }),
+    latest: (installed) => latestPostgresRelease(installed),
+    releaseHistory: (from, to) => postgresReleaseHistory(from, to),
+    issuesNote: POSTGRES_ISSUES_NOTE,
+  },
   [ConnectionProvider.VAULTWARDEN]: {
     appName: 'Vaultwarden',
     repository: { host: 'github', repo: VAULTWARDEN_REPOSITORY },
@@ -262,18 +300,14 @@ async function runVersionCheck(
   const source = VERSION_SOURCES[account.provider];
   if (!source || !account.baseUrl) return account;
 
-  const [installed, latest] = await Promise.all([
-    source.installed(account).then(cleanVersion, () => null),
-    source.latest().catch(() => null),
-  ]);
+  const installed = await source
+    .installed(account)
+    .then(cleanVersion, () => null);
   // Uma página de login (SSO) ou de proxy no lugar da versão abria uma "atualização" de
   // lixo e punha um agente a estudá-la: só se guarda o que parece mesmo uma versão.
-  if (
-    !isVersionString(installed) ||
-    !latest ||
-    !isVersionString(latest.version)
-  )
-    return account;
+  if (!isVersionString(installed)) return account;
+  const latest = await source.latest(installed).catch(() => null);
+  if (!latest || !isVersionString(latest.version)) return account;
 
   const updateAvailable = compareVersions(latest.version, installed) > 0;
   const updated = await repository.update(account.id, {

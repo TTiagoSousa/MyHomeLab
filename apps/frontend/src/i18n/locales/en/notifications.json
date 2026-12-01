@@ -24,5 +24,15 @@
   "needsYou_one": "Needs you · {{count}}",
   "needsYou_other": "Needs you · {{count}}",
   "warnings_one": "Warnings · {{count}}",
-  "warnings_other": "Warnings · {{count}}"
+  "warnings_other": "Warnings · {{count}}",
+  "emailProposals": {
+    "intro_one": "Jarvis proposes {{count}} rule based on your unlabelled emails. Accept to create it, or reject so it is not proposed again.",
+    "intro_other": "Jarvis proposes {{count}} rules based on your unlabelled emails. Accept to create them, or reject so they are not proposed again.",
+    "empty": "No pending proposals left.",
+    "accept": "Accept",
+    "reject": "Reject",
+    "acceptAll_one": "Accept ({{count}})",
+    "acceptAll_other": "Accept all ({{count}})",
+    "viewRules": "View rules"
+  }
 }

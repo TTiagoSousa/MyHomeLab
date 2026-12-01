@@ -1,24 +1,6 @@
 @use '../../../Styles/Mixins.scss' as Mixin;
 
 .Apps{
-  .Drive_Links_Form{
-    display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(160px, 1fr) auto;
-    gap: 8px;
-    align-items: center;
-
-    @media (max-width: 700px){
-      grid-template-columns: 1fr;
-    }
-  }
-
-  .Drive_Links_Add{
-    @include Mixin.Solid_Button;
-    height: 36px;
-    padding: 0 16px;
-    font-size: 12.5px;
-  }
-
   .Drive_Links_Empty{
     margin: 0;
     font-size: 12.5px;
@@ -47,19 +29,17 @@
         grid-template-columns: auto minmax(0, 1fr);
       }
     }
+  }
 
-    button{
-      @include Mixin.Ghost_Button;
-      height: 28px;
-      padding: 0 10px;
-      font-size: 12px;
-
-      &.danger{
-        border-color: var(--danger-color);
-        background: var(--danger-color-soft);
-        color: var(--danger-color);
-      }
-    }
+  .Drive_Links_Open{
+    @include Mixin.Ghost_Button;
+    display: inline-flex;
+    align-items: center;
+    height: 28px;
+    padding: 0 10px;
+    font-size: 12px;
+    text-decoration: none;
+    white-space: nowrap;
   }
 
   .Drive_Links_Kind{
@@ -74,12 +54,21 @@
   }
 
   .Drive_Links_Name{
+    display: flex;
+    flex-direction: column;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     font-size: 13px;
     color: var(--text-main);
+  }
+
+  .Drive_Links_Account{
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 11px;
+    color: var(--text-faint);
   }
 
   .Drive_Links_Project{

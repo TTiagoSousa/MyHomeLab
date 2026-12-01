@@ -118,6 +118,7 @@ model User {
   cronJobs            CronJob[]
   diskAlerts          DiskAlert[]
   serverConnections   ServerConnection[]
+  houses              House[]
   serverCommands      ServerCommand[]
   serviceMonitors     ServiceMonitor[]
   notifications       Notification[]
@@ -260,16 +261,24 @@ model ConnectedAccount {
   serverConnection   ServerConnection? @relation("AccountServer", fields: [serverConnectionId], references: [id], onDelete: SetNull)
   guestVmid          Int?
   serviceMonitor     ServiceMonitor?
+  // Instalada através de outra app (hoje só o Coolify): a conta dessa app e o recurso lá
+  // dentro (uuid e nome, como o Coolify os dá). Sem conta, está instalada diretamente.
+  hostAccountId    String?
+  hostAccount      ConnectedAccount?  @relation("AccountHost", fields: [hostAccountId], references: [id], onDelete: SetNull)
+  hostedAccounts   ConnectedAccount[] @relation("AccountHost")
+  hostResourceUuid String?
+  hostResourceName String?
+  // A casa onde está (hoje só nos routers TP-Link).
+  houseId String?
+  house   House?  @relation(fields: [houseId], references: [id], onDelete: SetNull)
 
-  isActive     Boolean      @default(true)
-  runFrequency RunFrequency @default(HOURLY)
-  lastRunAt    DateTime?
+  isActive  Boolean   @default(true)
+  // As regras de email correm pelo cron job gmail.rules_run; aqui fica a última corrida.
+  lastRunAt DateTime?
 
-  // Regras propostas (a análise corre pelo cron job gmail.rule_proposals): quando foi a
-  // última vez, e ao fim de quantos dias uma proposta em que não se mexeu passa a regra
-  // sozinha (null = nunca).
-  lastProposalRunAt               DateTime?
-  autoImplementProposalsAfterDays Int?
+  // Regras propostas (a análise corre pelo cron job gmail.rule_proposals, que também diz se
+  // as propostas passam a regra sozinhas): quando foi a última vez.
+  lastProposalRunAt DateTime?
 
   // Desligar uma conta não a apaga: marca-se a data e limpam-se as credenciais. Assim as
   // regras de email sobrevivem e voltam a valer se o mesmo email for religado.
@@ -656,6 +665,9 @@ model ServerConnection {
   // Se mudar, o SSH recusa até o utilizador voltar a confiar.
   sshHostKey    String?
   sshHostKeyAt  DateTime?
+  // A casa onde está o servidor (Definições → Casas).
+  houseId       String?
+  house         House?     @relation(fields: [houseId], references: [id], onDelete: SetNull)
 
   serviceMonitors ServiceMonitor[]
   diskReadings    DiskReading[]
@@ -670,6 +682,21 @@ model ServerConnection {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@unique([userId, name])
+}
+
+// Uma casa do utilizador: os servidores e os routers dizem em qual estão.
+model House {
+  id        String             @id @default(uuid())
+  userId    String
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  address   String?
+  servers   ServerConnection[]
+  accounts  ConnectedAccount[]
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
 
   @@unique([userId, name])
 }

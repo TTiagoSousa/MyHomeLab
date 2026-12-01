@@ -43,6 +43,11 @@ export class CreateServerConnectionDto {
   @IsOptional()
   @IsBoolean()
   verifyTls?: boolean;
+
+  /** A casa onde está o servidor (Definições → Casas). */
+  @IsOptional()
+  @IsString()
+  houseId?: string | null;
 }
 
 /** Na edição tudo é opcional; o segredo em branco mantém o que está guardado. */
@@ -82,4 +87,9 @@ export class UpdateServerConnectionDto {
   @IsOptional()
   @IsBoolean()
   verifyTls?: boolean;
+
+  /** `null` tira o servidor da casa. */
+  @IsOptional()
+  @IsString()
+  houseId?: string | null;
 }

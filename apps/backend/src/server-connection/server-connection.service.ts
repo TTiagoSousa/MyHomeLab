@@ -30,6 +30,7 @@ import {
   ServerDashboard,
 } from './helpers/buildServerDashboard';
 import { ServerUpdates, serverUpdates } from './helpers/serverUpdates';
+import { findHouse } from 'src/house/helpers/findHouse';
 
 const TIMEFRAMES: RrdTimeframe[] = ['hour', 'day', 'week', 'month'];
 
@@ -48,6 +49,7 @@ export interface ServerConnectionView {
   sshPublicKey: string | null;
   sshHostKey: string | null;
   sshHostKeyAt: Date | null;
+  houseId: string | null;
 }
 
 export interface ServerCheck {
@@ -74,6 +76,7 @@ const toView = (row: ServerConnection): ServerConnectionView => ({
   sshPublicKey: row.sshPublicKey,
   sshHostKey: row.sshHostKey,
   sshHostKeyAt: row.sshHostKeyAt,
+  houseId: row.houseId,
 });
 
 export const toProxmoxConnection = (
@@ -179,12 +182,14 @@ export class ServerConnectionService implements OnApplicationBootstrap {
       verifyTls: dto.verifyTls ?? false,
     };
     await this.assertNameFree(userId, conn.name);
+    const houseId = await this.houseIdFor(userId, dto.houseId);
     await this.assertWorks(conn);
 
     const row = await this.prisma.serverConnection.create({
       data: {
         userId,
         ...conn,
+        houseId: houseId ?? null,
         tokenSecret: encryptToken(conn.tokenSecret),
       },
     });
@@ -208,6 +213,7 @@ export class ServerConnectionService implements OnApplicationBootstrap {
       verifyTls: dto.verifyTls ?? before.verifyTls,
     };
     if (next.name !== before.name) await this.assertNameFree(userId, next.name);
+    const houseId = await this.houseIdFor(userId, dto.houseId);
 
     // Só se volta a testar quando muda algo da ligação — renomear não precisa.
     const connectionChanged =
@@ -228,6 +234,7 @@ export class ServerConnectionService implements OnApplicationBootstrap {
         ...next,
         tokenSecret: encryptToken(next.tokenSecret),
         ...hostKeyReset,
+        ...(houseId !== undefined ? { houseId } : {}),
       },
     });
     return toView(row);
@@ -424,6 +431,18 @@ export class ServerConnectionService implements OnApplicationBootstrap {
         message: `Já tens um servidor chamado "${name}".`,
       });
     }
+  }
+
+  /** A casa tem de ser do utilizador; `null` tira o servidor da casa e `undefined` não mexe. */
+  private async houseIdFor(
+    userId: string,
+    houseId: string | null | undefined,
+  ): Promise<string | null | undefined> {
+    if (!houseId) return houseId === null ? null : undefined;
+    await findHouse(houseId, userId, {
+      findById: (id) => this.prisma.house.findUnique({ where: { id } }),
+    });
+    return houseId;
   }
 
   private async findOwned(userId: string, id: string) {

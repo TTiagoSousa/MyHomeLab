@@ -191,7 +191,24 @@
     "phaseHint": "Divisão: as colunas seguidas com a mesma divisão ficam juntas no quadro, separadas das outras por uma linha. Deixa vazio para não dividir.",
     "clearClosed": "Apagar Done e Cancelled",
     "clearClosedHint": "Apaga as tarefas fechadas deste projeto, com os comentários e o histórico. Nas atualizações, apaga também a atualização e o registo dela.",
-    "confirmClearClosed": "Sim, apagar as fechadas (não se desfaz)"
+    "confirmClearClosed": "Sim, apagar as fechadas (não se desfaz)",
+    "drive": {
+      "title": "Google Drive",
+      "noAccount": "Ainda não há nenhum Google Drive ligado.",
+      "connect": "Ligar em Apps → Google Drive",
+      "hint": "O Jarvis lê o Drive todo, mas só altera o que estiver ligado a um projeto (o ficheiro, ou tudo dentro de uma pasta ligada).",
+      "linked": "Ligados a este projeto",
+      "noLinks": "Ainda nada ligado a este projeto.",
+      "root": "O meu disco",
+      "shared": "Partilhados comigo",
+      "path": "Caminho",
+      "link": "Ligar",
+      "linkedItem": "Ligado ✓",
+      "insideLinked": "Esta pasta já está ligada: tudo o que está aqui dentro conta.",
+      "emptyFolder": "Esta pasta está vazia.",
+      "loading": "A carregar…",
+      "more": "Mostrar mais"
+    }
   },
   "alerts": {
     "projectCreated": "Projeto criado.",

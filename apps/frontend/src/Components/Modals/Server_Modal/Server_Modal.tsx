@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import './Server_Modal.scss';
 import Global_Input from '../../Inputs/Global_Input/Global_Input';
+import Global_Dropdown from '../../Inputs/Global_Dropdown/Global_Dropdown';
+import { useHouses } from '../../../Hooks/Settings/useHouses';
 import type { ServerEntry, ServerPayload } from '../../../Hooks/Servers/useServers';
 import type { ServerKindInfo } from '../../../Constants/serverKinds';
 
@@ -30,6 +32,8 @@ const Server_Modal = ({ kind, existing, saving, onSave, onClose }: Server_Modal_
   const [tokenId, setTokenId] = useState(existing?.tokenId ?? '');
   const [tokenSecret, setTokenSecret] = useState('');
   const [verifyTls, setVerifyTls] = useState(existing?.verifyTls ?? false);
+  const [houseId, setHouseId] = useState(existing?.houseId ?? '');
+  const { houses } = useHouses();
   const [error, setError] = useState('');
 
   const portNumber = Number(port);
@@ -54,6 +58,7 @@ const Server_Modal = ({ kind, existing, saving, onSave, onClose }: Server_Modal_
       tokenId: tokenId.trim(),
       tokenSecret: tokenSecret.trim() || undefined,
       verifyTls,
+      houseId: houses.length ? houseId || null : undefined,
     });
     if (failure) setError(failure);
     else onClose();
@@ -137,6 +142,18 @@ const Server_Modal = ({ kind, existing, saving, onSave, onClose }: Server_Modal_
           placeholder: existing ? t('servers.modal.keepSecret') : t('servers.modal.secretPlaceholder'),
           hint: t('servers.modal.secretHint'),
         })}
+
+        {houses.length > 0 && (
+          <div className='Server_Modal_Field'>
+            <label>{t('servers.modal.house')}</label>
+            <Global_Dropdown
+              value={houseId}
+              options={[{ value: '', label: t('servers.modal.noHouse') }, ...houses.map((house) => ({ value: house.id, label: house.name }))]}
+              onChange={setHouseId}
+            />
+            <span className='Server_Modal_Hint'>{t('servers.modal.houseHint')}</span>
+          </div>
+        )}
 
         <label className='Server_Modal_Check'>
           <span>

@@ -9,10 +9,14 @@ import { Apps_Detail_Header } from './appsShared';
 import App_Account from './App_Account';
 import App_Location from './App_Location';
 import App_Summary from './App_Summary';
+import App_Updates from './App_Updates';
 import App_Settings_Menu from './App_Settings_Menu';
+import App_Cron_Button from './App_Cron_Button';
 import App_Modal from './App_Modal';
-import App_Linked_Cards, { type App_Linked_Panel } from './App_Linked_Cards';
-import { appSettingsItems } from './appSettingsItems';
+import App_Linked_Cards from './App_Linked_Cards';
+import { appSettingsItems, type App_Panel } from './appSettingsItems';
+import App_Location_Panel from './App_Location_Panel';
+import App_Remove_Account from './App_Remove_Account';
 import { formatBytes, formatUptime } from '../Servers/format';
 import Postgres_Account_Modal from '../../../Components/Modals/Postgres_Account_Modal/Postgres_Account_Modal';
 import Linked_Docs from '../../../Components/Linked_Docs/Linked_Docs';
@@ -21,16 +25,6 @@ import Update_Attempts from '../../../Components/Update_Attempts/Update_Attempts
 import Linked_Schedules from '../../../Components/Linked_Schedules/Linked_Schedules';
 import * as Icon from '../../../Imports/icons';
 
-type Postgres_Panel = 'account' | App_Linked_Panel;
-
-const PANEL_SECTIONS: Record<string, Postgres_Panel> = {
-  account: 'account',
-  location: 'account',
-  agents: 'agents',
-  docs: 'docs',
-  schedules: 'schedules',
-};
-
 const Postgres_Account = () => {
   const { t } = useTranslation('addons');
   const { accountId } = useParams();
@@ -38,7 +32,7 @@ const Postgres_Account = () => {
   const { connectedAccounts, loading, error: accountsError, fetchConnectedAccounts } = useConnectedAccounts('POSTGRES');
   const { status, loading: checking, error, fetchStatus } = usePostgresStatus(accountId);
   const { deleteConnectedAccount, loading: removing } = useConnectedAccount();
-  const [panel, setPanel] = useState<Postgres_Panel | null>(null);
+  const [panel, setPanel] = useState<App_Panel | null>(null);
   const [replacing, setReplacing] = useState(false);
   const [linkedVersion, setLinkedVersion] = useState(0);
 
@@ -57,9 +51,7 @@ const Postgres_Account = () => {
     setPanel(null);
   };
 
-  const menuItems = appSettingsItems(['account', 'location', 'agents', 'docs', 'schedules'], t, t('apps.postgres.credentialsHint')).map(
-    (item) => (PANEL_SECTIONS[item.id] ? { ...item, onSelect: () => setPanel(PANEL_SECTIONS[item.id]) } : item),
-  );
+  const menuItems = appSettingsItems(t, setPanel, { accountHint: t('apps.postgres.credentialsHint'), onReplace: () => setReplacing(true) });
 
   return (
     <div className='Apps'>
@@ -67,7 +59,14 @@ const Postgres_Account = () => {
         backTo='/MyHomeLab/Apps/Postgres'
         backLabel={t('apps.postgres.title')}
         title={name}
-        actions={account && <App_Settings_Menu items={menuItems} />}
+        actions={
+          account && (
+            <>
+              <App_Cron_Button />
+              <App_Settings_Menu items={menuItems} />
+            </>
+          )
+        }
       />
 
       {!account ? (
@@ -114,6 +113,8 @@ const Postgres_Account = () => {
             {status && !status.superuser && <p className='Apps_section_note'>{t('apps.postgres.notSuperuser')}</p>}
           </App_Summary>
 
+          <App_Updates accountId={account.id} appName={t('apps.postgres.title')} />
+
           <Update_Attempts accountId={account.id} label={label} />
 
           <App_Linked_Cards key={linkedVersion} type='APP' targetId={account.id} onOpen={setPanel} />
@@ -152,6 +153,8 @@ const Postgres_Account = () => {
           {panel === 'agents' && <Agent_Access type='APP' targetId={account.id} label={label} />}
           {panel === 'docs' && <Linked_Docs type='APP' targetId={account.id} label={label} />}
           {panel === 'schedules' && <Linked_Schedules type='APP' targetId={account.id} label={label} />}
+          {panel === 'location' && <App_Location_Panel account={account} onSaved={fetchConnectedAccounts} />}
+          {panel === 'remove' && <App_Remove_Account name={name} removing={removing} onCancel={closePanel} onConfirm={disconnect} />}
         </App_Modal>
       )}
 

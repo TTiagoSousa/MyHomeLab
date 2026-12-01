@@ -290,6 +290,27 @@
         },
         "hint": "This sets the app's group in Connected apps and the machine agents use when they work on it.",
         "connectHint": "Pick the server and CT/VM it runs on: the app goes straight into Services and the agents know where to work. Without a server it stays out (you can choose later on the app page).",
+        "installedIn": "Installed by",
+        "installed": {
+          "direct": "Directly",
+          "coolify": "Coolify"
+        },
+        "coolifyAccount": "Coolify",
+        "chooseCoolify": "Choose the Coolify",
+        "noCoolify": "You have not connected any Coolify yet (Connected apps → Coolify).",
+        "resource": "Resource in Coolify",
+        "noResource": "No resource chosen",
+        "loadingResources": "Loading the resources…",
+        "resourceKind": {
+          "application": "Application · {{name}}",
+          "service": "Service · {{name}}",
+          "database": "Database · {{name}}",
+          "unknown": "{{name}} (not found)"
+        },
+        "coolifyHint": "The agents manage this app through Coolify (the version, the variables and the deploy), not with direct commands on the machine.",
+        "house": "House",
+        "noHouse": "No house",
+        "houseHint": "The house this router is in. Houses are created in Settings → Houses.",
         "save": "Save",
         "saving": "Saving…"
       }
@@ -823,6 +844,7 @@
       "typeName": "Proxmox VE",
       "packagesSummary_one": "{{count}} package to update on the nodes.",
       "packagesSummary_other": "{{count}} packages to update on the nodes.",
+      "sshOn": "On",
       "sshOff": "Off",
       "connections": {
         "title": "Connections",
@@ -1045,10 +1067,23 @@
       "button": "Settings",
       "title": "App settings",
       "close": "Close",
+      "locationPanel": {
+        "description": "The server and CT/VM where this app runs."
+      },
+      "removePanel": {
+        "title": "Remove account",
+        "description": "Disconnects {{name}} from MyHomeLab.",
+        "body": "MyHomeLab forgets the stored address and key and stops checking this app. The app itself is not touched.",
+        "confirm": "Remove"
+      },
       "items": {
         "account": {
-          "name": "Credentials and address",
+          "name": "Account",
           "hint": "The address, the user and the stored key."
+        },
+        "replace": {
+          "name": "Change credentials",
+          "hint": "Connect again with the address and a new key."
         },
         "location": {
           "name": "Where it runs",
@@ -1058,25 +1093,9 @@
           "name": "Rules",
           "hint": "The Gmail rules and how often they run."
         },
-        "proposals": {
-          "name": "Proposed rules",
-          "hint": "What MyHomeLab suggests from your emails."
-        },
-        "updates": {
-          "name": "Updates",
-          "hint": "New versions and where they stand."
-        },
-        "agents": {
-          "name": "Agents",
-          "hint": "Which agents can read or change this app."
-        },
-        "docs": {
-          "name": "Documents",
-          "hint": "The rules and notes linked to this app."
-        },
-        "schedules": {
-          "name": "Triggers",
-          "hint": "The scheduled jobs for this app."
+        "remove": {
+          "name": "Remove account",
+          "hint": "Disconnect this app from MyHomeLab."
         },
         "credentials": {
           "name": "Credentials and address",
@@ -1804,16 +1823,10 @@
       "disconnect": "Disconnect",
       "confirmDisconnect": "Confirm: disconnect",
       "links": {
-        "title": "Project links",
-        "titleFor": "Project links · {{email}}",
-        "description": "Paste the link of a folder or a file and pick the project. Jarvis only changes what is here (and what is inside the folders); what it does with each file is in the project documents.",
-        "targetPlaceholder": "Link of the folder or file in Drive",
-        "projectPlaceholder": "Project",
-        "add": "Link",
-        "remove": "Remove",
-        "confirmRemove": "Confirm: remove",
-        "empty": "Nothing linked yet: Jarvis can read, but changes nothing.",
-        "noProjects": "Create a project in Projects first."
+        "title": "Linked to projects",
+        "description": "The folders and files Jarvis may change, each with its project. Link and unlink them in the project settings (Projects → settings → Google Drive); what it does with each file is in the project documents.",
+        "empty": "Nothing linked yet: Jarvis can read, but changes nothing. Link folders or files in a project's settings.",
+        "openProject": "Open project"
       },
       "kinds": {
         "folder": "FOLDER",
@@ -2319,6 +2332,7 @@
       "accountDescription": "A custom app stores no credentials: MyHomeLab only watches whether the address answers.",
       "server": "Server",
       "guest": "CT / VM",
+      "coolify": "Coolify",
       "noServerHint": "Without a server there is no monitor. Pick where the app runs in Account → Where it runs.",
       "monitor": {
         "states": {
@@ -2503,6 +2517,12 @@
         "result_one": "{{count}} update put on the board",
         "result_other": "{{count}} updates put on the board"
       },
+      "gmail_rules_run": {
+        "title": "Run the rules",
+        "description": "Runs this account's rules on the inbox: labels, read, archive, star. \"Run now\" runs them right away.",
+        "result_one": "{{count}} email changed",
+        "result_other": "{{count}} emails changed"
+      },
       "gmail_rules_doc": {
         "title": "Rules to a document",
         "description": "Writes this account's rules, in the order they run, into the document you choose (the previous version is kept).",
@@ -2517,7 +2537,7 @@
       },
       "gmail_rule_proposals": {
         "title": "Rule proposals",
-        "description": "Analyses emails without a label and proposes new rules, for you to accept or reject in Proposed rules.",
+        "description": "Looks at emails without a label and proposes new rules. When you turn it on, choose whether they become rules straight away or wait for you to accept them in Notifications.",
         "result_one": "{{count}} new proposal",
         "result_other": "{{count}} new proposals"
       }
@@ -2552,6 +2572,12 @@
       "doc": "Document",
       "choose": "Choose a document",
       "hint": "The document is rewritten every time it runs: choose one just for the rules."
+    },
+    "gmailRuleProposals": {
+      "approve": "Wait for me to accept",
+      "approveHint": "Proposals show up in Notifications, under Needs you, where you accept or reject each one.",
+      "auto": "Apply on its own",
+      "autoHint": "New proposals become rules straight away and you get a notice with what was created. Invalid ones wait for you."
     }
   },
   "stirlingModal": {

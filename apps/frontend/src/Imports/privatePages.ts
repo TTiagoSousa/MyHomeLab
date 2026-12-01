@@ -75,7 +75,6 @@ export const ProxmoxCronJobs = lazy(() => import('../Pages/Private/Apps/Proxmox_
 export const ProxmoxConnections = lazy(() => import('../Pages/Private/Apps/Proxmox_Connections'));
 export { default as LegacyEmailRedirect } from '../Pages/Private/Email/Legacy_Email_Redirect';
 export { default as EmailRules } from '../Pages/Private/Email/EmailRules/EmailRules';
-export { default as RuleProposals } from '../Pages/Private/Email/RuleProposals/RuleProposals';
 export const Admin = lazy(() => import('../Pages/Private/Admin/Admin'));
 export { default as Settings } from '../Pages/Private/Settings/Settings';
 export const Versions = lazy(() => import('../Pages/Private/Admin/Versions/Versions'));

@@ -7,8 +7,8 @@ import { readOnlyStatementProblem } from './helpers/readOnlyStatement';
 // interface web como o pgAdmin ou o Adminer. Em baseUrl fica "postgres://host:porta/base
 // ?sslmode=…" (nunca a password), o utilizador em username e a password cifrada em
 // accessToken. Cada pedido abre uma ligação curta e fecha-a, com statement_timeout.
-// Não tem aviso de versão nova (não está em VERSION_SOURCES): o PostgreSQL não publica
-// releases no GitHub nem no Codeberg, de onde vêm as notas das atualizações.
+// O aviso de versão nova (VERSION_SOURCES) compara com a lista oficial do postgresql.org e só
+// oferece minors da mesma major: ver postgres.releases.ts.
 
 export type PostgresSsl = 'off' | 'on' | 'no-verify';
 
@@ -215,4 +215,23 @@ export async function readOnlyQuery(
   } finally {
     await client.query('ROLLBACK').catch(() => undefined);
   }
+}
+
+/** A versão instalada, para as atualizações: "17.5 (Debian 17.5-1.pgdg120+1)" → "17.5". */
+export function parsePostgresVersion(serverVersion: string): string {
+  return serverVersion.trim().split(/\s+/)[0] ?? '';
+}
+
+/** A versão do servidor (current_setting('server_version')), numa ligação curta. */
+export function postgresVersion(login: PostgresLogin): Promise<string> {
+  return withPostgres(
+    login,
+    async (client) => {
+      const result = await client.query<{ version: string }>(
+        "SELECT current_setting('server_version') AS version",
+      );
+      return parsePostgresVersion(result.rows[0]?.version ?? '');
+    },
+    { statementTimeoutMs: 10_000 },
+  );
 }

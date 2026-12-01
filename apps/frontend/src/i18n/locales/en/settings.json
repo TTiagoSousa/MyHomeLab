@@ -1,5 +1,25 @@
 {
   "title": "Settings",
+  "houses": {
+    "title": "Houses",
+    "description": "The places where you have equipment. Each Proxmox server and each TP-Link router can belong to a house, and the Servers page groups them by house.",
+    "name": "Name",
+    "namePlaceholder": "E.g. Lisbon house",
+    "address": "Address (optional)",
+    "addressPlaceholder": "Street, number, town",
+    "add": "Add house",
+    "empty": "You have no houses yet.",
+    "counts": "{{servers}} · {{routers}}",
+    "servers_one": "{{count}} server",
+    "servers_other": "{{count}} servers",
+    "routers_one": "{{count}} router",
+    "routers_other": "{{count}} routers",
+    "edit": "Edit",
+    "save": "Save",
+    "remove": "Delete",
+    "confirmRemove": "Really delete",
+    "removeHint": "The servers and routers in this house are left without a house; nothing else is deleted."
+  },
   "language": {
     "title": "Language",
     "description": "The interface language. Saved in this browser."
@@ -100,6 +120,9 @@
       "keepSecret": "Leave blank to keep the current one",
       "verifyTls": "Verify the HTTPS certificate",
       "verifyTlsHint": "Off by default — Proxmox usually has a self-signed certificate.",
+      "house": "House",
+      "noHouse": "No house",
+      "houseHint": "Groups the servers on the Servers page. Houses are created in Settings → Houses.",
       "testing": "Testing the connection…",
       "save": "Test and save",
       "guide": {

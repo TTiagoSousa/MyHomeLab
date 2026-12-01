@@ -10,11 +10,14 @@ import { useTplinkRouterAction, type TplinkRouterActionPayload } from '../../../
 import { Apps_Detail_Header } from './appsShared';
 import App_Account from './App_Account';
 import App_Location from './App_Location';
+import App_House from './App_House';
 import App_Summary from './App_Summary';
 import App_Settings_Menu from './App_Settings_Menu';
 import App_Modal from './App_Modal';
-import App_Linked_Cards, { type App_Linked_Panel } from './App_Linked_Cards';
-import { appSettingsItems } from './appSettingsItems';
+import App_Linked_Cards from './App_Linked_Cards';
+import { appSettingsItems, type App_Panel } from './appSettingsItems';
+import App_Location_Panel from './App_Location_Panel';
+import App_Remove_Account from './App_Remove_Account';
 import Tplink_Router_Connection from './Tplink_Router_Connection';
 import Tplink_Router_Overview from './Tplink_Router_Overview';
 import Tplink_Router_Wifi from './Tplink_Router_Wifi';
@@ -29,18 +32,9 @@ import Linked_Schedules from '../../../Components/Linked_Schedules/Linked_Schedu
 import * as Icon from '../../../Imports/icons';
 import { accountKind, formatSignal } from './tplinkRouterFormat';
 
-type Tplink_Router_Panel = 'account' | App_Linked_Panel;
 type Tplink_Router_Tab = 'overview' | 'wifi' | 'devices' | 'dhcp' | 'ports' | 'access';
 
 const TABS: Tplink_Router_Tab[] = ['overview', 'wifi', 'devices', 'dhcp', 'ports', 'access'];
-
-const PANEL_SECTIONS: Record<string, Tplink_Router_Panel> = {
-  account: 'account',
-  location: 'account',
-  agents: 'agents',
-  docs: 'docs',
-  schedules: 'schedules',
-};
 
 const Tplink_Router_Account = () => {
   const { t } = useTranslation('addons');
@@ -50,7 +44,7 @@ const Tplink_Router_Account = () => {
   const { status, loading: checking, error, fetchStatus } = useTplinkRouterStatus(accountId);
   const { running, runAction } = useTplinkRouterAction(accountId);
   const { deleteConnectedAccount, loading: removing } = useConnectedAccount();
-  const [panel, setPanel] = useState<Tplink_Router_Panel | null>(null);
+  const [panel, setPanel] = useState<App_Panel | null>(null);
   const [tab, setTab] = useState<Tplink_Router_Tab>('overview');
   const [linkedVersion, setLinkedVersion] = useState(0);
 
@@ -107,9 +101,7 @@ const Tplink_Router_Account = () => {
     return null;
   };
 
-  const menuItems = appSettingsItems(['account', 'location', 'agents', 'docs', 'schedules'], t, t('apps.tplinkRouter.credentialsHint')).map((item) =>
-    PANEL_SECTIONS[item.id] ? { ...item, onSelect: () => setPanel(PANEL_SECTIONS[item.id]) } : item,
-  );
+  const menuItems = appSettingsItems(t, setPanel, { accountHint: t('apps.tplinkRouter.credentialsHint') });
 
   const totalDevices = router ? router.status.wiredTotal + router.status.wifiTotal + router.status.guestTotal + router.status.iotTotal : null;
 
@@ -259,7 +251,7 @@ const Tplink_Router_Account = () => {
               onCheck={() => void fetchStatus(true)}
               removing={removing}
               onDisconnect={disconnect}
-              location={<App_Location account={account} onSaved={fetchConnectedAccounts} />}
+              location={<><App_Location account={account} onSaved={fetchConnectedAccounts} /><App_House account={account} onSaved={fetchConnectedAccounts} /></>}
             >
               {connection?.state === 'failed' && <p className='Apps_section_note error'>{t('apps.tplinkRouter.connection.reconnectHint')}</p>}
             </App_Account>
@@ -267,6 +259,9 @@ const Tplink_Router_Account = () => {
           {panel === 'agents' && <Agent_Access type='APP' targetId={account.id} label={label} />}
           {panel === 'docs' && <Linked_Docs type='APP' targetId={account.id} label={label} />}
           {panel === 'schedules' && <Linked_Schedules type='APP' targetId={account.id} label={label} />}
+          {panel === 'location' && <App_Location_Panel account={account} onSaved={fetchConnectedAccounts} />}
+          {panel === 'location' && <App_House account={account} onSaved={fetchConnectedAccounts} />}
+          {panel === 'remove' && <App_Remove_Account name={name} removing={removing} onCancel={closePanel} onConfirm={disconnect} />}
         </App_Modal>
       )}
     </div>

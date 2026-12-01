@@ -64,7 +64,7 @@
         "Carrega em Nova regra. Nas condições escolhe remetente, assunto ou palavras-chave (várias palavras têm de aparecer todas; entre aspas é a frase exata).",
         "Em Tipo de envio podes separar publicidade e newsletters (emails com \"lista de correio\" ou \"cancelar a subscrição\") dos emails da conta, mesmo do mesmo remetente.",
         "Escolhe as ações: marcadores (caminhos como Finanças/Revolut), marcar como lido, importante, estrela, remover da caixa de entrada.",
-        "Guarda e usa Executar no Inbox para confirmar que apanha o que queres. Depois correm sozinhas com a frequência da conta."
+        "Guarda e usa Executar no Inbox para confirmar que apanha o que queres. Depois correm sozinhas pelo cron job \"Correr as regras\" da conta (Cron jobs)."
       ],
       "notes": [
         "As regras correm por ordem; \"Parar de avaliar mais regras\" impede as seguintes de mexerem no mesmo email.",
