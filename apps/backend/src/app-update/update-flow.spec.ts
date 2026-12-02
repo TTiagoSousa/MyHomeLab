@@ -29,6 +29,18 @@ describe('disponíveis (vistas, ainda ninguém as abriu)', () => {
     expect(newer.data).toEqual({});
   });
 
+  it('uma versão mais baixa (a correção da linha instalada) diz-se assim', () => {
+    const lower = newerVersion(
+      {
+        ...update(AppUpdateStatus.WAITING),
+        boardTaskId: 't1',
+        toVersion: '26.11.8.18',
+      },
+      '26.3.77.6',
+    );
+    expect(lower.text).toContain('passou a ser a 26.3.77.6');
+  });
+
   it('uma versão mais nova de uma já aberta volta ao estudo', () => {
     const newer = newerVersion(
       { ...update(AppUpdateStatus.WAITING), boardTaskId: 't1' },

@@ -231,20 +231,31 @@ export function clickhouseVersion(
 }
 
 /**
- * A release estável mais recente do ClickHouse no GitHub. As tags são "v26.10.7.24-stable" e
- * "v25.8.11.66-lts", e saem correções de linhas antigas depois das novas: escolhe a versão mais
- * alta entre as stable/lts e não a última publicada.
+ * A correção mais recente da linha instalada do ClickHouse ("26.3" em 26.3.9.8). Cada mês sai
+ * uma linha nova e cada uma traz mudanças incompatíveis: passar de linha (26.3 → 26.11) nunca
+ * se oferece como atualização, fica para a recomendação do estudo (como no PostgreSQL). As tags
+ * são "v26.10.7.24-stable" e "v26.3.77.6-lts", e saem correções de linhas antigas depois das novas.
  */
-export function latestClickhouseRelease(): Promise<AppRelease | null> {
+export function latestClickhouseRelease(
+  installed: string,
+): Promise<AppRelease | null> {
+  const line = clickhouseLine(installed);
   return rememberRelease(
-    `github:${CLICKHOUSE_REPOSITORY}:stable`,
-    fetchClickhouseRelease,
+    `github:${CLICKHOUSE_REPOSITORY}:line:${line ?? 'any'}`,
+    () => fetchClickhouseRelease(line),
   );
 }
 
-async function fetchClickhouseRelease(): Promise<AppRelease | null> {
+/** A linha de uma versão do ClickHouse: os dois primeiros números ("26.3"). */
+export function clickhouseLine(version: string): string | null {
+  return /^v?(\d+\.\d+)\./.exec(version.trim())?.[1] ?? null;
+}
+
+async function fetchClickhouseRelease(
+  line: string | null,
+): Promise<AppRelease | null> {
   const response = await fetch(
-    `https://api.github.com/repos/${CLICKHOUSE_REPOSITORY}/releases?per_page=30`,
+    `https://api.github.com/repos/${CLICKHOUSE_REPOSITORY}/releases?per_page=100`,
     { headers: githubHeaders(), signal: AbortSignal.timeout(15_000) },
   );
   if (!response.ok) throw new Error(`O GitHub respondeu ${response.status}`);
@@ -265,6 +276,7 @@ async function fetchClickhouseRelease(): Promise<AppRelease | null> {
       version: cleanVersion(item.tag_name).replace(/-(stable|lts)$/i, ''),
       url: item.html_url,
     }))
+    .filter((item) => !line || clickhouseLine(item.version) === line)
     .sort((a, b) => compareVersions(b.version, a.version))[0];
   return best ?? null;
 }

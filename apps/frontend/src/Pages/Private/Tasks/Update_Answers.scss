@@ -50,3 +50,24 @@
     opacity: .85;
   }
 }
+
+.Update_Answers.answered{
+  align-items: center;
+  gap: 6px 12px;
+
+  .Update_Answers_done{
+    font-size: 13px;
+    color: var(--text-soft);
+  }
+
+  button.link{
+    border: none;
+    background: none;
+    min-height: 0;
+    padding: 0;
+    font-size: 12.5px;
+    color: var(--accent-bright);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+}

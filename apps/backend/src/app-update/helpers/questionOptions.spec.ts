@@ -1,4 +1,8 @@
-import { chosenOption, cleanQuestionOptions } from './questionOptions';
+import {
+  chosenOption,
+  cleanQuestionOptions,
+  markChosen,
+} from './questionOptions';
 
 describe('cleanQuestionOptions', () => {
   it('sem opções, sem botões', () => {
@@ -69,5 +73,30 @@ describe('chosenOption', () => {
     expect(chosenOption('A ver se dá', options)).toBeNull();
     expect(chosenOption('C) Outra', options)).toBeNull();
     expect(chosenOption('A) Instalar', null)).toBeNull();
+  });
+});
+
+describe('letras e escolha', () => {
+  it('tira a letra que o agente pôs no texto', () => {
+    const cleaned = cleanQuestionOptions([
+      { label: 'A) Instalar a 26.3.77.6', action: 'reply' },
+      { label: '(B) Estudar', action: 'reply' },
+      { label: 'C - Cancelar', action: 'reply' },
+      { label: 'Atualizar já', action: 'reply' },
+    ]);
+    expect(
+      'options' in cleaned && cleaned.options?.map((o) => o.label),
+    ).toEqual(['Instalar a 26.3.77.6', 'Estudar', 'Cancelar', 'Atualizar já']);
+  });
+
+  it('marca a escolhida', () => {
+    const options = [
+      { key: 'A', label: 'X', action: 'reply' as const, recommended: true },
+      { key: 'B', label: 'Y', action: 'reply' as const, recommended: false },
+    ];
+    expect(markChosen(options, options[1]).map((o) => o.chosen)).toEqual([
+      false,
+      true,
+    ]);
   });
 });

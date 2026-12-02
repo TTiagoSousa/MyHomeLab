@@ -1,4 +1,7 @@
-import { chosenOption } from 'src/app-update/helpers/questionOptions';
+import {
+  chosenOption,
+  markChosen,
+} from 'src/app-update/helpers/questionOptions';
 import {
   BadRequestException,
   Injectable,
@@ -923,13 +926,23 @@ export class BoardService {
       where: { userId, boardTaskId: id, status: AppUpdateStatus.WAITING },
       select: { id: true, questionOptions: true },
     });
-    if (
-      waiting &&
-      (isInstallApproval(text) ||
-        chosenOption(text, waiting.questionOptions)?.action === 'install')
-    ) {
+    const chosen = waiting ? chosenOption(text, waiting.questionOptions) : null;
+    if (waiting && (isInstallApproval(text) || chosen?.action === 'install')) {
       await this.updateTask(userId, id, { stateKey: 'ready' }, 'user');
       return comment;
+    }
+    // A resposta fica marcada: os botões escondem-se até o agente fazer outra pergunta
+    // (dois cliques não põem o agente a trabalhar duas vezes na mesma resposta).
+    if (waiting && chosen) {
+      await this.prisma.appUpdate.update({
+        where: { id: waiting.id },
+        data: {
+          questionOptions: markChosen(
+            waiting.questionOptions,
+            chosen,
+          ) as unknown as Prisma.InputJsonValue,
+        },
+      });
     }
     const mentioned = await this.mentionedAgents(userId, text);
     const agentKeys = mentioned.length

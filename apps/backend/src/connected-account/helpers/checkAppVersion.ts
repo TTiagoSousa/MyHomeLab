@@ -196,7 +196,7 @@ export const VERSION_SOURCES: Partial<
         account.username ?? '',
         account.accessToken ?? '',
       ),
-    latest: () => latestClickhouseRelease(),
+    latest: (installed) => latestClickhouseRelease(installed),
   },
   [ConnectionProvider.SOLIDTIME]: {
     appName: 'solidtime',

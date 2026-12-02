@@ -8,10 +8,14 @@ export interface QuestionOption {
   label: string;
   action: 'install' | 'reply';
   recommended: boolean;
+  /** Ele já escolheu esta: os botões escondem-se até haver outra pergunta. */
+  chosen?: boolean;
 }
 
 const KEYS = ['A', 'B', 'C', 'D'];
 const LABEL_MAX = 120;
+// O botão já mostra a letra: "A) Instalar" ficava "A  A) Instalar".
+const LETTER_PREFIX = /^\(?[A-D]\s*[).:·—–-]\s*/i;
 
 /** As opções que vêm do agente, limpas; null = sem botões. Texto de erro se estiverem mal. */
 export function cleanQuestionOptions(
@@ -28,7 +32,7 @@ export function cleanQuestionOptions(
     const item = (raw ?? {}) as Record<string, unknown>;
     const label =
       typeof item.label === 'string'
-        ? item.label.trim().slice(0, LABEL_MAX)
+        ? item.label.trim().replace(LETTER_PREFIX, '').slice(0, LABEL_MAX)
         : '';
     if (!label) return { error: 'Cada opção precisa de um label curto.' };
     const action = item.action === 'install' ? 'install' : 'reply';
@@ -58,4 +62,15 @@ export function chosenOption(
   return (
     (options as QuestionOption[]).find((option) => option.key === key) ?? null
   );
+}
+
+/** As opções com a escolhida marcada (o que fica gravado depois de ele carregar num botão). */
+export function markChosen(
+  options: unknown,
+  chosen: QuestionOption,
+): QuestionOption[] {
+  return (options as QuestionOption[]).map((option) => ({
+    ...option,
+    chosen: option.key === chosen.key,
+  }));
 }

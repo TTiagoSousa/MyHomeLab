@@ -148,6 +148,7 @@ export interface QuestionOption {
   label: string;
   action: 'install' | 'reply';
   recommended: boolean;
+  chosen?: boolean;
 }
 
 export interface TaskPayload {

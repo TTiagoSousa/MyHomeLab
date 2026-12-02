@@ -345,6 +345,8 @@
     "recommended": "A que o agente recomenda",
     "recommendedShort": "recomendado",
     "hintOptions": "Escolhe uma resposta: vai para o agente como um comentário teu. Para outra resposta, escreve nos comentários.",
-    "hintWithProposal": "Aprovar as regras só aprova o documento: a atualização continua à espera da tua resposta."
+    "hintWithProposal": "Aprovar as regras só aprova o documento: a atualização continua à espera da tua resposta.",
+    "answered": "Respondeste {{key}} · {{label}}. O agente está a tratar disso.",
+    "changeAnswer": "Mudar a resposta"
   }
 }

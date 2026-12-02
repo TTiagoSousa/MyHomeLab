@@ -345,6 +345,8 @@
     "recommended": "La que recomienda el agente",
     "recommendedShort": "recomendada",
     "hintOptions": "Elige una respuesta: va al agente como un comentario tuyo. Para otra respuesta, escribe en los comentarios.",
-    "hintWithProposal": "Aprobar las reglas solo aprueba el documento: la actualización sigue esperando tu respuesta."
+    "hintWithProposal": "Aprobar las reglas solo aprueba el documento: la actualización sigue esperando tu respuesta.",
+    "answered": "Respondiste {{key}} · {{label}}. El agente se está ocupando.",
+    "changeAnswer": "Cambiar la respuesta"
   }
 }

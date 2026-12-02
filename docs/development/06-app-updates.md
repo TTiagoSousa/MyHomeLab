@@ -95,7 +95,9 @@ new version detected ──► available (no task yet)
    in *Waiting for reply* and shows under "Needs you" in Notifications; the user approves by
    moving it to *Ready to update* ("Yes, install"). A question comes with its answers as buttons
    (`options` in `update_save_study` / `update_set_status`: A–D, `install` = "Yes, install",
-   `reply` = sent to the agent as the user's comment "A) …", one marked as recommended). In
+   `reply` = sent to the agent as the user's comment "A) …", one marked as recommended; a letter the agent puts in the label is dropped,
+   and once the user picks one the buttons hide until the next question, so a second click does
+   not run the agent twice). In
    Notifications each waiting update is a single card: the question, the rules proposals of the same
    task (approving one only approves the document) and the answer buttons. Lack of disk space is not
    a question when it can be solved within the rules: in a CT the disk grows by up to 10 GB at the
@@ -168,3 +170,8 @@ without a new Proxmox VE version become their own "system packages" update.
   update: the release notes only mention it. The notes come from
   `https://www.postgresql.org/docs/release/<version>/`, one per minor in between; the known issues
   point to the pgsql-bugs list.
+- **ClickHouse** ships a new line every month (`26.3`, `26.11`…), each with backward incompatible
+  changes, and keeps patching older lines. Only the newest **patch of the installed line** is
+  offered (26.3.9.8 → 26.3.77.6), like PostgreSQL; moving to another line is left to the study's
+  recommendation. When the offered version drops below an open update's (this change, or a line
+  that stops being newest), the update follows it and goes back to the study.

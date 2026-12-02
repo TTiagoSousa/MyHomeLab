@@ -345,6 +345,8 @@
     "recommended": "The one the agent recommends",
     "recommendedShort": "recommended",
     "hintOptions": "Pick an answer: it goes to the agent as your comment. For another answer, write in the comments.",
-    "hintWithProposal": "Approving the rules only approves the document: the update still waits for your answer."
+    "hintWithProposal": "Approving the rules only approves the document: the update still waits for your answer.",
+    "answered": "You answered {{key}} · {{label}}. The agent is on it.",
+    "changeAnswer": "Change the answer"
   }
 }

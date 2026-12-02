@@ -1,16 +1,21 @@
 import { AppUpdate, AppUpdateStatus } from 'src/generated/prisma/client/client';
+import { compareVersions } from 'src/integrations/releases';
 import { isAvailable } from './updateFields';
 
 /**
- * Saiu uma versão ainda mais nova de uma em aberto. Se ainda está só disponível,
- * fica disponível para a nova;
- * se já foi aberta, volta ao estudo.
+ * A versão a oferecer mudou numa em aberto: saiu uma mais nova ou, quando a app passou a
+ * oferecer só as correções da linha instalada (ClickHouse), uma mais baixa. Se ainda está
+ * só disponível, fica disponível para essa; se já foi aberta, volta ao estudo.
  */
 export function newerVersion(open: AppUpdate, latest: string) {
+  const what =
+    open.toVersion && compareVersions(latest, open.toVersion) < 0
+      ? `A versão a instalar passou a ser a ${latest} (a correção mais recente da linha instalada)`
+      : `Saiu a versão ${latest}`;
   if (isAvailable(open)) {
     return {
       data: {},
-      text: `Saiu a versão ${latest}: fica disponível para ela.`,
+      text: `${what}: fica disponível para ela.`,
     };
   }
   return {
@@ -30,6 +35,6 @@ export function newerVersion(open: AppUpdate, latest: string) {
       spec: null,
       installStartedAt: null,
     },
-    text: `Saiu a versão ${latest}: a tarefa passa a ser para ela e volta ao estudo.`,
+    text: `${what}: a tarefa passa a ser para ela e volta ao estudo.`,
   };
 }
