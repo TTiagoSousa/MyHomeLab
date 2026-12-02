@@ -7,6 +7,12 @@ Portuguese and Spanish, in [`releases/`](./releases).
 
 <!-- The release script (npm run release -- --prepare) adds new versions below this line. -->
 
+## [1.23.1] — 2026-12-02
+
+### Fixes
+- **app-update**: ClickHouse offers only the installed line's latest patch, answer buttons hide after a choice and drop duplicated letters
+
+
 ## [1.23.0] — 2026-12-02
 
 ### Features
@@ -267,3 +273,4 @@ First public release of MyHomeLab.
 [1.21.1]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v1.21.1
 [1.22.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v1.22.0
 [1.23.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v1.23.0
+[1.23.1]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v1.23.1
