@@ -1,3 +1,4 @@
+import { chosenOption } from 'src/app-update/helpers/questionOptions';
 import {
   BadRequestException,
   Injectable,
@@ -614,6 +615,7 @@ export class BoardService {
               logDocId: true,
               accountId: true,
               question: true,
+              questionOptions: true,
               fromVersion: true,
               toVersion: true,
             },
@@ -916,15 +918,18 @@ export class BoardService {
     if (task.awaitingReply) await this.closeQuestion(userId, id);
     // Um "sim" sozinho numa atualização à espera dele é o "Sim, instalar": vai já para
     // Ready to update, sem passar pelo agente (só ele aprova, e foi ele que escreveu).
-    if (isInstallApproval(text)) {
-      const waiting = await this.prisma.appUpdate.findFirst({
-        where: { userId, boardTaskId: id, status: AppUpdateStatus.WAITING },
-        select: { id: true },
-      });
-      if (waiting) {
-        await this.updateTask(userId, id, { stateKey: 'ready' }, 'user');
-        return comment;
-      }
+    // Um botão de resposta "install" ("B) …") é o mesmo sim.
+    const waiting = await this.prisma.appUpdate.findFirst({
+      where: { userId, boardTaskId: id, status: AppUpdateStatus.WAITING },
+      select: { id: true, questionOptions: true },
+    });
+    if (
+      waiting &&
+      (isInstallApproval(text) ||
+        chosenOption(text, waiting.questionOptions)?.action === 'install')
+    ) {
+      await this.updateTask(userId, id, { stateKey: 'ready' }, 'user');
+      return comment;
     }
     const mentioned = await this.mentionedAgents(userId, text);
     const agentKeys = mentioned.length

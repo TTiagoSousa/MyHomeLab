@@ -16,7 +16,8 @@ export function studyRequest(update: UpdateWithAccount): string {
       ? '. Segue "Atualizações das apps e do Proxmox – como funcionam" e as regras da app (os documentos dela vêm no fim deste pedido e mandam nos pormenores): update_release_notes, ' +
         'update_known_issues, as regras do estudo, e no fim update_save_study. ' +
         'Os documentos da app vêm no fim deste pedido: segue-os à letra. No fim decides: install (instalas tu já — só risco baixo, sem salto major nem passos à mão, quando as regras passam), recommend (recomendas, mas a decisão é dele: usa-o quando achas que é importante ele decidir), waiting (uma pergunta que só ele responde) ou later. Um salto major ou outra versão melhor não são perguntas: ficam na recomendação. ' +
-        'O que precisa de ser lido ou verificado lê-se e verifica-se agora, no estudo; as decisões dele vão todas numa só pergunta. Passos à mão (manualSteps) só se forem reais na instalação.'
+        'O que precisa de ser lido ou verificado lê-se e verifica-se agora, no estudo; as decisões dele vão todas numa só pergunta, com as respostas em options (botões A, B, C; a recomendada marcada). ' +
+        'O que se resolve com segurança dentro das regras (limpar caches, aumentar o disco de um CT dentro de "Falta espaço") não é pergunta: fica no estudo como o que se faz no início da instalação. Passos à mão (manualSteps) só se forem reais na instalação.'
       : `. É o próprio servidor (o host Proxmox VE de ${update.hostServer?.name ?? 'servidor'}), não uma app: não há snapshot do host. ` +
         (update.hostPackages !== null
           ? `Não há versão nova do Proxmox VE: são ${update.hostPackages} pacotes do sistema (Debian) por atualizar. ` +

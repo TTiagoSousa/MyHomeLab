@@ -5,9 +5,10 @@ import './Notifications.scss';
 import { useNotifications, type AppNotification, type NotificationKind } from '../../../Hooks/Notifications/useNotifications';
 import { useCheckMonitor } from '../../../Hooks/ServiceMonitors/useCheckMonitor';
 import { dateLocale } from '../../../i18n';
-import { SUMMARY_PREFIX, askPage, isAsk, isEmailProposals, appPage } from '../../../Hooks/Notifications/notificationPage';
+import { SUMMARY_PREFIX, askPage, isAsk, isEmailProposals, isUpdateAsk, appPage } from '../../../Hooks/Notifications/notificationPage';
 import Agent_Summary from './Agent_Summary';
 import Email_Proposals_Notice from './Email_Proposals_Notice';
+import Update_Ask_Notice from './Update_Ask_Notice';
 import Page_Help from '../../../Components/Page_Help/Page_Help';
 import * as Icon from '../../../Imports/icons';
 
@@ -40,6 +41,8 @@ const Notifications = () => {
   const renderAsk = (notification: AppNotification) =>
     isEmailProposals(notification) ? (
       <Email_Proposals_Notice key={notification.id} notification={notification} />
+    ) : isUpdateAsk(notification) ? (
+      <Update_Ask_Notice key={notification.id} notification={notification} />
     ) : (
       <button type='button' className='Notifications_card active notice Notifications_ask' key={notification.id} onClick={() => navigate(askPage(notification))}>
         <span className='Notifications_dot active notice' />

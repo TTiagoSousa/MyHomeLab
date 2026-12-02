@@ -50,7 +50,7 @@ const UPDATES: StarterDoc = {
   links: [],
   content: `# Atualizações das apps e do Proxmox – como funcionam
 
-Este documento manda no caminho e nas decisões. O que é próprio de cada app (onde corre, comandos, o que verificar) está nas regras dela, e segue-se à letra.
+Este documento manda no caminho e nas decisões, igual para todas as apps. O que é próprio de cada app (onde corre, comandos, o que verificar) está no "<App> – regras" dela, ligado à app, e segue-se à letra. Sem regras, não se instala: o estudo fica em Waiting for reply e propõe-se o documento (docs_propose).
 
 🤖 o agente faz · 👤 só eu decido · "prova:" é o que serve de prova
 
@@ -82,7 +82,13 @@ O estudo responde a três perguntas, com prova:
 | Tudo validado: nada parte para nós e volta-se atrás | Ready to update: instala-se já, e no fim diz-se o que se fez |
 | Uma issue grave aberta que nos afeta, com correção a caminho | Recheck later |
 | Salto major, risco alto, passos à mão, ou o host | Waiting for reply, com a recomendação e o porquê do cuidado |
-| Uma escolha que só eu faço | Waiting for reply, com a pergunta |
+| Uma escolha que só eu faço | Waiting for reply, com a pergunta e as respostas em botões (options, com a recomendada marcada) |
+
+## Falta espaço
+O espaço não trava uma atualização quando se resolve com segurança. Primeiro limpa-se o que as regras da app autorizam. Se não chegar:
+- **Num CT, até +10 GB por atualização**, com o storage a ficar com pelo menos 50 GiB livres: 🤖 aumenta-se o disco no início da instalação (pve_set_resources, pelo Operador Proxmox) e diz-se no "Instalado". No estudo não é bloqueio.
+- **Mais do que isso, ou numa VM:** 👤 Waiting for reply com o aumento proposto em GB. Pôr em Ready to update é o sim.
+- **Se o disco cresce sem parar**, diz-se no resumo: aumentar só adia o problema.
 
 ## O resumo do estudo
 

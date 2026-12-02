@@ -356,7 +356,7 @@
       "steps": [
         "Cuando sale una versión nueva, MyHomeLab abre la tarea solo en Espera de estudio, y las actualizaciones se estudian de una en una.",
         "El agente la estudia (Study → Estudio hecho). Si no es un salto major y las reglas de la app se cumplen, la instala enseguida; si no, la deja en Waiting for reply con la recomendación, o en Recheck later.",
-        "Lo que te necesita aparece en Notificaciones → Te necesitan (major, riesgo alto o una pregunta). Abre la tarea y decide allí: Sí, instalar, Más tarde o Cancelar. Al terminar, te llega el aviso \"Instalado\" o \"Falhou\".",
+        "Lo que te necesita aparece en Notificaciones → Te necesitan (major, riesgo alto o una pregunta). Cada actualización es una sola tarjeta, con las reglas nuevas por aprobar y las respuestas en botones (A, B, C, con la recomendada marcada); decides allí mismo o abres la tarea. Aprobar las reglas no instala nada. Al terminar, te llega el aviso \"Instalado\" o \"Falhou\".",
         "En Ready to update se instala enseguida, de una en una (si otra está en curso, la tarea dice que está en la cola): snapshot, los comandos de las reglas y la verificación. Si falla, vuelve al snapshot y queda en Failed."
       ],
       "notes": [

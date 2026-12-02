@@ -34,5 +34,12 @@
     "acceptAll_one": "Accept ({{count}})",
     "acceptAll_other": "Accept all ({{count}})",
     "viewRules": "View rules"
+  },
+  "ask": {
+    "rules": "New rules to approve: {{title}}",
+    "view": "View",
+    "approve": "Approve",
+    "installing": "Approved: the install starts now.",
+    "answered": "Answer sent to the agent."
   }
 }

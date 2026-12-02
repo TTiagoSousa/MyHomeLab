@@ -228,7 +228,13 @@ export class NotificationService {
     const targets = ids.length
       ? await this.prisma.appUpdate.findMany({
           where: { id: { in: ids } },
-          select: { id: true, accountId: true, hostServerId: true },
+          select: {
+            id: true,
+            accountId: true,
+            hostServerId: true,
+            boardTaskId: true,
+            questionOptions: true,
+          },
         })
       : [];
     return foldUpdateNotices(opened, targets);

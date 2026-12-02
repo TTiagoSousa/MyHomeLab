@@ -367,6 +367,20 @@ export function buildUpdatesTools(context: AgentContext): AgentTool[] {
             type: 'string',
             description: 'WAITING: a pergunta exata ao utilizador.',
           },
+          options: {
+            type: 'array',
+            description:
+              'Com uma pergunta: as respostas (2 a 4), por ordem, que ele escolhe num botão; ficam A, B, C, D. label curto ("Instalar a 26.3.77.6", "Cancelar"). action install = o "Sim, instalar" da versão da tarefa (no máximo uma); reply = vai-te como um comentário dele e fazes o que diz. Marca a que recomendas (recommended). A pergunta (question) continua a explicar as opções.',
+            items: {
+              type: 'object',
+              properties: {
+                label: { type: 'string' },
+                action: { type: 'string', enum: ['install', 'reply'] },
+                recommended: { type: 'boolean' },
+              },
+              required: ['label', 'action'],
+            },
+          },
           recheckInDays: {
             type: 'number',
             description:
@@ -432,6 +446,20 @@ export function buildUpdatesTools(context: AgentContext): AgentTool[] {
             type: 'number',
             description: 'later: daqui a quantos dias (1–90).',
           },
+          options: {
+            type: 'array',
+            description:
+              'Com uma pergunta: as respostas (2 a 4), por ordem, que ele escolhe num botão; ficam A, B, C, D. label curto ("Instalar a 26.3.77.6", "Cancelar"). action install = o "Sim, instalar" da versão da tarefa (no máximo uma); reply = vai-te como um comentário dele e fazes o que diz. Marca a que recomendas (recommended). A pergunta (question) continua a explicar as opções.',
+            items: {
+              type: 'object',
+              properties: {
+                label: { type: 'string' },
+                action: { type: 'string', enum: ['install', 'reply'] },
+                recommended: { type: 'boolean' },
+              },
+              required: ['label', 'action'],
+            },
+          },
         },
         required: ['update', 'status', 'comment'],
       },
@@ -443,6 +471,7 @@ export function buildUpdatesTools(context: AgentContext): AgentTool[] {
             status: 'install' | 'todo' | 'waiting' | 'later' | 'cancelled';
             comment: string;
             recheckInDays?: number;
+            options?: unknown;
           },
         ) =>
           input.status === 'install' || input.status === 'todo'
@@ -452,6 +481,7 @@ export function buildUpdatesTools(context: AgentContext): AgentTool[] {
                 input.status,
                 input.comment,
                 input.recheckInDays,
+                input.options,
               ),
       ),
     },

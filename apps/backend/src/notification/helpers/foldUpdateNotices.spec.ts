@@ -36,7 +36,13 @@ describe('juntar os avisos de uma atualização', () => {
       }),
     ];
     const folded = foldUpdateNotices(active, [
-      { id: 'up1', accountId: 'a1', hostServerId: null },
+      {
+        id: 'up1',
+        accountId: 'a1',
+        hostServerId: null,
+        boardTaskId: 't1',
+        questionOptions: null,
+      },
     ]);
     expect(folded.map((item) => item.id)).toEqual(['q', 'other']);
     expect(folded[0].related.map((item) => item.id)).toEqual(['n']);
@@ -50,7 +56,15 @@ describe('juntar os avisos de uma atualização', () => {
         }),
         notice('n', NotificationKind.APP_UPDATE, { serverConnectionId: 's1' }),
       ],
-      [{ id: 'up2', accountId: null, hostServerId: 's1' }],
+      [
+        {
+          id: 'up2',
+          accountId: null,
+          hostServerId: 's1',
+          boardTaskId: null,
+          questionOptions: null,
+        },
+      ],
     );
     expect(folded).toHaveLength(1);
     expect(folded[0].related).toHaveLength(1);
@@ -61,7 +75,38 @@ describe('juntar os avisos de uma atualização', () => {
       notice('n', NotificationKind.APP_UPDATE, { connectedAccountId: 'a1' }),
     ];
     expect(foldUpdateNotices(active, [])).toEqual([
-      { ...active[0], related: [] },
+      { ...active[0], related: [], proposals: [], options: null },
     ]);
+  });
+
+  it('junta as propostas de documentos da mesma tarefa e as opções', () => {
+    const options = [
+      { key: 'A', label: 'Instalar', action: 'install', recommended: true },
+    ];
+    const folded = foldUpdateNotices(
+      [
+        notice('q', NotificationKind.AGENT_NOTICE, {
+          subject: 'update-waiting:up1:t1',
+        }),
+        notice('p', NotificationKind.AGENT_NOTICE, {
+          subject: 'doc-proposal:prop1:t1',
+        }),
+        notice('p2', NotificationKind.AGENT_NOTICE, {
+          subject: 'doc-proposal:prop2:t9',
+        }),
+      ],
+      [
+        {
+          id: 'up1',
+          accountId: null,
+          hostServerId: null,
+          boardTaskId: 't1',
+          questionOptions: options,
+        },
+      ],
+    );
+    expect(folded.map((item) => item.id)).toEqual(['q', 'p2']);
+    expect(folded[0].proposals.map((item) => item.id)).toEqual(['p']);
+    expect(folded[0].options).toEqual(options);
   });
 });

@@ -356,7 +356,7 @@
       "steps": [
         "When a new version comes out, MyHomeLab opens the task by itself in Waiting for study, and updates are studied one at a time.",
         "The agent studies it (Study → Study done). If it is not a major jump and the app rules pass, it installs it right away; otherwise it leaves it in Waiting for reply with the recommendation, or in Recheck later.",
-        "What needs you shows up in Notifications → Needs you (major, high risk or a question). Open the task and decide there: Yes, install, Later or Cancel. When it finishes, you get an \"Instalado\" or \"Falhou\" notice.",
+        "What needs you shows up in Notifications → Needs you (major, high risk or a question). Each update is a single card, with the new rules to approve and the answers as buttons (A, B, C, with the recommended one marked); decide right there or open the task. Approving the rules installs nothing. When it finishes, you get an \"Instalado\" or \"Falhou\" notice.",
         "In Ready to update it installs right away, one at a time (if another is running, the task says it is queued): snapshot, the commands from the rules and the check. If it fails, it goes back to the snapshot and stays in Failed."
       ],
       "notes": [

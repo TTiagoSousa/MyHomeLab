@@ -2070,6 +2070,7 @@ model AppUpdate {
   risk             String? // low · medium · high
   recommendation   String?           @db.Text
   question         String?           @db.Text // o que o agente precisa de saber (WAITING)
+  questionOptions  Json? // [{ key, label, action, recommended }] as respostas da pergunta, em botões
   summary          String?           @db.Text // em linguagem simples, para o utilizador
   reasonsFor       String[]          @default([]) // porque atualizar
   reasonsAgainst   String[]          @default([]) // porque esperar

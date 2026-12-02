@@ -341,7 +341,10 @@
     "install": "Sim, instalar",
     "later": "Mais tarde",
     "cancel": "Cancelar",
-    "approveAndInstall": "Aprovar e instalar",
-    "hint": "Um «sim» sozinho nos comentários também instala. Para outra resposta, escreve nos comentários: o agente lê-os."
+    "hint": "Um «sim» sozinho nos comentários também instala. Para outra resposta, escreve nos comentários: o agente lê-os.",
+    "recommended": "A que o agente recomenda",
+    "recommendedShort": "recomendado",
+    "hintOptions": "Escolhe uma resposta: vai para o agente como um comentário teu. Para outra resposta, escreve nos comentários.",
+    "hintWithProposal": "Aprovar as regras só aprova o documento: a atualização continua à espera da tua resposta."
   }
 }

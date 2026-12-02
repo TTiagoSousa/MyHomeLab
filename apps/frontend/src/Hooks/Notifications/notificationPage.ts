@@ -7,6 +7,8 @@ const ASK_PREFIXES = ['update-waiting:', 'doc-proposal:', 'board-question:', EMA
 
 export const isAsk = (notification: AppNotification) => ASK_PREFIXES.some((prefix) => notification.subject?.startsWith(prefix));
 
+export const isUpdateAsk = (notification: AppNotification) => Boolean(notification.subject?.startsWith('update-waiting:'));
+
 export const isEmailProposals = (notification: AppNotification) => Boolean(notification.subject?.startsWith(EMAIL_PROPOSALS_PREFIX));
 
 export const emailProposalsAccount = (notification: AppNotification) =>

@@ -34,5 +34,12 @@
     "acceptAll_one": "Aceitar ({{count}})",
     "acceptAll_other": "Aceitar todas ({{count}})",
     "viewRules": "Ver regras"
+  },
+  "ask": {
+    "rules": "Regras novas por aprovar: {{title}}",
+    "view": "Ver",
+    "approve": "Aprovar",
+    "installing": "Aprovado: a instalação começa já.",
+    "answered": "Resposta enviada ao agente."
   }
 }

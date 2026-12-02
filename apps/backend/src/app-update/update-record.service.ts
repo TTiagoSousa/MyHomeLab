@@ -91,6 +91,10 @@ export class UpdateRecordService {
       where: { id: update.id },
       data: {
         ...data,
+        // Uma pergunta nova sem botões não pode ficar com os botões da anterior.
+        ...('question' in data && !('questionOptions' in data)
+          ? { questionOptions: Prisma.DbNull }
+          : {}),
         ...(history
           ? { history: history as unknown as Prisma.InputJsonValue }
           : {}),

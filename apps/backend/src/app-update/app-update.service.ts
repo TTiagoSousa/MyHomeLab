@@ -1,3 +1,4 @@
+import { cleanQuestionOptions } from './helpers/questionOptions';
 import {
   BadRequestException,
   Injectable,
@@ -891,6 +892,8 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
     if (input.next === 'waiting' && !input.question?.trim()) {
       return 'Para pôr em Waiting tens de escrever a pergunta ao utilizador (question).';
     }
+    const cleaned = cleanQuestionOptions(input.options);
+    if ('error' in cleaned) return cleaned.error;
     if (!input.summary?.trim()) {
       return 'Falta o resumo em linguagem simples (summary): 2 a 4 frases para o utilizador perceber sem saber de informática.';
     }
@@ -959,6 +962,12 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
         risk: input.risk,
         recommendation: input.recommendation,
         question: status === AppUpdateStatus.WAITING ? question! : null,
+        questionOptions:
+          status === AppUpdateStatus.WAITING &&
+          input.next === 'waiting' &&
+          cleaned.options
+            ? (cleaned.options as unknown as Prisma.InputJsonValue)
+            : Prisma.DbNull,
         manualSteps,
         updateAfter,
         recheckAt,
@@ -1010,6 +1019,7 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
     status: 'ready' | 'todo' | 'waiting' | 'later' | 'cancelled',
     comment: string,
     recheckInDays?: number,
+    options?: unknown,
   ): Promise<string> {
     if (
       update.status === AppUpdateStatus.IN_PROGRESS &&
@@ -1021,6 +1031,8 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
     if (status === 'later' && (days < 1 || days > RECHECK_MAX_DAYS)) {
       return `Para "rever mais tarde" diz daqui a quantos dias (recheckInDays, de 1 a ${RECHECK_MAX_DAYS}).`;
     }
+    const cleaned = cleanQuestionOptions(status === 'waiting' ? options : null);
+    if ('error' in cleaned) return cleaned.error;
     const next = {
       ready: AppUpdateStatus.READY,
       todo: AppUpdateStatus.READY,
@@ -1036,6 +1048,9 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
         status: next,
         recheckAt,
         question: next === AppUpdateStatus.WAITING ? comment : null,
+        questionOptions: cleaned.options
+          ? (cleaned.options as unknown as Prisma.InputJsonValue)
+          : Prisma.DbNull,
         ...(next === AppUpdateStatus.READY ? { installStartedAt: null } : {}),
         ...(next === AppUpdateStatus.CANCELLED ? { finishedAt: now() } : {}),
       },

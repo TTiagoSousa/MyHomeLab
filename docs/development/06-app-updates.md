@@ -93,7 +93,14 @@ new version detected ──► available (no task yet)
    it lands in *Waiting for reply* with the recommendation and the reason it was not installed
    on its own. A recommendation (`next: recommend`) or a question (`next: waiting`) lands
    in *Waiting for reply* and shows under "Needs you" in Notifications; the user approves by
-   moving it to *Ready to update* ("Yes, install"). `next: later` goes to *Recheck later*.
+   moving it to *Ready to update* ("Yes, install"). A question comes with its answers as buttons
+   (`options` in `update_save_study` / `update_set_status`: A–D, `install` = "Yes, install",
+   `reply` = sent to the agent as the user's comment "A) …", one marked as recommended). In
+   Notifications each waiting update is a single card: the question, the rules proposals of the same
+   task (approving one only approves the document) and the answer buttons. Lack of disk space is not
+   a question when it can be solved within the rules: in a CT the disk grows by up to 10 GB at the
+   start of the install (keeping 50 GiB free in the storage) and the "Installed" notice says so; more
+   than that, or a VM, waits for the user. `next: later` goes to *Recheck later*.
    Outside the study, agents can only set `READY` through a chat card the user approves
    (`update_set_status install`) or when the user answered in a task comment (for example "A"
    to the agent's question); a board move by an agent is reverted.

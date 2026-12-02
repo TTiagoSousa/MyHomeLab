@@ -37,6 +37,7 @@ export interface StudyInput {
   recommendation: string;
   next: 'recommend' | 'todo' | 'install' | 'waiting' | 'later';
   question?: string;
+  options?: unknown;
   recheckInDays?: number;
   updateAfter?: string;
   manualSteps?: string[];

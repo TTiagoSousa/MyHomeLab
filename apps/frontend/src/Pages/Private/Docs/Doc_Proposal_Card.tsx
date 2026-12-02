@@ -9,12 +9,11 @@ import Doc_Proposal_Changes from './Doc_Proposal_Changes';
 interface Doc_Proposal_Card_Props {
   proposal: DocProposal;
   busy: boolean;
-  approveLabel?: string;
   onApprove: (content?: string) => void;
   onReject: () => void;
 }
 
-const Doc_Proposal_Card = ({ proposal, busy, approveLabel, onApprove, onReject }: Doc_Proposal_Card_Props) => {
+const Doc_Proposal_Card = ({ proposal, busy, onApprove, onReject }: Doc_Proposal_Card_Props) => {
   const { t } = useTranslation('docs');
   const [editing, setEditing] = useState(false);
   const [open, setOpen] = useState(false);
@@ -113,7 +112,7 @@ const Doc_Proposal_Card = ({ proposal, busy, approveLabel, onApprove, onReject }
               </button>
             ))}
           <button type='button' className='Doc_Proposal_Approve' onClick={() => onApprove(edited ? content : undefined)} disabled={busy}>
-            {edited ? t('proposals.approveEdited') : (approveLabel ?? t('proposals.approve'))}
+            {edited ? t('proposals.approveEdited') : t('proposals.approve')}
           </button>
         </div>
       </footer>

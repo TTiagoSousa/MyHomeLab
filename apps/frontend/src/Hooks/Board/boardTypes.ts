@@ -137,9 +137,17 @@ export interface TaskDetail extends BoardTask {
     logDocId: string | null;
     accountId: string;
     question: string | null;
+    questionOptions: QuestionOption[] | null;
     fromVersion: string;
     toVersion: string;
   } | null;
+}
+
+export interface QuestionOption {
+  key: string;
+  label: string;
+  action: 'install' | 'reply';
+  recommended: boolean;
 }
 
 export interface TaskPayload {

@@ -129,7 +129,7 @@ const Task_Detail_Content = () => {
         <main className='Task_Main'>
           <input className='Task_Title_Input' value={title} maxLength={250} aria-label={t('detail.titleLabel')} onChange={(e) => setTitle(e.target.value)} onBlur={saveTitle} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
 
-          <Task_Decision task={task} states={project?.states ?? []} saving={saving} onMove={(stateId) => saveTask({ stateId })} onChanged={() => void fetchTask()} />
+          <Task_Decision task={task} states={project?.states ?? []} saving={saving} onMove={(stateId) => saveTask({ stateId })} onAnswer={addComment} onChanged={() => void fetchTask()} />
 
           <section className='Task_Section'>
             <div className='Task_Section_Head'>
