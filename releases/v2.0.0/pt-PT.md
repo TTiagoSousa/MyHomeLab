@@ -1,4 +1,4 @@
-v1.23.1 — O ClickHouse fica na sua linha, botões de resposta mais claros
+v2.0.0 — O ClickHouse fica na sua linha, botões de resposta mais claros
 
 ### Correções
 - **Atualizações do ClickHouse**: só se oferece a correção mais recente da linha instalada (por exemplo 26.3.9.8 → 26.3.77.6), como no PostgreSQL. Passar para uma linha nova, cada uma com mudanças incompatíveis, fica para a recomendação do estudo. Uma atualização em aberto passa para a versão nova e volta ao estudo.
