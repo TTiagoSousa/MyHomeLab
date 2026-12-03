@@ -51,19 +51,20 @@
     "name": "Nome da regra (opcional)",
     "namePlaceholder": "Se vazio, uso o caminho ou a condição",
     "sections": {
-      "conditions": "Condições",
-      "immediateActions": "Ações imediatas (ao encontrar o email)",
-      "removeFromInbox": "Remover da caixa de entrada",
-      "expiration": "Expiração de estrela / importante",
-      "paths": "Caminhos (labels)"
+      "when": "Quando",
+      "does": "O que faz",
+      "labels": "Etiquetas",
+      "inbox": "Caixa de entrada",
+      "marks": "Marcas",
+      "check": "Verificar"
     },
-    "from": "Remetente (De) contém — quem enviou o email",
+    "from": "De — quem enviou",
     "fromPlaceholder": "ex: google.com, faturas@",
-    "subject": "Assunto contém (separado por vírgulas)",
+    "subject": "Assunto contém",
     "subjectPlaceholder": "ex: recibo, fatura",
-    "keywords": "Palavras-chave no corpo (separado por vírgulas)",
+    "keywords": "Palavras no texto",
     "keywordsHint": "Várias palavras têm de aparecer todas, por qualquer ordem. Para uma frase exata, usa aspas: \"Conta Google\".",
-    "excludeKeywords": "Excluir palavras-chave (separado por vírgulas)",
+    "excludeKeywords": "Excluir se tiver",
     "conditionLogic": "Lógica das condições",
     "conditionLogicOptions": {
       "ALL": "Todas têm de bater certo",
@@ -107,15 +108,43 @@
     "neverPlaceholder": "Nunca",
     "importantExpiresOnStar": "Importante expira assim que marcado com estrela",
     "pathsHint": "Cada caminho é um percurso completo e independente, separado por \"/\" (ex: Bancos/Revolut/Saída de dinheiro). Escolhe, por caminho, se o email fica em todas as labels do percurso ou só na última.",
-    "path": "Caminho {{number}}",
     "pathPlaceholder": "ex: Bancos/Revolut/Saída de dinheiro",
-    "pathMode": "Modo deste caminho",
     "labelModeOptions": {
       "ALL_LEVELS": "Fica em todas as labels do caminho",
       "LEAF_ONLY": "Fica só na label final do caminho"
     },
     "removePath": "Remover caminho",
-    "addPath": "+ Adicionar caminho"
+    "addPath": "+ Adicionar caminho",
+    "titleNew": "Nova regra",
+    "titleEdit": "Mudar a regra",
+    "chipsHint": "Enter ou vírgula para juntar mais um; podes colar uma lista.",
+    "removeValue": "Tirar",
+    "senderCount_one": "{{count}} email",
+    "senderCount_other": "{{count}} emails",
+    "shortcuts": {
+      "title": "Atalhos",
+      "archiveAndRead": "Arquivar e marcar como lido",
+      "archiveOnly": "Só arquivar",
+      "readOnly": "Só marcar como lido"
+    },
+    "pathFromRules_one": "{{count}} regra",
+    "pathFromRules_other": "{{count}} regras",
+    "pathFromGmail": "no Gmail",
+    "duplicate": "Já há uma regra para {{senders}}: «{{name}}». Confirma que não estás a repeti-la.",
+    "test": {
+      "button": "Testar",
+      "running": "A testar…",
+      "result_one": "Apanhava {{count}} email dos últimos 90 dias.",
+      "result_other": "Apanhava {{count}} emails dos últimos 90 dias.",
+      "capped_one": "Apanhava {{count}} ou mais emails dos últimos 90 dias.",
+      "capped_other": "Apanhava {{count}} ou mais emails dos últimos 90 dias.",
+      "none": "Nenhum email dos últimos 90 dias bate com estas condições.",
+      "everything": "Sem condições: esta regra apanha todos os emails.",
+      "inInbox": "na caixa de entrada",
+      "archived": "arquivado",
+      "idle": "Carrega em Testar para ver quantos emails dos últimos 90 dias esta regra apanhava, com exemplos."
+    },
+    "inboxNeedsArchive": "Estas opções só contam quando um atalho arquiva o email."
   },
   "alerts": {
     "accountRemoved": "Conta removida",
@@ -263,5 +292,29 @@
       "messageDelete": "Apagar um email de vez, sem passar pelo lixo",
       "messagesBatchDelete": "Apagar muitos emails de vez"
     }
+  },
+  "summary": {
+    "title": "Resumo",
+    "everything": "todos os emails",
+    "from": "emails de {{values}}",
+    "subject": "com {{values}} no assunto",
+    "keywords": "com {{values}} no texto",
+    "exclude": "sem {{values}}",
+    "withAttachment": "com anexo",
+    "withoutAttachment": "sem anexo",
+    "bulk": "só publicidade",
+    "direct": "sem publicidade",
+    "and": " e ",
+    "or": " ou ",
+    "labels_one": "etiqueta {{values}}",
+    "labels_other": "etiquetas {{values}}",
+    "archive": "arquiva",
+    "archiveAfter": "arquiva ao fim de {{days}} dias",
+    "read": "marca como lido",
+    "important": "marca como importante",
+    "star": "põe estrela",
+    "nothing": "não faz nada",
+    "line": "{{when}} → {{does}}.",
+    "stop": "As regras de baixo não correm."
   }
 }

@@ -228,6 +228,7 @@ const EmailRules = () => {
         <Email_Rule_Form_Modal
           accountId={formAccountId}
           existingRule={editingRule}
+          otherRules={emailRules.filter((rule) => rule.accountId === formAccountId && rule.id !== editingRule?.id)}
           onClose={() => setIsFormOpen(false)}
           onSaved={() => {
             setIsFormOpen(false);

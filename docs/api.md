@@ -187,6 +187,8 @@ The places where the user has equipment. Proxmox servers and TP-Link routers can
 | POST | `…/email-rule` | Create a rule (conditions + actions) |
 | GET | `…/email-rule` | List the account's rules |
 | POST | `…/email-rule/run` | Run the rules now (`scope` `INBOX` or `ALL`); the schedule is the `gmail.rules_run` cron job |
+| POST | `…/email-rule/preview` | Test conditions without saving (body = a rule): how many emails from the last 90 days match (`count`, `capped` at 100, `matchesEverything`) and three `samples` (`from`, `subject`, `receivedAt`, `inInbox`); changes nothing |
+| GET | `…/email-rule/suggestions` | What the rule form suggests: `paths` used by this account's rules (with how many rules), the user's Gmail `labels`, and the most common inbox `senders` of the last 30 days |
 | PATCH | `…/email-rule/reorder` | Reorder rules |
 | GET | `…/email-rule/:id` | One rule |
 | PATCH | `…/email-rule/:id` | Update a rule |

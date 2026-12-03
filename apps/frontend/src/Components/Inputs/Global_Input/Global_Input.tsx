@@ -7,7 +7,9 @@ interface Global_Input_Props {
   onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void;
   onBlur?: (e: React.FocusEvent<HTMLInputElement>) => void;
+  onFocus?: (e: React.FocusEvent<HTMLInputElement>) => void;
   placeholder?: string;
+  ariaLabel?: string;
   maxLength?: number;
   disabled?: boolean;
   autoComplete?: string;
@@ -23,7 +25,9 @@ const Global_Input = ({
   onChange,
   onKeyDown,
   onBlur,
+  onFocus,
   placeholder,
+  ariaLabel,
   maxLength,
   disabled,
   autoComplete,
@@ -40,7 +44,9 @@ const Global_Input = ({
         onChange={onChange}
         onKeyDown={onKeyDown}
         onBlur={onBlur}
+        onFocus={onFocus}
         placeholder={placeholder}
+        aria-label={ariaLabel}
         maxLength={maxLength}
         disabled={disabled}
         autoComplete={autoComplete}

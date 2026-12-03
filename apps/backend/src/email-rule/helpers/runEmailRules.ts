@@ -102,7 +102,7 @@ function matchesPrecisely(
     : checks.every(Boolean);
 }
 
-async function filterPreciseMatches(
+export async function filterPreciseMatches(
   rule: EmailRuleWithLabelPaths,
   accessToken: string,
   candidateIds: string[],

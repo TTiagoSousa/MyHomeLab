@@ -10,6 +10,8 @@ import { updateEmailRule } from './helpers/updateEmailRule';
 import { deleteEmailRule } from './helpers/deleteEmailRule';
 import { reorderEmailRules } from './helpers/reorderEmailRules';
 import { runEmailRules } from './helpers/runEmailRules';
+import { previewEmailRule } from './helpers/previewEmailRule';
+import { emailRuleSuggestions } from './helpers/emailRuleSuggestions';
 import { CreateEmailRuleDto } from './dto/create-email-rule.dto';
 import { UpdateEmailRuleDto } from './dto/update-email-rule.dto';
 import { ReorderEmailRuleDto } from './dto/reorder-email-rule.dto';
@@ -64,6 +66,22 @@ export class EmailRuleService {
   async reorder(accountId: string, dto: ReorderEmailRuleDto, userId: string) {
     await this.assertAccountOwnership(accountId, userId);
     return reorderEmailRules(accountId, dto, this.emailRuleRepository);
+  }
+
+  /** "Testar": quantos emails dos últimos 90 dias as condições apanhavam (não muda nada). */
+  async preview(accountId: string, dto: CreateEmailRuleDto, userId: string) {
+    await this.assertAccountOwnership(accountId, userId);
+    return previewEmailRule(accountId, dto, this.connectedAccountRepository);
+  }
+
+  /** As sugestões do formulário: caminhos, etiquetas do Gmail e remetentes comuns. */
+  async suggestions(accountId: string, userId: string) {
+    await this.assertAccountOwnership(accountId, userId);
+    return emailRuleSuggestions(
+      accountId,
+      this.emailRuleRepository,
+      this.connectedAccountRepository,
+    );
   }
 
   async run(accountId: string, dto: RunEmailRuleDto, userId: string) {

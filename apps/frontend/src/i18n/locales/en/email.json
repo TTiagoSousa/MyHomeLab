@@ -51,19 +51,20 @@
     "name": "Rule name (optional)",
     "namePlaceholder": "If empty, the path or condition is used",
     "sections": {
-      "conditions": "Conditions",
-      "immediateActions": "Immediate actions (when the email is found)",
-      "removeFromInbox": "Remove from inbox",
-      "expiration": "Star / important expiry",
-      "paths": "Paths (labels)"
+      "when": "When",
+      "does": "What it does",
+      "labels": "Labels",
+      "inbox": "Inbox",
+      "marks": "Marks",
+      "check": "Check"
     },
-    "from": "Sender (From) contains — who sent the email",
+    "from": "From — who sent it",
     "fromPlaceholder": "e.g. google.com, invoices@",
-    "subject": "Subject contains (comma-separated)",
+    "subject": "Subject contains",
     "subjectPlaceholder": "e.g. receipt, invoice",
-    "keywords": "Keywords in the body (comma-separated)",
+    "keywords": "Words in the body",
     "keywordsHint": "Several words must all appear, in any order. For an exact phrase, use quotes: \"Google Account\".",
-    "excludeKeywords": "Exclude keywords (comma-separated)",
+    "excludeKeywords": "Skip if it has",
     "conditionLogic": "Condition logic",
     "conditionLogicOptions": {
       "ALL": "All must match",
@@ -107,15 +108,43 @@
     "neverPlaceholder": "Never",
     "importantExpiresOnStar": "Important expires as soon as it is starred",
     "pathsHint": "Each path is a complete, independent route, separated by \"/\" (e.g. Banks/Revolut/Money out). For each path, choose whether the email gets every label along the route or only the last one.",
-    "path": "Path {{number}}",
     "pathPlaceholder": "e.g. Banks/Revolut/Money out",
-    "pathMode": "Mode for this path",
     "labelModeOptions": {
       "ALL_LEVELS": "Keep every label in the path",
       "LEAF_ONLY": "Keep only the final label of the path"
     },
     "removePath": "Remove path",
-    "addPath": "+ Add path"
+    "addPath": "+ Add path",
+    "titleNew": "New rule",
+    "titleEdit": "Edit rule",
+    "chipsHint": "Enter or comma to add another; you can paste a list.",
+    "removeValue": "Remove",
+    "senderCount_one": "{{count}} email",
+    "senderCount_other": "{{count}} emails",
+    "shortcuts": {
+      "title": "Shortcuts",
+      "archiveAndRead": "Archive and mark as read",
+      "archiveOnly": "Archive only",
+      "readOnly": "Mark as read only"
+    },
+    "pathFromRules_one": "{{count}} rule",
+    "pathFromRules_other": "{{count}} rules",
+    "pathFromGmail": "in Gmail",
+    "duplicate": "There is already a rule for {{senders}}: “{{name}}”. Make sure you are not repeating it.",
+    "test": {
+      "button": "Test",
+      "running": "Testing…",
+      "result_one": "It would catch {{count}} email from the last 90 days.",
+      "result_other": "It would catch {{count}} emails from the last 90 days.",
+      "capped_one": "It would catch {{count}} or more emails from the last 90 days.",
+      "capped_other": "It would catch {{count}} or more emails from the last 90 days.",
+      "none": "No email from the last 90 days matches these conditions.",
+      "everything": "No conditions: this rule catches every email.",
+      "inInbox": "in the inbox",
+      "archived": "archived",
+      "idle": "Press Test to see how many emails from the last 90 days this rule would catch, with examples."
+    },
+    "inboxNeedsArchive": "These options only apply when a shortcut archives the email."
   },
   "alerts": {
     "accountRemoved": "Account removed",
@@ -263,5 +292,29 @@
       "messageDelete": "Delete an email for good, skipping the trash",
       "messagesBatchDelete": "Delete many emails for good"
     }
+  },
+  "summary": {
+    "title": "Summary",
+    "everything": "every email",
+    "from": "emails from {{values}}",
+    "subject": "with {{values}} in the subject",
+    "keywords": "with {{values}} in the body",
+    "exclude": "without {{values}}",
+    "withAttachment": "with an attachment",
+    "withoutAttachment": "without an attachment",
+    "bulk": "marketing only",
+    "direct": "no marketing",
+    "and": " and ",
+    "or": " or ",
+    "labels_one": "label {{values}}",
+    "labels_other": "labels {{values}}",
+    "archive": "archives",
+    "archiveAfter": "archives after {{days}} days",
+    "read": "marks as read",
+    "important": "marks as important",
+    "star": "stars it",
+    "nothing": "does nothing",
+    "line": "{{when}} → {{does}}.",
+    "stop": "The rules below do not run."
   }
 }

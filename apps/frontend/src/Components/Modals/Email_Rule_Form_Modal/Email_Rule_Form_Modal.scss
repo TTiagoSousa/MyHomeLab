@@ -6,158 +6,261 @@
 
   .Email_Rule_Form_Modal{
     @include Mixin.Modal_Panel;
-    width: 860px;
-    max-width: 100%;
-    max-height: 94vh;
-    overflow-y: auto;
+    width: 1320px;
+    max-width: 96vw;
+    height: min(790px, 94vh);
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    padding: 24px;
+    padding: 0;
+    overflow: hidden;
+
+    .Email_Rule_Form_Modal_Head{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 24px;
+      border-bottom: var(--card-border);
+    }
+
+    .Email_Rule_Form_Modal_Title{
+      flex-shrink: 0;
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    .Email_Rule_Form_Modal_Name{
+      flex: 1;
+      min-width: 0;
+
+      .Global_Input{ height: 36px; }
+    }
+
+    .Email_Rule_Form_Modal_Close{
+      flex-shrink: 0;
+      width: 32px;
+      height: 32px;
+      border: var(--card-border);
+      border-radius: var(--ctrl-radius);
+      background: none;
+      color: var(--text-soft);
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+
+      &:hover{ color: var(--text-main); }
+    }
+
+    .Email_Rule_Form_Modal_Body{
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding: 18px 24px 20px;
+    }
+
+    .Email_Rule_Form_Modal_Foot{
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px 24px 16px;
+      border-top: var(--card-border);
+      background: var(--panel-background);
+    }
 
     .Email_Rule_Form_Modal_Columns{
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0 24px;
+      flex: 1;
+      min-height: 0;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+      gap: 20px 28px;
       align-items: start;
     }
 
     .Email_Rule_Form_Modal_Column{
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 14px;
       min-width: 0;
     }
 
     .Email_Rule_Form_Modal_Section{
-      margin-top: 6px;
-      padding-top: 10px;
-      border-top: var(--card-border);
-      font-size: 12px;
+      @include Mixin.Hud_Label(10px);
+      padding-bottom: 6px;
+      border-bottom: var(--card-border);
+      color: var(--text-soft);
+    }
+
+    .Email_Rule_Form_Modal_Subsection{
+      margin-top: 4px;
+      font-size: 11px;
       font-weight: 800;
-      text-transform: uppercase;
       letter-spacing: 0.04em;
-      color: var(--navbar-vertical-default-link-color);
+      text-transform: uppercase;
+      color: var(--text-main);
     }
 
     .Email_Rule_Form_Modal_Hint{
-      margin: -4px 0 0;
       font-size: 11px;
-      color: var(--navbar-vertical-default-link-color);
+      line-height: 1.4;
+      color: var(--text-soft);
+    }
+
+    .Email_Rule_Form_Modal_Field{
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+
+      > label,
+      .Email_Rule_Form_Modal_Label{
+        font-size: 12px;
+        font-weight: 700;
+      }
+
+      .Global_Input,
+      .Dropdown_Field{ height: 38px; }
     }
 
     .Email_Rule_Form_Modal_Row{
       display: flex;
       gap: 10px;
 
-      .Email_Rule_Form_Modal_Field{
-        .Global_Input,
-        .Dropdown_Field{
-          height: 38px;
-        }
-
-        flex: 1;
-        min-width: 0;
-      }
+      .Email_Rule_Form_Modal_Field{ flex: 1; }
     }
 
-    .Email_Rule_Form_Modal_Field{
-      .Global_Input,
-      .Dropdown_Field{
-        height: 38px;
-      }
-
+    .Email_Rule_Pills{
       display: flex;
-      flex-direction: column;
-      gap: 5px;
+      gap: 6px;
 
-      label{
-        font-size: 12px;
-        font-weight: 700;
+      &.wrap{ flex-wrap: wrap; }
+
+      &.fill button{ flex: 1; padding: 0 6px; }
+
+      &.stacked{
+        flex-direction: column;
+
+        button{
+          display: flex;
+          align-items: center;
+          justify-content: flex-start;
+          gap: 8px;
+          height: 36px;
+        }
       }
 
+      .Email_Rule_Pills_Check{
+        width: 12px;
+        flex-shrink: 0;
+      }
+
+      button{
+        @include Mixin.Ghost_Button;
+        height: 32px;
+        padding: 0 12px;
+        font-size: 12px;
+
+        &.active{
+          border-color: var(--accent);
+          color: var(--accent-bright);
+          background: var(--accent-soft);
+        }
+      }
     }
 
     .Email_Rule_Form_Modal_Checkboxes{
       display: flex;
       flex-direction: column;
-      gap: 6px;
-    }
+      gap: 4px;
 
-    .Email_Rule_Form_Modal_Checkboxes label,
-    .Email_Rule_Form_Modal_Inline_Checkbox{
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 8px 10px;
-      box-sizing: border-box;
-      border-radius: var(--ctrl-radius);
-      background-color: var(--card-global-header-background);
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-
-      input{
-        order: 1;
-        width: 15px;
-        height: 15px;
-        flex-shrink: 0;
+      label{
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 7px 10px;
+        box-sizing: border-box;
+        border-radius: var(--ctrl-radius);
+        background-color: var(--card-global-header-background);
+        font-size: 12px;
+        font-weight: 700;
         cursor: pointer;
-        accent-color: var(--accent);
-      }
 
-      &:hover{
-        background-color: var(--card-hover-background);
+        input{
+          order: 1;
+          width: 15px;
+          height: 15px;
+          flex-shrink: 0;
+          cursor: pointer;
+          accent-color: var(--accent);
+        }
+
+        &:hover{ background-color: var(--card-hover-background); }
+
+        &.disabled{
+          opacity: 0.45;
+          cursor: not-allowed;
+
+          input{ cursor: not-allowed; }
+        }
       }
     }
 
-    .Email_Rule_Form_Modal_Inline_Checkbox{
+    .Email_Rule_Form_Modal_Labels{
       align-self: stretch;
+      min-height: 0;
+
+      > *{ flex-shrink: 0; }
+
+      .Email_Rule_Form_Modal_Paths{
+        flex: 0 1 auto;
+        min-height: 140px;
+        overflow-y: auto;
+      }
     }
 
     .Email_Rule_Form_Modal_Paths{
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
     }
 
     .Email_Rule_Form_Modal_Path_Row{
-      display: flex;
-      align-items: flex-end;
-      gap: 10px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 38px;
+      align-items: center;
+      gap: 6px;
+      padding: 8px;
+      border: var(--card-border);
+      border-radius: var(--ctrl-radius);
+      background-color: var(--card-global-header-background);
 
-      .Email_Rule_Form_Modal_Field{
-        .Global_Input,
-        .Dropdown_Field{
-          height: 38px;
-        }
+      .Global_Input,
+      .Dropdown_Field{ height: 36px; }
 
-        flex: 1;
-        min-width: 0;
-      }
+      .Email_Rule_Form_Modal_Path_Mode{ grid-column: 1 / -1; }
     }
 
     .Email_Rule_Form_Modal_Path_Remove{
-      flex-shrink: 0;
-      width: 40px;
-      height: 40px;
+      width: 38px;
+      height: 36px;
       border-radius: var(--ctrl-radius);
       border: var(--card-border);
-      background-color: var(--card-global-header-background);
+      background: none;
       color: var(--card-global-header-title-color);
       font-size: 18px;
       line-height: 1;
       cursor: pointer;
 
-      &:hover{
-        color: var(--danger-color);
-      }
+      &:hover{ color: var(--danger-color); }
     }
 
     .Email_Rule_Form_Modal_Path_Add{
       align-self: flex-start;
-      padding: 8px 14px;
+      padding: 7px 12px;
       border-radius: var(--ctrl-radius);
       border: var(--card-border);
       background-color: var(--card-global-header-background);
@@ -167,19 +270,100 @@
       font-weight: 700;
       cursor: pointer;
 
-      &:hover{
-        color: var(--accent);
+      &:hover{ color: var(--accent); }
+    }
+
+    .Email_Rule_Form_Modal_Warning{
+      margin: 0;
+      padding: 8px 10px;
+      border: 1px solid var(--stat-attention, var(--accent));
+      border-radius: var(--ctrl-radius);
+      font-size: 12px;
+      color: var(--text-main);
+    }
+
+    .Email_Rule_Form_Modal_Summary{
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin: 0;
+      padding: 10px 12px;
+      border-left: 2px solid var(--accent);
+      border-radius: var(--ctrl-radius);
+      background-color: var(--card-global-header-background);
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: var(--text-main);
+
+      span{
+        @include Mixin.Hud_Label(9.5px);
+        color: var(--text-soft);
       }
+    }
+
+    .Email_Rule_Test{
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin: 0;
+      padding: 8px 10px;
+      border: var(--card-border);
+      border-radius: var(--ctrl-radius);
+      font-size: 12px;
+
+      &.error{ color: var(--danger-color); }
+      &.idle{
+        border-style: dashed;
+        color: var(--text-soft);
+        line-height: 1.45;
+      }
+
+      p{ margin: 0; }
+
+      .Email_Rule_Test_warning{ color: var(--danger-color); font-weight: 700; }
+      .Email_Rule_Test_count{ font-weight: 700; }
+
+      ul{
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      li{
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1px;
+        padding: 6px 0;
+        border-top: var(--card-border);
+
+        span{
+          min-width: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+
+      }
+
+      .Email_Rule_Test_from{ color: var(--text-main); }
+      .Email_Rule_Test_subject,
+      .Email_Rule_Test_meta{ color: var(--text-soft); }
     }
 
     .Email_Rule_Form_Modal_Actions{
       display: flex;
+      align-items: center;
       gap: 10px;
-      margin-top: 6px;
+
+      .Email_Rule_Form_Modal_Spacer{ flex: 1; }
 
       button{
-        flex: 1;
-        height: 42px;
+        min-width: 110px;
+        height: 40px;
+        padding: 0 16px;
         border-radius: var(--ctrl-radius);
         cursor: pointer;
         font-family: Font.$font_family_sans;
@@ -207,11 +391,55 @@
   }
 }
 
-@media (max-width: 720px){
+@media (max-width: 1100px){
   .Email_Rule_Form_Modal_Overlay .Email_Rule_Form_Modal{
     .Email_Rule_Form_Modal_Columns{
+      flex: none;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-rows: none;
+    }
+
+    .Email_Rule_Form_Modal_Labels{ grid-column: 1 / -1; }
+
+    .Email_Rule_Form_Modal_Paths{
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      align-items: start;
+    }
+  }
+}
+
+
+@media (max-width: 720px){
+  .Email_Rule_Form_Modal_Overlay .Email_Rule_Form_Modal{
+    height: 100vh;
+    max-width: 100vw;
+
+    .Email_Rule_Form_Modal_Columns{
       grid-template-columns: 1fr;
-      gap: 0;
+      gap: 18px;
+    }
+
+    .Email_Rule_Form_Modal_Head{ flex-wrap: wrap; }
+
+    .Email_Rule_Form_Modal_Name{
+      order: 3;
+      flex-basis: 100%;
+    }
+
+    .Email_Rule_Form_Modal_Head,
+    .Email_Rule_Form_Modal_Body,
+    .Email_Rule_Form_Modal_Foot{
+      padding-left: 16px;
+      padding-right: 16px;
+    }
+
+    .Email_Rule_Form_Modal_Actions{
+      flex-wrap: wrap;
+
+      .Email_Rule_Form_Modal_Spacer{ display: none; }
+
+      button{ flex: 1; min-width: 0; }
     }
   }
 }

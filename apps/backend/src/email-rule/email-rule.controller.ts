@@ -41,6 +41,23 @@ export class EmailRuleController {
     return this.emailRuleService.findAll(accountId, req.user.id);
   }
 
+  @Post('preview')
+  preview(
+    @Param('accountId') accountId: string,
+    @Body() dto: CreateEmailRuleDto,
+    @Req() req: Request & { user: JwtPayload },
+  ) {
+    return this.emailRuleService.preview(accountId, dto, req.user.id);
+  }
+
+  @Get('suggestions')
+  suggestions(
+    @Param('accountId') accountId: string,
+    @Req() req: Request & { user: JwtPayload },
+  ) {
+    return this.emailRuleService.suggestions(accountId, req.user.id);
+  }
+
   @Post('run')
   run(
     @Param('accountId') accountId: string,
