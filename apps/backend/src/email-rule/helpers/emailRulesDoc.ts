@@ -69,71 +69,128 @@ function actionsOf(rule: EmailRuleWithLabelPaths): string[] {
   return actions;
 }
 
-/** O documento inteiro: as contas e, em cada uma, as regras pela ordem em que correm. */
+/** O título do documento das regras de uma conta (na pasta Apps/Gmail/<email>). */
+export const RULES_DOC_TITLE = 'Regras do Gmail';
+const RULES_DOC_FOLDER = ['Apps', 'Gmail'];
+
+/**
+ * O documento inteiro: as regras da conta por ordem alfabética, cada uma com a posição em
+ * que corre (as regras correm de cima para baixo pela ordem da página do Gmail).
+ */
 export function emailRulesContent(
   title: string,
-  accounts: { email: string; rules: EmailRuleWithLabelPaths[] }[],
+  email: string,
+  rules: EmailRuleWithLabelPaths[],
   at: Date,
 ): string {
   const when = at.toLocaleString('pt-PT', { timeZone: 'Europe/Lisbon' });
-  const sections = accounts.map(({ email, rules }) => {
-    if (!rules.length) return `## ${email}\n\nSem regras.`;
-    const lines = rules.map((rule, index) => {
-      const actions = actionsOf(rule);
-      return [
-        `### ${index + 1}. ${rule.name}${rule.isActive ? '' : ' _(desligada)_'}`,
-        `- **Quando:** ${conditionsOf(rule)}`,
-        `- **Faz:** ${actions.length ? actions.join(' · ') : 'nada (só serve para parar as de baixo)'}`,
-      ].join('\n');
-    });
-    return `## ${email}\n\n${lines.join('\n\n')}`;
+  const ordered = rules
+    .map((rule, index) => ({ rule, position: index + 1 }))
+    .sort((a, b) =>
+      a.rule.name.localeCompare(b.rule.name, 'pt', { sensitivity: 'base' }),
+    );
+  const lines = ordered.map(({ rule, position }) => {
+    const actions = actionsOf(rule);
+    return [
+      `### ${rule.name}${rule.isActive ? '' : ' _(desligada)_'}`,
+      `- **Corre em:** ${position}.º lugar`,
+      `- **Quando:** ${conditionsOf(rule)}`,
+      `- **Faz:** ${actions.length ? actions.join(' · ') : 'nada (só serve para parar as de baixo)'}`,
+    ].join('\n');
   });
   return [
     `# ${title}`,
     `> **Escrito pelo cron job "Regras para um documento"** a partir das regras de Apps ligadas → Gmail → Regras (atualizado a ${when}). Cada vez que corre reescreve este documento (a versão anterior fica guardada): muda-se a regra na página do Gmail (ou pede-se ao agente), não aqui.`,
-    'As regras correm de cima para baixo, em cada conta.',
-    ...sections,
+    `As regras de **${email}** por ordem alfabética. Correm de cima para baixo pela ordem da página do Gmail: o lugar de cada uma está em "Corre em".`,
+    rules.length ? lines.join('\n\n') : 'Sem regras.',
   ].join('\n\n');
 }
 
+/** A pasta Apps/Gmail/<email> dos Documentos (cria as que faltarem). */
+async function rulesFolder(
+  prisma: PrismaService,
+  userId: string,
+  email: string,
+): Promise<string> {
+  let parentId: string | null = null;
+  for (const name of [...RULES_DOC_FOLDER, email]) {
+    const found: { id: string } | null = await prisma.docSection.findFirst({
+      where: { userId, name, parentId },
+      select: { id: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    const section: { id: string } =
+      found ??
+      (await prisma.docSection.create({
+        data: { userId, name, parentId },
+        select: { id: true },
+      }));
+    parentId = section.id;
+  }
+  return parentId!;
+}
+
 /**
- * O cron job "Regras para um documento": escreve as regras desta conta no documento que
- * ele escolheu, guardando a versão anterior como os outros. Devolve quantas regras são.
+ * O cron job "Regras para um documento": escreve as regras desta conta no documento dela
+ * (`Regras do Gmail`, ligado à conta, na pasta Apps/Gmail/<email>; criado da primeira vez,
+ * e outra vez se for apagado), guardando a versão anterior como os outros. Se ele o mudar
+ * de pasta, fica onde está. Devolve quantas regras são.
  */
 export async function writeAccountRulesDoc(
   prisma: PrismaService,
   userId: string,
   accountId: string,
-  docId: string,
 ) {
-  const [account, doc] = await Promise.all([
-    prisma.connectedAccount.findFirst({
-      where: { id: accountId, userId },
-      select: {
-        emailAddress: true,
-        emailRules: {
-          orderBy: { order: 'asc' },
-          include: { labelPaths: { orderBy: { order: 'asc' } } },
-        },
+  const account = await prisma.connectedAccount.findFirst({
+    where: { id: accountId, userId },
+    select: {
+      emailAddress: true,
+      emailRules: {
+        orderBy: { order: 'asc' },
+        include: { labelPaths: { orderBy: { order: 'asc' } } },
       },
-    }),
-    prisma.doc.findFirst({ where: { id: docId, userId } }),
-  ]);
+    },
+  });
   if (!account) throw new Error('A conta já não existe.');
-  if (!doc)
-    throw new Error(
-      'O documento escolhido já não existe: escolhe outro nas opções.',
-    );
+  const email = account.emailAddress ?? 'Conta sem email';
   const content = emailRulesContent(
-    doc.title,
-    [
-      {
-        email: account.emailAddress ?? 'Conta sem email',
-        rules: account.emailRules,
-      },
-    ],
+    RULES_DOC_TITLE,
+    email,
+    account.emailRules,
     new Date(),
   );
+
+  const doc = await prisma.doc.findFirst({
+    where: {
+      userId,
+      title: RULES_DOC_TITLE,
+      links: { some: { type: 'APP', targetId: accountId } },
+    },
+    orderBy: { createdAt: 'asc' },
+  });
+  if (!doc) {
+    await prisma.doc.create({
+      data: {
+        userId,
+        title: RULES_DOC_TITLE,
+        kind: 'LOG',
+        content,
+        summary: `As regras do Gmail de ${email}, por ordem alfabética (escrito pelo cron job).`,
+        tags: ['gmail', 'regras'],
+        updatedBy: 'MyHomeLab',
+        sectionId: await rulesFolder(prisma, userId, email),
+        links: {
+          create: {
+            type: 'APP',
+            targetId: accountId,
+            label: `Gmail · ${email}`,
+          },
+        },
+      },
+    });
+    return account.emailRules.length;
+  }
+
   // A linha de cima tem a hora: só se escreve (e guarda versão) quando as regras mudam.
   const withoutStamp = (text: string) =>
     text.replace(/^> \*\*Escrito pelo cron job.*$/m, '');

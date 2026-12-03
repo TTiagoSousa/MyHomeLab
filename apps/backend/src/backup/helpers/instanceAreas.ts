@@ -45,6 +45,7 @@ const AREAS: Record<string, string[]> = {
   ],
   'apps-ligadas': [
     'ConnectedAccount',
+    'AppMcpConnection',
     'OpenGymConnection',
     'OpenGymExercise',
     'CronJob',

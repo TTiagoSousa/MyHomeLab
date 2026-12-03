@@ -138,6 +138,26 @@ Apps → openGym → MCP) the agent gets openGym's own MCP server directly (`mcp
 uses the MyHomeLab `opengym_*` tools (the openGym REST API with the pairing
 token). The pairing token is not accepted by openGym's `/mcp`.
 
+**Gmail** has two connections per account: the REST API (rules, stats, proposals, sending) and
+Google's official remote Gmail MCP, connected separately in Apps → Gmail → account → Account →
+Connections with a second OAuth client (see [deployment](../deployment.md)). `gmailDirect`
+attaches it to Claude Code as the `gmail` server (`mcp__gmail__*`, a fresh access token as Bearer)
+when the agent has any of `search_emails`, `read_email`, `draft_email` or `modify_email`, and the
+user has exactly one active Gmail account the agent can reach (app access not `NONE`) whose MCP
+connection has no error. The MyHomeLab email tools stay as a fallback: the prompt says to use the
+MCP first and, when Google hides results ("data protection policy" — on `v1self` anything that
+would need the user's approval, such as mail from outside senders, is left out) or a call fails,
+`search_emails`, `read_email`, `draft_email` and `modify_email`. Sending (`send_email_draft`,
+with the user's yes), `trash_email`, `read_email_attachment`, the summaries and the
+`*_email_rule` tools are always MyHomeLab's.
+With read access, or when the user is not speaking this turn (scheduled runs), only the read tools
+are allowed (`search_threads`, `get_message`, `get_thread`, `get_draft`, `list_drafts`,
+`list_labels`, `list_filters`). With several Gmail accounts, or without the MCP, the API tools
+stay, since they pick the account. The URL is `https://gmailmcp.googleapis.com/mcp/v1self`, the
+endpoint for clients without form elicitation: it leaves out the tools that always need the
+user's approval in Google's UI (sending, replying, forwarding, sensitive labels), which an agent
+running headless could not answer.
+
 **GamesTracker Vault** has no MCP: the `gametracker_*` tools (overview, shelf, IGDB search, game,
 watchlist; set or remove a game, follow a price) call its REST API with the account's personal token
 (`gtv_…`) on either provider. The **Games Curator** template (`games`, under Jarvis) has them; add it in

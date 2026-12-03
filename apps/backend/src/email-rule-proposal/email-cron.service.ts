@@ -45,8 +45,8 @@ export class EmailCronService {
   }
 
   /** Escreve as regras da conta no documento escolhido; devolve quantas são. */
-  rulesToDoc(userId: string, accountId: string, docId: string) {
-    return writeAccountRulesDoc(this.prisma, userId, accountId, docId);
+  rulesToDoc(userId: string, accountId: string) {
+    return writeAccountRulesDoc(this.prisma, userId, accountId);
   }
 
   /** O resumo dos emails de hoje da conta, nas Notificações (um aviso por dia, que se atualiza). */

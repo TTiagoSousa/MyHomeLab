@@ -122,6 +122,25 @@ The menu lists each setting with its current value (secrets masked). The databas
 | Variable | Purpose |
 |---|---|
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Gmail and Google Tasks. Register `<APP_URL>/api/connected-account/google/callback` as the redirect URI |
+| `GOOGLE_AGENT_CLIENT_ID`, `GOOGLE_AGENT_CLIENT_SECRET` | Optional. The OAuth client for the agents' Gmail MCP (below) |
+
+### Gmail MCP for the agents (optional)
+
+Rules, stats, proposals and sending use the Gmail REST API with the client above. The agents can
+also use Google's official remote Gmail MCP, which needs a second OAuth client:
+
+1. In the same Google Cloud project, Google Auth Platform → Clients → create a new OAuth client
+   (Web application) and tick **Use this client for an AI-powered agent**.
+2. Add the same redirect URI, `<APP_URL>/api/connected-account/google/callback`.
+3. Enable the **Gmail MCP API** (`gmailmcp.googleapis.com`) in the project.
+4. Set `GOOGLE_AGENT_CLIENT_ID` and `GOOGLE_AGENT_CLIENT_SECRET` in
+   `/etc/myhomelab/myhomelab.env` and run `systemctl restart myhomelab`.
+5. In the app: Apps → Gmail → the account → Account → Connections → **Connect MCP**, and sign in
+   with the same Google account (e.g. `you@example.org`).
+
+Without these variables the MCP row shows "not configured" and the agents keep the API tools.
+Google's policy from 1 February 2027 requires external AI agents to reach Gmail through MCP or the
+CLI; agents calling the REST API directly are limited to the Standard tier.
 
 > **Never change `TOKEN_ENCRYPTION_KEY`** once accounts are connected. It encrypts every
 > stored token and password; with a different key none of them can be read again.

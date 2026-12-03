@@ -331,9 +331,28 @@ model ConnectedAccount {
   notifications      Notification[]
   todoSyncLinks      TodoSyncLink[]
   driveLinks         DriveLink[]
+  // O MCP oficial da app (hoje só o do Gmail): o acesso próprio dos agentes, à parte da API.
+  mcp                AppMcpConnection?
 
   @@index([userId])
   @@index([serverConnectionId])
+}
+
+/// O MCP oficial de uma app ligada (hoje só o do Gmail, gmailmcp.googleapis.com): um login
+/// próprio, com o cliente OAuth "de agente", à parte do da API (que as regras continuam a usar).
+model AppMcpConnection {
+  id           String           @id @default(uuid())
+  accountId    String           @unique
+  account      ConnectedAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  /// o refresh token do cliente de agente, cifrado com TOKEN_ENCRYPTION_KEY
+  refreshToken String           @db.Text
+  scopes       String[]         @default([])
+  /// quantas ferramentas o MCP mostrou na última verificação
+  toolCount    Int?
+  checkedAt    DateTime?
+  lastError    String?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
 }
 
 model EmailRule {

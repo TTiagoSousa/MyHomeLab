@@ -17,7 +17,6 @@ import type { EmailCronService } from 'src/email-rule-proposal/email-cron.servic
 import {
   EMAIL_CRON_JOBS,
   ruleProposalsOptions,
-  rulesDocOptions,
 } from 'src/email-rule-proposal/emailCronOptions';
 
 /** Os intervalos que se podem escolher, em minutos (0 = desligada). */
@@ -164,13 +163,8 @@ export const CRON_JOBS: CronJobDefinition[] = [
   {
     key: EMAIL_CRON_JOBS.rulesDoc,
     target: GMAIL,
-    options: rulesDocOptions,
     run: async (context) => ({
-      count: await context.email.rulesToDoc(
-        context.userId,
-        context.accountId!,
-        rulesDocOptions(context.options, true).docId!,
-      ),
+      count: await context.email.rulesToDoc(context.userId, context.accountId!),
     }),
   },
   {

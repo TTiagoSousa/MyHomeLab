@@ -58,4 +58,26 @@ export interface ConnectedAccountRepository {
   disconnect(id: string): Promise<void>;
   markNeedsReconnect(account: ConnectedAccount, message: string): Promise<void>;
   resolveNeedsReconnect(account: ConnectedAccount): Promise<void>;
+  /** O MCP oficial da conta, com o refresh token em claro (null = não ligado). */
+  findMcp(accountId: string): Promise<AppMcp | null>;
+  saveMcp(
+    accountId: string,
+    refreshToken: string,
+    scopes: string[],
+  ): Promise<void>;
+  markMcpChecked(
+    accountId: string,
+    check: { toolCount: number | null; lastError: string | null },
+  ): Promise<void>;
+  deleteMcp(accountId: string): Promise<void>;
+}
+
+export interface AppMcp {
+  accountId: string;
+  refreshToken: string;
+  scopes: string[];
+  toolCount: number | null;
+  checkedAt: Date | null;
+  lastError: string | null;
+  createdAt: Date;
 }

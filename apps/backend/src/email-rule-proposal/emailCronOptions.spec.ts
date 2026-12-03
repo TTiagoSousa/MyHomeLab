@@ -1,9 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
-import {
-  proposalsSubject,
-  ruleProposalsOptions,
-  rulesDocOptions,
-} from './emailCronOptions';
+import { proposalsSubject, ruleProposalsOptions } from './emailCronOptions';
 
 describe('ruleProposalsOptions', () => {
   it('aceita os dois modos', () => {
@@ -19,16 +14,6 @@ describe('ruleProposalsOptions', () => {
     expect(ruleProposalsOptions({ mode: 'sempre' })).toEqual({
       mode: 'approve',
     });
-  });
-});
-
-describe('rulesDocOptions', () => {
-  it('ao ligar, exige o documento', () => {
-    expect(() => rulesDocOptions({}, true)).toThrow(BadRequestException);
-    expect(rulesDocOptions({ docId: ' doc-1 ' }, true)).toEqual({
-      docId: 'doc-1',
-    });
-    expect(rulesDocOptions({}, false)).toEqual({ docId: null });
   });
 });
 

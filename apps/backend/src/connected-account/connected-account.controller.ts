@@ -84,12 +84,17 @@ export class ConnectedAccountController {
     @Query('error') providerError: string | undefined,
     @Res() res: Response,
   ) {
-    const { kind, error } =
+    const { kind, error, accountId } =
       await this.connectedAccountService.handleGoogleCallback(
         code,
         state,
         providerError,
       );
+    if (kind === 'gmail-mcp' && accountId) {
+      return res.redirect(
+        `${process.env.FRONTEND_URL}/MyHomeLab/Apps/Gmail/${encodeURIComponent(accountId)}?mcp=${error ?? 'ok'}`,
+      );
+    }
     // Volta à página de onde se ligou: a do Gmail, a do Google Tasks ou a do Drive
     // (com ?google=cancelled|failed quando não ficou ligada, para a página o dizer).
     const page =
@@ -101,6 +106,48 @@ export class ConnectedAccountController {
     res.redirect(
       `${process.env.FRONTEND_URL}/MyHomeLab/Apps/${page}${error ? `?google=${error}` : ''}`,
     );
+  }
+
+  /** O MCP oficial do Gmail desta conta (o acesso próprio dos agentes, à parte da API). */
+  @UseGuards(JwtAuthGuard)
+  @Get(':id/mcp')
+  gmailMcp(
+    @Param('id') id: string,
+    @Req() req: Request & { user: JwtPayload },
+  ) {
+    return this.connectedAccountService.gmailMcpStatus(id, req.user.id);
+  }
+
+  /** Vai ao consentimento do Google com o cliente de agente; volta à página da conta. */
+  @UseGuards(JwtAuthGuard)
+  @Get(':id/mcp/connect')
+  async connectGmailMcp(
+    @Param('id') id: string,
+    @Req() req: Request & { user: JwtPayload },
+    @Res() res: Response,
+  ) {
+    res.redirect(
+      await this.connectedAccountService.gmailMcpConnectUrl(id, req.user.id),
+    );
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post(':id/mcp/check')
+  checkGmailMcp(
+    @Param('id') id: string,
+    @Req() req: Request & { user: JwtPayload },
+  ) {
+    return this.connectedAccountService.gmailMcpCheck(id, req.user.id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Delete(':id/mcp')
+  @HttpCode(204)
+  async removeGmailMcp(
+    @Param('id') id: string,
+    @Req() req: Request & { user: JwtPayload },
+  ) {
+    await this.connectedAccountService.gmailMcpRemove(id, req.user.id);
   }
 
   @UseGuards(JwtAuthGuard)

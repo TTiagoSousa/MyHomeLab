@@ -2345,6 +2345,35 @@
         "latencyValue": "{{ms}} ms",
         "intervalHint": "Checked every {{minutes}} minutes."
       }
+    },
+    "connections": {
+      "title": "Connections",
+      "api": "API",
+      "mcp": "Official MCP",
+      "states": {
+        "on": "Connected",
+        "off": "Not connected",
+        "error": "Connected, with an error",
+        "none": "Not available"
+      },
+      "gmailApiHint": "What the rules, stats, proposals and sending use.",
+      "gmailMcpHint": "Google's MCP (read and modify): agents use it to search, read threads, drafts and labels.",
+      "noMcp": "This app has no official MCP.",
+      "notConfigured": "The agent OAuth client is missing on the server (GOOGLE_AGENT_CLIENT_ID and GOOGLE_AGENT_CLIENT_SECRET).",
+      "tools_one": "{{count}} tool",
+      "tools_other": "{{count}} tools",
+      "checked": "checked {{when}}",
+      "connect": "Connect MCP",
+      "reconnect": "Connect again",
+      "remove": "Disconnect",
+      "confirmRemove": "Yes, disconnect",
+      "removed": "MCP disconnected.",
+      "results": {
+        "ok": "Gmail MCP connected.",
+        "cancelled": "You cancelled the MCP connection.",
+        "failed": "Could not connect the Gmail MCP.",
+        "wrong-account": "You signed in with another Google account: connect the MCP with this page's account."
+      }
     }
   },
   "forgejoModal": {
@@ -2525,7 +2554,7 @@
       },
       "gmail_rules_doc": {
         "title": "Rules to a document",
-        "description": "Writes this account's rules, in the order they run, into the document you choose (the previous version is kept).",
+        "description": "Writes this account's rules in alphabetical order, with the place each one runs in, to the \"Regras do Gmail\" document in the Apps/Gmail/<email> folder of Documents — created on its own the first time (the previous version is kept).",
         "result_one": "{{count}} rule written",
         "result_other": "{{count}} rules written"
       },
@@ -2567,11 +2596,6 @@
       "project": "Project",
       "chooseProject": "Choose the project",
       "studyHint": "It goes into Waiting for study: the \"Study …\" trigger shows up by itself in the project's Triggers and follows the usual path. If the study validates everything, it installs by itself; otherwise it waits for your yes."
-    },
-    "gmailRulesDoc": {
-      "doc": "Document",
-      "choose": "Choose a document",
-      "hint": "The document is rewritten every time it runs: choose one just for the rules."
     },
     "gmailRuleProposals": {
       "approve": "Wait for me to accept",

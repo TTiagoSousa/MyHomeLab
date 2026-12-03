@@ -56,6 +56,30 @@ const SCOPES: Record<GoogleConnectionKind, string[]> = {
 export const googleKind = (value: unknown): GoogleConnectionKind =>
   value === 'tasks' || value === 'drive' ? value : 'gmail';
 
+/**
+ * O MCP oficial do Gmail (gmailmcp.googleapis.com) só aceita tokens de um cliente OAuth
+ * marcado como "Use this client for an AI-powered agent": um segundo cliente, à parte do
+ * da API (GOOGLE_AGENT_CLIENT_ID / GOOGLE_AGENT_CLIENT_SECRET). Ler e mexer (gmail.modify).
+ */
+export type GoogleClient = 'app' | 'agent';
+
+const GMAIL_MCP_SCOPES = [
+  'https://www.googleapis.com/auth/gmail.modify',
+  'https://www.googleapis.com/auth/userinfo.email',
+];
+
+const CLIENT_ENV: Record<GoogleClient, { id: string; secret: string }> = {
+  app: { id: 'GOOGLE_CLIENT_ID', secret: 'GOOGLE_CLIENT_SECRET' },
+  agent: { id: 'GOOGLE_AGENT_CLIENT_ID', secret: 'GOOGLE_AGENT_CLIENT_SECRET' },
+};
+
+/** Se o cliente de agente está no .env (sem ele não se liga o MCP). */
+export const googleAgentConfigured = () =>
+  Boolean(
+    process.env.GOOGLE_AGENT_CLIENT_ID &&
+    process.env.GOOGLE_AGENT_CLIENT_SECRET,
+  );
+
 function getEnv(name: string): string {
   const value = process.env[name];
   if (!value) throw new Error(`${name} não está definida`);
@@ -79,6 +103,24 @@ export function buildGoogleConsentUrl(
   return `${GOOGLE_AUTH_URL}?${params.toString()}`;
 }
 
+/** O consentimento do MCP do Gmail, com o cliente de agente, para a conta `email`. */
+export function buildGoogleAgentConsentUrl(
+  state: string,
+  email: string | null,
+): string {
+  const params = new URLSearchParams({
+    client_id: getEnv(CLIENT_ENV.agent.id),
+    redirect_uri: getEnv('GOOGLE_OAUTH_REDIRECT_URI'),
+    response_type: 'code',
+    access_type: 'offline',
+    prompt: 'consent',
+    scope: GMAIL_MCP_SCOPES.join(' '),
+    state,
+    ...(email ? { login_hint: email } : {}),
+  });
+  return `${GOOGLE_AUTH_URL}?${params.toString()}`;
+}
+
 interface GoogleTokenResponse {
   access_token: string;
   refresh_token?: string;
@@ -89,13 +131,14 @@ interface GoogleTokenResponse {
 
 export async function exchangeGoogleCode(
   code: string,
+  client: GoogleClient = 'app',
 ): Promise<GoogleTokenResponse> {
   const response = await fetch(GOOGLE_TOKEN_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
-      client_id: getEnv('GOOGLE_CLIENT_ID'),
-      client_secret: getEnv('GOOGLE_CLIENT_SECRET'),
+      client_id: getEnv(CLIENT_ENV[client].id),
+      client_secret: getEnv(CLIENT_ENV[client].secret),
       redirect_uri: getEnv('GOOGLE_OAUTH_REDIRECT_URI'),
       grant_type: 'authorization_code',
       code,
@@ -121,13 +164,14 @@ interface GoogleRefreshResponse {
 
 export async function refreshGoogleAccessToken(
   refreshToken: string,
+  client: GoogleClient = 'app',
 ): Promise<GoogleRefreshResponse> {
   const response = await fetch(GOOGLE_TOKEN_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
-      client_id: getEnv('GOOGLE_CLIENT_ID'),
-      client_secret: getEnv('GOOGLE_CLIENT_SECRET'),
+      client_id: getEnv(CLIENT_ENV[client].id),
+      client_secret: getEnv(CLIENT_ENV[client].secret),
       refresh_token: refreshToken,
       grant_type: 'refresh_token',
     }),
@@ -145,6 +189,16 @@ export async function refreshGoogleAccessToken(
   }
 
   return response.json() as Promise<GoogleRefreshResponse>;
+}
+
+/** Tira o acesso do token no Google (ao desligar o MCP). Uma falha não impede desligar. */
+export async function revokeGoogleToken(token: string): Promise<void> {
+  await fetch('https://oauth2.googleapis.com/revoke', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ token }),
+    signal: AbortSignal.timeout(GOOGLE_TIMEOUT_MS),
+  }).catch(() => undefined);
 }
 
 export async function fetchGoogleEmailAddress(

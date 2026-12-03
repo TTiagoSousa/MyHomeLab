@@ -1,12 +1,15 @@
 import '../Apps/Apps.scss';
-import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useConnectedAccounts } from '../../../Hooks/ConnectedAccount/useConnectedAccounts';
 import { useConnectedAccount } from '../../../Hooks/ConnectedAccount/useConnectedAccount';
 import { useEmailRules } from '../../../Hooks/EmailRule/useEmailRules';
 import { useEmailRule, type RunScope } from '../../../Hooks/EmailRule/useEmailRule';
 import { useGmailStats } from '../../../Hooks/ConnectedAccount/useGmailStats';
+import { useAppMcp } from '../../../Hooks/ConnectedAccount/useAppMcp';
+import { useAlert } from '../../../Contexts/Alert_Context';
+import App_Connections from '../Apps/App_Connections';
 import { Apps_Detail_Header } from '../Apps/appsShared';
 import App_Account from '../Apps/App_Account';
 import App_Summary from '../Apps/App_Summary';
@@ -34,8 +37,24 @@ const Gmail_Account = () => {
   const { emailRules } = useEmailRules(accountId ?? '');
   const { runEmailRules, loading: running } = useEmailRule(accountId ?? '');
   const { gmailStats, loading: statsLoading, fetchGmailStats } = useGmailStats(accountId ?? null);
+  const { mcp, checking: checkingMcp, removing: removingMcp, connectMcp, checkMcp, removeMcp } = useAppMcp(accountId);
+  const { setAlert } = useAlert();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [panel, setPanel] = useState<App_Panel | null>(null);
   const [linkedVersion, setLinkedVersion] = useState(0);
+
+  useEffect(() => {
+    const result = searchParams.get('mcp');
+    if (!result) return;
+    setAlert({
+      open: true,
+      message: t(`addons:apps.connections.results.${result}`, { defaultValue: t('addons:apps.connections.results.failed') }),
+      type: result === 'ok' ? 'success' : 'error',
+    });
+    setPanel('account');
+    searchParams.delete('mcp');
+    setSearchParams(searchParams, { replace: true });
+  }, []);
 
   const account = connectedAccounts.find((item) => item.id === accountId);
   const name = account?.emailAddress ?? t('account.fallbackTitle');
@@ -146,7 +165,20 @@ const Gmail_Account = () => {
                   {t('addons:google.reconnect')}
                 </button>
               }
-            />
+            >
+              <App_Connections
+                apiConnected={account.isActive}
+                apiHint={t('addons:apps.connections.gmailApiHint')}
+                mcpAvailable
+                mcp={mcp}
+                mcpHint={t('addons:apps.connections.gmailMcpHint')}
+                checking={checkingMcp}
+                removing={removingMcp}
+                onConnect={connectMcp}
+                onCheck={() => void checkMcp()}
+                onRemove={removeMcp}
+              />
+            </App_Account>
           )}
           {panel === 'agents' && <Agent_Access type='APP' targetId={account.id} label={label} />}
           {panel === 'docs' && <Linked_Docs type='APP' targetId={account.id} label={label} />}

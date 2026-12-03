@@ -1,0 +1,106 @@
+@use '../../../Styles/Mixins.scss' as Mixin;
+
+.App_Connections{
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  .App_Connections_title{
+    @include Mixin.Hud_Label(9.5px);
+    color: var(--text-soft);
+  }
+
+  .App_Connections_list{
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: var(--card-border);
+    border-radius: var(--ctrl-radius);
+    background: var(--panel-background);
+  }
+
+  .App_Connection{
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 14px;
+
+    & + .App_Connection{ border-top: 1px solid var(--hud-line); }
+
+    .App_Connection_dot{
+      width: 9px;
+      height: 9px;
+      margin-top: 5px;
+      flex-shrink: 0;
+      border-radius: 50%;
+      border: 1px solid var(--text-soft);
+    }
+
+    &.on .App_Connection_dot{ background: var(--stat-positive); border-color: var(--stat-positive); }
+    &.error .App_Connection_dot{ background: var(--danger-color); border-color: var(--danger-color); }
+    &.none{ opacity: .55; }
+
+    &.on .App_Connection_state{ color: var(--stat-positive); }
+    &.error .App_Connection_state{ color: var(--danger-color); }
+  }
+
+  .App_Connection_text{
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .App_Connection_name{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text-main);
+  }
+
+  .App_Connection_state{
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-soft);
+  }
+
+  .App_Connection_hint{
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--text-soft);
+  }
+
+  .App_Connection_error{
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--danger-color);
+    word-break: break-word;
+  }
+
+  .App_Connection_actions{
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+
+    button{
+      @include Mixin.Ghost_Button;
+      height: 30px;
+      padding: 0 12px;
+      font-size: 12px;
+
+      &.primary{ @include Mixin.Solid_Button; height: 30px; padding: 0 12px; font-size: 12px; }
+
+      &.danger:hover:not(:disabled),
+      &.danger.confirm{
+        color: var(--danger-color);
+        border-color: var(--danger-color);
+        background: var(--danger-color-soft);
+      }
+    }
+  }
+}

@@ -2345,6 +2345,35 @@
         "latencyValue": "{{ms}} ms",
         "intervalHint": "Comprobado cada {{minutes}} minutos."
       }
+    },
+    "connections": {
+      "title": "Conexiones",
+      "api": "API",
+      "mcp": "MCP oficial",
+      "states": {
+        "on": "Conectado",
+        "off": "No conectado",
+        "error": "Conectado, con error",
+        "none": "No existe"
+      },
+      "gmailApiHint": "Lo que usan las reglas, las estadísticas, las propuestas y el envío.",
+      "gmailMcpHint": "El MCP de Google (leer y modificar): los agentes lo usan para buscar, leer conversaciones, borradores y etiquetas.",
+      "noMcp": "Esta app no tiene un MCP oficial.",
+      "notConfigured": "Falta el cliente OAuth de agente en el servidor (GOOGLE_AGENT_CLIENT_ID y GOOGLE_AGENT_CLIENT_SECRET).",
+      "tools_one": "{{count}} herramienta",
+      "tools_other": "{{count}} herramientas",
+      "checked": "verificado {{when}}",
+      "connect": "Conectar MCP",
+      "reconnect": "Conectar otra vez",
+      "remove": "Desconectar",
+      "confirmRemove": "Sí, desconectar",
+      "removed": "MCP desconectado.",
+      "results": {
+        "ok": "MCP de Gmail conectado.",
+        "cancelled": "Cancelaste la conexión del MCP.",
+        "failed": "No se pudo conectar el MCP de Gmail.",
+        "wrong-account": "Entraste con otra cuenta de Google: conecta el MCP con la cuenta de esta página."
+      }
     }
   },
   "forgejoModal": {
@@ -2525,7 +2554,7 @@
       },
       "gmail_rules_doc": {
         "title": "Reglas a un documento",
-        "description": "Escribe las reglas de esta cuenta, en el orden en que se ejecutan, en el documento que elijas (la versión anterior se guarda).",
+        "description": "Escribe las reglas de esta cuenta por orden alfabético, con el lugar en que se ejecuta cada una, en el documento \"Regras do Gmail\" de la carpeta Apps/Gmail/<email> de Documentos — creado solo la primera vez (la versión anterior se guarda).",
         "result_one": "{{count}} regla escrita",
         "result_other": "{{count}} reglas escritas"
       },
@@ -2567,11 +2596,6 @@
       "project": "Proyecto",
       "chooseProject": "Elige el proyecto",
       "studyHint": "Entra en Espera de estudio: el disparador \"Estudiar …\" aparece solo en los Disparadores del proyecto y sigue el camino de siempre. Si el estudio lo valida todo, se instala solo; si no, espera tu sí."
-    },
-    "gmailRulesDoc": {
-      "doc": "Documento",
-      "choose": "Elige un documento",
-      "hint": "El documento se reescribe cada vez que se ejecuta: elige uno solo para las reglas."
     },
     "gmailRuleProposals": {
       "approve": "Esperar a que acepte",

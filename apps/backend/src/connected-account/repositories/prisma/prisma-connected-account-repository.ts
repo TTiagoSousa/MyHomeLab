@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { ConnectedAccountRepository } from '../connected-account-repository';
+import {
+  AppMcp,
+  ConnectedAccountRepository,
+} from '../connected-account-repository';
 import {
   ConnectedAccount,
   ConnectionProvider,
@@ -349,6 +352,52 @@ export class PrismaConnectedAccountRepository implements ConnectedAccountReposit
         message,
       },
     });
+  }
+
+  async findMcp(accountId: string): Promise<AppMcp | null> {
+    const row = await this.prisma.appMcpConnection.findUnique({
+      where: { accountId },
+    });
+    return row
+      ? { ...row, refreshToken: decryptToken(row.refreshToken) }
+      : null;
+  }
+
+  async saveMcp(
+    accountId: string,
+    refreshToken: string,
+    scopes: string[],
+  ): Promise<void> {
+    const data = {
+      refreshToken: encryptToken(refreshToken),
+      scopes,
+      toolCount: null,
+      checkedAt: null,
+      lastError: null,
+    };
+    await this.prisma.appMcpConnection.upsert({
+      where: { accountId },
+      create: { accountId, ...data },
+      update: data,
+    });
+  }
+
+  async markMcpChecked(
+    accountId: string,
+    check: { toolCount: number | null; lastError: string | null },
+  ): Promise<void> {
+    await this.prisma.appMcpConnection.updateMany({
+      where: { accountId },
+      data: {
+        checkedAt: new Date(),
+        lastError: check.lastError,
+        ...(check.toolCount === null ? {} : { toolCount: check.toolCount }),
+      },
+    });
+  }
+
+  async deleteMcp(accountId: string): Promise<void> {
+    await this.prisma.appMcpConnection.deleteMany({ where: { accountId } });
   }
 
   /** Religou-se a conta: fecha o aviso "volta a ligar". */
