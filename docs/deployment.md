@@ -244,9 +244,15 @@ as a folder with one subfolder per area: `agentes/`, `documentos/`, `projetos/`,
 `.jsonl` file (one JSON record per line) in its area's folder — a table with no folder yet goes
 to `outros/`, so nothing is left out. Documents (`documentos/leitura/`, by folder) and agent
 prompts (`agentes/*.md`) are also written as Markdown, to read. `manifest.json` lists the
-tables, rows and columns; `LEIA-ME.txt` explains the folders; `_restauro/chaves.env` holds the
-keys that make the stored logins readable (`TOKEN_ENCRYPTION_KEY`, `JWT_SECRET`,
-`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`). The export runs in one read-only snapshot
+tables, rows and columns; `LEIA-ME.txt` explains the folders. A backup made on the server is a
+**mirror**: `_restauro/chaves.env` holds the whole environment file (read from
+`MYHOMELAB_ENV_FILE`, which the systemd unit sets) except this machine's wiring
+(`DATABASE_URL`, `HOST`, `PORT`) and variables that change how the shell or Node run, and
+`_restauro/claude/` holds the Claude Code session (`.claude/` and `.claude.json` of the
+`myhomelab` user; symlinks are skipped). Conversations, the assistant's memory, logs and the
+connected apps' tokens are already in the tables. Outside the server only the keys that make the
+stored logins readable go (`TOKEN_ENCRYPTION_KEY`, `JWT_SECRET`, `GOOGLE_CLIENT_ID`,
+`GOOGLE_CLIENT_SECRET`). The export runs in one read-only snapshot
 transaction and needs no `pg_dump`. Open it with 7-Zip, WinRAR or macOS using the **backup
 password** set in Admin → Backup (Windows Explorer alone does not open AES zips). Without that
 password a backup cannot be restored.
@@ -273,11 +279,16 @@ the environment file, stops the backend, and loads the data with
 `check` before it): in one transaction, with the foreign
 keys made deferrable while loading, it empties every table and inserts the `.jsonl` rows
 (`json_populate_recordset`; columns that no longer exist are skipped, new ones get their
-default), then resets the sequences. It then merges the keys into
-`/etc/myhomelab/myhomelab.env` itself — only the four known keys, and only values without
-characters the shell would expand, since root sources that file — runs the migrations and starts the backend. If a step fails, it
-puts the previous database and environment file back. Everyone signs in again afterwards. Not
-included: the Claude Code session stored on the server (sign in again in Settings → AI).
+default), then resets the sequences. It then merges the backup's environment into
+`/etc/myhomelab/myhomelab.env` itself — every key except the machine's wiring and the unsafe
+ones, and only values without characters the shell would expand, since root sources that file
+(an invalid value in one of the four login keys fails the restore; in any other key, this
+server's value is kept) —, swaps in the Claude Code session (the previous one is kept until the
+end, for the rollback), runs the migrations and starts the backend, then checks
+`claude auth status` and reports it. If a step fails, it puts the previous database,
+environment file and Claude Code session back. Everyone signs in again afterwards. Do not run
+the original and the mirror at the same time: the Claude Code and Google sessions renew and the
+other copy stops working.
 
 ## Network notes
 

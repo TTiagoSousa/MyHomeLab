@@ -69,14 +69,14 @@
     },
     "jobs": {
       "description": "Backups automáticos do MyHomeLab para um destino (Nextcloud ou neste servidor), com frequência e quantos guardar.",
-      "included": "Vai tudo: cada tabela da base de dados num .jsonl, na pasta da sua área (agentes/, documentos/, projetos/, tarefas/, apps-ligadas/, ia/, servidores/, servicos/, email/, saude/, …), os documentos e os prompts dos agentes também em Markdown, e em _restauro/ as chaves TOKEN_ENCRYPTION_KEY, JWT_SECRET e as do Google.",
-      "notIncluded": "Não vão a sessão do Claude Code guardada no servidor (volta a entrar em Definições → IA), o endereço, a porta e a password da base de dados (são da instalação).",
+      "included": "Vai tudo, para ficar um espelho: cada tabela da base de dados num .jsonl, na pasta da sua área (conversas, memória do Jarvis, registos, agentes, documentos, projetos, tarefas, apps ligadas com os logins, IA, servidores, saúde, …), os documentos e os prompts dos agentes também em Markdown e, em _restauro/, o .env do servidor e a sessão do Claude Code.",
+      "notIncluded": "Só não vão a ligação à base de dados, o host e a porta: são desta máquina. Fora do servidor (em desenvolvimento) vão só as chaves TOKEN_ENCRYPTION_KEY, JWT_SECRET e as do Google.",
       "restore": "Para repor: Admin → Backup → Repor um backup, ou no CT myhomelab-restore <ficheiro>."
     },
     "restore": {
       "open": "Repor um backup",
       "title": "Repor um backup",
-      "warning": "Isto apaga todos os dados atuais do MyHomeLab e põe no lugar os do backup, incluindo as chaves. Não se desfaz pela app.",
+      "warning": "Isto apaga tudo o que está neste MyHomeLab e põe no lugar o backup, como um espelho: os dados, as conversas, a memória, os registos, o .env e a sessão do Claude Code. As apps ligadas (Gmail, Saúde, …) voltam ligadas. Não ponhas os dois servidores a correr ao mesmo tempo: as sessões renovam-se e a outra cópia deixa de valer. Não se desfaz pela app.",
       "safety": "Antes de repor, o servidor guarda um dump da base de dados atual em /var/backups/myhomelab; se algo falhar, volta a ele sozinho.",
       "file": "Ficheiro do backup (.zip)",
       "password": "Password do backup",
@@ -100,6 +100,7 @@
         "dump": "A guardar a base de dados atual",
         "database": "A repor os dados",
         "keys": "A repor as chaves",
+        "claude": "A repor a sessão do Claude Code",
         "migrate": "A aplicar as migrações",
         "start": "A arrancar o MyHomeLab",
         "rollback": "A voltar aos dados de antes",

@@ -69,14 +69,14 @@
     },
     "jobs": {
       "description": "Automatic MyHomeLab backups to a destination (Nextcloud or this server), with a frequency and how many to keep.",
-      "included": "Everything goes: each database table as a .jsonl in its area folder (agentes/, documentos/, projetos/, tarefas/, apps-ligadas/, ia/, servidores/, servicos/, email/, saude/, …), documents and agent prompts also as Markdown, and in _restauro/ the TOKEN_ENCRYPTION_KEY, JWT_SECRET and Google keys.",
-      "notIncluded": "Not included: the Claude Code session stored on the server (sign in again in Settings → AI), and the address, port and database password (they belong to the install).",
+      "included": "Everything goes, to make a mirror: every database table in a .jsonl, in its area folder (conversations, Jarvis memory, logs, agents, documents, projects, tasks, connected apps with their logins, AI, servers, health, …), the documents and agent prompts also in Markdown and, in _restauro/, the server .env and the Claude Code session.",
+      "notIncluded": "Only the database connection, the host and the port stay out: they belong to this machine. Outside the server (in development) only the TOKEN_ENCRYPTION_KEY, JWT_SECRET and Google keys go.",
       "restore": "To restore: Admin → Backup → Restore a backup, or myhomelab-restore <file> in the CT."
     },
     "restore": {
       "open": "Restore a backup",
       "title": "Restore a backup",
-      "warning": "This deletes all current MyHomeLab data and puts the backup in its place, keys included. It cannot be undone from the app.",
+      "warning": "This deletes everything in this MyHomeLab and puts the backup in its place, as a mirror: the data, conversations, memory, logs, the .env and the Claude Code session. Connected apps (Gmail, Health, …) come back connected. Do not run both servers at the same time: sessions renew and the other copy stops working. It cannot be undone from the app.",
       "safety": "Before restoring, the server saves a dump of the current database in /var/backups/myhomelab; if anything fails, it goes back to it on its own.",
       "file": "Backup file (.zip)",
       "password": "Backup password",
@@ -100,6 +100,7 @@
         "dump": "Saving the current database",
         "database": "Restoring the data",
         "keys": "Restoring the keys",
+        "claude": "Restoring the Claude Code session",
         "migrate": "Applying migrations",
         "start": "Starting MyHomeLab",
         "rollback": "Going back to the previous data",

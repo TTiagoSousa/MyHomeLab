@@ -1,26 +1,38 @@
 import { once } from 'events';
 import { createReadStream, createWriteStream } from 'fs';
-import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from 'fs/promises';
-import { tmpdir } from 'os';
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from 'fs/promises';
+import { homedir, tmpdir } from 'os';
 import { dirname, join, relative, sep } from 'path';
 import { Readable, Writable } from 'stream';
 import { Client } from 'pg';
 import { configure, ZipWriter } from '@zip.js/zip.js';
 import { BackupFile } from './backupSources';
+import { copyClaudeHome } from './claudeHome';
 import { AREA_DESCRIPTIONS, tableFile } from './instanceAreas';
+import { mirrorEnv } from './mirrorEnv';
 
 /**
  * O backup do próprio MyHomeLab: um .zip com password (AES-256) que abre como uma pasta
  * com uma subpasta por área (agentes/, documentos/, projetos/, apps-ligadas/, ia/, …).
  * Cada tabela da base de dados vai inteira num .jsonl (uma linha por registo); os
  * documentos e os prompts dos agentes vão também em Markdown, para ler. Em _restauro/
- * ficam as chaves (TOKEN_ENCRYPTION_KEY, …) sem as quais os logins guardados não se leem.
+ * fica o resto para um espelho: no servidor (MYHOMELAB_ENV_FILE), o .env inteiro menos a
+ * ligação desta máquina (mirrorEnv) e a sessão do Claude Code; fora dele, só as chaves
+ * (TOKEN_ENCRYPTION_KEY, …) sem as quais os logins guardados não se leem.
  * Repor lê os mesmos .jsonl (instanceImport.ts) — não precisa do pg_dump.
  */
 
 configure({ useWebWorkers: false });
 
-/** As variáveis do .env que vão no backup. O resto (porta, endereço, base de dados) é da instalação. */
+/** As variáveis que vão sempre no backup (fora do servidor, só estas, lidas do ambiente). */
 export const INSTANCE_SECRET_KEYS = [
   'TOKEN_ENCRYPTION_KEY',
   'JWT_SECRET',
@@ -31,6 +43,8 @@ export const INSTANCE_SECRET_KEYS = [
 export const INSTANCE_BACKUP_FORMAT = 2;
 export const MANIFEST_FILE = 'manifest.json';
 export const KEYS_FILE = '_restauro/chaves.env';
+/** A sessão do Claude Code do servidor (.claude/ e .claude.json). */
+export const CLAUDE_FOLDER = '_restauro/claude';
 
 export interface InstanceBackupTable {
   table: string;
@@ -48,6 +62,8 @@ export interface InstanceBackupManifest {
   /** A última migração aplicada: repor só numa instalação que a conheça. */
   migration: string | null;
   secrets: string[];
+  /** O que vai para um espelho: o .env do servidor inteiro e a sessão do Claude Code. */
+  mirror?: { env: boolean; claude: boolean };
   tables: InstanceBackupTable[];
 }
 
@@ -204,7 +220,7 @@ function readme(manifest: InstanceBackupManifest) {
     'os .md são cópias para ler.',
     '',
     ...areas.map((area) => `${area}/  — ${AREA_DESCRIPTIONS[area] ?? ''}`),
-    '_restauro/  — as chaves que leem os logins guardados (não partilhes este ficheiro)',
+    '_restauro/  — as chaves que leem os logins guardados, o .env e a sessão do Claude Code (não partilhes este ficheiro)',
     '',
     'Repor: Admin → Backup → Repor um backup, ou no servidor: myhomelab-restore <este .zip>',
     '',
@@ -272,7 +288,19 @@ export async function createInstanceBackup(input: {
       await client.end().catch(() => undefined);
     }
 
-    const secrets = INSTANCE_SECRET_KEYS.filter((key) => process.env[key]);
+    const envFile = process.env.MYHOMELAB_ENV_FILE;
+    const env = envFile ? mirrorEnv(await readFile(envFile, 'utf8')) : null;
+    const secrets = env
+      ? env.keys
+      : INSTANCE_SECRET_KEYS.filter((key) => process.env[key]);
+    // Com o Claude Code a trabalhar, um ficheiro pode sumir a meio: o backup segue sem a
+    // sessão e fica "Feito com falhas".
+    const claudeCopy = envFile
+      ? await copyClaudeHome(homedir(), join(folder, CLAUDE_FOLDER)).catch(
+          () => null,
+        )
+      : false;
+    const claude = Boolean(claudeCopy);
     const manifest: InstanceBackupManifest = {
       format: INSTANCE_BACKUP_FORMAT,
       app: 'myhomelab',
@@ -280,6 +308,7 @@ export async function createInstanceBackup(input: {
       version: input.version,
       migration: input.migration,
       secrets: [...secrets],
+      mirror: { env: Boolean(env), claude },
       tables,
     };
     await writeFile(
@@ -290,7 +319,8 @@ export async function createInstanceBackup(input: {
     await mkdir(join(folder, '_restauro'), { recursive: true });
     await writeFile(
       join(folder, KEYS_FILE),
-      secrets.map((key) => envLine(key, process.env[key]!)).join('\n') + '\n',
+      env?.text ??
+        secrets.map((key) => envLine(key, process.env[key]!)).join('\n') + '\n',
       { mode: 0o600 },
     );
 
@@ -300,7 +330,7 @@ export async function createInstanceBackup(input: {
     return {
       content: createReadStream(zipPath),
       sizeBytes,
-      missing: [],
+      missing: claudeCopy === null ? ['Claude Code'] : [],
       cleanup,
     };
   } catch (error) {

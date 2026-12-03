@@ -12,7 +12,7 @@ const AREAS: Record<string, string[]> = {
     'AssistantPermissionSetting',
   ],
   disparos: ['AgentSchedule', 'AgentScheduleRun'],
-  assistente: ['Conversation', 'ChatMessage', 'ChatFile'],
+  assistente: ['Conversation', 'ChatMessage', 'ChatFile', 'UserMemory'],
   ia: ['AiCredential', 'AiUsage', 'AiRouting'],
   documentos: [
     'Doc',
@@ -120,7 +120,7 @@ export const AREA_DESCRIPTIONS: Record<string, string> = {
   agentes:
     'os agentes, a equipa, as definições e os acessos de cada um (agentes/*.md: o prompt de cada agente, para ler)',
   disparos: 'os disparos (tarefas agendadas dos agentes) e as execuções',
-  assistente: 'as conversas com o Jarvis',
+  assistente: 'as conversas com o Jarvis e a memória dele sobre cada um',
   ia: 'as credenciais da IA (cifradas) e o consumo',
   documentos:
     'os documentos, as secções, as ligações entre eles e as versões (documentos/leitura/: cada documento em Markdown, para ler)',

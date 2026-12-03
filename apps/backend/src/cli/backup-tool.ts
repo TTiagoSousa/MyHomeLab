@@ -1,12 +1,20 @@
-import { copyFile, mkdtemp, readFile, rm, writeFile } from 'fs/promises';
+import {
+  copyFile,
+  cp,
+  mkdtemp,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from 'fs/promises';
 import { tmpdir } from 'os';
-import { join } from 'path';
+import { dirname, join } from 'path';
 import {
   extractBackup,
   importBackup,
   readBackupManifest,
 } from '../backup/helpers/instanceImport';
-import { KEYS_FILE } from '../backup/helpers/instanceBackup';
+import { CLAUDE_FOLDER, KEYS_FILE } from '../backup/helpers/instanceBackup';
 
 /**
  * Ferramenta do deploy/proxmox/restore.sh e do myhomelab-restore (sem o Nest):
@@ -14,7 +22,9 @@ import { KEYS_FILE } from '../backup/helpers/instanceBackup';
  *   node dist/src/cli/backup-tool.js check <backup.zip>
  *       (confirma a password e mostra de quando é o backup)
  *   node dist/src/cli/backup-tool.js import <backup.zip> <chaves.env>
- *       (repõe os dados no DATABASE_URL e copia as chaves do backup para <chaves.env>)
+ *       (repõe os dados no DATABASE_URL e copia as chaves do backup para <chaves.env>;
+ *       a sessão do Claude Code, se vier, fica em <pasta de chaves.env>/claude, para o
+ *       restore.sh a pôr no lugar)
  *   node dist/src/cli/backup-tool.js merge-env <chaves.env> <myhomelab.env>
  *       (troca ou acrescenta no .env as chaves que vêm no backup; o restore.sh já não a
  *       usa: junta ele as chaves, só as conhecidas e com valores que a shell não expande,
@@ -63,6 +73,11 @@ async function importZip(zipPath: string, keysOut: string) {
       console.log(`  ${line}`),
     );
     await copyFile(join(work, KEYS_FILE), keysOut);
+    const claude = join(work, CLAUDE_FOLDER);
+    if (await stat(claude).catch(() => null)) {
+      await cp(claude, join(dirname(keysOut), 'claude'), { recursive: true });
+      console.log('Claude Code session found in the backup.');
+    }
     console.log(`Restored the backup from ${manifest.createdAt}.`);
   } finally {
     await rm(work, { recursive: true, force: true });

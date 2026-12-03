@@ -322,6 +322,7 @@ WorkingDirectory=${APP_DIR}/apps/backend
 EnvironmentFile=${ENV_FILE}
 Environment=APP_DIR=${APP_DIR}
 Environment=SYSTEM_UPDATES_DIR=${UPDATES_DIR}
+Environment=MYHOMELAB_ENV_FILE=${ENV_FILE}
 Environment=HOME=${APP_HOME}
 ExecStart=/usr/local/bin/node dist/src/main.js
 Restart=on-failure
