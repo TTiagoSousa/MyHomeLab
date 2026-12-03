@@ -15,8 +15,7 @@
     "stats": {
       "inbox": "In the inbox",
       "read": "Read",
-      "all": "All emails",
-      "refresh": "Refresh counters"
+      "all": "All emails"
     },
     "sections": {
       "rules": "Rules",
@@ -26,9 +25,7 @@
     "confirmRemove": "Disconnect account",
     "loading": "Loading…",
     "notFound": "This Google account is no longer connected.",
-    "remove": "Disconnect",
-    "openCron": "Open the cron jobs",
-    "rulesCron": "The rules run on their own through this account's \"Run the rules\" cron job: turn it on, pick the interval or run it now in Cron jobs. Proposed rules arrive in Notifications."
+    "remove": "Disconnect"
   },
   "run": {
     "inbox": "Run on Inbox",

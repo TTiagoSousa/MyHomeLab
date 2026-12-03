@@ -1,5 +1,4 @@
 import '../Apps/Apps.scss';
-import './Gmail_Account.scss';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -8,11 +7,13 @@ import { useConnectedAccount } from '../../../Hooks/ConnectedAccount/useConnecte
 import { useEmailRules } from '../../../Hooks/EmailRule/useEmailRules';
 import { useEmailRule, type RunScope } from '../../../Hooks/EmailRule/useEmailRule';
 import { useGmailStats } from '../../../Hooks/ConnectedAccount/useGmailStats';
-import { Apps_Detail_Header, Apps_Section } from '../Apps/appsShared';
+import { Apps_Detail_Header } from '../Apps/appsShared';
 import App_Account from '../Apps/App_Account';
+import App_Summary from '../Apps/App_Summary';
 import App_Settings_Menu from '../Apps/App_Settings_Menu';
 import App_Cron_Button from '../Apps/App_Cron_Button';
-import { appSettingsLink } from '../Apps/appSettingsItems';
+import App_Linked_Cards from '../Apps/App_Linked_Cards';
+import { appSettingsItems, appSettingsLink, type App_Panel } from '../Apps/appSettingsItems';
 import App_Modal from '../Apps/App_Modal';
 import App_Remove_Account from '../Apps/App_Remove_Account';
 import { formatRelativeTime } from '../Apps/relativeTime';
@@ -29,13 +30,18 @@ const Gmail_Account = () => {
   const { accountId } = useParams();
   const navigate = useNavigate();
   const { connectedAccounts, loading, fetchConnectedAccounts } = useConnectedAccounts('GMAIL');
-  const { deleteConnectedAccount, loading: removing } = useConnectedAccount();
+  const { deleteConnectedAccount, connectGoogleAccount, loading: removing } = useConnectedAccount();
   const { emailRules } = useEmailRules(accountId ?? '');
   const { runEmailRules, loading: running } = useEmailRule(accountId ?? '');
   const { gmailStats, loading: statsLoading, fetchGmailStats } = useGmailStats(accountId ?? null);
+  const [panel, setPanel] = useState<App_Panel | null>(null);
+  const [linkedVersion, setLinkedVersion] = useState(0);
 
   const account = connectedAccounts.find((item) => item.id === accountId);
   const name = account?.emailAddress ?? t('account.fallbackTitle');
+  const label = `Gmail · ${name}`;
+  const state = account?.isActive ? 'ok' : 'off';
+  const rulesPath = `/MyHomeLab/Apps/Gmail/Rules?account=${accountId}`;
 
   const run = async (scope: RunScope) => {
     await runEmailRules(scope);
@@ -43,17 +49,21 @@ const Gmail_Account = () => {
     fetchConnectedAccounts();
   };
 
-  const [removeOpen, setRemoveOpen] = useState(false);
-
   const disconnect = async () => {
     if (account && (await deleteConnectedAccount(account.id))) navigate('/MyHomeLab/Apps/Gmail');
   };
 
-  const stats = [
-    { key: 'inbox', value: gmailStats?.inboxTotal, tone: 'attention' },
-    { key: 'read', value: gmailStats?.inboxRead, tone: 'positive' },
-    { key: 'all', value: gmailStats?.mailboxTotal, tone: 'neutral' },
-  ];
+  const closePanel = () => {
+    if (panel !== 'account') setLinkedVersion(linkedVersion + 1);
+    setPanel(null);
+  };
+
+  const menuItems = appSettingsItems(t, setPanel, {
+    location: false,
+    onReplace: connectGoogleAccount,
+    replaceHint: t('addons:google.reconnect'),
+    extra: [appSettingsLink('rules', t, () => navigate(rulesPath))],
+  });
 
   return (
     <div className='Apps'>
@@ -63,22 +73,10 @@ const Gmail_Account = () => {
         title={name}
         actions={
           account && (
-            <div className='Apps_header_actions'>
+            <>
               <App_Cron_Button to={`/MyHomeLab/Apps/Gmail/${account.id}/Cron`} />
-              <App_Settings_Menu
-                items={[
-                  appSettingsLink('rules', t, () => navigate(`/MyHomeLab/Apps/Gmail/Rules?account=${account.id}`)),
-                  {
-                    id: 'remove',
-                    icon: Icon.Logout,
-                    name: t('addons:apps.appSettings.items.remove.name'),
-                    hint: t('addons:apps.appSettings.items.remove.hint'),
-                    danger: true,
-                    onSelect: () => setRemoveOpen(true),
-                  },
-                ]}
-              />
-            </div>
+              <App_Settings_Menu items={menuItems} />
+            </>
           )
         }
       />
@@ -87,49 +85,31 @@ const Gmail_Account = () => {
         <p className='Apps_intro'>{loading ? t('account.loading') : t('account.notFound')}</p>
       ) : (
         <div className='Apps_list'>
-          <App_Account
+          <App_Summary
             icon={<Icon.Mail />}
-            description={t('page.organizerDescription')}
-            type={t('addons:apps.gmail.title')}
-            name={name}
+            state={state}
+            host={account.emailAddress}
             user={account.emailAddress}
-            state={account.isActive ? 'ok' : 'off'}
             since={account.createdAt}
             checkedAt={account.lastRunAt}
-            removing={removing}
-            onDisconnect={disconnect}
+            checking={statsLoading}
+            onCheck={() => void fetchGmailStats({ notifyOnError: true })}
+            onOpenAccount={() => setPanel('account')}
+            facts={[
+              { label: t('account.stats.inbox'), value: formatStat(gmailStats?.inboxTotal) },
+              { label: t('account.stats.read'), value: formatStat(gmailStats?.inboxRead) },
+              { label: t('account.stats.all'), value: formatStat(gmailStats?.mailboxTotal) },
+              {
+                label: t('account.sections.rules'),
+                value: String(emailRules.length),
+                hint: t('account.meta', {
+                  rules: t('account.rules', { count: emailRules.length }),
+                  lastRun: formatRelativeTime(account.lastRunAt, t),
+                }),
+              },
+            ]}
           >
-            <div className='Gmail_stats'>
-              {stats.map((stat) => (
-                <div key={stat.key} className={`Gmail_stat ${stat.tone}`}>
-                  <span className='Gmail_stat_value'>{formatStat(stat.value)}</span>
-                  <span className='Gmail_stat_label'>{t(`account.stats.${stat.key}`)}</span>
-                </div>
-              ))}
-              <button
-                type='button'
-                className={`Gmail_stat_refresh${statsLoading ? ' loading' : ''}`}
-                disabled={statsLoading}
-                onClick={() => void fetchGmailStats({ notifyOnError: true })}
-                title={t('account.stats.refresh')}
-                aria-label={t('account.stats.refresh')}
-              >
-                <Icon.Refresh />
-              </button>
-            </div>
-          </App_Account>
-
-          <Apps_Section
-            id='app-rules'
-            icon={<Icon.Doc />}
-            title={t('account.sections.rules')}
-            description={t('account.meta', {
-              rules: t('account.rules', { count: emailRules.length }),
-              lastRun: formatRelativeTime(account.lastRunAt, t),
-            })}
-          >
-            <p className='Apps_intro'>{t('account.rulesCron')}</p>
-
+            {!account.isActive && <p className='Apps_section_note error'>{t('addons:google.reconnectChip')}</p>}
             <div className='Apps_footer'>
               <button type='button' disabled={running} onClick={() => run('INBOX')}>
                 {t('run.inbox')}
@@ -137,29 +117,41 @@ const Gmail_Account = () => {
               <button type='button' disabled={running} onClick={() => run('ALL')}>
                 {t('run.all')}
               </button>
-              <button type='button' onClick={() => navigate(`/MyHomeLab/Apps/Gmail/${account.id}/Cron`)}>
-                {t('account.openCron')}
-              </button>
-              <button type='button' className='active' onClick={() => navigate(`/MyHomeLab/Apps/Gmail/Rules?account=${account.id}`)}>
+              <button type='button' className='active' onClick={() => navigate(rulesPath)}>
                 {t('account.viewRules')}
               </button>
             </div>
-          </Apps_Section>
+          </App_Summary>
 
-          <div id='app-agents'>
-            <Agent_Access type='APP' targetId={account.id} label={`Gmail · ${name}`} />
-          </div>
-          <div id='app-docs'>
-            <Linked_Docs type='APP' targetId={account.id} label={`Gmail · ${name}`} />
-          </div>
-          <div id='app-schedules'>
-            <Linked_Schedules type='APP' targetId={account.id} label={`Gmail · ${name}`} />
-          </div>
+          <App_Linked_Cards key={linkedVersion} type='APP' targetId={account.id} onOpen={setPanel} />
         </div>
       )}
-      {account && removeOpen && (
-        <App_Modal onClose={() => setRemoveOpen(false)}>
-          <App_Remove_Account name={name} onCancel={() => setRemoveOpen(false)} onConfirm={disconnect} />
+
+      {account && panel && (
+        <App_Modal onClose={closePanel}>
+          {panel === 'account' && (
+            <App_Account
+              icon={<Icon.Mail />}
+              description={t('page.organizerDescription')}
+              type={t('addons:apps.gmail.title')}
+              name={name}
+              user={account.emailAddress}
+              state={state}
+              since={account.createdAt}
+              checkedAt={account.lastRunAt}
+              removing={removing}
+              onDisconnect={disconnect}
+              actions={
+                <button type='button' onClick={connectGoogleAccount}>
+                  {t('addons:google.reconnect')}
+                </button>
+              }
+            />
+          )}
+          {panel === 'agents' && <Agent_Access type='APP' targetId={account.id} label={label} />}
+          {panel === 'docs' && <Linked_Docs type='APP' targetId={account.id} label={label} />}
+          {panel === 'schedules' && <Linked_Schedules type='APP' targetId={account.id} label={label} />}
+          {panel === 'remove' && <App_Remove_Account name={name} removing={removing} onCancel={closePanel} onConfirm={disconnect} />}
         </App_Modal>
       )}
     </div>

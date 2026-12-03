@@ -15,8 +15,7 @@
     "stats": {
       "inbox": "Na caixa de entrada",
       "read": "Lidos",
-      "all": "Todos os e-mails",
-      "refresh": "Atualizar contadores"
+      "all": "Todos os e-mails"
     },
     "sections": {
       "rules": "Regras",
@@ -26,9 +25,7 @@
     "confirmRemove": "Desligar conta",
     "loading": "A carregar…",
     "notFound": "Esta conta Google já não está ligada.",
-    "remove": "Desligar",
-    "openCron": "Abrir os cron jobs",
-    "rulesCron": "As regras correm sozinhas pelo cron job \"Correr as regras\" desta conta: liga-o, escolhe o intervalo ou corre-o já em Cron jobs. As regras propostas chegam às Notificações."
+    "remove": "Desligar"
   },
   "run": {
     "inbox": "Executar no Inbox",

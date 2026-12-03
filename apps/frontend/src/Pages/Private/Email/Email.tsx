@@ -24,16 +24,11 @@ const Gmail_Card = ({ account, onReconnect }: { account: ConnectedAccount; onRec
       })}
       chips={!account.isActive && <span className='Apps_chip off'>{tAddons('google.reconnectChip')}</span>}
       actions={
-        <>
-          {!account.isActive && (
-            <button type='button' className='danger' onClick={onReconnect}>
-              {tAddons('google.reconnect')}
-            </button>
-          )}
-          <button type='button' onClick={() => navigate(`/MyHomeLab/Apps/Gmail/Rules?account=${account.id}`)}>
-            {t('account.viewRules')}
+        !account.isActive && (
+          <button type='button' className='danger' onClick={onReconnect}>
+            {tAddons('google.reconnect')}
           </button>
-        </>
+        )
       }
       onOpen={() => navigate(`/MyHomeLab/Apps/Gmail/${account.id}`)}
     />

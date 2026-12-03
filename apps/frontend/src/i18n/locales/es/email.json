@@ -15,8 +15,7 @@
     "stats": {
       "inbox": "En la bandeja de entrada",
       "read": "Leídos",
-      "all": "Todos los correos",
-      "refresh": "Actualizar contadores"
+      "all": "Todos los correos"
     },
     "sections": {
       "rules": "Reglas",
@@ -26,9 +25,7 @@
     "confirmRemove": "Desconectar cuenta",
     "loading": "Cargando…",
     "notFound": "Esta cuenta de Google ya no está conectada.",
-    "remove": "Desconectar",
-    "openCron": "Abrir los cron jobs",
-    "rulesCron": "Las reglas se ejecutan solas con el cron job \"Ejecutar las reglas\" de esta cuenta: actívalo, elige el intervalo o ejecútalo ya en Cron jobs. Las reglas propuestas llegan a Notificaciones."
+    "remove": "Desconectar"
   },
   "run": {
     "inbox": "Ejecutar en el Inbox",
