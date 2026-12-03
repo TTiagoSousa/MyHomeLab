@@ -95,7 +95,7 @@
       "memory": "Memory"
     },
     "hints": {
-      "ai": "Your AI provider key",
+      "ai": "Claude Code, models and usage",
       "permissions": "What Jarvis can read and change",
       "memory": "What Jarvis knows about you"
     },

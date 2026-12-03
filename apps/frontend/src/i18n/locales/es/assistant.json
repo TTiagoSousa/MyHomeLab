@@ -95,7 +95,7 @@
       "memory": "Memoria"
     },
     "hints": {
-      "ai": "La clave del proveedor de IA",
+      "ai": "Claude Code, modelos y consumo",
       "permissions": "Lo que Jarvis puede leer y modificar",
       "memory": "Lo que Jarvis sabe de ti"
     },

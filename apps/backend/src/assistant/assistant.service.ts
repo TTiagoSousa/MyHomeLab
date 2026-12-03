@@ -822,7 +822,7 @@ ${pending}`
       where: { id: userId },
       select: { id: true, username: true, role: true },
     });
-    const ai = await this.aiCredentials.requireClient(userId, 'install');
+    const ai = await this.aiCredentials.requireClient(userId);
     const team = await this.team(userId);
     const agent = team.find(
       (member) => member.isActive && member.tools.includes('update_verify'),
@@ -885,7 +885,7 @@ ${pending}`
         where: { id: userId },
         select: { id: true, username: true, role: true },
       });
-      const ai = await this.aiCredentials.requireClient(userId, 'install');
+      const ai = await this.aiCredentials.requireClient(userId);
       const team = await this.team(userId);
       const agent = team.find(
         (member) => member.isActive && member.tools.includes('update_run'),
@@ -946,12 +946,7 @@ ${pending}`
       select: { id: true, username: true, role: true },
     });
     const ai = await this.aiCredentials
-      .requireClient(
-        userId,
-        schedule.updateId && schedule.title.startsWith('Estudar')
-          ? 'study'
-          : 'schedule',
-      )
+      .requireClient(userId)
       .catch(async (error: unknown) => {
         await this.failStudyStart(schedule.updateId, error);
         throw error;

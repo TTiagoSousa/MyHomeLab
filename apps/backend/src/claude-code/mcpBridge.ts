@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID, timingSafeEqual } from 'crypto';
 import type { AgentTool } from 'src/assistant/claude-agent.client';
-import { clip } from 'src/assistant/apiAgent';
+import { clip } from './clipToolResult';
 
 /** O nome do servidor MCP do MyHomeLab: as ferramentas chegam como mcp__myhomelab__<nome>. */
 export const BRIDGE_SERVER = 'myhomelab';

@@ -48,17 +48,13 @@ POST /assistant/chat
 
 - **Delegation is a tool.** `ask_<key>({ request })` runs the subordinate with the full
   request (prefixed with the current date and time) and returns its report. Max depth 5.
-- **The engine** is the user's AI provider — per kind of work in Mixed mode
-  (`AiCredentialService.getClient(userId, work)`, works `chat | study | install | schedule |
-  delegation`; subagents use `AiClient.delegate`). Claude Code runs wait for a turn in
-  `claude-code/claudeCodeQueue.ts` (`inTurn`, per user, `AiRouting.maxClaudeCodeRuns`). With **Claude API** (`assistant/apiAgent.ts`) the
-  backend runs a streaming tool loop on the Messages API (cached system prompt, sequential tool
-  calls, failed tools returned as `is_error`); single-shot calls that force a tool are sent as
-  structured outputs (`ai-credential/claudeApiClient.ts`). With **Claude Code** it is the Claude
+- **The engine** is Claude Code (`AiCredentialService.getClient(userId)`): the Claude
   CLI (`claude -p`), run with a clean configuration: no user
   settings, plugins or built-in tools. The agent's tools are exposed through a local MCP
   bridge (`/internal/mcp/:id`, loopback only, per-run token). Tool errors return to the
-  model as errors instead of failing the request.
+  model as errors instead of failing the request. Top-level runs wait for a turn in
+  `claude-code/claudeCodeQueue.ts` (`inTurn`, per user, `AiRouting.maxClaudeCodeRuns`);
+  subagents run inside their lead's turn.
 - **Usage** (input, output, cache read/write tokens) is recorded per day, agent, model and
   source (`chat`, `schedule`, `study`, `install`, `verify`, `check`).
 - **Docs used**: the documents listed in the request to read before acting, and any read with
@@ -72,13 +68,9 @@ destroys the cache. Variable state goes into the messages. This is also why tool
 always returned in catalogue order and why permissions are enforced in the handler, not by
 removing tools.
 
-With Claude API, `runApiAgent` uses two of the four cache breakpoints: one on the system block
-and automatic caching (top-level `cache_control`), which moves with the conversation so the
-history and earlier tool results are read from the cache on every loop. Inside the system
-prompt the document index (the part that changes most) goes last. The per-turn notice (pending
-proposals, cards, waiting updates) travels as a `system`-role message at the end: Claude Code
-renders it as "[Nota do sistema]", and `apiMessages` turns it into marked user text for the
-Messages API, which only accepts `user` and `assistant`.
+Inside the system prompt the document index (the part that changes most) goes last. The
+per-turn notice (pending proposals, cards, waiting updates) travels as a `system`-role message
+at the end, which Claude Code renders as "[Nota do sistema]".
 
 ### Instructions compose, never replace
 
@@ -136,15 +128,14 @@ numbers. `chat_file_query` does filters, sums, counts, group-bys and duplicates 
 numbers are exact; `chat_file_read` pages through rows or text; `chat_file_ask` sends a file whole
 to the model with a question (PDFs and images, files from earlier messages, delegated work).
 
-**TREK** reaches the agent one of two ways, by AI provider: with **Claude Code** the agent gets
-TREK's own MCP server directly (`mcp__trek__*`, `trekDirect`); with the **Claude API** it uses the
-MyHomeLab `trek_*` tools, which call the same MCP from the backend (the API cannot reach a TREK
-on the home network).
+**TREK** reaches the agent through TREK's own MCP server, connected directly (`mcp__trek__*`,
+`trekDirect`); when it cannot be attached, the MyHomeLab `trek_*` tools call the same MCP from
+the backend.
 
-**openGym** works the same way: with **Claude Code** and an openGym API token (`ogt_…`, set in
+**openGym** works the same way: with an openGym API token (`ogt_…`, set in
 Apps → openGym → MCP) the agent gets openGym's own MCP server directly (`mcp__opengym__*`,
-`openGymDirect`) and none of the `opengym_*` tools; with the **Claude API**, without the token or
-with the MCP down, it uses the MyHomeLab `opengym_*` tools (the openGym REST API with the pairing
+`openGymDirect`) and none of the `opengym_*` tools; without the token or with the MCP down, it
+uses the MyHomeLab `opengym_*` tools (the openGym REST API with the pairing
 token). The pairing token is not accepted by openGym's `/mcp`.
 
 **GamesTracker Vault** has no MCP: the `gametracker_*` tools (overview, shelf, IGDB search, game,

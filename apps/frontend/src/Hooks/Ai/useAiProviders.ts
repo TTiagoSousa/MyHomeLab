@@ -9,7 +9,7 @@ export interface AiModels {
   agent: string;
 }
 
-export type AiProviderId = 'claude-code' | 'claude-api';
+export type AiProviderId = 'claude-code';
 
 export interface AiProviderEntry {
   provider: AiProviderId;
@@ -35,8 +35,7 @@ export interface ClaudeCodeStatus {
 
 export const aiErrorMessage = (error: any): string => {
   const code = error?.response?.data?.code ?? error?.code;
-  const group = error?.response?.data?.provider === 'claude-api' ? 'apiErrors' : 'errors';
-  if (code && i18n.exists(`settings:ai.${group}.${code}`)) return i18n.t(`settings:ai.${group}.${code}`);
+  if (code && i18n.exists(`settings:ai.errors.${code}`)) return i18n.t(`settings:ai.errors.${code}`);
   return error?.response?.data?.message || error?.message || i18n.t('common:errors.generic');
 };
 
@@ -80,8 +79,8 @@ export const useAiProviders = () => {
     try {
       await http.put(End_Points.Ai_Provider_Endpoint(provider), { apiKey }, { withCredentials: true });
       await fetchProviders();
-      if (provider === 'claude-code') await fetchStatus();
-      setAlert({ open: true, message: i18n.t(provider === 'claude-api' ? 'settings:ai.api.saved' : 'settings:ai.saved'), type: 'success' });
+      await fetchStatus();
+      setAlert({ open: true, message: i18n.t('settings:ai.saved'), type: 'success' });
       return null;
     } catch (error: any) {
       return aiErrorMessage(error);
@@ -94,18 +93,8 @@ export const useAiProviders = () => {
     try {
       await http.delete(End_Points.Ai_Provider_Endpoint(provider), { withCredentials: true });
       await fetchProviders();
-      if (provider === 'claude-code') await fetchStatus();
-      setAlert({ open: true, message: i18n.t(provider === 'claude-api' ? 'settings:ai.api.removed' : 'settings:ai.removed'), type: 'success' });
-    } catch (error: any) {
-      setAlert({ open: true, message: aiErrorMessage(error), type: 'error' });
-    }
-  };
-
-  const activate = async (provider: AiProviderId, name: string) => {
-    try {
-      await http.put(End_Points.Ai_Provider_Active_Endpoint(provider), {}, { withCredentials: true });
-      await fetchProviders();
-      setAlert({ open: true, message: i18n.t('settings:ai.activated', { name }), type: 'success' });
+      await fetchStatus();
+      setAlert({ open: true, message: i18n.t('settings:ai.removed'), type: 'success' });
     } catch (error: any) {
       setAlert({ open: true, message: aiErrorMessage(error), type: 'error' });
     }
@@ -123,5 +112,5 @@ export const useAiProviders = () => {
     }
   };
 
-  return { providers, status, loading, checking, saving, fetchProviders, fetchStatus, saveKey, removeKey, saveModels, activate };
+  return { providers, status, loading, checking, saving, fetchProviders, fetchStatus, saveKey, removeKey, saveModels };
 };

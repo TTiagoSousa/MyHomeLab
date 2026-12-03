@@ -26,7 +26,7 @@
   },
   "ai": {
     "title": "AI",
-    "description": "Your assistant runs on this machine's Claude Code (with your Claude subscription) or on the Claude API (with a pay-as-you-go key). Only one is in use; switch whenever you like.",
+    "description": "Your assistant runs on this machine’s Claude Code, with your Claude subscription.",
     "state": {
       "on": "Connected",
       "off": "Not signed in",
@@ -75,34 +75,7 @@
     "agentModelHint": "Used by agents marked as Sonnet and simple tasks (summaries, reading PDFs).",
     "defaultModel": "{{model}} (app default)",
     "saveModels": "Save models",
-    "modelsSaved": "Models saved.",
-    "inUse": "In use",
-    "use": "Use this",
-    "activated": "The assistant now uses {{name}}.",
-    "api": {
-      "ready": "Key saved",
-      "noKey": "No key",
-      "cost": "Pay as you go, separate from the subscription: every request spends from your Anthropic API account balance.",
-      "addKey": "Add the key",
-      "replaceKey": "Replace the key",
-      "removeKey": "Remove the key",
-      "saved": "Key saved.",
-      "removed": "Key removed.",
-      "modal": {
-        "title": "Use the {{name}}",
-        "replaceTitle": "Replace the {{name}} key",
-        "where": "Create a key in Settings → API Keys, in the Anthropic console, and paste it here:",
-        "label": "API key"
-      }
-    },
-    "apiErrors": {
-      "AI_KEY_INVALID": "The API key was rejected. Check it or create another one in the Anthropic console.",
-      "AI_KEY_UNVERIFIED": "The key could not be tested right now. Try again in a moment.",
-      "AI_KEY_MISSING": "Save the API key first in Settings → AI.",
-      "AI_NO_CREDIT": "The Anthropic API account has no balance. Add credits in the console.",
-      "AI_RATE_LIMITED": "The Anthropic API asked to wait a little (rate limit).",
-      "AI_UNAVAILABLE": "The Anthropic API is not responding. Try again in a moment."
-    }
+    "modelsSaved": "Models saved."
   },
   "servers": {
     "saved": "Server saved.",
@@ -169,40 +142,12 @@
       "install": "Install"
     }
   },
-  "routing": {
-    "title": "Mixed mode",
-    "description": "Each kind of work with its own engine: light work through the API (pay as you go, almost no memory on the server), long work in Claude Code (with the subscription). Apps with an MCP use it in both.",
-    "turnOn": "Turn on Mixed mode",
-    "turnOff": "Turn off Mixed mode",
-    "needsKey": "Mixed mode needs the Anthropic API key: save it first.",
-    "works": {
-      "chat": {
-        "name": "Chat with Jarvis",
-        "hint": "Questions on the site and in the app, and one-off requests (meals, email rules, lab results)."
-      },
-      "study": {
-        "name": "Update studies",
-        "hint": "Reading the notes of a new version and preparing the update."
-      },
-      "install": {
-        "name": "Installs and checks",
-        "hint": "Installing an approved update and confirming it went well."
-      },
-      "schedule": {
-        "name": "Scheduled runs",
-        "hint": "What runs on its own at set times."
-      },
-      "delegation": {
-        "name": "Subagents (delegation)",
-        "hint": "The agents a lead hands work to."
-      }
-    },
-    "maxRuns": "Jobs at once in Claude Code",
-    "maxRunsHint": "Each one starts processes that use hundreds of MB; the others wait their turn. Applies outside Mixed mode too.",
+  "claudeCodeLimit": {
+    "title": "Jobs at the same time in Claude Code",
+    "hint": "Each one starts processes that use hundreds of MB; the others wait their turn.",
     "now": "Now: {{running}} running, {{waiting}} waiting.",
-    "defaults": "Restore recommended",
     "save": "Save",
-    "saved": "Mixed mode saved."
+    "saved": "Claude Code limit saved."
   },
   "weather": {
     "title": "Weather",

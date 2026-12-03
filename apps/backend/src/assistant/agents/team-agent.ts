@@ -155,31 +155,18 @@ export async function runTeamAgent(
           (member) => member.reportsToId === agent.id && member.isActive,
         )
       : [];
-  // O TREK e o openGym de duas maneiras, pelo fornecedor da IA: no Claude Code, o MCP de
-  // cada um ligado diretamente ao agente (mcp__trek__*, mcp__opengym__*); na API, as
-  // ferramentas trek_* e opengym_* do MyHomeLab, que falam com eles a partir do backend
-  // (a API não chega às apps da rede de casa).
-  // No modo Misto os subagentes podem ir noutro fornecedor (context.ai.delegate). Entra
-  // na fila do Claude Code o primeiro no Claude Code de cada cadeia: o de topo, ou um
-  // subagente cujo chefe está na API.
-  const ai = depth > 0 ? (context.ai.delegate ?? context.ai) : context.ai;
-  const parent =
-    depth === 0
-      ? null
-      : depth === 1
-        ? context.ai
-        : (context.ai.delegate ?? context.ai);
-  const claudeCode = ai.provider === 'CLAUDE_CODE';
-  const queued = claudeCode && parent?.provider !== 'CLAUDE_CODE';
-  const [trek, openGym, stirling, giteaMirror, coolify] = claudeCode
-    ? await Promise.all([
-        trekDirect(agent.tools, context, agent.key),
-        openGymDirect(agent.tools, context, agent.key),
-        stirlingDirect(agent.tools, context, agent.key).catch(() => null),
-        giteaMirrorDirect(agent.tools, context, agent.key).catch(() => null),
-        coolifyDirect(agent.tools, context, agent.key).catch(() => null),
-      ])
-    : [null, null, null, null, null];
+  // O TREK, o openGym e os outros MCP ligados diretamente ao agente (mcp__trek__*,
+  // mcp__opengym__*, …). Entra na fila do Claude Code só o de topo de cada cadeia: os
+  // subagentes correm dentro da vez do chefe.
+  const ai = context.ai;
+  const queued = depth === 0;
+  const [trek, openGym, stirling, giteaMirror, coolify] = await Promise.all([
+    trekDirect(agent.tools, context, agent.key),
+    openGymDirect(agent.tools, context, agent.key),
+    stirlingDirect(agent.tools, context, agent.key).catch(() => null),
+    giteaMirrorDirect(agent.tools, context, agent.key).catch(() => null),
+    coolifyDirect(agent.tools, context, agent.key).catch(() => null),
+  ]);
   const direct = [trek, openGym, stirling, giteaMirror, coolify].filter(
     (entry): entry is NonNullable<typeof entry> => Boolean(entry),
   );

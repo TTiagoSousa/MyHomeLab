@@ -3,8 +3,7 @@
  * subagentes dele), que gastam centenas de MB. Por utilizador correm no máximo `max` ao
  * mesmo tempo; os outros esperam pela vez, pela ordem de chegada.
  *
- * Só entra na fila o trabalho de topo (ou o primeiro no Claude Code depois de um agente
- * na API): os subagentes de um trabalho que já tem vez correm dentro dela. Se esperassem,
+ * Só entra na fila o trabalho de topo: os subagentes de um trabalho que já tem vez correm dentro dela. Se esperassem,
  * um chefe à espera do subagente nunca largava a vez — ficava tudo preso.
  */
 interface Line {

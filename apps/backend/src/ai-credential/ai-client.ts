@@ -1,5 +1,4 @@
 import { randomUUID } from 'crypto';
-import type Anthropic from '@anthropic-ai/sdk';
 import type {
   ContentBlock,
   Message,
@@ -36,7 +35,7 @@ export const CLAUDE_CODE_MODELS = [
   'claude-fable-5-2',
 ];
 
-export type AiProviderKind = 'CLAUDE_CODE' | 'CLAUDE_API';
+export type AiProviderKind = 'CLAUDE_CODE';
 
 /** A vez no Claude Code: por utilizador, no máximo `max` trabalhos ao mesmo tempo. */
 export interface ClaudeCodeTurn {
@@ -45,8 +44,7 @@ export interface ClaudeCodeTurn {
 }
 
 /**
- * A IA de um utilizador: o Claude Code desta máquina, com a subscrição dele, ou a API da
- * Anthropic, com a chave dele.
+ * A IA de um utilizador: o Claude Code desta máquina, com a subscrição dele.
  * Mantém a forma do cliente da Anthropic (`messages.create`) para as funções de
  * um pedido só (regras de email, refeições, análises); os agentes com
  * ferramentas correm pelo `runAgent`, que usa o `token` e os `models` daqui.
@@ -55,14 +53,10 @@ export interface AiClient {
   provider: AiProviderKind;
   /** Claude Code: o token da subscrição (claude setup-token); null = o login da máquina. */
   token: string | null;
-  /** API: o cliente da Anthropic com a chave do utilizador. */
-  anthropic?: Anthropic;
   models: AiModels;
   pick: (model: string) => string;
   /** Claude Code: a fila dos trabalhos deste utilizador (claudeCodeQueue). */
   turn?: ClaudeCodeTurn;
-  /** Modo Misto: a IA dos subagentes, quando é outra (sem ele, a mesma). */
-  delegate?: AiClient;
   messages: {
     create(params: MessageCreateParamsNonStreaming): Promise<Message>;
   };

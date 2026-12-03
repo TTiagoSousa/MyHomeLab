@@ -126,22 +126,13 @@ and tools.
   1. the tools assigned to the agent (Workflow page);
   2. per-area permissions for the whole assistant (Assistant → Settings → Permissions);
   3. per-app / per-server access for each agent: none, read or write.
-- **AI provider**: Anthropic's Claude, from one of two providers chosen per user in Settings → AI
-  (only one is in use):
-  - **Claude Code** — the Claude CLI (`claude`) installed on the server, signed in with the
-    user's Claude subscription (or a token pasted in Settings → AI). Each agent only gets the
-    MyHomeLab tools, exposed through a local MCP bridge; nothing from the machine (shell,
-    files, web) is available to it.
-  - **Claude API** — the Anthropic Messages API with the user's pay-as-you-go key. The backend
-    runs the tool loop itself with the same prompts and tools (system prompt cached).
-  Saving an API key does not switch a user who already has Claude Code working; they pick it. Token usage is
-  recorded per agent and source, with an optional monthly budget alert.
-- **Mixed mode** (Settings → AI, needs the API key): each kind of work picks its own provider —
-  chat (and one-off requests), update studies, installs and checks, scheduled runs, and
-  subagents. By default light work (chat, studies) goes through the API and long work stays in
-  Claude Code. A subagent runs on the delegation provider whatever its lead uses. Apps with an
-  MCP server (TREK, openGym) use it in both: Claude Code connects to it directly, and with the
-  API the backend is the MCP client.
+- **AI provider**: Anthropic's Claude through **Claude Code** only — the Claude CLI (`claude`)
+  installed on the server, signed in with the user's Claude subscription (or a token pasted in
+  Settings → AI). Each agent only gets the MyHomeLab tools, exposed through a local MCP bridge,
+  plus the MCP servers of the apps that have one (TREK, openGym, …); nothing from the machine
+  (shell, files, web) is available to it. Settings → AI also sets how many Claude Code jobs run
+  at the same time per user. Token usage is recorded per agent and source, with an optional
+  monthly budget alert.
 - **Cron jobs**: fixed tasks written in code (`cron-job/cron-job.registry.ts`) that MyHomeLab runs
   on its own, without AI, at the interval each user picks on the app's Cron jobs page (off, hourly,
   every 6 or 12 hours, daily, weekly; daily can also take a Lisbon time to run at). A scheduler checks every minute and runs the due ones one at

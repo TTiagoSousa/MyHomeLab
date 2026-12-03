@@ -249,19 +249,14 @@ with that question; the same note is saved on the reply (`ChatMessage.memoryNote
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/ai/providers` | Both AI providers (`claude-code`, `claude-api`): which is in use, key hint and models |
+| GET | `/ai/providers` | The AI provider (`claude-code`, the only one): key hint and models |
 | GET | `/ai/providers/claude-code/status` | Whether the Claude CLI is installed and signed in |
 | PUT | `/ai/providers/claude-code` | Save a subscription token (tested first) |
 | DELETE | `/ai/providers/claude-code` | Remove the token (falls back to the machine login) |
 | GET | `/ai/providers/claude-code/models` | Models available to the subscription |
 | PUT | `/ai/providers/claude-code/models` | Choose the main and agent models |
-| PUT | `/ai/providers/claude-api` | Save an Anthropic API key (tested first) |
-| DELETE | `/ai/providers/claude-api` | Remove the API key (back to Claude Code if it was in use) |
-| GET / PUT | `/ai/providers/claude-api/models` | Models for the API provider |
-| GET / PUT | `/ai/providers/:provider/models` | The same for either provider (`claude-code` or `claude-api`): the models to choose from, and save the main and agent models |
-| PUT | `/ai/providers/:provider/active` | Put `claude-code` or `claude-api` in use |
-| GET | `/ai/providers/routing` | Mixed mode: which provider runs each kind of work (`chat`, `study`, `install`, `schedule`, `delegation`) and the Claude Code concurrency limit |
-| PUT | `/ai/providers/routing` | `{ mixed?, routes?: { chat?, study?, install?, schedule?, delegation? }, maxClaudeCodeRuns? (1–6) }`; what is left out stays as it was |
+| GET | `/ai/providers/routing` | The Claude Code concurrency limit and what is running or waiting now |
+| PUT | `/ai/providers/routing` | `{ maxClaudeCodeRuns? (1–6) }` |
 | GET | `/ai/usage` | Token usage and estimated cost for a month, by agent, source and day |
 | PUT | `/ai/usage/budget` | Set or clear the monthly budget (alerts at 80% and 100%) |
 

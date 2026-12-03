@@ -14,7 +14,6 @@ import {
   BRIDGE_SERVER,
   openBridge,
 } from 'src/claude-code/mcpBridge';
-import { runApiAgent } from './apiAgent';
 
 /**
  * Opus para quem decide e escreve (o Jarvis e os agentes "principais"); Sonnet
@@ -71,8 +70,7 @@ export interface RunAgentOptions {
  * Corre um agente no Claude Code (`claude -p`, com a subscrição): o prompt do
  * agente, a conversa e as ferramentas dele, servidas pela ponte MCP do
  * MyHomeLab (só estas, com as permissões já aplicadas). O ciclo das ferramentas
- * é o do Claude Code; aqui só se liga, se acompanha e se regista. Com a API da
- * Anthropic escolhida, o ciclo é o do `runApiAgent` (mesmo prompt e ferramentas).
+ * é o do Claude Code; aqui só se liga, se acompanha e se regista.
  */
 export async function runAgent(
   client: AiClient,
@@ -81,9 +79,6 @@ export async function runAgent(
   messages: MessageParam[],
   options: RunAgentOptions = {},
 ): Promise<RunAgentResult> {
-  if (client.provider === 'CLAUDE_API') {
-    return runApiAgent(client, systemPrompt, tools, messages, options);
-  }
   if (options.queued && client.turn) {
     const { key, max } = client.turn;
     return inTurn(key, max, () =>

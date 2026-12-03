@@ -26,7 +26,7 @@
   },
   "ai": {
     "title": "IA",
-    "description": "O teu assistente corre no Claude Code desta máquina (com a tua subscrição do Claude) ou na Claude API (com uma chave paga ao uso). Só um está em uso; trocas quando quiseres.",
+    "description": "O teu assistente corre no Claude Code desta máquina, com a tua subscrição do Claude.",
     "state": {
       "on": "Ligado",
       "off": "Sem sessão",
@@ -75,34 +75,7 @@
     "agentModelHint": "O dos agentes marcados como Sonnet e das tarefas simples (resumos, leitura de PDFs).",
     "defaultModel": "{{model}} (da app)",
     "saveModels": "Guardar modelos",
-    "modelsSaved": "Modelos guardados.",
-    "inUse": "Em uso",
-    "use": "Usar este",
-    "activated": "O assistente passa a usar {{name}}.",
-    "api": {
-      "ready": "Chave guardada",
-      "noKey": "Sem chave",
-      "cost": "Paga ao uso, à parte da subscrição: cada pedido gasta do saldo da tua conta na API da Anthropic.",
-      "addKey": "Pôr a chave",
-      "replaceKey": "Trocar a chave",
-      "removeKey": "Tirar a chave",
-      "saved": "Chave guardada.",
-      "removed": "Chave tirada.",
-      "modal": {
-        "title": "Usar a {{name}}",
-        "replaceTitle": "Trocar a chave da {{name}}",
-        "where": "Cria uma chave em Settings → API Keys, na consola da Anthropic, e cola-a aqui:",
-        "label": "Chave da API"
-      }
-    },
-    "apiErrors": {
-      "AI_KEY_INVALID": "A chave da API foi recusada. Confirma-a ou cria outra na consola da Anthropic.",
-      "AI_KEY_UNVERIFIED": "Não foi possível testar a chave agora. Tenta outra vez daqui a pouco.",
-      "AI_KEY_MISSING": "Guarda primeiro a chave da API em Definições → IA.",
-      "AI_NO_CREDIT": "A conta da API da Anthropic não tem saldo. Carrega créditos na consola.",
-      "AI_RATE_LIMITED": "A API da Anthropic pediu para esperar um pouco (limite de pedidos).",
-      "AI_UNAVAILABLE": "A API da Anthropic não está a responder. Tenta daqui a pouco."
-    }
+    "modelsSaved": "Modelos guardados."
   },
   "servers": {
     "saved": "Servidor guardado.",
@@ -169,40 +142,12 @@
       "install": "Instalação"
     }
   },
-  "routing": {
-    "title": "Modo Misto",
-    "description": "Cada tipo de trabalho com o seu motor: o que é leve pela API (paga ao uso, quase sem memória no servidor), o que é longo no Claude Code (com a subscrição). As apps com MCP usam-no nos dois.",
-    "turnOn": "Ligar o modo Misto",
-    "turnOff": "Desligar o modo Misto",
-    "needsKey": "Para o modo Misto, guarda primeiro a chave da API da Anthropic.",
-    "works": {
-      "chat": {
-        "name": "Conversa com o Jarvis",
-        "hint": "As perguntas no site e na app, e os pedidos de uma vez só (refeições, regras de email, análises)."
-      },
-      "study": {
-        "name": "Estudos de atualizações",
-        "hint": "Ler as notas de uma versão nova e preparar a atualização."
-      },
-      "install": {
-        "name": "Instalações e verificações",
-        "hint": "Instalar uma atualização aprovada e confirmar que ficou bem."
-      },
-      "schedule": {
-        "name": "Disparos agendados",
-        "hint": "O que corre sozinho a horas marcadas."
-      },
-      "delegation": {
-        "name": "Subagentes (delegação)",
-        "hint": "Os agentes a quem um chefe passa trabalho."
-      }
-    },
-    "maxRuns": "Trabalhos ao mesmo tempo no Claude Code",
-    "maxRunsHint": "Cada um lança processos que gastam centenas de MB; os outros esperam pela vez. Vale também fora do modo Misto.",
+  "claudeCodeLimit": {
+    "title": "Trabalhos ao mesmo tempo no Claude Code",
+    "hint": "Cada um lança processos que gastam centenas de MB; os outros esperam pela vez.",
     "now": "Agora: {{running}} a correr, {{waiting}} à espera.",
-    "defaults": "Repor o recomendado",
     "save": "Guardar",
-    "saved": "Modo Misto guardado."
+    "saved": "Limite do Claude Code guardado."
   },
   "weather": {
     "title": "Tempo",
