@@ -93,16 +93,19 @@ enum ChatRole {
 }
 
 model User {
-  id             String   @id @default(uuid())
-  username       String   @unique
+  id             String    @id @default(uuid())
+  username       String    @unique
   hashedPassword String
-  role           Role     @default(USER)
+  role           Role      @default(USER)
   // Sobe ao sair ou mudar a password: as sessões emitidas antes deixam de valer.
-  tokenVersion   Int      @default(0)
+  tokenVersion   Int       @default(0)
   // A memória do assistente: o que aprende dele nas conversas (Assistente → Definições → Memória).
-  memoryEnabled  Boolean  @default(true)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  memoryEnabled  Boolean   @default(true)
+  /// A última arrumação da memória (semanal) e o que mudou: { saved, forgotten }.
+  memoryTidiedAt DateTime?
+  memoryTidyNote Json?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   apiTokens           ApiToken[]
   categories          Category[]
@@ -198,8 +201,9 @@ model UserMemory {
   user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   kind           MemoryKind @default(ABOUT)
   text           String
-  /// "agent" (aprendida numa conversa) ou "user" (escrita por ele)
-  source         String     @default("agent")
+  /// "said" (ele disse-o numa conversa), "inferred" (deduzido do que se repete), "user"
+  /// (escrita por ele na página). "agent" é o nome antigo de "said".
+  source         String     @default("said")
   /// a conversa de onde veio (sem ligação: a conversa pode apagar-se e a memória fica)
   conversationId String?
   createdAt      DateTime   @default(now())
@@ -284,19 +288,19 @@ model ConnectedAccount {
   // Onde corre (apps do servidor): o servidor e o CT/VM. Daqui saem o grupo em Apps
   // ligadas e o serviço vigiado (ping) em Serviços.
   serverConnectionId String?
-  serverConnection   ServerConnection? @relation("AccountServer", fields: [serverConnectionId], references: [id], onDelete: SetNull)
+  serverConnection   ServerConnection?  @relation("AccountServer", fields: [serverConnectionId], references: [id], onDelete: SetNull)
   guestVmid          Int?
   serviceMonitor     ServiceMonitor?
   // Instalada através de outra app (hoje só o Coolify): a conta dessa app e o recurso lá
   // dentro (uuid e nome, como o Coolify os dá). Sem conta, está instalada diretamente.
-  hostAccountId    String?
-  hostAccount      ConnectedAccount?  @relation("AccountHost", fields: [hostAccountId], references: [id], onDelete: SetNull)
-  hostedAccounts   ConnectedAccount[] @relation("AccountHost")
-  hostResourceUuid String?
-  hostResourceName String?
+  hostAccountId      String?
+  hostAccount        ConnectedAccount?  @relation("AccountHost", fields: [hostAccountId], references: [id], onDelete: SetNull)
+  hostedAccounts     ConnectedAccount[] @relation("AccountHost")
+  hostResourceUuid   String?
+  hostResourceName   String?
   // A casa onde está (hoje só nos routers TP-Link).
-  houseId String?
-  house   House?  @relation(fields: [houseId], references: [id], onDelete: SetNull)
+  houseId            String?
+  house              House?             @relation(fields: [houseId], references: [id], onDelete: SetNull)
 
   isActive  Boolean   @default(true)
   // As regras de email correm pelo cron job gmail.rules_run; aqui fica a última corrida.
@@ -394,20 +398,22 @@ model EmailRuleLabelPath {
 // Uma conversa com o assistente (a barra lateral da página do Jarvis). A app continua
 // a mais recente; o resumo da manhã abre uma própria.
 model Conversation {
-  id            String         @id @default(uuid())
-  userId        String
-  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  title         String
+  id              String         @id @default(uuid())
+  userId          String
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title           String
   /// A tarefa do quadro desta conversa ("Falar com o Jarvis" numa tarefa): uma por tarefa.
-  boardTaskId   String?        @unique
-  boardTask     BoardTask?     @relation(fields: [boardTaskId], references: [id], onDelete: SetNull)
-  messages      ChatMessage[]
-  files         ChatFile[]
-  docProposals  DocProposal[]
-  approvals     ChatApproval[]
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-  lastMessageAt DateTime       @default(now())
+  boardTaskId     String?        @unique
+  boardTask       BoardTask?     @relation(fields: [boardTaskId], references: [id], onDelete: SetNull)
+  messages        ChatMessage[]
+  files           ChatFile[]
+  docProposals    DocProposal[]
+  approvals       ChatApproval[]
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  lastMessageAt   DateTime       @default(now())
+  /// Até onde a memória já estudou esta conversa (estuda-a quando fica parada).
+  memoryLearnedAt DateTime?
 
   @@index([userId, lastMessageAt])
 }
@@ -1287,8 +1293,8 @@ model HealthForm {
   name      String
   fields    String[] // pela ordem escolhida
   layout    HealthFormLayout @default(GRID)
-  position  Int      @default(0)
-  createdAt DateTime @default(now())
+  position  Int              @default(0)
+  createdAt DateTime         @default(now())
 
   todayShortcuts TodayShortcut[]
 
@@ -1323,7 +1329,7 @@ model HealthProfile {
   bloodType        String? // A+, O-…
   emergencyContact String?
   notes            String?
-  averageTabs      String[] @default([]) // os separadores das médias em Saúde; vazio = os que têm dados
+  averageTabs      String[]  @default([]) // os separadores das médias em Saúde; vazio = os que têm dados
 
   updatedAt DateTime @updatedAt
 }
@@ -1532,17 +1538,17 @@ model IntakeSettings {
 
 /// As medidas do corpo de um dia (uma linha por dia; os campos vazios não foram medidos).
 model BodyMeasurement {
-  id         String   @id @default(uuid())
-  userId     String
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  day        DateTime @db.Date
-  waistCm    Float?
-  chestCm    Float?
-  armCm      Float?
-  thighCm    Float?
-  hipsCm     Float?
-  neckCm     Float?
-  notes      String?
+  id      String   @id @default(uuid())
+  userId  String
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day     DateTime @db.Date
+  waistCm Float?
+  chestCm Float?
+  armCm   Float?
+  thighCm Float?
+  hipsCm  Float?
+  neckCm  Float?
+  notes   String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1569,11 +1575,11 @@ model ProgressPhoto {
 /// Uma medição à mão: tensão arterial (sistólica/diastólica e pulso), glicemia
 /// (mg/dL) ou temperatura (°C).
 model VitalReading {
-  id       String   @id @default(uuid())
+  id       String             @id @default(uuid())
   userId   String
-  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user     User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   at       DateTime
-  day      DateTime @db.Date
+  day      DateTime           @db.Date
   timeZone String?
   kind     String // BLOOD_PRESSURE, GLUCOSE ou TEMPERATURE
   value    Float // sistólica, glicemia ou temperatura

@@ -307,16 +307,29 @@ command that changes it. The list of forbidden commands is in the server rules d
 ## Memory of the user
 
 `user-memory/` keeps, per user, short sentences about them (`UserMemory`): how they like to be
-spoken to (`STYLE`) and who they are, what they have and like (`ABOUT`). On every chat question a
-light model (the agents' model, low effort) reads what the user just wrote, with the last few
-messages as context, and returns `{ add, update, remove }` against the current memory; it runs in
-parallel with the team's answer and the reply waits for it at most 20 s (later, the note is saved on
-the message when it finishes). Questions under 20 characters are skipped. The parser drops unknown ids,
-duplicates and anything that looks like a secret, caps the memory at 80 items and never deletes one the
-user wrote. The memory goes into the request as a system note at the end, never into the system
-prompt (prompt caching), and says it is not an authorisation — rules, documents and the user's "yes"
-still decide what agents may do. The user sees, edits, adds and forgets memories, and turns the memory
-off, in Assistant → Settings → Memory, which also lists the agents' own notes (documents owned by agents).
+spoken to (`STYLE`) and who they are, what they have and like (`ABOUT`). Each has a `source`:
+`said` (they said it), `inferred` (deduced from a pattern seen at least twice) or `user` (written
+on the page).
+
+- **Learning** happens when a conversation has been quiet for 10 minutes (`UserMemoryScheduler`,
+  every minute, up to 3 conversations, only those active in the last 2 days): a light model (the
+  agents' model, low effort) reads the messages it has not read yet (`Conversation.memoryLearnedAt`)
+  and returns `{ add, update, remove }` against the current memory. The note of what changed is
+  saved on the conversation's last reply. Conversations with under 20 characters from the user are
+  skipped. A message asking to remember or forget ("lembra-te que…", "esquece…", "remember…") is
+  handled right away, in parallel with the answer, which waits for it at most 20 s.
+- **Tidying**: on Sundays at 05:30 (Lisbon), users with at least 8 memories get them merged and
+  pruned (only update and remove; nothing new). The result is saved on `User.memoryTidiedAt` /
+  `memoryTidyNote` and shown on the page.
+- Every run takes a turn in the user's Claude Code queue. The parser drops unknown ids, duplicates
+  and anything that looks like a secret, caps the memory at 80 items and never changes or deletes
+  one the user wrote.
+- The memory goes into chat requests and scheduled runs (not update studies) as a system note at
+  the end, never into the system prompt (prompt caching), and says it is not an authorisation —
+  rules, documents and the user's "yes" still decide what agents may do.
+- In Assistant → Settings → Memory the user sees, edits, adds and forgets memories (each with its
+  source and a link to the conversation it came from), and turns the memory off; the same page
+  lists the agents' own notes (documents owned by agents).
 
 ## Triggers
 

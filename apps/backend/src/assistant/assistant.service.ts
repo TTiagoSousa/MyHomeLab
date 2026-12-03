@@ -627,12 +627,12 @@ ${reply.trim()}`,
 
     // Estado que muda de volta para volta entra aqui, no fim das mensagens — e
     // nunca no system prompt, que tem de ficar byte a byte igual para a cache
-    // valer. Vai com papel "system": no Claude Code vira "[Nota do sistema]" e na
-    // API (que só aceita user/assistant) o apiMessages junta-a à mensagem dele.
-    // A memória dele (o que se sabe de conversas anteriores) e, em paralelo com a resposta,
-    // o que há de novo para aprender com esta pergunta.
+    // valer. Vai com papel "system": no Claude Code vira "[Nota do sistema]".
+    // A memória dele (o que se sabe de conversas anteriores) e, se ele pediu para lembrar
+    // ou esquecer alguma coisa, o tratamento disso em paralelo com a resposta (o resto
+    // aprende-se quando a conversa ficar parada).
     const memory = await this.memory.block(user.id).catch(() => '');
-    const learning = this.memory.learn(user.id, {
+    const learning = this.memory.learnNow(user.id, {
       conversationId: thread.id,
       message,
       context: previous
@@ -1020,13 +1020,24 @@ ${pending}`
       request = scheduledRequest(schedule);
     }
 
+    // Um disparo também fala com ele (o resumo, o aviso): leva a memória, no fim como no
+    // chat. Os estudos das atualizações não (o trabalho é técnico).
+    const memory = studyId
+      ? ''
+      : await this.memory.block(userId).catch(() => '');
+    const messages = [
+      { role: 'user', content: request },
+      ...(memory
+        ? [{ role: 'system', content: memory } as unknown as MessageParam]
+        : []),
+    ] as MessageParam[];
+
     try {
       const result = await this.activity.track(
         userId,
         agent.key,
         `agendamento: ${schedule.title}`,
-        () =>
-          runTeamAgent(agent, [{ role: 'user', content: request }], context),
+        () => runTeamAgent(agent, messages, context),
         { from: 'user', text: request },
       );
       if (studyId) await this.updates.afterStudy(studyId);

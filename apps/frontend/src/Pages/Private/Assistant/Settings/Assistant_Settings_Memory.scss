@@ -1,29 +1,237 @@
 @use '../../../../Styles/Mixins.scss' as Mixin;
 
 .Settings .Assistant_Settings_Memory{
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 
-  .Assistant_Settings_Memory_switch{
-    @include Mixin.Ghost_Button;
-    height: 32px;
-    padding: 0 14px;
+  .Memory_panel{
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .Memory_head{
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+
+    @media (max-width: 600px){ flex-direction: column; }
+  }
+
+  .Memory_switch{
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--text-soft);
     font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
 
-    &.active{
-      border-color: var(--stat-positive);
+    &:disabled{ cursor: default; opacity: .6; }
+
+    .Memory_switch_track{
+      position: relative;
+      width: 38px;
+      height: 20px;
+      border-radius: 10px;
+      border: 1px solid var(--hud-line-strong);
+      background: var(--panel-background);
+      transition: background .15s, border-color .15s;
+    }
+
+    .Memory_switch_thumb{
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--text-soft);
+      transition: transform .15s, background .15s;
+    }
+
+    &.on{
       color: var(--stat-positive);
+
+      .Memory_switch_track{ border-color: var(--stat-positive); background: var(--accent-soft); }
+      .Memory_switch_thumb{ transform: translateX(18px); background: var(--stat-positive); }
     }
   }
 
-  .Assistant_Settings_Memory_add{
+  .Memory_off{
+    margin: 0;
+    padding: 10px 14px;
+    border: 1px solid var(--hud-line-strong);
+    border-radius: var(--ctrl-radius);
+    font-size: 12.5px;
+    color: var(--text-soft);
+  }
+
+  .Memory_summary{
+    margin: 0;
+    font-size: 12px;
+    color: var(--text-soft);
+  }
+
+  .Memory_empty{
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 18px 20px;
+    border: 1px dashed var(--hud-line-strong);
+    border-radius: var(--ctrl-radius);
+    font-size: 13px;
+    color: var(--text-soft);
+
+    strong{ color: var(--text-main); font-size: 13.5px; }
+
+    ul{
+      margin: 4px 0 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-style: italic;
+    }
+  }
+
+  .Memory_group{
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .Memory_group_title{
+    display: flex;
+    justify-content: space-between;
+    @include Mixin.Hud_Label(9.5px);
+    color: var(--text-soft);
+  }
+
+  .Memory_list{
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: var(--card-border);
+    border-radius: var(--ctrl-radius);
+    background: var(--panel-background);
+  }
+
+  .Memory_row{
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+
+    & + .Memory_row{ border-top: 1px solid var(--hud-line); }
+  }
+
+  .Memory_row_text{
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+
+    > span:first-child{
+      font-size: 13.5px;
+      line-height: 1.45;
+      color: var(--text-main);
+    }
+  }
+
+  .Memory_row_meta{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    font-size: 11.5px;
+    color: var(--text-soft);
+  }
+
+  .Memory_source{
+    &.inferred{ font-style: italic; }
+    &.user{ color: var(--accent-bright); }
+  }
+
+  .Memory_link{
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    color: var(--accent-bright);
+    cursor: pointer;
+
+    &:hover{ text-decoration: underline; }
+  }
+
+  .Memory_row_actions{
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .Memory_icon{
+    width: 30px;
+    height: 30px;
+    padding: 7px;
+    border: 1px solid transparent;
+    border-radius: var(--ctrl-radius);
+    background: none;
+    color: var(--text-soft);
+    cursor: pointer;
+
+    &:hover:not(:disabled){ border-color: var(--hud-line-strong); color: var(--text-main); }
+    &.danger:hover:not(:disabled){ border-color: var(--danger-color); color: var(--danger-color); background: var(--danger-color-soft); }
+    &:disabled{ opacity: .5; cursor: default; }
+  }
+
+  .Memory_row_edit{
+    flex: 1;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 10px;
 
-    > div:not(.Assistant_Settings_Memory_kinds){ flex: 1; min-width: 200px; }
+    > div:first-child{ flex: 1; min-width: 200px; }
   }
 
-  .Assistant_Settings_Memory_kinds{
+  .Memory_teach{
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+    border: 1px dashed var(--hud-line-strong);
+    border-radius: var(--ctrl-radius);
+  }
+
+  .Memory_teach_title{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    @include Mixin.Hud_Label(9.5px);
+    color: var(--text-soft);
+
+    svg{ width: 14px; height: 14px; }
+  }
+
+  .Memory_teach_row{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+
+    > div:not(.Memory_kinds){ flex: 1; min-width: 200px; }
+  }
+
+  .Memory_kinds{
     display: flex;
     gap: 6px;
 
@@ -41,44 +249,26 @@
     }
   }
 
-  .Assistant_Settings_Memory_submit{
+  .Memory_submit{
     @include Mixin.Solid_Button;
     height: 32px;
     padding: 0 14px;
     font-size: 12.5px;
   }
 
-  .Assistant_Settings_Memory_group{
+  .Memory_footer{
     display: flex;
-    flex-direction: column;
-    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
   }
 
-  .Assistant_Settings_Memory_group_title{
-    @include Mixin.Hud_Label(9px);
-    color: var(--text-soft);
-  }
-
-  .Assistant_Settings_Memory_text{
-    font-size: 13.5px;
-    line-height: 1.45;
-  }
-
-  .Assistant_Settings_Memory_edit{
+  .Memory_footer_hint{
     flex: 1;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
-
-    > div:first-child{ flex: 1; min-width: 200px; }
-  }
-
-  .Assistant_Settings_Memory_clear{
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 10px;
+    min-width: 220px;
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--text-soft);
   }
 }

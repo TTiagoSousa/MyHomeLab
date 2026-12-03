@@ -302,7 +302,7 @@
     },
     "memory": {
       "title": "Memory",
-      "description": "Jarvis gets to know you through your conversations: how you like to be spoken to, what you like, what you have. It uses this to talk to you and suggest things, never to decide what it may do. Only you can see it, and you can change or delete all of it.",
+      "description": "Jarvis gets to know you through your conversations and uses this to talk to you and suggest things — never to decide what it may do. Only you can see it.",
       "on": "On",
       "off": "Off",
       "offHint": "Off: Jarvis learns nothing new and does not use what is here.",
@@ -310,15 +310,11 @@
         "STYLE": "How to talk to you",
         "ABOUT": "About you"
       },
-      "placeholder": "E.g.: Prefers short answers",
-      "add": "Add",
+      "add": "Save",
       "save": "Save",
       "edit": "Change",
       "forget": "Forget",
       "confirmForget": "Yes, forget",
-      "learned": "Learned in a conversation · {{date}}",
-      "byYou": "Written by you · {{date}}",
-      "empty": "It knows nothing about you yet. Talk to it and it will learn.",
       "clear": "Delete all",
       "clearHint": "Deletes the {{count}} memories. This cannot be undone.",
       "confirmClear": "Yes, delete all",
@@ -326,7 +322,26 @@
       "notesDescription": "What the agents write for themselves about the home lab (their documents). They open in Documents, where you can change or delete them.",
       "notesEmpty": "The agents have not written any notes yet.",
       "noteUpdated": "Updated on {{date}}",
-      "openNote": "Open"
+      "openNote": "Open",
+      "placeholderStyle": "E.g.: Prefers short answers",
+      "placeholderAbout": "E.g.: Has a Proxmox server at home",
+      "sources": {
+        "said": "You said it in a conversation",
+        "inferred": "Inferred",
+        "user": "Written by you"
+      },
+      "viewConversation": "view conversation",
+      "count_one": "{{count}} memory",
+      "count_other": "{{count}} memories",
+      "lastChange": "latest on {{date}}",
+      "emptyTitle": "It knows nothing about you yet.",
+      "emptyHint": "Talk to it and it will learn, or teach it below. For example:",
+      "emptyExampleStyle": "\"Prefers short, direct answers\"",
+      "emptyExampleAbout": "\"Has a Proxmox server running MyHomeLab in a CT\"",
+      "teachTitle": "Teach Jarvis something",
+      "howItLearns": "It learns when a conversation has been quiet for 10 minutes; \"remember that…\" or \"forget…\" is handled right away. It tidies itself up on Sundays.",
+      "tidied": "Tidied on {{date}}: merged or fixed {{saved}}, removed {{forgotten}}.",
+      "tidiedNothing": "Tidied on {{date}}: it was already in order."
     }
   },
   "workflow": {

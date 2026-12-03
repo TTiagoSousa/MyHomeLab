@@ -302,7 +302,7 @@
     },
     "memory": {
       "title": "Memória",
-      "description": "O Jarvis vai-te conhecendo nas conversas: como gostas que te fale, do que gostas, o que tens. Usa isto para falar contigo e sugerir coisas, nunca para decidir o que pode fazer. Só tu a vês, e podes mudar ou apagar tudo.",
+      "description": "O Jarvis vai-te conhecendo nas conversas e usa isto para falar contigo e sugerir coisas — nunca para decidir o que pode fazer. Só tu vês isto.",
       "on": "Ligada",
       "off": "Desligada",
       "offHint": "Desligada: o Jarvis não aprende nada de novo nem usa o que está aqui.",
@@ -310,15 +310,11 @@
         "STYLE": "Como falar contigo",
         "ABOUT": "Sobre ti"
       },
-      "placeholder": "Ex.: Prefere respostas curtas",
-      "add": "Acrescentar",
+      "add": "Guardar",
       "save": "Guardar",
       "edit": "Mudar",
       "forget": "Esquecer",
       "confirmForget": "Sim, esquecer",
-      "learned": "Aprendido numa conversa · {{date}}",
-      "byYou": "Escrito por ti · {{date}}",
-      "empty": "Ainda não sabe nada de ti. Fala com ele e vai aprendendo.",
       "clear": "Apagar tudo",
       "clearHint": "Apaga as {{count}} memórias. Não dá para voltar atrás.",
       "confirmClear": "Sim, apagar tudo",
@@ -326,7 +322,26 @@
       "notesDescription": "O que os agentes escrevem para si sobre o home lab (documentos deles). Abrem-se nos Documentos, onde as podes mudar ou apagar.",
       "notesEmpty": "Os agentes ainda não escreveram notas.",
       "noteUpdated": "Atualizada a {{date}}",
-      "openNote": "Abrir"
+      "openNote": "Abrir",
+      "placeholderStyle": "Ex.: Prefere respostas curtas",
+      "placeholderAbout": "Ex.: Tem um Proxmox em casa",
+      "sources": {
+        "said": "Disseste numa conversa",
+        "inferred": "Deduzido",
+        "user": "Escrito por ti"
+      },
+      "viewConversation": "ver conversa",
+      "count_one": "{{count}} memória",
+      "count_other": "{{count}} memórias",
+      "lastChange": "última a {{date}}",
+      "emptyTitle": "Ainda não sabe nada de ti.",
+      "emptyHint": "Fala com ele e vai aprendendo, ou ensina-lhe aqui em baixo. Por exemplo:",
+      "emptyExampleStyle": "\"Prefere respostas curtas e diretas\"",
+      "emptyExampleAbout": "\"Tem um Proxmox com o MyHomeLab num CT\"",
+      "teachTitle": "Ensinar algo ao Jarvis",
+      "howItLearns": "Aprende quando uma conversa fica 10 minutos parada; \"lembra-te que…\" ou \"esquece…\" trata-se logo. Ao domingo arruma-se sozinha.",
+      "tidied": "Arrumada a {{date}}: juntou ou corrigiu {{saved}}, tirou {{forgotten}}.",
+      "tidiedNothing": "Arrumada a {{date}}: já estava em ordem."
     }
   },
   "workflow": {

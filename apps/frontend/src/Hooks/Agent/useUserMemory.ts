@@ -5,11 +5,14 @@ import i18n from "../../i18n";
 
 export type Memory_Kind = 'STYLE' | 'ABOUT';
 
+export type Memory_Source = 'said' | 'inferred' | 'user';
+
 export interface User_Memory {
   id: string;
   kind: Memory_Kind;
   text: string;
-  source: 'agent' | 'user';
+  source: Memory_Source;
+  conversationId: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -21,10 +24,17 @@ export interface Agent_Note {
   updatedAt: string;
 }
 
+export interface Memory_Tidy_Note {
+  saved: string[];
+  forgotten: string[];
+}
+
 interface Memory_Response {
   enabled: boolean;
   memories: User_Memory[];
   notes: Agent_Note[];
+  tidiedAt: string | null;
+  tidyNote: Memory_Tidy_Note | null;
 }
 
 const errorMessage = (error: any) => error.response?.data?.message || error.message || i18n.t('common:errors.generic');
@@ -33,6 +43,8 @@ export const useUserMemory = () => {
   const [enabled, setEnabled] = useState(true);
   const [memories, setMemories] = useState<User_Memory[]>([]);
   const [notes, setNotes] = useState<Agent_Note[]>([]);
+  const [tidiedAt, setTidiedAt] = useState<string | null>(null);
+  const [tidyNote, setTidyNote] = useState<Memory_Tidy_Note | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -43,6 +55,8 @@ export const useUserMemory = () => {
       setEnabled(response.data.enabled);
       setMemories(response.data.memories);
       setNotes(response.data.notes);
+      setTidiedAt(response.data.tidiedAt);
+      setTidyNote(response.data.tidyNote);
       setError('');
     } catch (error: any) {
       setError(errorMessage(error));
@@ -83,5 +97,19 @@ export const useUserMemory = () => {
   const setMemoryEnabled = (value: boolean) =>
     save(() => http.patch(End_Points.Assistant_Memory_Settings_Endpoint(), { enabled: value }, { withCredentials: true }));
 
-  return { enabled, memories, notes, loading, saving, error, addMemory, updateMemory, deleteMemory, clearMemory, setMemoryEnabled };
+  return {
+    enabled,
+    memories,
+    notes,
+    tidiedAt,
+    tidyNote,
+    loading,
+    saving,
+    error,
+    addMemory,
+    updateMemory,
+    deleteMemory,
+    clearMemory,
+    setMemoryEnabled,
+  };
 };

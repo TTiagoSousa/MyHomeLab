@@ -7,37 +7,59 @@ import { PrismaUserMemoryRepository } from './repositories/prisma/prisma-user-me
 import { CreateMemoryDto } from './dto/create-memory.dto';
 import { UpdateMemoryDto } from './dto/update-memory.dto';
 import { memoryBlock } from './helpers/memoryBlock';
-import { LEARN_PROMPT, learnRequest } from './helpers/learnRequest';
-import { parseMemoryChanges } from './helpers/parseMemoryChanges';
+import { LEARN_PROMPT, LearnEntry, learnRequest } from './helpers/learnRequest';
+import { TIDY_PROMPT, tidyRequest } from './helpers/tidyRequest';
+import { asksToRemember } from './helpers/asksToRemember';
+import {
+  MemoryChanges,
+  parseMemoryChanges,
+} from './helpers/parseMemoryChanges';
 
-/** O que a memória aprendeu ou esqueceu com uma pergunta (aparece por baixo da resposta). */
+/** O que a memória aprendeu ou esqueceu (aparece por baixo de uma resposta). */
 export interface MemoryNote {
   saved: string[];
   forgotten: string[];
 }
 
-// "Sim", "ok", "A) Instalar": não há nada para aprender e poupa-se o pedido.
-const MIN_LEARN_LENGTH = 20;
+/** Uma conversa estuda-se quando fica parada este tempo. */
+export const LEARN_IDLE_MS = 10 * 60_000;
+/** Conversas paradas há mais do que isto já não se estudam (as antigas, ao ligar). */
+const LEARN_WINDOW_MS = 2 * 24 * 60 * 60_000;
+const LEARN_BATCH = 3;
+const LEARN_LINES = 40;
+/** Uma conversa só com "sim", "ok", "A) Instalar" não tem nada para aprender. */
+const MIN_USER_TEXT = 20;
+const TIDY_MIN = 8;
+const TIDY_EVERY_MS = 6 * 24 * 60 * 60_000;
 
-const view = (item: UserMemory) => ({
+const errorText = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
+
+const view = (item: UserMemory, conversations: Set<string>) => ({
   id: item.id,
   kind: item.kind,
   text: item.text,
-  source: item.source,
+  source: item.source === 'agent' ? 'said' : item.source,
+  conversationId:
+    item.conversationId && conversations.has(item.conversationId)
+      ? item.conversationId
+      : null,
   createdAt: item.createdAt,
   updatedAt: item.updatedAt,
 });
 
 /**
- * A memória do assistente, por utilizador: depois de cada pergunta no chat, um modelo
- * leve vê se há alguma coisa dele que valha a pena lembrar (como fala, do que gosta, o que
- * tem) e guarda-a; o Jarvis recebe-a no fim de cada pedido. Ele vê, muda e apaga tudo em
- * Assistente → Definições → Memória, e pode desligá-la.
+ * A memória do assistente, por utilizador. Aprende quando uma conversa fica parada
+ * (LEARN_IDLE_MS): um modelo leve lê o que ainda não leu e guarda o que vale a pena
+ * lembrar dele (o que disse, ou o que deduz do que se repete). Um "lembra-te que…" ou
+ * "esquece…" trata-se logo. Uma vez por semana arruma-a (junta repetidas, tira velhas).
+ * O Jarvis recebe-a no fim de cada pedido; ele vê, muda e apaga tudo em Assistente →
+ * Definições → Memória, e pode desligá-la. Tudo corre na vez do Claude Code dele.
  */
 @Injectable()
 export class UserMemoryService {
   private readonly logger = new Logger(UserMemoryService.name);
-  // Uma aprendizagem de cada vez por utilizador: duas perguntas seguidas não se pisam.
+  // Uma aprendizagem de cada vez por utilizador: duas não se pisam.
   private readonly queues = new Map<string, Promise<unknown>>();
 
   constructor(
@@ -47,12 +69,26 @@ export class UserMemoryService {
   ) {}
 
   async list(userId: string) {
-    const [enabled, memories, notes] = await Promise.all([
+    const [enabled, memories, notes, tidy] = await Promise.all([
       this.repository.isEnabled(userId),
       this.repository.findAll(userId),
       this.repository.agentNotes(userId),
+      this.repository.tidyInfo(userId),
     ]);
-    return { enabled, memories: memories.map(view), notes };
+    const conversations = await this.repository.existingConversations(userId, [
+      ...new Set(
+        memories
+          .map((item) => item.conversationId)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    ]);
+    return {
+      enabled,
+      memories: memories.map((item) => view(item, conversations)),
+      notes,
+      tidiedAt: tidy?.tidiedAt ?? null,
+      tidyNote: (tidy?.note as MemoryNote | null) ?? null,
+    };
   }
 
   async create(userId: string, dto: CreateMemoryDto) {
@@ -62,7 +98,7 @@ export class UserMemoryService {
       text: dto.text.replace(/\s+/g, ' ').trim(),
       source: 'user',
     });
-    return view(created);
+    return view(created, new Set());
   }
 
   async update(userId: string, id: string, dto: UpdateMemoryDto) {
@@ -71,7 +107,7 @@ export class UserMemoryService {
       kind: dto.kind,
       text: dto.text?.replace(/\s+/g, ' ').trim(),
     });
-    return view(updated);
+    return view(updated, new Set());
   }
 
   async remove(userId: string, id: string) {
@@ -94,29 +130,82 @@ export class UserMemoryService {
     return memoryBlock(await this.repository.findAll(userId));
   }
 
+  async saveNote(messageId: string, note: MemoryNote) {
+    await this.repository.addNote(messageId, note);
+  }
+
   /**
-   * Aprende com o que ele escreveu agora (o resto da conversa é só contexto). Devolve o
-   * que mudou, ou null se não mudou nada. Nunca falha para fora: a memória é um extra.
+   * Ele pediu agora para lembrar ou esquecer alguma coisa: trata-se já (o resto da
+   * conversa é só contexto). Sem esse pedido devolve null — a conversa estuda-se quando
+   * ficar parada. Nunca falha para fora: a memória é um extra.
    */
-  learn(
+  learnNow(
     userId: string,
-    input: {
-      conversationId: string;
-      message: string;
-      context: { role: 'user' | 'assistant'; content: string }[];
-    },
+    input: { conversationId: string; message: string; context: LearnEntry[] },
   ): Promise<MemoryNote | null> {
-    if (input.message.trim().length < MIN_LEARN_LENGTH) {
-      return Promise.resolve(null);
+    if (!asksToRemember(input.message)) return Promise.resolve(null);
+    return this.inQueue(userId, () =>
+      this.study(userId, input.conversationId, input.context, input.message),
+    );
+  }
+
+  /** As conversas paradas há LEARN_IDLE_MS com mensagens por ler (o agendador chama-o). */
+  async learnIdle(now = new Date()): Promise<void> {
+    const idle = await this.repository.idleConversations(
+      new Date(now.getTime() - LEARN_IDLE_MS),
+      new Date(now.getTime() - LEARN_WINDOW_MS),
+      LEARN_BATCH,
+    );
+    for (const conversation of idle) {
+      const lines = await this.repository.conversationLines(
+        conversation.id,
+        conversation.memoryLearnedAt,
+        LEARN_LINES,
+      );
+      // Marca já: uma falha não a faz voltar de minuto a minuto.
+      await this.repository.markLearned(
+        conversation.id,
+        conversation.lastMessageAt,
+      );
+      const userText = lines
+        .filter((line) => line.role === 'user')
+        .reduce((total, line) => total + line.content.trim().length, 0);
+      if (userText < MIN_USER_TEXT) continue;
+      const note = await this.inQueue(conversation.userId, () =>
+        this.study(conversation.userId, conversation.id, lines),
+      );
+      const lastReply = [...lines]
+        .reverse()
+        .find((line) => line.role === 'assistant');
+      if (note && lastReply) {
+        await this.repository
+          .addNote(lastReply.id, note)
+          .catch(() => undefined);
+      }
     }
+  }
+
+  /** A arrumação semanal de quem tem memórias que cheguem (o agendador chama-o). */
+  async tidyAll(now = new Date()): Promise<void> {
+    const users = await this.repository.usersToTidy(
+      TIDY_MIN,
+      new Date(now.getTime() - TIDY_EVERY_MS),
+    );
+    for (const userId of users) {
+      await this.inQueue(userId, () => this.tidy(userId, now));
+    }
+  }
+
+  private inQueue(
+    userId: string,
+    work: () => Promise<MemoryNote | null>,
+  ): Promise<MemoryNote | null> {
     const previous = this.queues.get(userId) ?? Promise.resolve();
     const run = previous
       .catch(() => undefined)
-      .then(() => this.learnNow(userId, input))
+      .then(work)
       .catch((error: unknown) => {
-        this.logger.warn(
-          `Memória (${userId}): ${error instanceof Error ? error.message : String(error)}`,
-        );
+        this.logger.warn(`Memória (${userId}): ${errorText(error)}`);
         return null;
       });
     this.queues.set(userId, run);
@@ -126,45 +215,75 @@ export class UserMemoryService {
     return run;
   }
 
-  async saveNote(messageId: string, note: MemoryNote) {
-    await this.repository.saveNote(messageId, note);
-  }
-
-  private async learnNow(
-    userId: string,
-    input: {
-      conversationId: string;
-      message: string;
-      context: { role: 'user' | 'assistant'; content: string }[];
-    },
-  ): Promise<MemoryNote | null> {
-    if (!(await this.repository.isEnabled(userId))) return null;
-    const current = await this.repository.findAll(userId);
+  private async ask(userId: string, prompt: string, request: string) {
     const client = await this.ai.getClient(userId);
     const result = await runAgent(
       client,
-      LEARN_PROMPT,
+      prompt,
       [],
-      [
-        {
-          role: 'user',
-          content: learnRequest(current, input.context, input.message),
-        },
-      ],
+      [{ role: 'user', content: request }],
       {
         model: SUBAGENT_MODEL,
         effort: 'low',
+        queued: true,
         onUsage: (used) =>
           void this.usage.record(userId, 'memoria', 'learn', used),
       },
     );
-    const changes = parseMemoryChanges(result.replyText, current);
+    return result.replyText;
+  }
+
+  private async study(
+    userId: string,
+    conversationId: string,
+    conversation: LearnEntry[],
+    focus?: string,
+  ): Promise<MemoryNote | null> {
+    if (!(await this.repository.isEnabled(userId))) return null;
+    const current = await this.repository.findAll(userId);
+    const reply = await this.ask(
+      userId,
+      LEARN_PROMPT,
+      learnRequest(current, conversation, focus),
+    );
+    return this.apply(
+      userId,
+      current,
+      parseMemoryChanges(reply, current),
+      conversationId,
+    );
+  }
+
+  private async tidy(userId: string, now: Date): Promise<MemoryNote | null> {
+    const current = await this.repository.findAll(userId);
+    const reply = await this.ask(userId, TIDY_PROMPT, tidyRequest(current));
+    const note = await this.apply(
+      userId,
+      current,
+      parseMemoryChanges(reply, current, false),
+      null,
+    );
+    await this.repository.saveTidy(
+      userId,
+      now,
+      note ?? { saved: [], forgotten: [] },
+    );
+    return note;
+  }
+
+  private async apply(
+    userId: string,
+    current: UserMemory[],
+    changes: MemoryChanges,
+    conversationId: string | null,
+  ): Promise<MemoryNote | null> {
     const byId = new Map(current.map((item) => [item.id, item]));
     for (const id of changes.remove) await this.repository.delete(id);
     for (const item of changes.update) {
       await this.repository.update(item.id, {
         kind: item.kind,
         text: item.text,
+        source: item.source,
       });
     }
     for (const item of changes.add) {
@@ -172,8 +291,8 @@ export class UserMemoryService {
         userId,
         kind: item.kind,
         text: item.text,
-        source: 'agent',
-        conversationId: input.conversationId,
+        source: item.source,
+        conversationId,
       });
     }
     const note: MemoryNote = {
