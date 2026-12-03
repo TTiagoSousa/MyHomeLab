@@ -124,6 +124,13 @@ export const TOOL_CATALOG: ToolDescriptor[] = [
   ),
   tool('read_email', 'email', 'email', 'read', 'a ler um email'),
   tool('read_email_attachment', 'email', 'email', 'read', 'a ler um anexo'),
+  tool(
+    'share_email_attachment',
+    'email',
+    'email',
+    'read',
+    'a mandar anexos para o chat',
+  ),
   tool('draft_email', 'email', 'email', 'write', 'a escrever um rascunho'),
   tool('send_email_draft', 'email', 'email', 'write', 'a enviar um email'),
   tool('modify_email', 'email', 'email', 'write', 'a mexer num email'),

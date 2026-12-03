@@ -94,6 +94,11 @@ export interface AgentContext {
   cronJobs: CronJobService;
   /** A conversa desta volta (as ferramentas chat_file_* veem os ficheiros dela). */
   conversationId?: string;
+  /**
+   * Os ficheiros que os agentes juntaram à resposta desta volta (ids de ChatFile). Uma
+   * lista só para a volta inteira (os subagentes recebem cópias do contexto, não dela).
+   */
+  sharedFiles?: string[];
   /** Ele mandou ficheiros nesta mensagem: o Jarvis pensa mais para os analisar. */
   filesInTurn?: boolean;
   /** As apps e servidores com o que cada agente pode (a página da app → Agentes). */

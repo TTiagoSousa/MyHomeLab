@@ -176,6 +176,65 @@ export async function readEmailAttachment(
   );
 }
 
+/** Os anexos que se juntam à resposta de uma vez, e o tamanho de cada (o do chat). */
+const MAX_SHARED_FILES = 5;
+const MAX_SHARED_BYTES = 20 * 1024 * 1024;
+
+/**
+ * Junta os anexos de um email à resposta do chat, para ele os abrir ou descarregar:
+ * sem filename, todos (até 5); com filename, só esse. `save` grava o ficheiro na conversa.
+ */
+export async function shareEmailAttachments(
+  input: { accountEmail?: string; messageId: string; filename?: string },
+  repository: Repo,
+  userId: string,
+  save: (file: {
+    name: string;
+    mimeType: string;
+    data: Buffer;
+  }) => Promise<{ name: string; size: number }>,
+): Promise<string> {
+  const { token } = await openAccount(input.accountEmail, repository, userId);
+  const email = await getFullMessage(token, input.messageId);
+  if (!email.attachments.length) return 'Este email não tem anexos.';
+  const wanted = input.filename
+    ? email.attachments.filter(
+        (item) => item.filename.toLowerCase() === input.filename!.toLowerCase(),
+      )
+    : email.attachments;
+  if (!wanted.length) {
+    return `Esse anexo não está neste email. Os anexos são: ${email.attachments.map((item) => item.filename).join(', ')}.`;
+  }
+  const shared: string[] = [];
+  const skipped: string[] = [];
+  for (const file of wanted.slice(0, MAX_SHARED_FILES)) {
+    const data = await getAttachment(token, email.id, file.attachmentId);
+    if (data.length > MAX_SHARED_BYTES) {
+      skipped.push(`${file.filename} (${kb(data.length)}, maior do que 20 MB)`);
+      continue;
+    }
+    const saved = await save({
+      name: file.filename || 'anexo',
+      mimeType: file.mimeType,
+      data,
+    });
+    shared.push(`${saved.name} (${kb(saved.size)})`);
+  }
+  if (wanted.length > MAX_SHARED_FILES) {
+    skipped.push(
+      `${wanted.length - MAX_SHARED_FILES} a mais (no máximo ${MAX_SHARED_FILES} de cada vez)`,
+    );
+  }
+  return [
+    shared.length
+      ? `Juntei à resposta, para ele abrir ou descarregar: ${shared.join(', ')}. Diz-lhe que estão por baixo da resposta; não precisas de os descrever todos.`
+      : 'Não juntei nenhum ficheiro.',
+    skipped.length ? `Ficaram de fora: ${skipped.join('; ')}.` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
 async function readOneAttachment(
   token: string,
   email: FullEmail,

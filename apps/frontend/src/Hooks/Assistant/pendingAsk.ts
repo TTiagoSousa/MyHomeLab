@@ -1,3 +1,5 @@
+import type { Chat_File } from "./chatFiles";
+
 export interface Memory_Note {
   saved: string[];
   forgotten: string[];
@@ -8,6 +10,7 @@ export interface Ask_Reply {
   conversationId: string;
   docsUsed?: { id: string; title: string }[];
   memoryNote?: Memory_Note;
+  files?: Chat_File[];
 }
 
 export interface Pending_Ask {

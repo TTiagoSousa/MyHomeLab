@@ -76,7 +76,7 @@ export const useAssistant = (conversationId: string | null, onConversation: (id:
       return;
     }
     const reply = ask.reply;
-    setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: 'assistant', text: reply.reply, docsUsed: reply.docsUsed, memoryNote: reply.memoryNote }]);
+    setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: 'assistant', text: reply.reply, docsUsed: reply.docsUsed, memoryNote: reply.memoryNote, files: reply.files }]);
     onConversation(reply.conversationId);
   };
 

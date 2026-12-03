@@ -283,7 +283,7 @@ const Assistant = () => {
                 <span className='Assistant_Msg_who'>
                   {message.role === 'user' ? (username ?? t('conversation.you')) : 'Jarvis'}
                 </span>
-                {message.files && message.files.length > 0 && <Assistant_Message_Files files={message.files} />}
+                {message.role === 'user' && message.files && message.files.length > 0 && <Assistant_Message_Files files={message.files} />}
                 {message.role === 'user' ? (
                   message.text && <div className='Assistant_Msg_text'>{message.text}</div>
                 ) : (
@@ -291,6 +291,7 @@ const Assistant = () => {
                     <Doc_Editor value={chatMarkdown(message.text)} />
                   </div>
                 )}
+                {message.role !== 'user' && message.files && message.files.length > 0 && <Assistant_Message_Files files={message.files} />}
                 {message.memoryNote && <Assistant_Memory_Note note={message.memoryNote} />}
                 {message.docsUsed && message.docsUsed.length > 0 && (
                   <div className='Assistant_Msg_docs'>

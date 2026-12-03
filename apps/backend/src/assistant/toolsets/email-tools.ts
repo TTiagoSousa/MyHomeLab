@@ -21,6 +21,7 @@ import {
 import {
   readEmail,
   readEmailAttachment,
+  shareEmailAttachments,
   draftEmail,
   draftReport,
   modifyEmails,
@@ -260,6 +261,51 @@ export function buildEmailTools(context: AgentContext): AgentTool[] {
           userId,
           context.ai,
         ),
+    },
+    {
+      name: 'share_email_attachment',
+      description:
+        'Junta os anexos de um email à tua resposta no chat, para ele os abrir ou descarregar (ex.: "manda-me o PDF", ' +
+        '"envia-me os documentos para eu abrir"): sem filename, todos (até 5); com filename, só esse. Só no chat ' +
+        '(num disparo não há resposta onde os pôr). Para ele saber o que diz um PDF, usa read_email_attachment.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          accountEmail: ACCOUNT_EMAIL_SCHEMA,
+          messageId: { type: 'string', description: 'O id do email.' },
+          filename: {
+            type: 'string',
+            description:
+              'Só este anexo (o nome como aparece no read_email). Omite para juntar todos.',
+          },
+        },
+        required: ['messageId'],
+      },
+      handler: async (input: {
+        accountEmail?: string;
+        messageId: string;
+        filename?: string;
+      }) => {
+        const conversationId = context.conversationId;
+        const sharedFiles = context.sharedFiles;
+        if (!conversationId || !sharedFiles) {
+          return 'Não há uma conversa onde pôr os ficheiros (isto é um disparo): diz-lhe onde estão no Gmail.';
+        }
+        return shareEmailAttachments(
+          input,
+          connectedAccountRepository,
+          userId,
+          async (file) => {
+            const saved = await context.chatFiles.saveShared(
+              userId,
+              conversationId,
+              file,
+            );
+            sharedFiles.push(saved.id);
+            return saved;
+          },
+        );
+      },
     },
     {
       name: 'draft_email',

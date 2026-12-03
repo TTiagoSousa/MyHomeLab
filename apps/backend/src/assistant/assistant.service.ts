@@ -622,6 +622,7 @@ ${reply.trim()}`,
       team,
     );
     context.conversationId = thread.id;
+    context.sharedFiles = [];
     context.filesInTurn = files.length > 0;
     context.userMessage = message;
 
@@ -706,12 +707,19 @@ ${reply.trim()}`,
         (note) => note && this.memory.saveNote(saved.id, note),
       );
     }
+    // Os anexos que os agentes juntaram (ex.: os PDF de um email) ficam desta resposta.
+    const sharedFiles = await this.chatFiles.attachToMessage(
+      user.id,
+      context.sharedFiles,
+      saved.id,
+    );
 
     return {
       reply,
       conversationId: thread.id,
       docsUsed: docsList(context.docsUsed),
       ...(memoryNote ? { memoryNote } : {}),
+      ...(sharedFiles.length ? { files: sharedFiles } : {}),
     };
   }
 

@@ -477,6 +477,7 @@
       "analyze_inbox": "Analyse the inbox",
       "read_email": "Read an email",
       "read_email_attachment": "Read attachments",
+      "share_email_attachment": "Send attachments to the chat",
       "draft_email": "Write drafts",
       "send_email_draft": "Send emails",
       "modify_email": "Change emails",

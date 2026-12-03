@@ -148,7 +148,7 @@ connection has no error. The MyHomeLab email tools stay as a fallback: the promp
 MCP first and, when Google hides results ("data protection policy" — on `v1self` anything that
 would need the user's approval, such as mail from outside senders, is left out) or a call fails,
 `search_emails`, `read_email`, `draft_email` and `modify_email`. Sending (`send_email_draft`,
-with the user's yes), `trash_email`, `read_email_attachment`, the summaries and the
+with the user's yes), `trash_email`, `read_email_attachment`, `share_email_attachment` (puts an email's attachments under the chat reply, to open or download), the summaries and the
 `*_email_rule` tools are always MyHomeLab's.
 With read access, or when the user is not speaking this turn (scheduled runs), only the read tools
 are allowed (`search_threads`, `get_message`, `get_thread`, `get_draft`, `list_drafts`,

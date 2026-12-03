@@ -129,6 +129,48 @@ export class ChatFileService {
     return saved;
   }
 
+  /**
+   * Um ficheiro que um agente junta à resposta (ex.: um anexo de um email): fica na
+   * conversa sem mensagem até a resposta ser gravada (`attachToMessage`).
+   */
+  async saveShared(
+    userId: string,
+    conversationId: string,
+    file: { name: string; mimeType: string; data: Buffer },
+  ): Promise<ChatFileInfo> {
+    return this.prisma.chatFile.create({
+      data: {
+        userId,
+        conversationId,
+        name:
+          file.name.replace(/[\\/\p{Cc}]+/gu, '-').slice(0, 200) || 'ficheiro',
+        mimeType: file.mimeType || 'application/octet-stream',
+        size: file.data.length,
+        sha256: createHash('sha256').update(file.data).digest('hex'),
+        data: new Uint8Array(file.data),
+      },
+      select: INFO,
+    });
+  }
+
+  /** Os ficheiros que os agentes juntaram nesta volta passam a ser da resposta. */
+  async attachToMessage(
+    userId: string,
+    ids: string[],
+    messageId: string,
+  ): Promise<ChatFileInfo[]> {
+    if (!ids.length) return [];
+    await this.prisma.chatFile.updateMany({
+      where: { id: { in: ids }, userId, messageId: null },
+      data: { messageId },
+    });
+    return this.prisma.chatFile.findMany({
+      where: { id: { in: ids }, userId },
+      orderBy: { createdAt: 'asc' },
+      select: INFO,
+    });
+  }
+
   /** Os ficheiros de uma conversa (sem ela, os últimos que ele mandou). */
   list(userId: string, conversationId?: string): Promise<ChatFileInfo[]> {
     return this.prisma.chatFile.findMany({

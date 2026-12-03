@@ -477,6 +477,7 @@
       "analyze_inbox": "Analizar la bandeja de entrada",
       "read_email": "Leer un correo",
       "read_email_attachment": "Leer los adjuntos",
+      "share_email_attachment": "Enviar adjuntos al chat",
       "draft_email": "Escribir borradores",
       "send_email_draft": "Enviar correos",
       "modify_email": "Cambiar correos",

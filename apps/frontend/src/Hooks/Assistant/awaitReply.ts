@@ -1,6 +1,7 @@
 import { End_Points } from "../../Service/endPoints";
 import http from "../../Service/httpService";
 import type { Ask_Reply, Memory_Note } from "./pendingAsk";
+import type { Chat_File } from "./chatFiles";
 
 interface Saved_Message {
   role: 'user' | 'assistant';
@@ -8,6 +9,7 @@ interface Saved_Message {
   createdAt: string;
   docsUsed?: { id: string; title: string }[];
   memoryNote?: Memory_Note;
+  files?: Chat_File[];
 }
 
 interface Saved_Conversation {
@@ -38,7 +40,7 @@ const replyIn = async (conversationId: string, text: string, askedAt: number): P
     (message) => message.role === 'user' && message.content === text && new Date(message.createdAt).getTime() >= askedAt - 60_000,
   );
   const answer = question >= 0 ? messages.slice(question + 1).find((message) => message.role === 'assistant') : undefined;
-  return answer ? { reply: answer.content, conversationId, docsUsed: answer.docsUsed, memoryNote: answer.memoryNote } : null;
+  return answer ? { reply: answer.content, conversationId, docsUsed: answer.docsUsed, memoryNote: answer.memoryNote, files: answer.files } : null;
 };
 
 export const awaitReply = async (conversationId: string | null, text: string, askedAt: number): Promise<Ask_Reply> => {
