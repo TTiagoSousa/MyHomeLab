@@ -99,6 +99,8 @@ model User {
   role           Role     @default(USER)
   // Sobe ao sair ou mudar a password: as sessões emitidas antes deixam de valer.
   tokenVersion   Int      @default(0)
+  // A memória do assistente: o que aprende dele nas conversas (Assistente → Definições → Memória).
+  memoryEnabled  Boolean  @default(true)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -178,8 +180,32 @@ model User {
   boardTasks          BoardTask[]
   aiUsage             AiUsage[]
   docSeeds            DocSeed[]
+  memories            UserMemory[]
 
   @@index([username])
+}
+
+enum MemoryKind {
+  STYLE // como falar com ele (tom, tamanho, língua)
+  ABOUT // quem é, o que tem, do que gosta
+}
+
+/// Uma coisa que o assistente sabe dele, aprendida nas conversas ou escrita por ele.
+/// Vai no fim de cada pedido ao Jarvis; nunca autoriza nada.
+model UserMemory {
+  id             String     @id @default(uuid())
+  userId         String
+  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind           MemoryKind @default(ABOUT)
+  text           String
+  /// "agent" (aprendida numa conversa) ou "user" (escrita por ele)
+  source         String     @default("agent")
+  /// a conversa de onde veio (sem ligação: a conversa pode apagar-se e a memória fica)
+  conversationId String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  @@index([userId])
 }
 
 model Category {
@@ -398,6 +424,8 @@ model ChatMessage {
   docsUsed       Json?
   /// ["Assistente Administrativo: a ler um anexo (3769.pdf)", …] o que a equipa fez nesta resposta
   actions        Json?
+  /// { saved: [...], forgotten: [...] } o que a memória aprendeu ou esqueceu com esta pergunta
+  memoryNote     Json?
   files          ChatFile[]
   createdAt      DateTime      @default(now())
 

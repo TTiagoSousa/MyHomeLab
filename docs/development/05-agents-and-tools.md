@@ -313,6 +313,20 @@ For example, in the chat server shell commands run as soon as an agent calls the
 classifies them as read or write for the log and takes a snapshot of a machine before a
 command that changes it. The list of forbidden commands is in the server rules document.
 
+## Memory of the user
+
+`user-memory/` keeps, per user, short sentences about them (`UserMemory`): how they like to be
+spoken to (`STYLE`) and who they are, what they have and like (`ABOUT`). On every chat question a
+light model (the agents' model, low effort) reads what the user just wrote, with the last few
+messages as context, and returns `{ add, update, remove }` against the current memory; it runs in
+parallel with the team's answer and the reply waits for it at most 20 s (later, the note is saved on
+the message when it finishes). Questions under 20 characters are skipped. The parser drops unknown ids,
+duplicates and anything that looks like a secret, caps the memory at 80 items and never deletes one the
+user wrote. The memory goes into the request as a system note at the end, never into the system
+prompt (prompt caching), and says it is not an authorisation — rules, documents and the user's "yes"
+still decide what agents may do. The user sees, edits, adds and forgets memories, and turns the memory
+off, in Assistant → Settings → Memory, which also lists the agents' own notes (documents owned by agents).
+
 ## Triggers
 
 `agent-schedule/` runs agent jobs: once, daily, weekly or monthly. A trigger names an agent and an instruction; the result can notify the

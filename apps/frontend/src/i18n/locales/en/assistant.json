@@ -91,11 +91,13 @@
     "noResults": "Nothing found for \"{{query}}\".",
     "sections": {
       "ai": "AI",
-      "permissions": "Permissions"
+      "permissions": "Permissions",
+      "memory": "Memory"
     },
     "hints": {
       "ai": "Your AI provider key",
-      "permissions": "What Jarvis can read and change"
+      "permissions": "What Jarvis can read and change",
+      "memory": "What Jarvis knows about you"
     },
     "permissions": {
       "title": "Permissions",
@@ -297,6 +299,34 @@
         }
       },
       "layers": "There are three places, from the widest to the finest: each agent's tools (Workflow), these areas (for every agent) and each connected app or server (on its page → Agents, per agent). An agent only does what all three allow."
+    },
+    "memory": {
+      "title": "Memory",
+      "description": "Jarvis gets to know you through your conversations: how you like to be spoken to, what you like, what you have. It uses this to talk to you and suggest things, never to decide what it may do. Only you can see it, and you can change or delete all of it.",
+      "on": "On",
+      "off": "Off",
+      "offHint": "Off: Jarvis learns nothing new and does not use what is here.",
+      "kinds": {
+        "STYLE": "How to talk to you",
+        "ABOUT": "About you"
+      },
+      "placeholder": "E.g.: Prefers short answers",
+      "add": "Add",
+      "save": "Save",
+      "edit": "Change",
+      "forget": "Forget",
+      "confirmForget": "Yes, forget",
+      "learned": "Learned in a conversation · {{date}}",
+      "byYou": "Written by you · {{date}}",
+      "empty": "It knows nothing about you yet. Talk to it and it will learn.",
+      "clear": "Delete all",
+      "clearHint": "Deletes the {{count}} memories. This cannot be undone.",
+      "confirmClear": "Yes, delete all",
+      "notesTitle": "Jarvis notes",
+      "notesDescription": "What the agents write for themselves about the home lab (their documents). They open in Documents, where you can change or delete them.",
+      "notesEmpty": "The agents have not written any notes yet.",
+      "noteUpdated": "Updated on {{date}}",
+      "openNote": "Open"
     }
   },
   "workflow": {
@@ -771,5 +801,9 @@
         "active": "On"
       }
     }
+  },
+  "memoryNote": {
+    "saved": "Memory updated: {{items}}",
+    "forgotten": "Forgot: {{items}}"
   }
 }

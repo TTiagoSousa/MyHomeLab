@@ -91,11 +91,13 @@
     "noResults": "Nada encontrado para \"{{query}}\".",
     "sections": {
       "ai": "IA",
-      "permissions": "Permissões"
+      "permissions": "Permissões",
+      "memory": "Memória"
     },
     "hints": {
       "ai": "A chave do fornecedor de IA",
-      "permissions": "O que o Jarvis pode ler e alterar"
+      "permissions": "O que o Jarvis pode ler e alterar",
+      "memory": "O que o Jarvis sabe de ti"
     },
     "permissions": {
       "title": "Permissões",
@@ -297,6 +299,34 @@
         }
       },
       "layers": "Há três sítios, do mais largo para o mais fino: as ferramentas de cada agente (Workflow), estas áreas (para todos os agentes) e cada app ligada ou servidor (na página dela → Agentes, por agente). Um agente só faz o que os três deixam."
+    },
+    "memory": {
+      "title": "Memória",
+      "description": "O Jarvis vai-te conhecendo nas conversas: como gostas que te fale, do que gostas, o que tens. Usa isto para falar contigo e sugerir coisas, nunca para decidir o que pode fazer. Só tu a vês, e podes mudar ou apagar tudo.",
+      "on": "Ligada",
+      "off": "Desligada",
+      "offHint": "Desligada: o Jarvis não aprende nada de novo nem usa o que está aqui.",
+      "kinds": {
+        "STYLE": "Como falar contigo",
+        "ABOUT": "Sobre ti"
+      },
+      "placeholder": "Ex.: Prefere respostas curtas",
+      "add": "Acrescentar",
+      "save": "Guardar",
+      "edit": "Mudar",
+      "forget": "Esquecer",
+      "confirmForget": "Sim, esquecer",
+      "learned": "Aprendido numa conversa · {{date}}",
+      "byYou": "Escrito por ti · {{date}}",
+      "empty": "Ainda não sabe nada de ti. Fala com ele e vai aprendendo.",
+      "clear": "Apagar tudo",
+      "clearHint": "Apaga as {{count}} memórias. Não dá para voltar atrás.",
+      "confirmClear": "Sim, apagar tudo",
+      "notesTitle": "Notas do Jarvis",
+      "notesDescription": "O que os agentes escrevem para si sobre o home lab (documentos deles). Abrem-se nos Documentos, onde as podes mudar ou apagar.",
+      "notesEmpty": "Os agentes ainda não escreveram notas.",
+      "noteUpdated": "Atualizada a {{date}}",
+      "openNote": "Abrir"
     }
   },
   "workflow": {
@@ -771,5 +801,9 @@
         "active": "Ligado"
       }
     }
+  },
+  "memoryNote": {
+    "saved": "Memória atualizada: {{items}}",
+    "forgotten": "Esqueceu: {{items}}"
   }
 }

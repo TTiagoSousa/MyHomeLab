@@ -10,6 +10,7 @@ import {
 } from '../../../../Constants/assistantSettings';
 import Settings_Ai from '../../Settings/Settings_Ai';
 import Assistant_Settings_Permissions from './Assistant_Settings_Permissions';
+import Assistant_Settings_Memory from './Assistant_Settings_Memory';
 import { matchesSearch } from './assistantSettingsSearch';
 import * as Icon from '../../../../Imports/icons';
 
@@ -30,6 +31,7 @@ const Assistant_Settings = () => {
     t(`settings.hints.${id}`),
     ...(id === 'ai' ? [t('settings:ai.title'), t('settings:ai.description')] : []),
     ...(id === 'permissions' ? [t('settings.permissions.title'), t('settings.permissions.description')] : []),
+    ...(id === 'memory' ? [t('settings.memory.title'), t('settings.memory.description')] : []),
   ];
 
   const ownMatch = (id: AssistantSettingsSection) => matchesSearch(query, ownTerms(id));
@@ -55,6 +57,7 @@ const Assistant_Settings = () => {
 
   const renderSection = (id: AssistantSettingsSection) => {
     if (id === 'ai') return <Settings_Ai key={id} />;
+    if (id === 'memory') return <Assistant_Settings_Memory key={id} />;
     return <Assistant_Settings_Permissions key={id} query={ownMatch('permissions') ? '' : query} />;
   };
 

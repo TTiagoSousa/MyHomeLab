@@ -20,6 +20,7 @@ import { useAlert } from '../../../Contexts/Alert_Context';
 import { useDocProposals } from '../../../Hooks/Docs/useDocProposals';
 import Doc_Proposal_Card from '../Docs/Doc_Proposal_Card';
 import Chat_Approval_Card from './Chat_Approval_Card';
+import Assistant_Memory_Note from './Assistant_Memory_Note';
 import { useChatApprovals } from '../../../Hooks/Assistant/useChatApprovals';
 import '../Docs/Doc_Proposals.scss';
 
@@ -290,6 +291,7 @@ const Assistant = () => {
                     <Doc_Editor value={chatMarkdown(message.text)} />
                   </div>
                 )}
+                {message.memoryNote && <Assistant_Memory_Note note={message.memoryNote} />}
                 {message.docsUsed && message.docsUsed.length > 0 && (
                   <div className='Assistant_Msg_docs'>
                     <span>{t('conversation.docsUsed')}</span>

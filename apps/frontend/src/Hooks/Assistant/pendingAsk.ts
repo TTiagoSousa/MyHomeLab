@@ -1,7 +1,13 @@
+export interface Memory_Note {
+  saved: string[];
+  forgotten: string[];
+}
+
 export interface Ask_Reply {
   reply: string;
   conversationId: string;
   docsUsed?: { id: string; title: string }[];
+  memoryNote?: Memory_Note;
 }
 
 export interface Pending_Ask {

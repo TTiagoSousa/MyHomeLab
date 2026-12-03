@@ -24,6 +24,7 @@ import { ChatFileModule } from 'src/chat-file/chat-file.module';
 import { GoogleDriveModule } from 'src/google-drive/google-drive.module';
 import { ChatApprovalModule } from 'src/chat-approval/chat-approval.module';
 import { CronJobModule } from 'src/cron-job/cron-job.module';
+import { UserMemoryModule } from 'src/user-memory/user-memory.module';
 
 @Module({
   imports: [
@@ -48,6 +49,7 @@ import { CronJobModule } from 'src/cron-job/cron-job.module';
     GoogleDriveModule,
     ChatApprovalModule,
     CronJobModule,
+    UserMemoryModule,
   ],
   controllers: [AssistantController, TerminalController],
   providers: [AssistantService, UpdateStudyScheduler],

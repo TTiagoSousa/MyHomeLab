@@ -4,7 +4,7 @@ import http from "../../Service/httpService";
 import { useAlert } from "../../Contexts/Alert_Context";
 import { aiErrorMessage } from "../Ai/useAiProviders";
 import { awaitReply, isCutOff } from "./awaitReply";
-import { clearPendingAsk, listenPendingAsks, pendingAsk, startPendingAsk, type Ask_Reply, type Pending_Ask } from "./pendingAsk";
+import { clearPendingAsk, listenPendingAsks, pendingAsk, startPendingAsk, type Ask_Reply, type Memory_Note, type Pending_Ask } from "./pendingAsk";
 import type { Chat_File } from "./chatFiles";
 
 export interface AssistantMessage {
@@ -13,6 +13,7 @@ export interface AssistantMessage {
   text: string;
   docsUsed?: { id: string; title: string }[];
   files?: Chat_File[];
+  memoryNote?: Memory_Note;
 }
 
 interface ChatEntry {
@@ -22,6 +23,7 @@ interface ChatEntry {
   createdAt: string;
   docsUsed?: { id: string; title: string }[];
   files?: Chat_File[];
+  memoryNote?: Memory_Note;
 }
 
 const userMessage = (text: string, files?: Chat_File[]): AssistantMessage => ({ id: crypto.randomUUID(), role: 'user', text, files });
@@ -58,7 +60,7 @@ export const useAssistant = (conversationId: string | null, onConversation: (id:
       const response = await http.get<ChatEntry[]>(End_Points.Assistant_Conversation_Messages_Endpoint(conversationId), {
         withCredentials: true,
       });
-      const saved = response.data.map((entry): AssistantMessage => ({ id: entry.id, role: entry.role, text: entry.content, docsUsed: entry.docsUsed, files: entry.files }));
+      const saved = response.data.map((entry): AssistantMessage => ({ id: entry.id, role: entry.role, text: entry.content, docsUsed: entry.docsUsed, files: entry.files, memoryNote: entry.memoryNote }));
       setMessages(() => (pendingText ? [...saved, userMessage(pendingText)] : saved));
     } catch (error: any) {
       showError(error);
@@ -74,7 +76,7 @@ export const useAssistant = (conversationId: string | null, onConversation: (id:
       return;
     }
     const reply = ask.reply;
-    setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: 'assistant', text: reply.reply, docsUsed: reply.docsUsed }]);
+    setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: 'assistant', text: reply.reply, docsUsed: reply.docsUsed, memoryNote: reply.memoryNote }]);
     onConversation(reply.conversationId);
   };
 

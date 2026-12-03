@@ -1,12 +1,13 @@
 import { End_Points } from "../../Service/endPoints";
 import http from "../../Service/httpService";
-import type { Ask_Reply } from "./pendingAsk";
+import type { Ask_Reply, Memory_Note } from "./pendingAsk";
 
 interface Saved_Message {
   role: 'user' | 'assistant';
   content: string;
   createdAt: string;
   docsUsed?: { id: string; title: string }[];
+  memoryNote?: Memory_Note;
 }
 
 interface Saved_Conversation {
@@ -37,7 +38,7 @@ const replyIn = async (conversationId: string, text: string, askedAt: number): P
     (message) => message.role === 'user' && message.content === text && new Date(message.createdAt).getTime() >= askedAt - 60_000,
   );
   const answer = question >= 0 ? messages.slice(question + 1).find((message) => message.role === 'assistant') : undefined;
-  return answer ? { reply: answer.content, conversationId, docsUsed: answer.docsUsed } : null;
+  return answer ? { reply: answer.content, conversationId, docsUsed: answer.docsUsed, memoryNote: answer.memoryNote } : null;
 };
 
 export const awaitReply = async (conversationId: string | null, text: string, askedAt: number): Promise<Ask_Reply> => {

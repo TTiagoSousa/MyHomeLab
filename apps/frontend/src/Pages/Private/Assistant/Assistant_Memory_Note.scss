@@ -1,0 +1,19 @@
+.Assistant_Memory_Note{
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  max-width: 100%;
+  margin-top: 6px;
+  padding: 4px 10px;
+  border: 1px dashed var(--hud-line-strong);
+  border-radius: var(--ctrl-radius);
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-faint);
+
+  &:hover{ border-color: var(--accent); color: var(--accent-bright); }
+}

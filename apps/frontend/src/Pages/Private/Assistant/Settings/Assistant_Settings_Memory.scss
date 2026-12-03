@@ -1,0 +1,84 @@
+@use '../../../../Styles/Mixins.scss' as Mixin;
+
+.Settings .Assistant_Settings_Memory{
+
+  .Assistant_Settings_Memory_switch{
+    @include Mixin.Ghost_Button;
+    height: 32px;
+    padding: 0 14px;
+    font-size: 12.5px;
+
+    &.active{
+      border-color: var(--stat-positive);
+      color: var(--stat-positive);
+    }
+  }
+
+  .Assistant_Settings_Memory_add{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+
+    > div:not(.Assistant_Settings_Memory_kinds){ flex: 1; min-width: 200px; }
+  }
+
+  .Assistant_Settings_Memory_kinds{
+    display: flex;
+    gap: 6px;
+
+    button{
+      @include Mixin.Ghost_Button;
+      height: 32px;
+      padding: 0 12px;
+      font-size: 12px;
+
+      &.active{
+        border-color: var(--accent);
+        color: var(--accent-bright);
+        background: var(--accent-soft);
+      }
+    }
+  }
+
+  .Assistant_Settings_Memory_submit{
+    @include Mixin.Solid_Button;
+    height: 32px;
+    padding: 0 14px;
+    font-size: 12.5px;
+  }
+
+  .Assistant_Settings_Memory_group{
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .Assistant_Settings_Memory_group_title{
+    @include Mixin.Hud_Label(9px);
+    color: var(--text-soft);
+  }
+
+  .Assistant_Settings_Memory_text{
+    font-size: 13.5px;
+    line-height: 1.45;
+  }
+
+  .Assistant_Settings_Memory_edit{
+    flex: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+
+    > div:first-child{ flex: 1; min-width: 200px; }
+  }
+
+  .Assistant_Settings_Memory_clear{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+}

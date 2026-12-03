@@ -21,7 +21,7 @@ import { DiskHealthService } from 'src/disk-health/disk-health.service';
 import { DiskAlertService } from 'src/disk-alert/disk-alert.service';
 import { NotificationService } from 'src/notification/notification.service';
 import { AgentContext } from './agents/agent-context';
-import { ChatRole } from 'src/generated/prisma/client/client';
+import { ChatRole, Prisma } from 'src/generated/prisma/client/client';
 import { AiCredentialService } from 'src/ai-credential/ai-credential.service';
 import { HealthService } from 'src/health/health.service';
 import { HeartRateService } from 'src/health/heart-rate.service';
@@ -83,6 +83,10 @@ import {
   fileLine,
 } from 'src/chat-file/chat-file.service';
 import { DriveService } from 'src/google-drive/drive.service';
+import {
+  MemoryNote,
+  UserMemoryService,
+} from 'src/user-memory/user-memory.service';
 
 export interface ChatEntry {
   id: string;
@@ -95,7 +99,13 @@ export interface ChatEntry {
   actions?: string[];
   /** Os ficheiros que ele mandou com esta mensagem. */
   files?: ChatFileInfo[];
+  /** O que a memória aprendeu ou esqueceu com a pergunta desta resposta. */
+  memoryNote?: MemoryNote;
 }
+
+// A memória aprende ao mesmo tempo que a equipa responde; se demorar mais do que isto,
+// a resposta não espera e a nota grava-se na mensagem quando acabar.
+const MEMORY_WAIT_MS = 20_000;
 
 /** O nome de um ficheiro como o browser o mandou (o multer lê-o em latin1). */
 const uploadName = (file: UploadedChatFile) =>
@@ -231,6 +241,7 @@ export class AssistantService {
     private readonly drive: DriveService,
     private readonly approvals: ChatApprovalService,
     private readonly cronJobs: CronJobService,
+    private readonly memory: UserMemoryService,
   ) {}
 
   private buildContext(
@@ -460,6 +471,7 @@ ${reply.trim()}`,
       docsUsed:
         (row.docsUsed as { id: string; title: string }[] | null) ?? undefined,
       actions: (row.actions as string[] | null) ?? undefined,
+      memoryNote: (row.memoryNote as MemoryNote | null) ?? undefined,
       ...(row.files.length ? { files: row.files } : {}),
     }));
   }
@@ -494,6 +506,7 @@ ${reply.trim()}`,
     reply: string;
     conversationId: string;
     docsUsed?: { id: string; title: string }[];
+    memoryNote?: MemoryNote;
   }> {
     // A hora da pergunta: gravadas juntas no fim, a pergunta e a resposta ficariam com
     // a mesma hora, e a ordem entre as duas deixava de ser certa.
@@ -537,6 +550,7 @@ ${reply.trim()}`,
       extra: {
         docsUsed?: ReturnType<typeof docsList>;
         actions?: string[];
+        memoryNote?: MemoryNote | null;
       } = {},
     ) =>
       this.prisma.$transaction([
@@ -549,6 +563,12 @@ ${reply.trim()}`,
             createdAt: new Date(Math.max(Date.now(), askedAt.getTime() + 1)),
             ...(extra.docsUsed ? { docsUsed: extra.docsUsed } : {}),
             ...(extra.actions?.length ? { actions: extra.actions } : {}),
+            ...(extra.memoryNote
+              ? {
+                  memoryNote:
+                    extra.memoryNote as unknown as Prisma.InputJsonValue,
+                }
+              : {}),
           },
         }),
         this.prisma.conversation.update({
@@ -609,7 +629,18 @@ ${reply.trim()}`,
     // nunca no system prompt, que tem de ficar byte a byte igual para a cache
     // valer. Vai com papel "system": no Claude Code vira "[Nota do sistema]" e na
     // API (que só aceita user/assistant) o apiMessages junta-a à mensagem dele.
+    // A memória dele (o que se sabe de conversas anteriores) e, em paralelo com a resposta,
+    // o que há de novo para aprender com esta pergunta.
+    const memory = await this.memory.block(user.id).catch(() => '');
+    const learning = this.memory.learn(user.id, {
+      conversationId: thread.id,
+      message,
+      context: previous
+        .slice(-4)
+        .map((entry) => ({ role: entry.role, content: entry.content })),
+    });
     const notice = [
+      memory,
       taskNotice,
       describePendingProposals(context).trim(),
       await this.describePendingApprovals(user.id, thread.id),
@@ -656,15 +687,31 @@ ${reply.trim()}`,
     const reply =
       stripActionsNote(replyText) || 'Não consegui gerar uma resposta.';
 
-    await answer(reply, {
+    const late = Symbol('late');
+    const learned = await Promise.race([
+      learning,
+      new Promise<typeof late>((resolve) =>
+        setTimeout(() => resolve(late), MEMORY_WAIT_MS),
+      ),
+    ]);
+    const memoryNote = learned === late ? null : learned;
+
+    const [saved] = await answer(reply, {
       docsUsed: docsList(context.docsUsed),
       actions: context.actionsDone?.slice(0, 60),
+      memoryNote,
     });
+    if (learned === late) {
+      void learning.then(
+        (note) => note && this.memory.saveNote(saved.id, note),
+      );
+    }
 
     return {
       reply,
       conversationId: thread.id,
       docsUsed: docsList(context.docsUsed),
+      ...(memoryNote ? { memoryNote } : {}),
     };
   }
 

@@ -235,6 +235,15 @@ none are left.
 | GET | `/assistant/files/:id` | A file sent in the chat (PDF and images open inline, the rest downloads) |
 | POST | `/assistant/preview-style` | Re-answer the last question with draft instructions (no tools, nothing saved) |
 | DELETE | `/assistant/history` | Delete all of the user's conversations |
+| GET | `/assistant/memory` | The assistant's memory of the user: `{ enabled, memories, notes }` (notes = the agents' own documents) |
+| POST | `/assistant/memory` | Add a memory written by the user (`{ text, kind? }`, `kind` `STYLE` or `ABOUT`) |
+| PATCH | `/assistant/memory/:id` | Change a memory's text or kind |
+| DELETE | `/assistant/memory/:id` | Forget one memory |
+| DELETE | `/assistant/memory` | Forget all memories (`{ deleted }`) |
+| PATCH | `/assistant/memory/settings` | Turn the memory on or off (`{ enabled }`) |
+
+`POST /assistant/chat` also returns `memoryNote` (`{ saved, forgotten }`) when the memory changed
+with that question; the same note is saved on the reply (`ChatMessage.memoryNote`).
 
 ## AI provider and usage · `/ai`
 
