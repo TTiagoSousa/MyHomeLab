@@ -21,6 +21,7 @@ import { AccessTarget } from 'src/agent/helpers/appAccess';
 import type { ModelUsage } from 'src/ai-credential/ai-usage.service';
 import { AppUpdateService } from 'src/app-update/app-update.service';
 import { AgentScheduleService } from 'src/agent-schedule/agent-schedule.service';
+import { WorkflowService } from 'src/workflow/workflow.service';
 import { TodoService } from 'src/todo/todo.service';
 import { ChatFileService } from 'src/chat-file/chat-file.service';
 import { DriveService } from 'src/google-drive/drive.service';
@@ -80,6 +81,8 @@ export interface AgentContext {
   updates: AppUpdateService;
   /** Os trabalhos agendados dos agentes (Projetos → Disparos). */
   schedules: AgentScheduleService;
+  /** Os workflows (Workflows): o desenho, correr e as execuções. */
+  workflows: WorkflowService;
   /** O quadro de tarefas (Projetos). */
   board: BoardService;
   /** As tarefas do utilizador (os afazeres, em Tarefas). */

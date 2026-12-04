@@ -178,6 +178,8 @@ model User {
   appUpdates          AppUpdate[]
   updateSetting       UpdateWorkflowSetting?
   agentSchedules      AgentSchedule[]
+  workflows           Workflow[]
+  workflowRuns        WorkflowRun[]
   updateAttempts      UpdateAttempt[]
   projects            Project[]
   boardTasks          BoardTask[]
@@ -341,20 +343,20 @@ model ConnectedAccount {
 /// O MCP oficial de uma app ligada (hoje só o do Gmail, gmailmcp.googleapis.com): um login
 /// próprio, com o cliente OAuth "de agente", à parte do da API (que as regras continuam a usar).
 model AppMcpConnection {
-  id           String           @id @default(uuid())
-  accountId    String           @unique
-  account      ConnectedAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  id            String           @id @default(uuid())
+  accountId     String           @unique
+  account       ConnectedAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
   /// o refresh token do cliente de agente, cifrado com TOKEN_ENCRYPTION_KEY
-  refreshToken String           @db.Text
-  scopes       String[]         @default([])
+  refreshToken  String           @db.Text
+  scopes        String[]         @default([])
   /// quantas ferramentas o MCP mostrou na última verificação
-  toolCount    Int?
+  toolCount     Int?
   /// os MCP desta app que falharam na última verificação (ex.: ["sheets"]); os outros servem
-  failedServers String[]        @default([])
-  checkedAt    DateTime?
-  lastError    String?
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @updatedAt
+  failedServers String[]         @default([])
+  checkedAt     DateTime?
+  lastError     String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
 }
 
 model EmailRule {
@@ -2362,6 +2364,7 @@ model Project {
   cycles             BoardCycle[]
   tasks              BoardTask[]
   driveLinks         DriveLink[]
+  workflows          Workflow[]
   createdAt          DateTime          @default(now())
   updatedAt          DateTime          @updatedAt
 
@@ -2865,4 +2868,117 @@ model ApiToken {
   createdAt  DateTime      @default(now())
 
   @@index([userId])
+}
+
+enum WorkflowRunStatus {
+  QUEUED // à espera de vez (outra execução do mesmo workflow ainda corre)
+  RUNNING
+  WAITING // parada num "Esperar" até waitUntil
+  DONE
+  FAILED
+  CANCELLED
+}
+
+enum WorkflowStepStatus {
+  RUNNING
+  DONE
+  FAILED
+  SKIPPED
+  WAITING
+}
+
+/// Um workflow: um desenho de nós e ligações (o gatilho "Quando", as ações fixas, os
+/// passos de agente, as condições). Solto ou de um projeto. Os nós e as ligações ficam
+/// em JSON (o editor guarda o desenho todo de uma vez); cada execução leva uma cópia.
+model Workflow {
+  id           String        @id @default(uuid())
+  userId       String
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projectId    String?
+  project      Project?      @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  name         String
+  description  String        @default("") @db.Text
+  /// O prompt geral: vale para todos os passos de agente.
+  prompt       String        @default("") @db.Text
+  /// O agente por defeito dos passos de agente.
+  agentKey     String?
+  /// Os documentos gerais, que todos os passos de agente leem.
+  docIds       String[]      @default([])
+  /// [{ id, type, name, note, config, x, y }]
+  nodes        Json          @default("[]")
+  /// [{ id, from, port, to }] — port: "out", "sim", "nao", "erro"
+  edges        Json          @default("[]")
+  enabled      Boolean       @default(false)
+  /// Quantas execuções correm ao mesmo tempo; as outras ficam em fila.
+  maxParallel  Int           @default(1)
+  /// A próxima vez do gatilho (a hora marcada, ou a próxima volta do "Email novo").
+  nextRunAt    DateTime?
+  /// O que o gatilho já viu ("Email novo": os ids por conta), para não disparar duas vezes.
+  triggerState Json?
+  /// As regras do workflow: { maxSendsPerDay, quietFrom, quietTo, retentionDays }.
+  settings     Json          @default("{}")
+  createdBy    String        @default("user") // "user" ou a chave do agente
+  runs         WorkflowRun[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@index([enabled, nextRunAt])
+  @@index([userId])
+  @@index([projectId])
+}
+
+/// Uma execução de um workflow. Leva a cópia do desenho do momento em que começou;
+/// `pending` são os nós por correr (a fila do motor), para continuar depois de um reinício.
+model WorkflowRun {
+  id          String            @id @default(uuid())
+  workflowId  String
+  workflow    Workflow          @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status      WorkflowRunStatus @default(QUEUED)
+  /// "schedule", "manual" ou "jarvis".
+  trigger     String
+  triggerData Json?
+  graph       Json
+  pending     String[]          @default([])
+  /// Os dados de partida: o que os passos já tinham dado (voltar a correr a partir do passo
+  /// que falhou, ou uma volta de um "Para cada").
+  seed        Json?
+  /// A execução que a criou (um "Para cada" ou um "correr de novo").
+  parentRunId String?
+  waitUntil   DateTime?
+  error       String?           @db.Text
+  tokensIn    Int               @default(0)
+  tokensOut   Int               @default(0)
+  startedAt   DateTime          @default(now())
+  finishedAt  DateTime?
+  steps       WorkflowRunStep[]
+
+  @@index([workflowId, startedAt])
+  @@index([status, waitUntil])
+  @@index([userId, startedAt])
+}
+
+/// O que um nó fez numa execução: o que entrou, o que saiu, o resumo da linha do tempo.
+model WorkflowRunStep {
+  id         String             @id @default(uuid())
+  runId      String
+  run        WorkflowRun        @relation(fields: [runId], references: [id], onDelete: Cascade)
+  nodeId     String
+  nodeName   String
+  nodeType   String
+  status     WorkflowStepStatus @default(RUNNING)
+  /// A saída escolhida ("out", "sim", "nao", "erro").
+  port       String?
+  output     Json?
+  summary    String?            @db.Text
+  error      String?            @db.Text
+  attempt    Int                @default(1)
+  waitUntil  DateTime?
+  tokensIn   Int                @default(0)
+  tokensOut  Int                @default(0)
+  startedAt  DateTime           @default(now())
+  finishedAt DateTime?
+
+  @@index([runId, startedAt])
 }

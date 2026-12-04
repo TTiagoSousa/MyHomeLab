@@ -19,6 +19,7 @@ import { TodoModule } from 'src/todo/todo.module';
 import { AppUpdateModule } from 'src/app-update/app-update.module';
 import { UpdateStudyScheduler } from './update-study.scheduler';
 import { AgentScheduleModule } from 'src/agent-schedule/agent-schedule.module';
+import { WorkflowModule } from 'src/workflow/workflow.module';
 import { BoardModule } from 'src/board/board.module';
 import { ChatFileModule } from 'src/chat-file/chat-file.module';
 import { GoogleDriveModule } from 'src/google-drive/google-drive.module';
@@ -43,6 +44,7 @@ import { UserMemoryModule } from 'src/user-memory/user-memory.module';
     DocsModule,
     AppUpdateModule,
     AgentScheduleModule,
+    WorkflowModule,
     BoardModule,
     TodoModule,
     ChatFileModule,

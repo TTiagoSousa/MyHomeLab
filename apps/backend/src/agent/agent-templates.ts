@@ -69,6 +69,7 @@ const TEMPLATES: AgentTemplate[] = [
       'team',
       'docs',
       'schedules',
+      'workflows',
       'board',
       'todos',
       'drive',

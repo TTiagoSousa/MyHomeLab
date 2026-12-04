@@ -19,6 +19,7 @@ import { buildTrekTools } from './trek-tools';
 import { buildDocsTools } from './docs-tools';
 import { buildUpdatesTools } from './updates-tools';
 import { buildSchedulesTools } from './schedules-tools';
+import { buildWorkflowTools } from './workflow-tools';
 import { buildBoardTools } from './board-tools';
 import { buildTodoTools } from './todo-tools';
 import {
@@ -61,6 +62,7 @@ const TOOL_SETS: Record<
   docs: buildDocsTools,
   updates: buildUpdatesTools,
   schedules: buildSchedulesTools,
+  workflows: buildWorkflowTools,
   board: buildBoardTools,
   todos: buildTodoTools,
   serverControl: buildServerControlTools,

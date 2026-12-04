@@ -1,0 +1,51 @@
+import { PrismaService } from 'src/prisma/prisma.service';
+import { AssistantService } from 'src/assistant/assistant.service';
+import { NotificationService } from 'src/notification/notification.service';
+import { EmailCronService } from 'src/email-rule-proposal/email-cron.service';
+import { TodoService } from 'src/todo/todo.service';
+import { BoardService } from 'src/board/board.service';
+import { PrismaConnectedAccountRepository } from 'src/connected-account/repositories/prisma/prisma-connected-account-repository';
+import { RunOutputs } from '../helpers/renderTemplate';
+import { NodeResult, WorkflowNode, WorkflowSettings } from '../workflow.types';
+
+/** O que o motor dá a cada nó quando o corre. */
+export interface NodeContext {
+  userId: string;
+  runId: string;
+  workflow: {
+    id: string;
+    name: string;
+    prompt: string;
+    agentKey: string | null;
+    docIds: string[];
+    settings: WorkflowSettings;
+  };
+  node: WorkflowNode;
+  outputs: RunOutputs;
+  /** Os nomes dos nós que já correram, por id (para o pedido ao agente). */
+  names: Record<string, string>;
+  triggerData: Record<string, unknown>;
+  deps: {
+    prisma: PrismaService;
+    assistant: AssistantService;
+    notifications: NotificationService;
+    emailCron: EmailCronService;
+    todos: TodoService;
+    board: BoardService;
+    accounts: PrismaConnectedAccountRepository;
+  };
+}
+
+export type NodeRunner = (context: NodeContext) => Promise<NodeResult>;
+
+export const configText = (context: NodeContext, key: string) => {
+  const value = context.node.config[key];
+  return typeof value === 'string' ? value : '';
+};
+
+export const configList = (context: NodeContext, key: string) => {
+  const value = context.node.config[key];
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : [];
+};

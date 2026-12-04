@@ -34,6 +34,7 @@ import { BoardModule } from './board/board.module';
 import { GoogleDriveModule } from './google-drive/google-drive.module';
 import { AppUpdateModule } from './app-update/app-update.module';
 import { AgentScheduleRunnerModule } from './agent-schedule/agent-schedule-runner.module';
+import { WorkflowRunnerModule } from './workflow/workflow-runner.module';
 
 @Module({
   imports: [
@@ -73,6 +74,7 @@ import { AgentScheduleRunnerModule } from './agent-schedule/agent-schedule-runne
     GoogleDriveModule,
     AppUpdateModule,
     AgentScheduleRunnerModule,
+    WorkflowRunnerModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -42,7 +42,7 @@ import { IntakesService } from 'src/health/intakes.service';
 import { EmailRuleProposalService } from 'src/email-rule-proposal/email-rule-proposal.service';
 import { aiFailure } from 'src/ai-credential/ai-providers';
 import { JwtPayload } from 'src/auth/jwt-payload.interface';
-import { runAgent } from './claude-agent.client';
+import { SUBAGENT_MODEL, runAgent } from './claude-agent.client';
 import {
   appendCustomPrompt,
   docsSection,
@@ -72,6 +72,7 @@ import { AiUsageService } from 'src/ai-credential/ai-usage.service';
 import { AccessTarget } from 'src/agent/helpers/appAccess';
 import { AppUpdateService } from 'src/app-update/app-update.service';
 import { AgentScheduleService } from 'src/agent-schedule/agent-schedule.service';
+import { WorkflowService } from 'src/workflow/workflow.service';
 import { describeWhen } from 'src/agent-schedule/helpers/nextRunAt';
 import { AgentSchedule } from 'src/generated/prisma/client/client';
 import { targetLabel } from 'src/app-update/helpers/updateFields';
@@ -232,6 +233,7 @@ export class AssistantService {
     private readonly docs: DocsService,
     private readonly updates: AppUpdateService,
     private readonly schedules: AgentScheduleService,
+    private readonly workflows: WorkflowService,
     private readonly projects: ProjectsService,
     private readonly board: BoardService,
     private readonly todos: TodoService,
@@ -283,6 +285,7 @@ export class AssistantService {
       projects: this.projects,
       updates: this.updates,
       schedules: this.schedules,
+      workflows: this.workflows,
       board: this.board,
       todos: this.todos,
       chatFiles: this.chatFiles,
@@ -839,7 +842,7 @@ ${pending}`
     if (!agent) {
       await this.updates.verifyStalled(
         update.id,
-        'nenhum agente ativo tem a ferramenta update_verify (Assistente → Workflow)',
+        'nenhum agente ativo tem a ferramenta update_verify (Assistente → Equipa)',
       );
       return;
     }
@@ -902,7 +905,7 @@ ${pending}`
         await this.updates.afterInstall(
           update.id,
           '',
-          'nenhum agente ativo tem a ferramenta update_run (Assistente → Workflow)',
+          'nenhum agente ativo tem a ferramenta update_run (Assistente → Equipa)',
         );
         return;
       }
@@ -1022,7 +1025,7 @@ ${pending}`
       agent = team.find((member) => member.key === schedule.agentKey);
       if (!agent?.isActive) {
         throw new Error(
-          `O agente "${schedule.agentKey}" ${agent ? 'está desligado' : 'já não existe'} (Assistente → Workflow).`,
+          `O agente "${schedule.agentKey}" ${agent ? 'está desligado' : 'já não existe'} (Assistente → Equipa).`,
         );
       }
       request = scheduledRequest(schedule);
@@ -1064,6 +1067,106 @@ ${pending}`
       }
       throw error;
     }
+  }
+
+  /**
+   * Um passo "Agente" de um workflow em modo "só texto": uma chamada ao modelo rápido, sem
+   * ferramentas nem o contexto da equipa (resumir, escrever, decidir sobre o que já veio).
+   * Fica muito mais barato do que um agente com ferramentas.
+   */
+  async runWorkflowText(input: {
+    userId: string;
+    system: string;
+    request: string;
+  }): Promise<{ reply: string; tokensIn: number; tokensOut: number }> {
+    const ai = await this.aiCredentials.requireClient(input.userId);
+    const response = await ai.messages.create({
+      model: SUBAGENT_MODEL,
+      max_tokens: 4000,
+      output_config: { effort: 'low' },
+      system: input.system,
+      messages: [{ role: 'user', content: input.request }],
+    });
+    const reply = response.content
+      .flatMap((block) => (block.type === 'text' ? [block.text] : []))
+      .join('')
+      .trim();
+    const cacheRead = response.usage.cache_read_input_tokens ?? 0;
+    const cacheWrite = response.usage.cache_creation_input_tokens ?? 0;
+    const tokensIn = response.usage.input_tokens + cacheRead + cacheWrite;
+    void this.aiUsage.record(input.userId, 'workflow', 'workflow', {
+      input: tokensIn,
+      output: response.usage.output_tokens,
+      model: response.model,
+      fresh: response.usage.input_tokens,
+      cacheRead,
+      cacheWrite,
+    });
+    return { reply, tokensIn, tokensOut: response.usage.output_tokens };
+  }
+
+  /**
+   * Um passo "Agente" de um workflow: o agente escolhido recebe o pedido do passo (já com
+   * o prompt, os documentos e os dados de trás) e corre sozinho, como num disparo.
+   */
+  async runWorkflowAgent(input: {
+    userId: string;
+    agentKey: string;
+    title: string;
+    request: string;
+  }): Promise<{
+    reply: string;
+    tokensIn: number;
+    tokensOut: number;
+    docsUsed?: { id: string; title: string }[];
+  }> {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: input.userId },
+      select: { id: true, username: true, role: true },
+    });
+    const ai = await this.aiCredentials.requireClient(input.userId);
+    const team = await this.team(input.userId);
+    const agent = team.find((member) => member.key === input.agentKey);
+    if (!agent?.isActive) {
+      throw new Error(
+        `O agente "${input.agentKey}" ${agent ? 'está desligado' : 'já não existe'} (Assistente → Equipa).`,
+      );
+    }
+    const usage = { input: 0, output: 0 };
+    const context: AgentContext = {
+      ...this.buildContext(
+        { id: user.id, username: user.username, role: user.role },
+        ai,
+        randomUUID(),
+        await this.agentSettingRepository.findDeniedPermissions(input.userId),
+        team,
+        'workflow',
+      ),
+      onUsage: (used) => {
+        usage.input += used.input;
+        usage.output += used.output;
+      },
+    };
+    const memory = await this.memory.block(input.userId).catch(() => '');
+    const messages = [
+      { role: 'user', content: input.request },
+      ...(memory
+        ? [{ role: 'system', content: memory } as unknown as MessageParam]
+        : []),
+    ] as MessageParam[];
+    const result = await this.activity.track(
+      input.userId,
+      agent.key,
+      `workflow: ${input.title}`,
+      () => runTeamAgent(agent, messages, context),
+      { from: 'user', text: input.request },
+    );
+    return {
+      reply: result.replyText.trim(),
+      tokensIn: usage.input,
+      tokensOut: usage.output,
+      docsUsed: docsList(context.docsUsed),
+    };
   }
 
   /**

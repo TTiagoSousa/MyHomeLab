@@ -28,6 +28,7 @@ export type ToolSet =
   | 'docs'
   | 'updates'
   | 'schedules'
+  | 'workflows'
   | 'board'
   | 'todos'
   | 'serverControl'
@@ -68,6 +69,7 @@ export type ToolGroup =
   | 'docs'
   | 'updates'
   | 'schedules'
+  | 'workflows'
   | 'board'
   | 'todos'
   | 'serverControl'
@@ -1963,6 +1965,37 @@ export const TOOL_CATALOG: ToolDescriptor[] = [
     'schedules',
     'write',
     'a apagar um agendamento',
+  ),
+
+  tool('workflow_list', 'workflows', 'workflows', 'read', 'a ver os workflows'),
+  tool('workflow_get', 'workflows', 'workflows', 'read', 'a ler um workflow'),
+  tool(
+    'workflow_create',
+    'workflows',
+    'workflows',
+    'write',
+    'a criar um workflow',
+  ),
+  tool(
+    'workflow_update',
+    'workflows',
+    'workflows',
+    'write',
+    'a mudar um workflow',
+  ),
+  tool(
+    'workflow_run',
+    'workflows',
+    'workflows',
+    'write',
+    'a correr um workflow',
+  ),
+  tool(
+    'workflow_runs',
+    'workflows',
+    'workflows',
+    'read',
+    'a ver as execuções dos workflows',
   ),
 
   tool('list_team', 'team', 'team', 'read', 'a ver a equipa'),
