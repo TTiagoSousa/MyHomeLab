@@ -32,7 +32,6 @@ export class EmailRuleLabelPathDto {
 export class CreateEmailRuleDto {
   @IsOptional()
   @IsString()
-  @MinLength(1)
   @MaxLength(80)
   name?: string;
 

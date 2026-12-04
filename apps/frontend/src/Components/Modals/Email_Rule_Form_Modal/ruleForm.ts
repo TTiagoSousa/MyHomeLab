@@ -1,3 +1,4 @@
+import { emailRuleAutoName } from '@myhomelab/shared';
 import type { EmailRulePayload } from '../../../Hooks/EmailRule/useEmailRule';
 import type {
   ConditionLogic,
@@ -47,7 +48,7 @@ const fromDays = (value: string): number | null => {
 export const emptyLabelPath = (): EmailRuleLabelPath => ({ path: '', labelMode: 'ALL_LEVELS' });
 
 export const toRuleForm = (rule: EmailRule | null): Rule_Form => ({
-  name: rule?.name ?? '',
+  name: rule && rule.name !== emailRuleAutoName(rule) ? rule.name : '',
   conditionLogic: rule?.conditionLogic ?? 'ALL',
   fromContains: rule?.fromContains ?? [],
   subjectContains: rule?.subjectContains ?? [],
@@ -72,7 +73,7 @@ export const toRuleForm = (rule: EmailRule | null): Rule_Form => ({
 });
 
 export const toRulePayload = (form: Rule_Form): EmailRulePayload => ({
-  name: form.name.trim() || undefined,
+  name: form.name.trim(),
   conditionLogic: form.conditionLogic,
   fromContains: form.fromContains,
   subjectContains: form.subjectContains,

@@ -43,6 +43,7 @@ const Chips_Input = ({ id, values, onChange, placeholder, suggestions = [], remo
   const remove = (index: number) => onChange(values.filter((_, position) => position !== index));
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return;
     if (event.key === 'Enter' && draft.trim()) {
       event.preventDefault();
       add(splitValues(draft));

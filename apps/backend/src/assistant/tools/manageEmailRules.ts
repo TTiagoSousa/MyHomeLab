@@ -4,6 +4,7 @@ import { createEmailRule } from 'src/email-rule/helpers/createEmailRule';
 import { findAllEmailRules } from 'src/email-rule/helpers/findAllEmailRules';
 import { updateEmailRule } from 'src/email-rule/helpers/updateEmailRule';
 import { deleteEmailRule } from 'src/email-rule/helpers/deleteEmailRule';
+import { parseEmailRuleInput } from 'src/email-rule/helpers/parseEmailRuleInput';
 import { CreateEmailRuleDto } from 'src/email-rule/dto/create-email-rule.dto';
 import { UpdateEmailRuleDto } from 'src/email-rule/dto/update-email-rule.dto';
 import { ConnectionProvider } from 'src/generated/prisma/client/client';
@@ -118,7 +119,8 @@ export async function createEmailRuleTool(
   emailRuleRepository: PrismaEmailRuleRepository,
   userId: string,
 ): Promise<string> {
-  const { accountEmail, ...dto } = input;
+  const { accountEmail, ...fields } = input;
+  const dto = await parseEmailRuleInput(fields);
   const account = await resolveAccount(
     accountEmail,
     connectedAccountRepository,
@@ -163,7 +165,8 @@ export async function updateEmailRuleTool(
   emailRuleRepository: PrismaEmailRuleRepository,
   userId: string,
 ): Promise<string> {
-  const { accountEmail, ruleName, ...dto } = input;
+  const { accountEmail, ruleName, ...fields } = input;
+  const dto = await parseEmailRuleInput(fields);
   const account = await resolveAccount(
     accountEmail,
     connectedAccountRepository,

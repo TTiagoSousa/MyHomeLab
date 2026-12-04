@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { EMAIL_RULE_NAME_MAX_LENGTH } from '@myhomelab/shared';
 import { useTranslation } from 'react-i18next';
 import './Email_Rule_Form_Modal.scss';
 import '../../Inputs/Chips_Input/Chips_Input.scss';
@@ -59,6 +60,7 @@ const Email_Rule_Form_Modal = ({ accountId, existingRule, otherRules = [], onClo
               value={form.name}
               onChange={(event) => set({ name: event.target.value })}
               placeholder={t('form.namePlaceholder')}
+              maxLength={EMAIL_RULE_NAME_MAX_LENGTH}
             />
           </div>
           <button type='button' className='Email_Rule_Form_Modal_Close' onClick={onClose} aria-label={t('common:actions.close')}>

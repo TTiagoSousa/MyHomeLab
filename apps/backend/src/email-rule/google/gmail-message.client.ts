@@ -197,14 +197,20 @@ export interface OutgoingEmail {
   files?: OutgoingFile[];
 }
 
+/**
+ * Um cabeçalho numa linha só: uma quebra de linha no "Para" (vinda de um email, da IA ou de
+ * uma ficha) acrescentava cabeçalhos escondidos, como um "Bcc:".
+ */
+const oneLine = (value: string) => value.replace(/[\r\n]+/g, ' ').trim();
+
 /** O email em MIME (texto UTF-8 e, se houver, anexos), pronto para o "raw" do Gmail. */
 export function buildRawEmail(email: OutgoingEmail): string {
   const head = [
-    `To: ${email.to}`,
-    ...(email.cc ? [`Cc: ${email.cc}`] : []),
-    `Subject: ${encodeHeader(email.subject)}`,
-    ...(email.inReplyTo ? [`In-Reply-To: ${email.inReplyTo}`] : []),
-    ...(email.references ? [`References: ${email.references}`] : []),
+    `To: ${oneLine(email.to)}`,
+    ...(email.cc ? [`Cc: ${oneLine(email.cc)}`] : []),
+    `Subject: ${encodeHeader(oneLine(email.subject))}`,
+    ...(email.inReplyTo ? [`In-Reply-To: ${oneLine(email.inReplyTo)}`] : []),
+    ...(email.references ? [`References: ${oneLine(email.references)}`] : []),
     'MIME-Version: 1.0',
   ];
   const textPart = [
