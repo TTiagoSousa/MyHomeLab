@@ -28,7 +28,7 @@ export class EmailCronService {
 
   /**
    * Corre as regras na caixa de entrada; devolve quantos emails mudaram. Conta como
-   * trabalho de quem trata do email na equipa (a página Workflow mostra-o ao longo do dia).
+   * trabalho de quem trata do email na equipa (a página Equipa mostra-o ao longo do dia).
    */
   async rulesRun(userId: string, accountId: string) {
     const account = await this.prisma.connectedAccount.findFirst({

@@ -27,7 +27,7 @@ export interface TeamAgentView extends AgentActivity {
   isActive: boolean;
 }
 
-/** A equipa com o estado de cada um, para a página Workflow e o Assistente. */
+/** A equipa com o estado de cada um, para a página Equipa e o Assistente. */
 export function listTeam(
   team: Agent[],
   activity: AgentActivityService,

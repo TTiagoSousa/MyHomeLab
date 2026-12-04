@@ -97,7 +97,7 @@ const tool = (
 /**
  * Todas as ferramentas que um agente da equipa pode receber. As ferramentas em si são
  * código (falam com o Gmail, o Proxmox, a saúde); aqui só se diz quais existem, para a
- * página Workflow as mostrar e para se validar o que cada agente pede.
+ * página Equipa as mostrar e para se validar o que cada agente pede.
  */
 export const TOOL_CATALOG: ToolDescriptor[] = [
   tool('search_emails', 'email', 'email', 'read', 'a pesquisar emails'),

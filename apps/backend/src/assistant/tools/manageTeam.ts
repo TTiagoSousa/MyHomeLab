@@ -208,7 +208,7 @@ export async function createAgent(
     return (
       `Criado o agente ${agent.name} (chave ${agent.key}), a responder a ${reportsToName(context, agent)}, ` +
       `modelo ${agent.model}, esforço ${agent.effort}, com ${agent.tools.length} ferramentas: ${agent.tools.join(', ') || 'nenhuma'}. ` +
-      'Fica disponível a partir da próxima mensagem e aparece em Assistente → Workflow.'
+      'Fica disponível a partir da próxima mensagem e aparece em Assistente → Equipa.'
     );
   } catch (error) {
     return failure(error);
@@ -226,7 +226,7 @@ export async function updateAgent(
   const agent = findAgent(context, input.agent);
   if (typeof agent === 'string') return agent;
   if (!agent.reportsToId) {
-    return 'O CEO (tu) não se muda por aqui: as tuas ferramentas, o modelo e o lugar mudam-se no site, em Assistente → Workflow.';
+    return 'O CEO (tu) não se muda por aqui: as tuas ferramentas, o modelo e o lugar mudam-se no site, em Assistente → Equipa.';
   }
 
   const tools = nextTools(agent, input);
@@ -344,7 +344,7 @@ export function planAgentChange(
   );
   if (typeof agent === 'string') return agent;
   if (!agent.reportsToId) {
-    return 'O CEO (tu) não se muda por aqui: as tuas ferramentas, o modelo e o lugar mudam-se no site, em Assistente → Workflow.';
+    return 'O CEO (tu) não se muda por aqui: as tuas ferramentas, o modelo e o lugar mudam-se no site, em Assistente → Equipa.';
   }
   if (action === 'delete') {
     return {

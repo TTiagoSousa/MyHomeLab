@@ -87,7 +87,7 @@ export class EmailRuleService {
   async run(accountId: string, dto: RunEmailRuleDto, userId: string) {
     const account = await this.assertAccountOwnership(accountId, userId);
     // O "Executar agora" acende quem trata do email na equipa, tal como o cron — quem está
-    // na página Workflow vê o trabalho, venha ele de um botão ou do agendador.
+    // na página Equipa vê o trabalho, venha ele de um botão ou do agendador.
     return this.activity.trackOwner(
       userId,
       'list_email_rules',

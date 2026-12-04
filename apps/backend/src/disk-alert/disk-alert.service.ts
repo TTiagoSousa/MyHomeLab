@@ -257,7 +257,7 @@ export class DiskAlertService implements OnModuleInit {
       await this.board.comment(
         userId,
         task.id,
-        '⚠ Nenhum agente ativo tem as ferramentas disk_alert_* (Assistente → Workflow): fica à espera de ti.',
+        '⚠ Nenhum agente ativo tem as ferramentas disk_alert_* (Assistente → Equipa): fica à espera de ti.',
         ACTOR,
       );
       return;

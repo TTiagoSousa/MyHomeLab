@@ -52,7 +52,7 @@ interface UserAgents {
  * Só é correto porque corre um único backend; com mais que uma instância cada uma veria
  * apenas os seus próprios agentes.
  *
- * Além do estado, cada passo fica no registo (AgentLog, página Workflow): o pedido,
+ * Além do estado, cada passo fica no registo (AgentLog, página Equipa): o pedido,
  * o início, cada ação, e o fim com a duração ou o erro. Esse sim vai para a base de
  * dados, para se ver o que correu de madrugada.
  */

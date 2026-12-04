@@ -131,7 +131,7 @@
       "steps": [
         "No Forgejo, vai a Definições → Aplicações → Gerar token, com leitura e escrita em \"repository\" e \"issue\" e leitura em \"user\".",
         "No MyHomeLab, em Apps ligadas → Forgejo → Ligar Forgejo, põe o endereço (ex: https://git.exemplo.com) e cola o token. A app testa antes de gravar.",
-        "Para os agentes o usarem, escolhe as ferramentas do Forgejo no agente, em Assistente → Workflow."
+        "Para os agentes o usarem, escolhe as ferramentas do Forgejo no agente, em Assistente → Equipa."
       ],
       "notes": [
         "Os utilizadores e as definições do Forgejo não entram: para isso usa o forgejo dump na própria máquina."
@@ -201,7 +201,7 @@
       "steps": [
         "No Home Assistant, com uma conta de administrador, abre o teu perfil → Segurança → Tokens de acesso de longa duração → Criar token, e copia-o (só aparece uma vez).",
         "No MyHomeLab, em Apps ligadas → Home Assistant → Ligar Home Assistant, põe o endereço (ex: http://homeassistant.local:8123) e cola o token. A app confirma que é de um administrador antes de gravar.",
-        "Para os agentes o usarem, escolhe as ferramentas do Home Assistant no agente (por omissão, o Engenheiro de Infraestrutura), em Assistente → Workflow."
+        "Para os agentes o usarem, escolhe as ferramentas do Home Assistant no agente (por omissão, o Engenheiro de Smart Home), em Assistente → Equipa."
       ],
       "notes": [
         "Os agentes leem e controlam as entidades, mudam o nome, a área e o id delas, e criam, mudam ou apagam automações, scripts e cenas. Ao mudar ou apagar, guardam a versão anterior para se poder desfazer.",
@@ -215,7 +215,7 @@
       "summary": "O DNS da rede: os agentes veem os pedidos, bloqueiam ou permitem domínios e mexem nas listas; aviso de versão nova.",
       "steps": [
         "No MyHomeLab, em Apps ligadas → AdGuard → Ligar AdGuard, põe o endereço do painel (ex: http://192.168.1.2) e o utilizador e a password com que lá entras. A app confirma que entra antes de gravar.",
-        "O Engenheiro de Infraestrutura já recebe as ferramentas do AdGuard. Para as dar a outro agente, escolhe-as em Assistente → Workflow."
+        "O Engenheiro de Redes já recebe as ferramentas do AdGuard. Para as dar a outro agente, escolhe-as em Assistente → Equipa."
       ],
       "notes": [
         "Pede, por exemplo: \"Porque é que o site X não abre?\", \"Desbloqueia o domínio Y\", \"Pausa o AdGuard 10 minutos\", \"Cria nas.casa a apontar para 192.168.1.10\".",
@@ -231,7 +231,7 @@
       "steps": [
         "No openGym, abre Definições → emparelhar a app do telemóvel: aparece um código de 8 letras, válido 5 minutos.",
         "No MyHomeLab, em Apps ligadas → openGym → Ligar openGym, põe o endereço e o código. O MyHomeLab fica ligado como a app do telemóvel.",
-        "Acrescenta o Personal Trainer em Assistente → Workflow (a partir do modelo) para ele usar o openGym."
+        "Acrescenta o Personal Trainer em Assistente → Equipa (a partir do modelo) para ele usar o openGym."
       ],
       "notes": [
         "Pede, por exemplo: \"Cria-me uma rotina de pernas\", \"Marca push na segunda e pull na quinta\".",
@@ -246,7 +246,7 @@
       "steps": [
         "No GamesTracker, abre Definições → API → Novo token (começa por gtv_). Para os agentes mudarem a prateleira não o marques só de leitura.",
         "No MyHomeLab, em Apps ligadas → GamesTracker → Ligar GamesTracker, põe o endereço e o token.",
-        "Acrescenta o Curador de Jogos em Assistente → Workflow (a partir do modelo)."
+        "Acrescenta o Curador de Jogos em Assistente → Equipa (a partir do modelo)."
       ],
       "notes": [
         "Pede, por exemplo: \"Acabei o Hollow Knight, dá-lhe 9\", \"O que devo jogar a seguir?\", \"Avisa-me quando o Elden Ring baixar de 30 €\".",
@@ -260,7 +260,7 @@
       "steps": [
         "No Immich, abre o teu avatar → Definições da conta → Chaves de API → Nova chave. Cria-a numa conta admin, com a permissão \"all\": sem isso, as definições, as tarefas e os backups não funcionam.",
         "No MyHomeLab, em Apps ligadas → Immich → Ligar Immich, põe o endereço e a chave.",
-        "Acrescenta o Curador de Fotos em Assistente → Workflow (a partir do modelo)."
+        "Acrescenta o Curador de Fotos em Assistente → Equipa (a partir do modelo)."
       ],
       "notes": [
         "Pede, por exemplo: \"Faz um álbum com as fotos da praia de agosto\", \"Quem é esta pessoa sem nome?\", \"As tarefas do Immich têm falhas?\".",
@@ -275,7 +275,7 @@
       "steps": [
         "No Paperless, abre o teu perfil (canto superior direito) → Token de autenticação da API → gerar. Usa o de um superutilizador para os agentes verem e mudarem a configuração.",
         "No MyHomeLab, em Apps ligadas → Paperless → Ligar Paperless, põe o endereço e o token.",
-        "Acrescenta o Arquivista em Assistente → Workflow (a partir do modelo)."
+        "Acrescenta o Arquivista em Assistente → Equipa (a partir do modelo)."
       ],
       "notes": [
         "Pede, por exemplo: \"Quanto paguei de luz em outubro?\", \"Arruma os documentos da caixa de entrada\", \"Cria a etiqueta Saúde e associa-a sozinha\".",
@@ -289,7 +289,7 @@
       "steps": [
         "No solidtime, abre o teu perfil → Tokens da API → Criar token e copia-o inteiro (é comprido).",
         "No MyHomeLab, em Apps ligadas → solidtime → Ligar solidtime, põe o endereço e o token. Se estiveres em várias organizações, escreve a que queres ligar.",
-        "Acrescenta o Gestor de Horas em Assistente → Workflow (a partir do modelo)."
+        "Acrescenta o Gestor de Horas em Assistente → Equipa (a partir do modelo)."
       ],
       "notes": [
         "Pede, por exemplo: \"Começa a contar o projeto MyHomeLab\", \"Pára\", \"Ontem trabalhei das 14h às 16h no cliente X\", \"Quantas horas fiz esta semana por projeto?\".",
@@ -304,7 +304,7 @@
       "steps": [
         "No Stirling-PDF (com o login ligado), abre Definições da conta → Chave de API → mostrar ou gerar. Usa a de um administrador para os agentes verem e mudarem as definições do servidor.",
         "No MyHomeLab, em Apps ligadas → Stirling-PDF → Ligar Stirling-PDF, põe o endereço e a chave.",
-        "O Arquivista já recebe as ferramentas do Stirling-PDF. Para outro agente, escolhe-as em Assistente → Workflow."
+        "O Arquivista já recebe as ferramentas do Stirling-PDF. Para outro agente, escolhe-as em Assistente → Equipa."
       ],
       "notes": [
         "Pede, por exemplo: \"Comprime a fatura 123 do Paperless\", \"Junta os PDFs da pasta Contratos do Nextcloud num só\", \"Faz OCR ao documento 45 e guarda-o no Paperless\".",

@@ -42,7 +42,7 @@ export class AgentController {
     return this.agentService.findAll(req.user.id);
   }
 
-  /** As ferramentas que se podem dar a um agente (página Workflow). */
+  /** As ferramentas que se podem dar a um agente (página Equipa). */
   @Get('tools')
   findTools() {
     return this.agentService.findTools();
@@ -65,7 +65,7 @@ export class AgentController {
     return this.agentService.findLogs(req.user.id, query);
   }
 
-  /** As linhas novas do registo, ao vivo (SSE), para a consola da página Workflow. */
+  /** As linhas novas do registo, ao vivo (SSE), para a consola da página Equipa. */
   @Sse('logs/stream')
   logStream(
     @Req() req: Request & { user: JwtPayload },

@@ -131,7 +131,7 @@
       "steps": [
         "In Forgejo, go to Settings → Applications → Generate token, with read and write on \"repository\" and \"issue\" and read on \"user\".",
         "In MyHomeLab, under Connected apps → Forgejo → Connect Forgejo, enter the address (e.g. https://git.example.com) and paste the token. The app tests it before saving.",
-        "For the agents to use it, pick Forgejo's tools on the agent, in Assistant → Workflow."
+        "For the agents to use it, pick Forgejo's tools on the agent, in Assistant → Team."
       ],
       "notes": [
         "Forgejo's users and settings are not included: for that use forgejo dump on the machine itself."
@@ -201,7 +201,7 @@
       "steps": [
         "In Home Assistant, with an administrator account, open your profile → Security → Long-lived access tokens → Create token, and copy it (it is only shown once).",
         "In MyHomeLab, go to Connected apps → Home Assistant → Connect Home Assistant, enter the address (e.g. http://homeassistant.local:8123) and paste the token. The app checks it belongs to an administrator before saving.",
-        "For agents to use it, pick the Home Assistant tools on the agent (by default the Infrastructure Engineer), in Assistant → Workflow."
+        "For agents to use it, pick the Home Assistant tools on the agent (by default the Smart Home Engineer), in Assistant → Team."
       ],
       "notes": [
         "Agents read and control entities, change their name, area and id, and create, change or delete automations, scripts and scenes. When changing or deleting, they keep the previous version so it can be undone.",
@@ -215,7 +215,7 @@
       "summary": "The network DNS: agents see queries, block or allow domains and manage the lists; new-version alerts.",
       "steps": [
         "In MyHomeLab, go to Connected apps → AdGuard → Connect AdGuard, enter the dashboard address (e.g. http://192.168.1.2) and the username and password you log in with. The app checks they work before saving.",
-        "The Infrastructure Engineer already gets the AdGuard tools. To give them to another agent, pick them in Assistant → Workflow."
+        "The Network Engineer already gets the AdGuard tools. To give them to another agent, pick them in Assistant → Team."
       ],
       "notes": [
         "Ask, for example: \"Why doesn't site X open?\", \"Unblock domain Y\", \"Pause AdGuard for 10 minutes\", \"Create nas.home pointing to 192.168.1.10\".",
@@ -231,7 +231,7 @@
       "steps": [
         "In openGym, open Settings → pair the phone app: an 8-letter code appears, valid for 5 minutes.",
         "In MyHomeLab, in Connected apps → openGym → Connect openGym, enter the address and the code. MyHomeLab is connected like the phone app.",
-        "Add the Personal Trainer in Assistant → Workflow (from the template) so it uses openGym."
+        "Add the Personal Trainer in Assistant → Team (from the template) so it uses openGym."
       ],
       "notes": [
         "Ask, for example: \"Create a leg routine\", \"Put push on Monday and pull on Thursday\".",
@@ -246,7 +246,7 @@
       "steps": [
         "In GamesTracker, open Settings → API → New token (starts with gtv_). For agents to change the shelf, do not make it read-only.",
         "In MyHomeLab, in Connected apps → GamesTracker → Connect GamesTracker, enter the address and the token.",
-        "Add the Games Curator in Assistant → Workflow (from the template)."
+        "Add the Games Curator in Assistant → Team (from the template)."
       ],
       "notes": [
         "Ask, for example: \"I finished Hollow Knight, give it 9\", \"What should I play next?\", \"Tell me when Elden Ring drops below €30\".",
@@ -260,7 +260,7 @@
       "steps": [
         "In Immich, open your avatar → Account settings → API keys → New API key. Create it in an admin account with the \"all\" permission: without it, settings, jobs and backups do not work.",
         "In MyHomeLab, in Connected apps → Immich → Connect Immich, enter the address and the key.",
-        "Add the Photo Curator in Assistant → Workflow (from the template)."
+        "Add the Photo Curator in Assistant → Team (from the template)."
       ],
       "notes": [
         "Ask, for example: \"Make an album with the August beach photos\", \"Who is this unnamed person?\", \"Do the Immich jobs have failures?\".",
@@ -275,7 +275,7 @@
       "steps": [
         "In Paperless, open your profile (top right) → API Auth Token → generate. Use a superuser's so agents can see and change the configuration.",
         "In MyHomeLab, in Connected apps → Paperless → Connect Paperless, enter the address and the token.",
-        "Add the Archivist in Assistant → Workflow (from the template)."
+        "Add the Archivist in Assistant → Team (from the template)."
       ],
       "notes": [
         "Ask, for example: \"How much did I pay for electricity in October?\", \"File the documents in the inbox\", \"Create the Health tag and match it automatically\".",
@@ -289,7 +289,7 @@
       "steps": [
         "In solidtime, open your profile → API Tokens → Create token and copy all of it (it is long).",
         "In MyHomeLab, in Connected apps → solidtime → Connect solidtime, enter the address and the token. If you are in several organisations, type the one to connect.",
-        "Add the Timekeeper in Assistant → Workflow (from the template)."
+        "Add the Timekeeper in Assistant → Team (from the template)."
       ],
       "notes": [
         "Ask, for example: \"Start the MyHomeLab project\", \"Stop\", \"Yesterday I worked 2–4 pm for client X\", \"How many hours did I do this week by project?\".",
@@ -304,7 +304,7 @@
       "steps": [
         "In Stirling-PDF (with login on), open Account settings → API key → show or generate. Use an admin's for the agents to see and change the server settings.",
         "In MyHomeLab, go to Connected apps → Stirling-PDF → Connect Stirling-PDF and enter the address and the key.",
-        "The Archivist already gets the Stirling-PDF tools. For another agent, pick them in Assistant → Workflow."
+        "The Archivist already gets the Stirling-PDF tools. For another agent, pick them in Assistant → Team."
       ],
       "notes": [
         "Ask, for example: \"Compress invoice 123 from Paperless\", \"Merge the PDFs in the Contracts folder on Nextcloud into one\", \"OCR document 45 and save it to Paperless\".",

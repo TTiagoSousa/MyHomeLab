@@ -12,6 +12,7 @@ import { ARCHIVIST_PROMPT } from 'src/assistant/agents/prompts/archivist.prompt'
 import { TIMEKEEPER_PROMPT } from 'src/assistant/agents/prompts/timekeeper.prompt';
 import { SMARTHOME_PROMPT } from 'src/assistant/agents/prompts/smarthome.prompt';
 import { PROXMOX_OPERATOR_PROMPT } from 'src/assistant/agents/prompts/proxmox-operator.prompt';
+import { NETWORK_PROMPT } from 'src/assistant/agents/prompts/network.prompt';
 import { TOOL_CATALOG, ToolGroup } from './tool-catalog';
 
 export interface AgentTemplate {
@@ -96,7 +97,7 @@ const TEMPLATES: AgentTemplate[] = [
     key: 'infra',
     name: 'Engenheiro de Infraestrutura',
     description:
-      'Vigia, estuda e mantém os servidores (Proxmox, serviços e alertas, discos e backups), estuda e faz as atualizações das apps com a tua aprovação, corre comandos e trata do AdGuard (DNS), do Nextcloud e do Forgejo (código e CI).',
+      'Vigia, estuda e mantém os servidores (Proxmox, serviços e alertas, discos e backups), estuda e faz as atualizações das apps com a tua aprovação, corre comandos e trata do Nextcloud e do Forgejo (código e CI).',
     prompt: INFRA_PROMPT,
     model: 'SONNET',
     effort: 'LOW',
@@ -110,10 +111,7 @@ const TEMPLATES: AgentTemplate[] = [
         'vaultwarden',
         'postgres',
         'clickhouse',
-        'nginxProxyManager',
-        'tplinkRouter',
         'coolify',
-        'adguard',
         'nextcloud',
         'serverShell',
         'docs',
@@ -161,6 +159,22 @@ const TEMPLATES: AgentTemplate[] = [
     ],
     reportsTo: 'infra',
     color: 8,
+    legacyKeys: [],
+  },
+  {
+    key: 'network',
+    name: 'Engenheiro de Redes',
+    description:
+      'Trata da rede: routers e extensores TP-Link (Wi-Fi, dispositivos, DHCP, portas e bloqueios), o DNS e os bloqueios do AdGuard e os domínios e certificados do Nginx Proxy Manager.',
+    prompt: NETWORK_PROMPT,
+    model: 'SONNET',
+    effort: 'LOW',
+    tools: [
+      ...toolsOf('tplinkRouter', 'adguard', 'nginxProxyManager'),
+      ...DOCS_READ,
+    ],
+    reportsTo: 'infra',
+    color: 5,
     legacyKeys: [],
   },
   {
