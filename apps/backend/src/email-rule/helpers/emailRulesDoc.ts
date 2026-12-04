@@ -173,7 +173,7 @@ export async function writeAccountRulesDoc(
       data: {
         userId,
         title: RULES_DOC_TITLE,
-        kind: 'LOG',
+        kind: 'RULES',
         content,
         summary: `As regras do Gmail de ${email}, por ordem alfabética (escrito pelo cron job).`,
         tags: ['gmail', 'regras'],
@@ -190,6 +190,13 @@ export async function writeAccountRulesDoc(
     });
     return account.emailRules.length;
   }
+
+  // Os primeiros foram criados como registo (iam para o Histórico e não para a pasta).
+  if (doc.kind !== 'RULES')
+    await prisma.doc.update({
+      where: { id: doc.id },
+      data: { kind: 'RULES' },
+    });
 
   // A linha de cima tem a hora: só se escreve (e guarda versão) quando as regras mudam.
   const withoutStamp = (text: string) =>
