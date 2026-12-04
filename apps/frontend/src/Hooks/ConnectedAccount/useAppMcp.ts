@@ -14,6 +14,7 @@ export interface App_Mcp_Status {
   checkedAt: string | null;
   lastError: string | null;
   connectedAt: string | null;
+  servers: { key: string; name: string; state: 'on' | 'error' | 'missing' }[];
 }
 
 const errorMessage = (error: any) => error?.response?.data?.message || error?.message || i18n.t('common:errors.generic');

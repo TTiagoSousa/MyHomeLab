@@ -106,7 +106,9 @@ toolsets an agent uses.
 **Google Drive** (`drive`, Jarvis and the Archivist): search and read all of Drive, run exact
 maths on Google Sheets (`drive_sheet_query`), compare versions to see which cells changed
 (`drive_history`), and change cells, append rows, format sheets (`drive_sheet_format`: Sheets
-tables, header, column types, dropdowns, conditional colours) and create files **only in folders or files linked
+tables with every column named, header, column types, dropdowns, conditional colours, a width per
+column — a good one from the name, type and options with `autoResize`, or an exact one — and the
+rules carried down to 200 empty rows ready to fill) and create files **only in folders or files linked
 to a project** (`DriveLink`, checked in code by walking the parents). New folders can be created
 anywhere (`drive_create_folder`, optionally linked to a project on creation), since a new folder
 touches nothing that already exists; moving or linking existing files stays with the user, who links
@@ -140,23 +142,61 @@ token). The pairing token is not accepted by openGym's `/mcp`.
 
 **Gmail** has two connections per account: the REST API (rules, stats, proposals, sending) and
 Google's official remote Gmail MCP, connected separately in Apps → Gmail → account → Account →
-Connections with a second OAuth client (see [deployment](../deployment.md)). `gmailDirect`
-attaches it to Claude Code as the `gmail` server (`mcp__gmail__*`, a fresh access token as Bearer)
-when the agent has any of `search_emails`, `read_email`, `draft_email` or `modify_email`, and the
-user has exactly one active Gmail account the agent can reach (app access not `NONE`) whose MCP
-connection has no error. The MyHomeLab email tools stay as a fallback: the prompt says to use the
+Connections with a second OAuth client (see [deployment](../deployment.md)). `googleMcpDirect`
+(`assistant/agents/googleMcpDirect.ts`) attaches **one MCP server per Google MCP and per account** to
+Claude Code, only for the accounts where the user connected the MCP (the others stay API-only), each
+with its own name built from the MCP key and the part of the email before the @ (e.g. `gmail_maria`,
+`drive_maria`, `sheets_maria`, `docs_maria`; repeated names get `_2`), so the agent never mixes
+accounts: `mcp__<server>__<tool>`, a fresh access token as Bearer. Gmail servers are attached when the
+agent has any of `search_emails`, `read_email`, `draft_email` or `modify_email`, for every active Gmail
+account the agent can reach (app access not `NONE`) with an MCP connection, leaving out the servers
+that failed the last check; the prompt lists each account with its server.
+**MCP always:** `mcpFirstTools` wraps the MyHomeLab tools that duplicate a connected MCP
+(`search_emails`, `read_email`, `draft_email`, `modify_email`, `drive_search`, `drive_read`,
+`drive_create`, `drive_sheet_update`, `drive_sheet_append`, `drive_sheet_format`, `drive_sheet_add_tab`):
+for an account with that MCP connected (or with no `accountEmail` while some account has it) they refuse
+and name the MCP tool to use, and only run when called with `mcpError` (the MCP's error, or why the MCP
+can't do it); accounts without the MCP are unaffected. MCP calls show up in the chat's actions as
+"no Google Sheets (<email>): <tool>" (`googleMcpAction`). The MyHomeLab email tools stay as a fallback: the prompt says to use the
 MCP first and, when Google hides results ("data protection policy" — on `v1self` anything that
 would need the user's approval, such as mail from outside senders, is left out) or a call fails,
 `search_emails`, `read_email`, `draft_email` and `modify_email`. Sending (`send_email_draft`,
 with the user's yes), `trash_email`, `read_email_attachment`, `share_email_attachment` (puts an email's attachments under the chat reply, to open or download), the summaries and the
 `*_email_rule` tools are always MyHomeLab's.
-With read access, or when the user is not speaking this turn (scheduled runs), only the read tools
-are allowed (`search_threads`, `get_message`, `get_thread`, `get_draft`, `list_drafts`,
-`list_labels`, `list_filters`). With several Gmail accounts, or without the MCP, the API tools
-stay, since they pick the account. The URL is `https://gmailmcp.googleapis.com/mcp/v1self`, the
+With read access to that account, or when the user is not speaking this turn (scheduled runs), only
+the read tools are allowed (`search_threads`, `get_message`, `get_thread`, `get_draft`,
+`list_drafts`, `list_labels`, `list_filters`). Accounts without the MCP, or whose token refresh
+fails, are only reachable through the API tools, which pick the account. The URL is `https://gmailmcp.googleapis.com/mcp/v1self`, the
 endpoint for clients without form elicitation: it leaves out the tools that always need the
 user's approval in Google's UI (sending, replying, forwarding, sensitive labels), which an agent
-running headless could not answer.
+running headless could not answer. The per-app settings (scopes and servers, each with its URL,
+scope and read tools) live in `GOOGLE_MCP_APPS` (`connected-account/google/googleMcp.client.ts`).
+
+**Google Drive** works the same way, but one "Connect MCP" on each account's page (Apps → Google
+Drive → account → Account → Connections) connects **three** official Google MCP servers with one
+consent: Drive (`https://drivemcp.googleapis.com/mcp/v1self`), Sheets
+(`https://sheetsmcp.googleapis.com/mcp/v1self`) and Docs (`https://docsmcp.googleapis.com/mcp/v1self`).
+A server is only used when its scope is in the saved consent (`grantedServers`): an older Drive-only
+consent leaves Sheets and Docs "not connected" until the user presses "Connect again".
+`googleMcpDirect` attaches `drive_<account>`, `sheets_<account>` and `docs_<account>` when the agent
+has any of `drive_search`, `drive_read`, `drive_create`, `drive_sheet_query`, `drive_sheet_update`,
+`drive_sheet_append` or `drive_sheet_format`, with the same access rules. With read access or in
+scheduled runs only each server's read tools are allowed: Drive `search_files`, `read_file_content`,
+`download_file_content`, `get_file_metadata`, `get_file_permissions`, `list_recent_files`,
+`list_file_revisions`, `get_shared_drive_metadata`; Sheets `get_values`, `get_spreadsheet`; Docs
+`read_doc`. The prompt has one paragraph per MCP present:
+
+- **Drive** — search, read, create and copy files with the MCP first, falling back to `drive_search` /
+  `drive_read`; folders (`drive_create_folder`) and project links (`drive_links`) are always
+  MyHomeLab's.
+- **Sheets** — `get_spreadsheet` / `get_values` to read; `update_values`, `append_values`,
+  `batch_clear_values` and `update_formulas` for data; `update_spreadsheet` takes any
+  `spreadsheets.batchUpdate` request (tables with every column named, data validation, cell formats,
+  exact column widths, banding, conditional formats, sheet properties, deleting tabs, merges, charts);
+  `copy_sheet_to_another_spreadsheet` reuses a hand-made template. Only sheets linked to a project or
+  named by the user; ask before deleting tabs or data; fall back to `drive_sheet_*`.
+- **Docs** — `read_doc`, and `update_doc` with any `documents.batchUpdate` request; same rules; fall
+  back to `drive_read`.
 
 **GamesTracker Vault** has no MCP: the `gametracker_*` tools (overview, shelf, IGDB search, game,
 watchlist; set or remove a game, follow a price) call its REST API with the account's personal token

@@ -1,4 +1,4 @@
-import { Table, resolveColumn } from 'src/chat-file/helpers/sheetTable';
+import { Table, fold, resolveColumn } from 'src/chat-file/helpers/sheetTable';
 import { columnLetter } from 'src/chat-file/helpers/readWorkbook';
 
 /**
@@ -27,6 +27,10 @@ export interface SheetFormatInput {
     values?: string[];
     /** A cor de cada opção do menu ("Levantado": "#d4f4dd"). */
     colors?: Record<string, string>;
+    /** A largura em píxeis (sem ela, a do autoResize). */
+    width?: number;
+    /** O texto comprido quebra a linha em vez de passar para o lado. */
+    wrap?: boolean;
   }[];
   highlight?: {
     column: string;
@@ -39,6 +43,55 @@ export interface SheetFormatInput {
   filter?: boolean;
   borders?: boolean;
   autoResize?: boolean;
+  /** Quantas linhas por baixo do cabeçalho levam os menus, os tipos e as cores (200). */
+  rows?: number;
+}
+
+/** As linhas por preencher que levam as regras, numa folha ainda vazia ou com poucos dados. */
+const DEFAULT_ROWS = 200;
+
+/** Colunas de texto comprido: largas e a quebrar a linha. */
+const LONG_TEXT = /nota|observa|morada|endere|descri|coment|detalhe|motivo/;
+
+/** A largura mínima de cada tipo (píxeis). */
+const TYPE_WIDTH: Record<ColumnKind, number> = {
+  text: 140,
+  number: 80,
+  currency: 110,
+  percent: 80,
+  date: 100,
+  datetime: 140,
+  dropdown: 120,
+  checkbox: 70,
+};
+
+const textWidth = (text: string, perChar = 7.5) =>
+  Math.round(text.length * perChar);
+
+/**
+ * Uma largura boa para a coluna: o nome (a negrito), o tipo, as opções do menu (mais a
+ * seta do chip) e o que já lá está escrito (até 50 letras); entre 60 e 360 píxeis.
+ * As de texto comprido (Notas, Morada…) ficam com pelo menos 260 e quebram a linha.
+ */
+export function columnWidth(
+  name: string,
+  type: ColumnKind,
+  values: string[] = [],
+  options: string[] = [],
+): { width: number; wrap: boolean } {
+  const long = type === 'text' && LONG_TEXT.test(fold(name));
+  const longest = Math.max(
+    0,
+    ...values.map((value) => Math.min(50, value.length)),
+  );
+  const width = Math.max(
+    textWidth(name, 8) + 32,
+    TYPE_WIDTH[type],
+    ...options.map((option) => textWidth(option) + 48),
+    longest * 7 + 24,
+    long ? 260 : 0,
+  );
+  return { width: Math.min(360, Math.max(60, width)), wrap: long };
 }
 
 const NUMBER_FORMAT: Record<string, { type: string; pattern: string }> = {
@@ -91,9 +144,17 @@ export function sheetFormatRequests(
   table: Table,
   sheetId: number,
   input: SheetFormatInput,
+  gridRows = 0,
 ): { requests: object[]; done: string[] } {
   const header = (table.headerRow ?? 1) - 1;
-  const lastRow = Math.max(header + 1, ...table.rows.map((row) => row.line));
+  const dataEnd = Math.max(header + 1, ...table.rows.map((row) => row.line));
+  // Até às linhas por preencher (sem passar do tamanho da folha): os menus, os tipos e as
+  // cores ficam prontos para os dados que ele ainda vai escrever.
+  const wanted = Math.max(
+    dataEnd,
+    header + 1 + Math.max(0, input.rows ?? DEFAULT_ROWS),
+  );
+  const lastRow = gridRows > header + 1 ? Math.min(wanted, gridRows) : wanted;
   const width = table.columns.length;
   const all = {
     sheetId,
@@ -141,14 +202,19 @@ export function sheetFormatRequests(
                 },
               }
             : {}),
-          columnProperties: columns.map((item) => ({
-            columnIndex: item.index,
-            columnName: table.columns[item.index],
-            columnType: TABLE_TYPE[item.type],
-            ...(item.type === 'dropdown'
-              ? { dataValidationRule: { condition: listRule(item.values!) } }
-              : {}),
-          })),
+          // Todas as colunas, com o nome do cabeçalho: as que faltassem ficavam com o nome
+          // que o Sheets dá ("Coluna 1"), por cima do que ele escreveu.
+          columnProperties: table.columns.map((name, index) => {
+            const item = columns.find((entry) => entry.index === index);
+            return {
+              columnIndex: index,
+              columnName: name,
+              columnType: TABLE_TYPE[item?.type ?? 'text'],
+              ...(item?.type === 'dropdown'
+                ? { dataValidationRule: { condition: listRule(item.values!) } }
+                : {}),
+            };
+          }),
         },
       },
     });
@@ -339,18 +405,62 @@ export function sheetFormatRequests(
     done.push('bordas finas em todas as células');
   }
 
-  if (input.autoResize) {
+  // A largura de cada coluna: a que ele deu, ou (com autoResize) uma boa pelo nome, pelo
+  // tipo, pelas opções e pelo que lá está — o ajuste do Sheets ao conteúdo, numa folha
+  // vazia, deixa tudo à largura do nome.
+  const widths = table.columns
+    .map((name, index) => {
+      const item = columns.find((entry) => entry.index === index);
+      if (!item?.width && !input.autoResize) return null;
+      const good = columnWidth(
+        name,
+        item?.type ?? 'text',
+        table.rows
+          .map((row) => row.cells[index])
+          .filter((value) => value !== null && value !== undefined)
+          .map(String),
+        item?.values ?? [],
+      );
+      return {
+        index,
+        width: item?.width ? Math.max(30, Math.round(item.width)) : good.width,
+        wrap: item?.wrap ?? (item?.width ? false : good.wrap),
+      };
+    })
+    .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
+  for (const { index, width: pixels } of widths) {
     requests.push({
-      autoResizeDimensions: {
-        dimensions: {
+      updateDimensionProperties: {
+        range: {
           sheetId,
           dimension: 'COLUMNS',
-          startIndex: 0,
-          endIndex: width,
+          startIndex: index,
+          endIndex: index + 1,
         },
+        properties: { pixelSize: pixels },
+        fields: 'pixelSize',
       },
     });
-    done.push('a largura das colunas ajustada ao conteúdo');
+  }
+  for (const { index } of widths.filter((entry) => entry.wrap)) {
+    requests.push({
+      repeatCell: {
+        range: body(index),
+        cell: {
+          userEnteredFormat: {
+            wrapStrategy: 'WRAP',
+            verticalAlignment: 'TOP',
+          },
+        },
+        fields:
+          'userEnteredFormat.wrapStrategy,userEnteredFormat.verticalAlignment',
+      },
+    });
+  }
+  if (widths.length) {
+    done.push(
+      `largura das colunas: ${widths.map(({ index, width: pixels, wrap }) => `${table.columns[index]} ${pixels}px${wrap ? ' (quebra a linha)' : ''}`).join(', ')}`,
+    );
   }
 
   return { requests, done };

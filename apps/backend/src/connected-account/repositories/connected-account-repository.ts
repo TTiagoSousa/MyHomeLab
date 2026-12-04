@@ -67,7 +67,11 @@ export interface ConnectedAccountRepository {
   ): Promise<void>;
   markMcpChecked(
     accountId: string,
-    check: { toolCount: number | null; lastError: string | null },
+    check: {
+      toolCount: number | null;
+      lastError: string | null;
+      failedServers: string[];
+    },
   ): Promise<void>;
   deleteMcp(accountId: string): Promise<void>;
 }
@@ -79,5 +83,7 @@ export interface AppMcp {
   toolCount: number | null;
   checkedAt: Date | null;
   lastError: string | null;
+  /** Os MCP da app que falharam na última verificação (ex.: ["sheets"]). */
+  failedServers: string[];
   createdAt: Date;
 }

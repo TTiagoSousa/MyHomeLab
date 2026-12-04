@@ -44,6 +44,43 @@
     &.error .App_Connection_state{ color: var(--danger-color); }
   }
 
+  .App_Connection_servers{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+
+    li{
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border: var(--card-border);
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+
+      span:last-child{
+        font-weight: 500;
+        color: var(--text-soft);
+      }
+
+      .App_Connection_dot{
+        width: 7px;
+        height: 7px;
+        margin: 0;
+        border-radius: 50%;
+        border: 1px solid var(--text-soft);
+      }
+
+      &.on .App_Connection_dot{ background: var(--stat-positive); border-color: var(--stat-positive); }
+      &.error .App_Connection_dot{ background: var(--danger-color); border-color: var(--danger-color); }
+      &.missing{ opacity: .7; }
+    }
+  }
+
   .App_Connection_text{
     flex: 1;
     min-width: 0;

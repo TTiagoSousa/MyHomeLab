@@ -16,12 +16,15 @@ const isLabel = (value: CellValue) =>
 
 /**
  * O cabeçalho é a primeira linha (das cinco primeiras) com pelo menos duas células e só
- * texto, e com tantas células como as linhas de baixo. Sem isso, as colunas ficam A, B, C…
+ * texto, e com tantas células como as linhas de baixo. Uma folha só com essa linha (acabada
+ * de criar, ainda sem dados) também tem cabeçalho. Sem isso, as colunas ficam A, B, C…
  */
 export function toTable(sheet: Sheet): Table {
   const width = Math.max(0, ...sheet.rows.map((row) => row.length));
   let header = -1;
-  for (let i = 0; i < Math.min(5, sheet.rows.length - 1); i++) {
+  const candidates =
+    sheet.rows.length === 1 ? 1 : Math.min(5, sheet.rows.length - 1);
+  for (let i = 0; i < candidates; i++) {
     const filled = sheet.rows[i].filter((value) => value !== null);
     if (
       filled.length >= Math.min(2, width) &&

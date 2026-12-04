@@ -142,7 +142,7 @@ and tools.
   (`gmail.rules_run`, runs the account's rules on the inbox, from every 15 minutes to weekly;
   "Run now" runs them at once), **Rules to a document**
   (`gmail.rules_doc`, no options: writes that account's rules, alphabetically and each with its
-  run position, into the "Regras do Gmail" document in the Documents folder Apps/Gmail/<email>,
+  run position, into the "Regras do Gmail" document in the Documents folder Apps/Gmail/<email> (a regular document, not a log),
   created on its own the first time and kept wherever the user moves it; only rewritten when the
   rules change, keeping the previous version), **Email summary** (`gmail.summary`, an AI
   summary of today's emails left

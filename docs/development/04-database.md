@@ -9,7 +9,7 @@ PostgreSQL, accessed through **Prisma 7**. The schema is the single source of tr
 | Area | Models (examples) |
 |---|---|
 | Users and catalogue | `User`, `Category`, `Service` |
-| Connected apps and email | `ConnectedAccount`, `AppMcpConnection` (an app's official MCP connection, one per account: encrypted refresh token, scopes, tool count, last check and error; today only Gmail), `EmailRule`, `EmailRuleProposal` |
+| Connected apps and email | `ConnectedAccount`, `AppMcpConnection` (an app's official MCP connection, one per account: encrypted refresh token, scopes, tool count, last check and error, the servers that failed it; Gmail or Google Drive, whose consent also covers Sheets and Docs), `EmailRule`, `EmailRuleProposal` |
 | Assistant | `Agent`, `AgentLog`, `Conversation`, `ChatMessage`, `AiCredential`, `AiUsage`, `AssistantPermissionSetting`, `AgentAppAccess` |
 | Documents | `Doc` (`kind`: `RULES` or `LOG`; `sectionId` and `parentId` place it in the tree, `position` orders siblings), `DocSection` (the user's folders, nested by `parentId` with no depth limit), `DocLink`, `DocVersion`, `DocProposal` |
 | Updates | `AppUpdate`, `UpdateAttempt`, `UpdateAttemptCheck`, `UpdateWorkflowSetting` |

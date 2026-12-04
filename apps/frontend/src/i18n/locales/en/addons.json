@@ -1820,8 +1820,6 @@
       "description": "Your Drive and Google Sheets: Jarvis searches and reads everything and only changes what you link to a project.",
       "connect": "Connect with Google",
       "meta": "Reads all of Drive; only changes what is linked to a project.",
-      "disconnect": "Disconnect",
-      "confirmDisconnect": "Confirm: disconnect",
       "links": {
         "title": "Linked to projects",
         "description": "The folders and files Jarvis may change, each with its project. Link and unlink them in the project settings (Projects → settings → Google Drive); what it does with each file is in the project documents.",
@@ -1834,6 +1832,15 @@
         "doc": "DOC",
         "excel": "EXCEL",
         "file": "FILE"
+      },
+      "account": {
+        "linked": "Linked to projects",
+        "linkedHint": "folders and files Jarvis can change",
+        "access": "Access",
+        "accessValue": "Reads everything",
+        "open": "Open Google Drive",
+        "loading": "Loading the account…",
+        "notFound": "This Google Drive account does not exist."
       }
     },
     "plane": {
@@ -2358,6 +2365,8 @@
       },
       "gmailApiHint": "What the rules, stats, proposals and sending use.",
       "gmailMcpHint": "Google's MCP (read and modify): agents use it to search, read threads, drafts and labels.",
+      "driveApiHint": "What this page, the project links and MyHomeLab's Drive tools use (the whole Drive, spreadsheets and folders).",
+      "driveMcpHint": "Google's MCPs for Drive (files), Sheets (the content of spreadsheets: tables, formats, widths, tabs) and Docs (the text of documents), in a single consent. Agents use them first; MyHomeLab's tools stay as a fallback.",
       "noMcp": "This app has no official MCP.",
       "notConfigured": "The agent OAuth client is missing on the server (GOOGLE_AGENT_CLIENT_ID and GOOGLE_AGENT_CLIENT_SECRET).",
       "tools_one": "{{count}} tool",
@@ -2369,11 +2378,17 @@
       "confirmRemove": "Yes, disconnect",
       "removed": "MCP disconnected.",
       "results": {
-        "ok": "Gmail MCP connected.",
+        "ok": "MCP connected.",
         "cancelled": "You cancelled the MCP connection.",
-        "failed": "Could not connect the Gmail MCP.",
+        "failed": "Could not connect the MCP.",
         "wrong-account": "You signed in with another Google account: connect the MCP with this page's account."
-      }
+      },
+      "serverStates": {
+        "on": "responding",
+        "error": "error",
+        "missing": "not connected"
+      },
+      "missingHint": "{{names}} still need access: press \"Connect again\" and accept the new permissions."
     }
   },
   "forgejoModal": {

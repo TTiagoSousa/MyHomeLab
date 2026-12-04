@@ -60,6 +60,7 @@ export const TrekAccounts = lazy(() => import('../Pages/Private/Apps/Trek_Accoun
 export const GoogleTasksAccounts = lazy(() => import('../Pages/Private/Apps/Google_Tasks_Accounts'));
 export const GoogleTasksConnections = lazy(() => import('../Pages/Private/Apps/Google_Tasks_Connections'));
 export const GoogleDriveAccounts = lazy(() => import('../Pages/Private/Apps/Google_Drive_Accounts'));
+export const GoogleDriveAccount = lazy(() => import('../Pages/Private/Apps/Google_Drive_Account'));
 export const TrekAccount = lazy(() => import('../Pages/Private/Apps/Trek_Account'));
 export const TrekConnections = lazy(() => import('../Pages/Private/Apps/Trek_Connections'));
 export const HomeAssistantAccounts = lazy(() => import('../Pages/Private/Apps/Home_Assistant_Accounts'));

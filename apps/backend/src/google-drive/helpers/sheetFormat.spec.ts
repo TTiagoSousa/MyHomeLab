@@ -1,5 +1,5 @@
-import { color, sheetFormatRequests } from './sheetFormat';
-import { Table } from 'src/chat-file/helpers/sheetTable';
+import { color, columnWidth, sheetFormatRequests } from './sheetFormat';
+import { Table, toTable } from 'src/chat-file/helpers/sheetTable';
 
 const table: Table = {
   sheet: 'Clientes',
@@ -32,11 +32,12 @@ describe('sheetFormatRequests', () => {
             range: {
               sheetId: 7,
               startRowIndex: 0,
-              endRowIndex: 3,
+              endRowIndex: 201,
               startColumnIndex: 0,
               endColumnIndex: 3,
             },
             columnProperties: [
+              { columnIndex: 0, columnName: 'Nome', columnType: 'TEXT' },
               { columnIndex: 1, columnName: 'Telefone', columnType: 'TEXT' },
               {
                 columnIndex: 2,
@@ -67,7 +68,7 @@ describe('sheetFormatRequests', () => {
     });
     expect(requests[0]).toMatchObject({
       setDataValidation: {
-        range: { startRowIndex: 1, endRowIndex: 3, startColumnIndex: 2 },
+        range: { startRowIndex: 1, endRowIndex: 201, startColumnIndex: 2 },
       },
     });
     expect(requests[1]).toMatchObject({
@@ -99,7 +100,7 @@ describe('sheetFormatRequests', () => {
     expect(requests[0]).toMatchObject({
       addConditionalFormatRule: {
         rule: {
-          ranges: [{ startRowIndex: 1, endRowIndex: 3, endColumnIndex: 3 }],
+          ranges: [{ startRowIndex: 1, endRowIndex: 201, endColumnIndex: 3 }],
           booleanRule: {
             condition: {
               type: 'CUSTOM_FORMULA',
@@ -157,5 +158,54 @@ describe('dropdown option colours', () => {
     });
     expect(byValue.Levantado).toBeLessThan(0.2);
     expect(done.some((line) => line.includes('«Levantado»'))).toBe(true);
+  });
+});
+
+describe('rows to fill and column widths', () => {
+  it('stops at the size of the sheet and keeps the data rows', () => {
+    const small = sheetFormatRequests(table, 0, { table: {} }, 50);
+    expect(small.requests[0]).toMatchObject({
+      addTable: { table: { range: { endRowIndex: 50 } } },
+    });
+    const none = sheetFormatRequests(table, 0, { table: {}, rows: 0 });
+    expect(none.requests[0]).toMatchObject({
+      addTable: { table: { range: { endRowIndex: 3 } } },
+    });
+  });
+
+  it('gives each column a good width and wraps long text', () => {
+    expect(columnWidth('Tentativas', 'number')).toEqual({
+      width: 112,
+      wrap: false,
+    });
+    expect(columnWidth('Notas', 'text')).toEqual({ width: 260, wrap: true });
+    expect(
+      columnWidth('Estado', 'dropdown', [], ['Pediu para ligar depois']).width,
+    ).toBeGreaterThan(200);
+    const { requests, done } = sheetFormatRequests(table, 4, {
+      autoResize: true,
+      columns: [{ column: 'Telefone', type: 'text', width: 130 }],
+    });
+    expect(requests).toContainEqual({
+      updateDimensionProperties: {
+        range: { sheetId: 4, dimension: 'COLUMNS', startIndex: 1, endIndex: 2 },
+        properties: { pixelSize: 130 },
+        fields: 'pixelSize',
+      },
+    });
+    expect(
+      requests.filter((request) => 'updateDimensionProperties' in request),
+    ).toHaveLength(3);
+    expect(done.at(-1)).toContain('Telefone 130px');
+  });
+
+  it('a sheet with only the header keeps its column names', () => {
+    expect(
+      toTable({
+        name: 'Folha1',
+        rows: [['Cliente', 'Telefone', 'Estado']],
+        rowNumbers: [1],
+      }).columns,
+    ).toEqual(['Cliente', 'Telefone', 'Estado']);
   });
 });

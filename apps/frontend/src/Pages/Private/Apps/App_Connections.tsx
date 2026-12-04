@@ -14,9 +14,10 @@ interface Connection_Row_Props {
   detail?: string | null;
   error?: string | null;
   actions?: ReactNode;
+  children?: ReactNode;
 }
 
-const Connection_Row = ({ name, state, label, hint, detail, error, actions }: Connection_Row_Props) => (
+const Connection_Row = ({ name, state, label, hint, detail, error, actions, children }: Connection_Row_Props) => (
   <li className={`App_Connection ${state}`}>
     <span className='App_Connection_dot' />
     <div className='App_Connection_text'>
@@ -26,6 +27,7 @@ const Connection_Row = ({ name, state, label, hint, detail, error, actions }: Co
       </span>
       <span className='App_Connection_hint'>{hint}</span>
       {detail && <span className='App_Connection_hint'>{detail}</span>}
+      {children}
       {error && <span className='App_Connection_error'>{error}</span>}
     </div>
     {actions && <div className='App_Connection_actions'>{actions}</div>}
@@ -49,7 +51,17 @@ const App_Connections = ({ apiConnected, apiHint, mcpAvailable, mcp, mcpHint, ch
   const { t } = useTranslation('addons');
   const [confirming, setConfirming] = useState(false);
 
-  const mcpState: App_Connection_State = !mcpAvailable ? 'none' : !mcp?.connected ? 'off' : mcp.lastError ? 'error' : 'on';
+  const servers = mcp?.connected ? mcp.servers : [];
+  const missing = servers.filter((server) => server.state === 'missing');
+  const mcpState: App_Connection_State = !mcpAvailable
+    ? 'none'
+    : !mcp?.connected
+      ? 'off'
+      : servers.length && servers.every((server) => server.state === 'error')
+        ? 'error'
+        : !servers.length && mcp.lastError
+          ? 'error'
+          : 'on';
   const mcpDetail =
     mcp?.connected && !mcp.lastError
       ? [
@@ -85,7 +97,7 @@ const App_Connections = ({ apiConnected, apiHint, mcpAvailable, mcp, mcpHint, ch
           <button type='button' onClick={onCheck} disabled={checking}>
             {checking ? t('apps.account.checking') : t('apps.account.check')}
           </button>
-          {mcpState === 'error' && (
+          {(mcpState === 'error' || missing.length > 0) && (
             <button type='button' onClick={onConnect}>
               {t('apps.connections.reconnect')}
             </button>
@@ -119,7 +131,24 @@ const App_Connections = ({ apiConnected, apiHint, mcpAvailable, mcp, mcpHint, ch
           detail={mcpDetail}
           error={mcp?.lastError}
           actions={mcpActions}
-        />
+        >
+          {servers.length > 1 && (
+            <>
+              <ul className='App_Connection_servers'>
+                {servers.map((server) => (
+                  <li key={server.key} className={server.state}>
+                    <span className='App_Connection_dot' />
+                    {server.name}
+                    <span>{t(`apps.connections.serverStates.${server.state}`)}</span>
+                  </li>
+                ))}
+              </ul>
+              {missing.length > 0 && (
+                <span className='App_Connection_hint'>{t('apps.connections.missingHint', { names: missing.map((server) => server.name).join(', ') })}</span>
+              )}
+            </>
+          )}
+        </Connection_Row>
       </ul>
     </div>
   );

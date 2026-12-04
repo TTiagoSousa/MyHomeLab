@@ -8,13 +8,15 @@ import { Apps_Section } from './appsShared';
 
 interface Props {
   accounts: ConnectedAccount[];
+  accountId?: string;
 }
 
 const projectSettingsPath = (projectId: string) => `/MyHomeLab/Projects?project=${encodeURIComponent(projectId)}&settings=drive`;
 
-const Google_Drive_Links = ({ accounts }: Props) => {
+const Google_Drive_Links = ({ accounts, accountId }: Props) => {
   const { t } = useTranslation('addons');
-  const { links, loading } = useDriveLinks();
+  const { links: allLinks, loading } = useDriveLinks();
+  const links = accountId ? allLinks.filter((link) => link.accountId === accountId) : allLinks;
   const emailOf = (id: string) => accounts.find((account) => account.id === id)?.emailAddress ?? '';
 
   return (

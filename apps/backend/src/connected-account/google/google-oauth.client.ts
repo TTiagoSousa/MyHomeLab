@@ -57,16 +57,12 @@ export const googleKind = (value: unknown): GoogleConnectionKind =>
   value === 'tasks' || value === 'drive' ? value : 'gmail';
 
 /**
- * O MCP oficial do Gmail (gmailmcp.googleapis.com) só aceita tokens de um cliente OAuth
- * marcado como "Use this client for an AI-powered agent": um segundo cliente, à parte do
- * da API (GOOGLE_AGENT_CLIENT_ID / GOOGLE_AGENT_CLIENT_SECRET). Ler e mexer (gmail.modify).
+ * Os MCP oficiais da Google (Gmail, Drive) só aceitam tokens de um cliente OAuth marcado
+ * como "Use this client for an AI-powered agent": um segundo cliente, à parte do da API
+ * (GOOGLE_AGENT_CLIENT_ID / GOOGLE_AGENT_CLIENT_SECRET). Os scopes são os de cada app
+ * (`GOOGLE_MCP_APPS`).
  */
 export type GoogleClient = 'app' | 'agent';
-
-const GMAIL_MCP_SCOPES = [
-  'https://www.googleapis.com/auth/gmail.modify',
-  'https://www.googleapis.com/auth/userinfo.email',
-];
 
 const CLIENT_ENV: Record<GoogleClient, { id: string; secret: string }> = {
   app: { id: 'GOOGLE_CLIENT_ID', secret: 'GOOGLE_CLIENT_SECRET' },
@@ -103,9 +99,10 @@ export function buildGoogleConsentUrl(
   return `${GOOGLE_AUTH_URL}?${params.toString()}`;
 }
 
-/** O consentimento do MCP do Gmail, com o cliente de agente, para a conta `email`. */
+/** O consentimento do MCP de uma app, com o cliente de agente, para a conta `email`. */
 export function buildGoogleAgentConsentUrl(
   state: string,
+  scopes: string[],
   email: string | null,
 ): string {
   const params = new URLSearchParams({
@@ -114,7 +111,7 @@ export function buildGoogleAgentConsentUrl(
     response_type: 'code',
     access_type: 'offline',
     prompt: 'consent',
-    scope: GMAIL_MCP_SCOPES.join(' '),
+    scope: scopes.join(' '),
     state,
     ...(email ? { login_hint: email } : {}),
   });

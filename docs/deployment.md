@@ -122,21 +122,29 @@ The menu lists each setting with its current value (secrets masked). The databas
 | Variable | Purpose |
 |---|---|
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Gmail and Google Tasks. Register `<APP_URL>/api/connected-account/google/callback` as the redirect URI |
-| `GOOGLE_AGENT_CLIENT_ID`, `GOOGLE_AGENT_CLIENT_SECRET` | Optional. The OAuth client for the agents' Gmail MCP (below) |
+| `GOOGLE_AGENT_CLIENT_ID`, `GOOGLE_AGENT_CLIENT_SECRET` | Optional. The OAuth client for the agents' Gmail and Google Drive MCP (below) |
 
-### Gmail MCP for the agents (optional)
+### Gmail and Google Drive MCP for the agents (optional)
 
-Rules, stats, proposals and sending use the Gmail REST API with the client above. The agents can
-also use Google's official remote Gmail MCP, which needs a second OAuth client:
+Rules, stats, proposals, sending and the Drive tools use the Google REST APIs with the client
+above. The agents can also use Google's official remote Gmail, Drive, Sheets and Docs MCP servers, which need a
+second OAuth client:
 
 1. In the same Google Cloud project, Google Auth Platform → Clients → create a new OAuth client
    (Web application) and tick **Use this client for an AI-powered agent**.
 2. Add the same redirect URI, `<APP_URL>/api/connected-account/google/callback`.
-3. Enable the **Gmail MCP API** (`gmailmcp.googleapis.com`) in the project.
+3. Enable the **Gmail MCP API** (`gmailmcp.googleapis.com`) in the project. For Drive, also
+   enable the **Google Drive MCP API** (`drivemcp.googleapis.com`), the **Google Sheets MCP API**
+   (`sheetsmcp.googleapis.com`) and the **Google Docs MCP API** (`docsmcp.googleapis.com`), plus the
+   Google Drive, Sheets and Docs APIs, and add the `drive.readonly`, `drive.file`, `spreadsheets` and
+   `documents` scopes to the consent screen (Data access). One Drive consent connects all three
+   servers; a Drive MCP connected before Sheets and Docs were added needs **Connect again** to grant
+   them.
 4. Set `GOOGLE_AGENT_CLIENT_ID` and `GOOGLE_AGENT_CLIENT_SECRET` in
    `/etc/myhomelab/myhomelab.env` and run `systemctl restart myhomelab`.
-5. In the app: Apps → Gmail → the account → Account → Connections → **Connect MCP**, and sign in
-   with the same Google account (e.g. `you@example.org`).
+5. In the app: Apps → Gmail → the account → Account → Connections → **Connect MCP** (for Drive:
+   Apps → Google Drive → Connections under the account card), and sign in with the same Google
+   account (e.g. `you@example.org`).
 
 Without these variables the MCP row shows "not configured" and the agents keep the API tools.
 Google's policy from 1 February 2027 requires external AI agents to reach Gmail through MCP or the

@@ -1820,8 +1820,6 @@
       "description": "Tu Drive y las Hojas de Google: Jarvis busca y lee todo y solo cambia lo que vincules a un proyecto.",
       "connect": "Conectar con Google",
       "meta": "Lee todo el Drive; solo cambia lo que esté vinculado a un proyecto.",
-      "disconnect": "Desconectar",
-      "confirmDisconnect": "Confirmar: desconectar",
       "links": {
         "title": "Lo vinculado a proyectos",
         "description": "Las carpetas y los archivos que Jarvis puede cambiar, cada uno con su proyecto. Vincula y quita en los ajustes del proyecto (Proyectos → ajustes → Google Drive); lo que hace con cada archivo está en los documentos del proyecto.",
@@ -1834,6 +1832,15 @@
         "doc": "DOC",
         "excel": "EXCEL",
         "file": "ARCHIVO"
+      },
+      "account": {
+        "linked": "Enlazado a proyectos",
+        "linkedHint": "carpetas y archivos que Jarvis puede modificar",
+        "access": "Acceso",
+        "accessValue": "Lee todo",
+        "open": "Abrir Google Drive",
+        "loading": "Cargando la cuenta…",
+        "notFound": "Esta cuenta de Google Drive no existe."
       }
     },
     "plane": {
@@ -2358,6 +2365,8 @@
       },
       "gmailApiHint": "Lo que usan las reglas, las estadísticas, las propuestas y el envío.",
       "gmailMcpHint": "El MCP de Google (leer y modificar): los agentes lo usan para buscar, leer conversaciones, borradores y etiquetas.",
+      "driveApiHint": "Lo que usan esta página, los enlaces a los proyectos y las herramientas de Drive de MyHomeLab (todo el Drive, hojas de cálculo y carpetas).",
+      "driveMcpHint": "Los MCP de Google para Drive (archivos), Sheets (el contenido de las hojas: tablas, formatos, anchos, pestañas) y Docs (el texto de los documentos), en un solo consentimiento. Los agentes los usan primero; las herramientas de MyHomeLab quedan de reserva.",
       "noMcp": "Esta app no tiene un MCP oficial.",
       "notConfigured": "Falta el cliente OAuth de agente en el servidor (GOOGLE_AGENT_CLIENT_ID y GOOGLE_AGENT_CLIENT_SECRET).",
       "tools_one": "{{count}} herramienta",
@@ -2369,11 +2378,17 @@
       "confirmRemove": "Sí, desconectar",
       "removed": "MCP desconectado.",
       "results": {
-        "ok": "MCP de Gmail conectado.",
+        "ok": "MCP conectado.",
         "cancelled": "Cancelaste la conexión del MCP.",
-        "failed": "No se pudo conectar el MCP de Gmail.",
+        "failed": "No se pudo conectar el MCP.",
         "wrong-account": "Entraste con otra cuenta de Google: conecta el MCP con la cuenta de esta página."
-      }
+      },
+      "serverStates": {
+        "on": "respondiendo",
+        "error": "con error",
+        "missing": "sin conectar"
+      },
+      "missingHint": "Falta dar acceso a {{names}}: pulsa «Conectar otra vez» y acepta los permisos nuevos."
     }
   },
   "forgejoModal": {

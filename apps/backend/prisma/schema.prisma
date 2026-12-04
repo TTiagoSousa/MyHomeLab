@@ -349,6 +349,8 @@ model AppMcpConnection {
   scopes       String[]         @default([])
   /// quantas ferramentas o MCP mostrou na última verificação
   toolCount    Int?
+  /// os MCP desta app que falharam na última verificação (ex.: ["sheets"]); os outros servem
+  failedServers String[]        @default([])
   checkedAt    DateTime?
   lastError    String?
   createdAt    DateTime         @default(now())

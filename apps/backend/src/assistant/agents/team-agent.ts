@@ -27,7 +27,12 @@ import { OPENGYM_SERVER, openGymDirect } from './openGymDirect';
 import { STIRLING_SERVER, stirlingDirect } from './stirlingDirect';
 import { GITEA_MIRROR_SERVER, giteaMirrorDirect } from './giteaMirrorDirect';
 import { COOLIFY_SERVER, coolifyDirect } from './coolifyDirect';
-import { GMAIL_SERVER, gmailDirect } from './gmailDirect';
+import {
+  googleMcpAction,
+  googleMcpDirect,
+  googleMcpPrompt,
+  mcpFirstTools,
+} from './googleMcpDirect';
 
 /** Mais fundo do que isto é uma equipa mal montada, não trabalho útil. */
 const MAX_DEPTH = 5;
@@ -161,16 +166,16 @@ export async function runTeamAgent(
   // subagentes correm dentro da vez do chefe.
   const ai = context.ai;
   const queued = depth === 0;
-  const [trek, openGym, stirling, giteaMirror, coolify, gmail] =
+  const [trek, openGym, stirling, giteaMirror, coolify, google] =
     await Promise.all([
       trekDirect(agent.tools, context, agent.key),
       openGymDirect(agent.tools, context, agent.key),
       stirlingDirect(agent.tools, context, agent.key).catch(() => null),
       giteaMirrorDirect(agent.tools, context, agent.key).catch(() => null),
       coolifyDirect(agent.tools, context, agent.key).catch(() => null),
-      gmailDirect(agent.tools, context, agent.key).catch(() => null),
+      googleMcpDirect(agent.tools, context, agent.key).catch(() => null),
     ]);
-  const direct = [trek, openGym, stirling, giteaMirror, coolify, gmail].filter(
+  const direct = [trek, openGym, stirling, giteaMirror, coolify, google].filter(
     (entry): entry is NonNullable<typeof entry> => Boolean(entry),
   );
   const toolNames = agent.tools.filter(
@@ -228,15 +233,15 @@ O Gitea Mirror: o MCP do próprio Gitea Mirror também está ligado (mcp__${GITE
 
 O Coolify: o MCP do próprio Coolify também está ligado (mcp__${COOLIFY_SERVER}__<nome>, ex.: mcp__${COOLIFY_SERVER}__get_infrastructure_overview). Para o resumo, os deploys, os logs e as variáveis usa as coolify_*; o MCP serve para o que só ele tenha (criar apps e bases de dados, backups das bases de dados, tarefas agendadas, proxy, DNS, rollback).`
         : '') +
-      (gmail
+      (google
         ? `
 
-O Gmail (${gmail.email}): as ferramentas oficiais da Google estão ligadas diretamente (mcp__${GMAIL_SERVER}__<nome>, ex.: mcp__${GMAIL_SERVER}__search_threads com a pesquisa do Gmail — from:, subject:, has:attachment, newer_than:7d). Usa-as primeiro para pesquisar, ler conversas, rascunhos e etiquetas. Se esconderem resultados (política de proteção de dados, pede aprovação) ou falharem, usa as do MyHomeLab: search_emails, read_email, draft_email, modify_email. Para enviar usa send_email_draft (com o sim dele), para o lixo trash_email, para anexos read_email_attachment; as regras são as *_email_rule.`
+${googleMcpPrompt(google.accounts)}`
         : '') +
       (docs ? `\n\n${docsSection(docs)}` : ''),
     readFirst(
       guardTools(
-        tools,
+        google ? mcpFirstTools(tools, google.accounts) : tools,
         context.deniedPermissions,
         { agentKey: agent.key, targets: context.appAccess },
         context.source,
@@ -270,6 +275,7 @@ O Gmail (${gmail.email}): as ferramentas oficiais da Google estão ligadas diret
           (toolName.startsWith(`mcp__${STIRLING_SERVER}__`)
             ? `no Stirling-PDF: ${toolName.slice(`mcp__${STIRLING_SERVER}__`.length)}`
             : null) ??
+          (google ? googleMcpAction(toolName, google.accounts) : null) ??
           delegationAction(toolName, members) ??
           `a usar ${toolName}`;
         const detail = actionDetail(input);

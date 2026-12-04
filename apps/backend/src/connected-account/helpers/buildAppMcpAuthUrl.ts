@@ -6,13 +6,15 @@ import {
   buildGoogleAgentConsentUrl,
   googleAgentConfigured,
 } from '../google/google-oauth.client';
+import { GoogleMcpApp } from '../google/googleMcp.client';
 
 /**
- * O consentimento do MCP do Gmail desta conta, com o cliente de agente. O state leva a
+ * O consentimento do MCP da app desta conta, com o cliente de agente. O state leva a
  * conta: o callback é o mesmo das outras ligações Google e volta à página dela.
  */
-export function buildGmailMcpAuthUrl(
+export function buildAppMcpAuthUrl(
   account: ConnectedAccount,
+  app: GoogleMcpApp,
   stateJwt: JwtService,
 ): string {
   if (!googleAgentConfigured()) {
@@ -21,8 +23,8 @@ export function buildGmailMcpAuthUrl(
     );
   }
   const state = stateJwt.sign(
-    { userId: account.userId, kind: 'gmail-mcp', accountId: account.id },
+    { userId: account.userId, kind: 'app-mcp', accountId: account.id },
     { expiresIn: '10m', audience: GOOGLE_OAUTH_STATE_AUDIENCE },
   );
-  return buildGoogleAgentConsentUrl(state, account.emailAddress);
+  return buildGoogleAgentConsentUrl(state, app.scopes, account.emailAddress);
 }

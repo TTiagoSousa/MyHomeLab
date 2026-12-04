@@ -374,6 +374,7 @@ export class PrismaConnectedAccountRepository implements ConnectedAccountReposit
       toolCount: null,
       checkedAt: null,
       lastError: null,
+      failedServers: [],
     };
     await this.prisma.appMcpConnection.upsert({
       where: { accountId },
@@ -384,13 +385,18 @@ export class PrismaConnectedAccountRepository implements ConnectedAccountReposit
 
   async markMcpChecked(
     accountId: string,
-    check: { toolCount: number | null; lastError: string | null },
+    check: {
+      toolCount: number | null;
+      lastError: string | null;
+      failedServers: string[];
+    },
   ): Promise<void> {
     await this.prisma.appMcpConnection.updateMany({
       where: { accountId },
       data: {
         checkedAt: new Date(),
         lastError: check.lastError,
+        failedServers: check.failedServers,
         ...(check.toolCount === null ? {} : { toolCount: check.toolCount }),
       },
     });

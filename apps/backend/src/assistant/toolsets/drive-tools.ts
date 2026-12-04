@@ -782,7 +782,7 @@ export function buildDriveTools(context: AgentContext): AgentTool[] {
     {
       name: 'drive_sheet_format',
       description:
-        'Muda o aspeto e as regras de uma Folha do Google ligada a um projeto, sem tocar nos valores: converter os dados numa tabela do Sheets (table, com filtros e cores alternadas), o cabeçalho (negrito, cores) e fixá-lo, o tipo de cada coluna (texto, número, moeda, percentagem, data, menu com opções e a cor de cada opção, caixa de seleção), destacar células ou linhas inteiras por valor (ex.: Estado = «Levantado» a verde), filtros, bordas e a largura das colunas. Cores em #RRGGBB. Tudo num só pedido: ou fica tudo, ou nada.',
+        'Muda o aspeto e as regras de uma Folha do Google ligada a um projeto, sem tocar nos valores: converter os dados numa tabela do Sheets (table, com filtros e cores alternadas), o cabeçalho (negrito, cores) e fixá-lo, o tipo de cada coluna (texto, número, moeda, percentagem, data, menu com opções e a cor de cada opção, caixa de seleção), destacar células ou linhas inteiras por valor (ex.: Estado = «Levantado» a verde), filtros, bordas e a largura das colunas (autoResize = uma largura boa para cada uma; width = exata). Os menus, tipos e cores ficam também nas linhas por preencher (rows, 200). Numa tabela do Sheets (table) não ponhas filter nem borders: a tabela já traz filtros e cores alternadas. Cores em #RRGGBB. Tudo num só pedido: ou fica tudo, ou nada.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -833,6 +833,15 @@ export function buildDriveTools(context: AgentContext): AgentTool[] {
                   description:
                     'A cor de cada opção ({ "Levantado": "#b7e1cd", "No": "#e06666" }); a letra fica legível sozinha.',
                 },
+                width: {
+                  type: 'number',
+                  description:
+                    'A largura exata em píxeis (ex.: 280 para Notas). Sem ela, com autoResize, fica uma boa sozinha.',
+                },
+                wrap: {
+                  type: 'boolean',
+                  description: 'O texto comprido quebra a linha.',
+                },
               },
               required: ['column', 'type'],
             },
@@ -860,7 +869,16 @@ export function buildDriveTools(context: AgentContext): AgentTool[] {
           },
           filter: { type: 'boolean' },
           borders: { type: 'boolean' },
-          autoResize: { type: 'boolean' },
+          autoResize: {
+            type: 'boolean',
+            description:
+              'Dá a cada coluna uma largura boa pelo nome, tipo, opções e dados (Notas, Morada… largas e a quebrar a linha). Usa sempre numa folha nova.',
+          },
+          rows: {
+            type: 'number',
+            description:
+              'Quantas linhas abaixo do cabeçalho levam os menus, tipos e cores (por omissão 200), para a folha ficar pronta a preencher.',
+          },
           accountEmail: ACCOUNT,
         },
         required: ['file'],
@@ -889,6 +907,7 @@ export function buildDriveTools(context: AgentContext): AgentTool[] {
             table,
             tab.sheetId,
             input,
+            tab.rowCount,
           );
           if (!requests.length) return 'Não disseste o que mudar no aspeto.';
           await formatSheet(session.token, file.id, requests);

@@ -6,8 +6,8 @@ import { toAccountView } from './helpers/toAccountView';
 import { buildGoogleAuthUrl } from './helpers/buildGoogleAuthUrl';
 import { GoogleConnectionKind } from './google/google-oauth.client';
 import { handleGoogleCallback } from './helpers/handleGoogleCallback';
-import { checkGmailMcp, mcpStatus, ownGmailAccount } from './helpers/gmailMcp';
-import { buildGmailMcpAuthUrl } from './helpers/buildGmailMcpAuthUrl';
+import { checkAppMcp, mcpStatus, ownMcpAccount } from './helpers/appMcp';
+import { buildAppMcpAuthUrl } from './helpers/buildAppMcpAuthUrl';
 import { revokeGoogleToken } from './google/google-oauth.client';
 import { deleteConnectedAccount } from './helpers/deleteConnectedAccount';
 import { updateConnectedAccount } from './helpers/updateConnectedAccount';
@@ -151,31 +151,39 @@ export class ConnectedAccountService {
     );
   }
 
-  /** O MCP oficial do Gmail desta conta: ligado, a responder, quantas ferramentas. */
-  async gmailMcpStatus(id: string, userId: string) {
-    await ownGmailAccount(this.connectedAccountRepository, id, userId);
-    return mcpStatus(await this.connectedAccountRepository.findMcp(id));
-  }
-
-  async gmailMcpConnectUrl(id: string, userId: string) {
-    const account = await ownGmailAccount(
+  /** O MCP oficial da app desta conta (Gmail, Drive): ligado, a responder, quantas ferramentas. */
+  async appMcpStatus(id: string, userId: string) {
+    const { app } = await ownMcpAccount(
       this.connectedAccountRepository,
       id,
       userId,
     );
-    return buildGmailMcpAuthUrl(account, this.jwt);
+    return mcpStatus(await this.connectedAccountRepository.findMcp(id), app);
   }
 
-  async gmailMcpCheck(id: string, userId: string) {
-    await ownGmailAccount(this.connectedAccountRepository, id, userId);
+  async appMcpConnectUrl(id: string, userId: string) {
+    const { account, app } = await ownMcpAccount(
+      this.connectedAccountRepository,
+      id,
+      userId,
+    );
+    return buildAppMcpAuthUrl(account, app, this.jwt);
+  }
+
+  async appMcpCheck(id: string, userId: string) {
+    const { app } = await ownMcpAccount(
+      this.connectedAccountRepository,
+      id,
+      userId,
+    );
     const mcp = await this.connectedAccountRepository.findMcp(id);
-    if (mcp) await checkGmailMcp(this.connectedAccountRepository, mcp);
-    return mcpStatus(await this.connectedAccountRepository.findMcp(id));
+    if (mcp) await checkAppMcp(this.connectedAccountRepository, app, mcp);
+    return mcpStatus(await this.connectedAccountRepository.findMcp(id), app);
   }
 
   /** Desliga o MCP: tira o acesso no Google e apaga o token (a API fica como estava). */
-  async gmailMcpRemove(id: string, userId: string) {
-    await ownGmailAccount(this.connectedAccountRepository, id, userId);
+  async appMcpRemove(id: string, userId: string) {
+    await ownMcpAccount(this.connectedAccountRepository, id, userId);
     const mcp = await this.connectedAccountRepository.findMcp(id);
     if (!mcp) return;
     await revokeGoogleToken(mcp.refreshToken);

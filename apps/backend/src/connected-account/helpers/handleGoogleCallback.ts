@@ -9,7 +9,7 @@ import {
 } from '../google/google-oauth.client';
 import { ConnectionProvider } from 'src/generated/prisma/client/client';
 import { GOOGLE_OAUTH_STATE_AUDIENCE } from 'src/auth/token-audience';
-import { GmailMcpWrongAccountError, saveGmailMcp } from './saveGmailMcp';
+import { AppMcpWrongAccountError, saveAppMcp } from './saveAppMcp';
 
 const PROVIDERS: Record<GoogleConnectionKind, ConnectionProvider> = {
   gmail: ConnectionProvider.GMAIL,
@@ -19,12 +19,14 @@ const PROVIDERS: Record<GoogleConnectionKind, ConnectionProvider> = {
 
 /**
  * Como acabou a ligação: o browser volta à página de origem com `?google=<error>` quando
- * falha. O MCP do Gmail (`gmail-mcp`) volta à página da conta com `?mcp=<resultado>`.
+ * falha. O MCP de uma app (`app-mcp`) volta à página da conta com `?mcp=<resultado>`.
  */
 export interface GoogleCallbackResult {
-  kind: GoogleConnectionKind | 'gmail-mcp';
+  kind: GoogleConnectionKind | 'app-mcp';
   error: 'cancelled' | 'failed' | 'wrong-account' | null;
   accountId?: string;
+  /** A app da conta do MCP (para voltar à página certa). */
+  provider?: ConnectionProvider;
 }
 
 const logger = new Logger('GoogleCallback');
@@ -55,7 +57,11 @@ export async function handleGoogleCallback(
     }
     userId = payload.userId;
     kind = googleKind(payload.kind);
-    if (payload.kind === 'gmail-mcp' && typeof payload.accountId === 'string') {
+    // 'gmail-mcp' é o nome antigo (consentimentos começados antes da mudança).
+    if (
+      (payload.kind === 'app-mcp' || payload.kind === 'gmail-mcp') &&
+      typeof payload.accountId === 'string'
+    ) {
       mcpAccountId = payload.accountId;
     }
   } catch {
@@ -63,13 +69,7 @@ export async function handleGoogleCallback(
     return { kind: 'gmail', error: 'failed' };
   }
   if (mcpAccountId) {
-    return handleGmailMcp(
-      code,
-      providerError,
-      userId,
-      mcpAccountId,
-      repository,
-    );
+    return handleAppMcp(code, providerError, userId, mcpAccountId, repository);
   }
   if (providerError || !code) {
     return {
@@ -91,18 +91,20 @@ export async function handleGoogleCallback(
   }
 }
 
-async function handleGmailMcp(
+async function handleAppMcp(
   code: string | undefined,
   providerError: string | undefined,
   userId: string,
   accountId: string,
   repository: PrismaConnectedAccountRepository,
 ): Promise<GoogleCallbackResult> {
-  const kind = 'gmail-mcp';
+  const kind = 'app-mcp';
   if (providerError || !code) {
+    const account = await repository.findById(accountId);
     return {
       kind,
       accountId,
+      provider: account?.userId === userId ? account.provider : undefined,
       error:
         !providerError || providerError === 'access_denied'
           ? 'cancelled'
@@ -110,17 +112,19 @@ async function handleGmailMcp(
     };
   }
   try {
-    await saveGmailMcp(code, userId, accountId, repository);
-    return { kind, accountId, error: null };
+    const provider = await saveAppMcp(code, userId, accountId, repository);
+    return { kind, accountId, provider, error: null };
   } catch (error) {
     logger.warn(
-      `Falha ao ligar o MCP do Gmail: ${error instanceof Error ? error.message : String(error)}`,
+      `Falha ao ligar o MCP de uma app: ${error instanceof Error ? error.message : String(error)}`,
     );
+    const account = await repository.findById(accountId);
     return {
       kind,
       accountId,
+      provider: account?.userId === userId ? account.provider : undefined,
       error:
-        error instanceof GmailMcpWrongAccountError ? 'wrong-account' : 'failed',
+        error instanceof AppMcpWrongAccountError ? 'wrong-account' : 'failed',
     };
   }
 }
