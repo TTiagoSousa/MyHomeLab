@@ -186,5 +186,33 @@
     "noExpiry": "No expiry",
     "revoke": "Revoke",
     "confirmRevoke": "Revoke now"
+  },
+  "appearance": {
+    "title": "Appearance",
+    "description": "The site style and whether it is light or dark. Saved in this browser.",
+    "styles": {
+      "business": {
+        "name": "Business",
+        "hint": "Clean and sober, Inter font, blue accent"
+      },
+      "jarvis": {
+        "name": "Jarvis",
+        "hint": "The original HUD: cyan, grid and technical type"
+      }
+    },
+    "modes": {
+      "light": {
+        "name": "Light",
+        "hint": "Light background"
+      },
+      "dark": {
+        "name": "Dark",
+        "hint": "Dark background"
+      },
+      "auto": {
+        "name": "Automatic",
+        "hint": "Dark from 8 pm to 7 am"
+      }
+    }
   }
 }

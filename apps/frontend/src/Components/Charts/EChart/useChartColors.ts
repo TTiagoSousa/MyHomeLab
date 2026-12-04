@@ -1,5 +1,4 @@
-import { useMemo } from 'react';
-import { useTheme } from '../../../Contexts/ThemeContext';
+import { useEffect, useState } from 'react';
 
 export interface ChartColors {
   accent: string;
@@ -14,20 +13,25 @@ export interface ChartColors {
 const read = (name: string, fallback: string) =>
   getComputedStyle(document.body).getPropertyValue(name).trim() || fallback;
 
-export function useChartColors(): ChartColors {
-  const { mode } = useTheme();
+const readChartColors = (): ChartColors => ({
+  accent: read('--accent', '#6B93FF'),
+  text: read('--text-main', '#E7E8EB'),
+  textSoft: read('--text-soft', '#A3A7B0'),
+  textFaint: read('--text-faint', '#6E737D'),
+  line: read('--hud-line', '#2A2B32'),
+  lineStrong: read('--hud-line-strong', '#383A42'),
+  panel: read('--modal-background', '#1C1D22'),
+});
 
-  return useMemo(
-    () => ({
-      accent: read('--accent', '#5FD8F5'),
-      text: read('--text-main', '#E6F4F8'),
-      textSoft: read('--text-soft', '#9FB7C0'),
-      textFaint: read('--text-faint', '#5E7680'),
-      line: read('--hud-line', 'rgba(109,205,232,.12)'),
-      lineStrong: read('--hud-line-strong', 'rgba(109,205,232,.25)'),
-      panel: read('--modal-background', '#0A121D'),
-    }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mode],
-  );
+export function useChartColors(): ChartColors {
+  const [colors, setColors] = useState<ChartColors>(readChartColors);
+
+  useEffect(() => {
+    setColors(readChartColors());
+    const observer = new MutationObserver(() => setColors(readChartColors()));
+    observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, []);
+
+  return colors;
 }

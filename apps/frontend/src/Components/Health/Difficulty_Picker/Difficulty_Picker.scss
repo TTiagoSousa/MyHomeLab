@@ -35,7 +35,8 @@
       @include Mixin.Ghost_Button;
       height: 32px;
       padding: 0;
-      font-family: Font.$font_family_mono;
+      font-family: var(--font-data);
+      font-variant-numeric: tabular-nums;
       font-size: 12px;
 
       &.filled{ border-color: var(--hud-line-strong); background: var(--accent-soft); }

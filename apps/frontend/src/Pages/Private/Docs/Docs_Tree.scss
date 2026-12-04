@@ -76,7 +76,7 @@
 
       &:disabled{ opacity: .55; cursor: default; }
 
-      &.danger .Docs_Menu_Label{ color: var(--stat-danger, #e5484d); }
+      &.danger .Docs_Menu_Label{ color: var(--danger-color); }
     }
   }
 
@@ -240,7 +240,7 @@
       height: 28px;
       padding: 0 10px;
 
-      &.danger{ color: var(--stat-danger, #e5484d); }
+      &.danger{ color: var(--danger-color); }
     }
   }
 

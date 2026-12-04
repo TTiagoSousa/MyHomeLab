@@ -118,7 +118,8 @@
   .Servers_updated{
     align-self: flex-end;
     margin-top: -6px;
-    font-family: Font.$font_family_mono;
+    font-family: var(--font-data);
+    font-variant-numeric: tabular-nums;
     font-size: 11px;
     color: var(--text-soft);
   }
@@ -143,8 +144,8 @@
       font-family: Font.$font_family_hud;
       font-size: 18px;
       font-weight: 600;
-      letter-spacing: .12em;
-      text-transform: uppercase;
+      letter-spacing: var(--label-tracking, .12em);
+      text-transform: var(--label-transform, uppercase);
       color: var(--accent-bright);
     }
 
@@ -250,7 +251,8 @@
   }
 
   .Servers_meter_value{
-    font-family: Font.$font_family_mono;
+    font-family: var(--font-data);
+    font-variant-numeric: tabular-nums;
     font-size: 13px;
     font-weight: 700;
 
@@ -283,7 +285,8 @@
   }
 
   .Servers_meter_detail{
-    font-family: Font.$font_family_mono;
+    font-family: var(--font-data);
+    font-variant-numeric: tabular-nums;
     font-size: 11px;
     color: var(--text-soft);
   }

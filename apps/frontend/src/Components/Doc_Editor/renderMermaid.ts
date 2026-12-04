@@ -9,7 +9,7 @@ export const renderMermaid = async (code: string, theme: BodyTheme): Promise<str
     securityLevel: 'strict',
     suppressErrorRendering: true,
     theme: theme === 'dark' ? 'dark' : 'default',
-    fontFamily: 'Barlow, system-ui, sans-serif',
+    fontFamily: getComputedStyle(document.body).getPropertyValue('--font-sans').trim() || 'system-ui, sans-serif',
   });
 
   renderCount += 1;

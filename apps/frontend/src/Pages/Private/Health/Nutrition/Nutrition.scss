@@ -216,7 +216,8 @@
   }
 
   .Nutrition_Meal_Kcal{
-    font-family: Font.$font_family_mono;
+    font-family: var(--font-data);
+    font-variant-numeric: tabular-nums;
     font-weight: 700;
   }
 

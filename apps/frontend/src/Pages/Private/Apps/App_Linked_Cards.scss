@@ -72,7 +72,8 @@
       border: 1px solid var(--hud-line-strong);
       border-radius: 999px;
       text-align: center;
-      font-family: Font.$font_family_mono;
+      font-family: var(--font-data);
+      font-variant-numeric: tabular-nums;
       font-size: 12px;
       font-weight: 700;
       color: var(--text-faint);

@@ -13,8 +13,8 @@ const TILE_ATTRIBUTION = '&copy; OpenStreetMap contributors';
 
 const Exercise_Route_Map = ({ route }: Exercise_Route_Map_Props) => {
   const containerRef = useRef<HTMLDivElement>(null);
-  const { mode } = useTheme();
-  const light = mode === 'light' || (mode !== 'dark' && document.body.classList.contains('Light_Mode'));
+  const { isDark } = useTheme();
+  const light = !isDark;
 
   useEffect(() => {
     if (!containerRef.current) return;

@@ -1,0 +1,177 @@
+@use 'sass:list';
+
+:root{
+  --font-sans: 'Barlow', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-hud: 'Rajdhani', 'Barlow', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', monospace;
+  --font-label: var(--font-mono);
+  --font-data: var(--font-mono);
+  --label-scale: 1;
+  --label-weight: 500;
+  --title-scale: 1;
+  --focus-ring: 0 0 0 1px var(--accent-soft), 0 0 22px var(--accent-soft);
+  --modal-shadow: 0 24px 70px rgba(0, 0, 0, .5);
+}
+
+$business: (
+  'app-background':        (#121317, #F6F7F9),
+  'panel-background':      (#191A1F, #FFFFFF),
+  'cards-background':      (#191A1F, #FFFFFF),
+  'card-hover-background': (#212228, #F3F4F6),
+  'modal-background':      (#1C1D22, #FFFFFF),
+
+  'accent':        (#6B93FF, #3F6FE8),
+  'accent-soft':   (rgba(107, 147, 255, .14), rgba(63, 111, 232, .09)),
+  'accent-deep':   (#3A4257, #CBD5E1),
+  'accent-bright': (#8DADFF, #2F5BD0),
+  'accent-glow':   (transparent, transparent),
+  'accent-hover-wash': (rgba(107, 147, 255, .28), rgba(63, 111, 232, .22)),
+  'on-accent':     (#FFFFFF, #FFFFFF),
+
+  'hud-line':        (#2A2B32, #E5E7EB),
+  'hud-line-strong': (#383A42, #D5D9E0),
+  'hud-grid':        (transparent, transparent),
+
+  'text-main':  (#E7E8EB, #1E2430),
+  'text-soft':  (#A3A7B0, #5F6674),
+  'text-faint': (#6E737D, #767F8C),
+
+  'card-global-header-title-color': (#F1F2F4, #111827),
+  'card-global-header-background':  (transparent, transparent),
+  'cards-base-letter-color':        (#A3A7B0, #5F6674),
+
+  'navbar-vertical-card-bg-color':          (#16171B, #FBFBFC),
+  'navbar-vertical-default-link-color':     (#A3A7B0, #4B5361),
+  'navbar-vertical-card-link-active-color': (var(--accent), var(--accent)),
+  'navbar-vertical-card-link-hover-color':  (#E7E8EB, #111827),
+
+  'header-home-background-color': (#191A1F, #FFFFFF),
+  'header-home-icon-color':       (#A3A7B0, #5F6674),
+
+  'input-global-background-color': (#15161A, #FFFFFF),
+  'input-global-letter-color':     (#E7E8EB, #1E2430),
+
+  'simple-input-label-color':      (#8A8F99, #6B7280),
+  'simple-input-background-color': (#15161A, #FFFFFF),
+  'simple-input-letter-color':     (#E7E8EB, #1E2430),
+
+  'global-dropdown-scrollbar-thumb':       (#3A3C45, #D1D5DB),
+  'global-dropdown-scrollbar-thumb-hover': (#52555F, #9CA3AF),
+
+  'agent-status-idle':        (#E0A43C, #B7791F),
+  'agent-status-idle-soft':   (rgba(224, 164, 60, .14), rgba(183, 121, 31, .10)),
+  'agent-status-active':      (#4CC38A, #15803D),
+  'agent-status-active-soft': (rgba(76, 195, 138, .14), rgba(21, 128, 61, .10)),
+
+  'stat-attention':      (#E0A43C, #B7791F),
+  'stat-attention-soft': (rgba(224, 164, 60, .12), rgba(183, 121, 31, .09)),
+  'stat-positive':       (#4CC38A, #15803D),
+  'stat-positive-soft':  (rgba(76, 195, 138, .12), rgba(21, 128, 61, .09)),
+  'stat-neutral':        (#A3A7B0, #5F6674),
+  'stat-neutral-soft':   (rgba(163, 167, 176, .10), rgba(95, 102, 116, .07)),
+
+  'danger-color':      (#F27474, #C93131),
+  'danger-color-soft': (rgba(242, 116, 116, .12), rgba(201, 49, 49, .08)),
+
+  'alert-success-background': (#2F9E6A, #15803D),
+  'alert-warning-background': (#C9882B, #B7791F),
+  'alert-error-background':   (#D35454, #C93131),
+  'alert-info-background':    (#4F7BEA, #3F6FE8),
+
+  'auth-page-background':             (#121317, #F6F7F9),
+  'auth-page-form-background':        (#191A1F, #FFFFFF),
+  'auth-page-input-label-color':      (#8A8F99, #6B7280),
+  'auth-page-input-background-color': (#15161A, #FFFFFF),
+  'auth-page-form-title-letter-color':(#F1F2F4, #111827),
+  'auth-page-form-span-normal-color': (#A3A7B0, #5F6674),
+  'auth-page-info-background':           (#191A1F, #FFFFFF),
+  'auth-page-info-background-secondary': (#15161A, #F6F7F9),
+  'auth-page-info-title-color':          (#F1F2F4, #111827),
+  'auth-page-info-text-color':           (#A3A7B0, #5F6674),
+
+  'index-apresatation-section-background': (#121317, #F6F7F9),
+  'header-index-background-color':         (#191A1F, #FFFFFF),
+  'header-index-title-color-stock':        (#F1F2F4, #111827),
+
+  'card-border':                  (1px solid #2A2B32, 1px solid #E5E7EB),
+  'card-box-shadow':              ('0 1px 2px rgba(0, 0, 0, .35)', '0 1px 2px rgba(16, 24, 40, .05), 0 1px 3px rgba(16, 24, 40, .06)'),
+  'header-index-card-border':     (1px solid #2A2B32, 1px solid #E5E7EB),
+  'header-index-card-box-shadow': ('0 1px 2px rgba(0, 0, 0, .35)', '0 1px 3px rgba(16, 24, 40, .08)'),
+  'auth-page-form-border':        (1px solid #2A2B32, 1px solid #E5E7EB),
+  'auth-page-form-box-shadow':    ('0 12px 32px rgba(0, 0, 0, .45)', '0 12px 32px rgba(16, 24, 40, .10)'),
+  'modal-shadow':                 ('0 16px 40px rgba(0, 0, 0, .45)', '0 12px 32px rgba(16, 24, 40, .12)'),
+);
+
+.Business_Style{
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-hud: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-label: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-data: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --label-transform: none;
+  --label-tracking: normal;
+  --focus-ring: 0 0 0 3px var(--accent-soft);
+  --label-scale: 1.2;
+  --label-weight: 600;
+  --title-scale: .95;
+  --border-radius: 10px;
+  --ctrl-radius: 7px;
+  --icon-radius: 7px;
+  --bracket-size: 0px;
+  --overlay-scrim: rgba(10, 12, 16, .45);
+
+  .Workflow_Name{
+    text-transform: none;
+    letter-spacing: normal;
+  }
+
+  main{
+    background: var(--app-background);
+
+    &::before{ display: none; }
+  }
+
+  ::selection{ color: #FFFFFF; }
+
+  .Sidebar_Home::after{ display: none; }
+
+  .Node_Icon:not(.agent){
+    --kind: var(--hud-line-strong);
+    background: var(--card-hover-background);
+    color: var(--text-soft);
+  }
+
+  .Node_Icon.app{
+    background: var(--panel-background);
+    padding: 7px;
+  }
+
+  .Node_Icon.ai{ color: var(--accent); }
+
+  .Workflow_Node{
+    --kind: var(--hud-line-strong);
+
+    &:hover{ border-color: var(--accent); }
+
+    .react-flow__handle,
+    .react-flow__handle.port-erro{
+      border-color: var(--hud-line-strong);
+      background: var(--panel-background);
+    }
+
+    .react-flow__handle:hover{ border-color: var(--accent); }
+  }
+
+  .Workflow_Palette button{ --kind: var(--hud-line-strong); }
+}
+
+.Business_Style.Dark_Mode{
+  @each $name, $pair in $business{
+    --#{$name}: #{list.nth($pair, 1)};
+  }
+}
+
+.Business_Style.Light_Mode{
+  @each $name, $pair in $business{
+    --#{$name}: #{list.nth($pair, 2)};
+  }
+}

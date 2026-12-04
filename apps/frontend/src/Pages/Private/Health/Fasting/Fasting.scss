@@ -108,7 +108,8 @@
   .Fasting_Record_Start{ font-weight: 600; }
 
   .Fasting_Record_Hours{
-    font-family: Font.$font_family_mono;
+    font-family: var(--font-data);
+    font-variant-numeric: tabular-nums;
     color: var(--accent-bright);
   }
 

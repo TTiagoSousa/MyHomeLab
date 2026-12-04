@@ -27,7 +27,7 @@
       font-family: Font.$font_family_hud;
       font-size: 24px;
       font-weight: 700;
-      letter-spacing: .04em;
+      letter-spacing: var(--label-tracking, .04em);
       line-height: 1.2;
       color: var(--card-global-header-title-color);
       overflow-wrap: anywhere;
@@ -66,7 +66,8 @@
 
   .Doc_View_Meta{
     margin-top: -4px;
-    font-family: Font.$font_family_mono;
+    font-family: var(--font-data);
+    font-variant-numeric: tabular-nums;
     font-size: 11px;
     color: var(--text-faint);
   }

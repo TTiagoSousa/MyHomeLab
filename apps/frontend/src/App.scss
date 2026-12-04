@@ -1,6 +1,7 @@
 @use './Styles/Colors/Theme.scss' as *;
 @use './Styles/Formats/Theme.scss' as *;
 @use './Styles/Fonts.scss' as Font;
+@use './Styles/Business.scss' as *;
 
 *{
   margin: 0;
@@ -87,8 +88,8 @@ main{
 .Email_section_title span{
   font-family: Font.$font_family_hud;
   font-weight: 600;
-  letter-spacing: .12em;
-  text-transform: uppercase;
+  letter-spacing: var(--label-tracking, .12em);
+  text-transform: var(--label-transform, uppercase);
 }
 
 .Admin_Create_User_Modal_Title,

@@ -103,7 +103,7 @@
 .Agent_Prompt_Preview_Tag{
   font-size: 11px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: .04em;
+  text-transform: var(--label-transform, uppercase);
+  letter-spacing: var(--label-tracking, .04em);
   color: var(--text-soft);
 }

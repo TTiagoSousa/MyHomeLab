@@ -186,5 +186,33 @@
     "noExpiry": "Sem validade",
     "revoke": "Revogar",
     "confirmRevoke": "Revogar já"
+  },
+  "appearance": {
+    "title": "Aparência",
+    "description": "O estilo do site e se fica claro ou escuro. Fica guardado neste browser.",
+    "styles": {
+      "business": {
+        "name": "Empresarial",
+        "hint": "Limpo e sóbrio, letra Inter, acento azul"
+      },
+      "jarvis": {
+        "name": "Jarvis",
+        "hint": "O HUD original: ciano, grelha e letras técnicas"
+      }
+    },
+    "modes": {
+      "light": {
+        "name": "Claro",
+        "hint": "Fundo claro"
+      },
+      "dark": {
+        "name": "Escuro",
+        "hint": "Fundo escuro"
+      },
+      "auto": {
+        "name": "Automático",
+        "hint": "Escuro das 20h às 7h"
+      }
+    }
   }
 }

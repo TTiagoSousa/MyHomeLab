@@ -117,7 +117,8 @@
     padding: 0 6px;
     border: 1px solid var(--hud-line-strong);
     border-radius: 999px;
-    font-family: Font.$font_family_mono;
+    font-family: var(--font-data);
+    font-variant-numeric: tabular-nums;
     font-size: 10.5px;
     line-height: 16px;
     text-align: center;

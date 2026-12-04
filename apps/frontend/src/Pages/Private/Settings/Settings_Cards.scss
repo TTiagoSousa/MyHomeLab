@@ -86,7 +86,7 @@
     font-family: Font.$font_family_mono;
     font-size: 12px;
     color: var(--text-soft);
-    letter-spacing: .04em;
+    letter-spacing: var(--label-tracking, .04em);
   }
 
   .Settings_card_detail{

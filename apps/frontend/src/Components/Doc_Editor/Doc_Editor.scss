@@ -45,7 +45,7 @@
 
       h1, h2, h3{
         font-family: Font.$font_family_hud;
-        letter-spacing: .04em;
+        letter-spacing: var(--label-tracking, .04em);
         line-height: 1.25;
         color: var(--card-global-header-title-color);
         margin: 20px 0 10px;

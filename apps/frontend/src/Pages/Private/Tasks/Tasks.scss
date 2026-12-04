@@ -122,7 +122,7 @@
       font-family: Font.$font_family_sans;
       font-size: 13px;
       font-weight: 700;
-      letter-spacing: .02em;
+      letter-spacing: var(--label-tracking, .02em);
       color: var(--text-soft);
       transition: color .16s ease, border-color .16s ease;
 
@@ -832,8 +832,8 @@
         font-family: Font.$font_family_sans;
         font-size: 11px;
         font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: .06em;
+        text-transform: var(--label-transform, uppercase);
+        letter-spacing: var(--label-tracking, .06em);
         color: var(--text-faint);
 
         &.active{ color: var(--accent-bright); }
@@ -965,8 +965,8 @@
   .Task_Decision_Label{
     font-size: 11px;
     font-weight: 700;
-    letter-spacing: .08em;
-    text-transform: uppercase;
+    letter-spacing: var(--label-tracking, .08em);
+    text-transform: var(--label-transform, uppercase);
     color: var(--stat-attention);
   }
 

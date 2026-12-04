@@ -4,6 +4,7 @@ import { LANGUAGES, currentLanguage, setLanguage } from '../../../i18n';
 import Settings_Weather from './Settings_Weather';
 import Settings_Api_Tokens from './Settings_Api_Tokens';
 import Settings_Houses from './Settings_Houses';
+import Settings_Appearance from './Settings_Appearance';
 
 const Settings = () => {
   const { t } = useTranslation('settings');
@@ -40,6 +41,8 @@ const Settings = () => {
           ))}
         </div>
       </div>
+
+      <Settings_Appearance />
 
       <Settings_Weather />
 

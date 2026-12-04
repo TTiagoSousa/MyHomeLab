@@ -39,7 +39,7 @@
       font-family: Font.$font_family_hud;
       font-size: 23px;
       font-weight: 700;
-      letter-spacing: .26em;
+      letter-spacing: var(--label-tracking, .26em);
       color: var(--accent-bright);
       text-shadow: 0 0 18px var(--accent-glow);
     }
@@ -61,7 +61,7 @@
 
     .Assistant_Stat_key{
       @include Mixin.Hud_Label(8.5px);
-      letter-spacing: .2em;
+      letter-spacing: var(--label-tracking, .2em);
       color: var(--text-faint);
     }
 
@@ -69,7 +69,7 @@
       font-family: Font.$font_family_hud;
       font-size: 15px;
       font-weight: 600;
-      letter-spacing: .06em;
+      letter-spacing: var(--label-tracking, .06em);
       color: var(--text-main);
       font-variant-numeric: tabular-nums;
 
@@ -184,7 +184,8 @@
   }
 
   .Assistant_Side_date{
-    font-family: Font.$font_family_mono;
+    font-family: var(--font-data);
+    font-variant-numeric: tabular-nums;
     font-size: 10.5px;
     color: var(--text-faint);
   }
@@ -332,7 +333,7 @@
     color: var(--accent-bright);
     font-size: 10px;
     font-weight: 700;
-    letter-spacing: .04em;
+    letter-spacing: var(--label-tracking, .04em);
     text-align: center;
   }
 
@@ -425,9 +426,10 @@
   }
 
   .Assistant_Frame_meta{
-    font-family: Font.$font_family_mono;
+    font-family: var(--font-data);
+    font-variant-numeric: tabular-nums;
     font-size: 9.5px;
-    letter-spacing: .1em;
+    letter-spacing: var(--label-tracking, .1em);
     color: var(--text-faint);
   }
 
@@ -458,8 +460,8 @@
       font-family: Font.$font_family_hud;
       font-size: 18px;
       font-weight: 600;
-      letter-spacing: .12em;
-      text-transform: uppercase;
+      letter-spacing: var(--label-tracking, .12em);
+      text-transform: var(--label-transform, uppercase);
       color: var(--accent-bright);
     }
 
@@ -489,8 +491,8 @@
       font-family: Font.$font_family_hud;
       font-size: 26px;
       font-weight: 600;
-      letter-spacing: .14em;
-      text-transform: uppercase;
+      letter-spacing: var(--label-tracking, .14em);
+      text-transform: var(--label-transform, uppercase);
       color: var(--accent);
     }
 
@@ -509,7 +511,7 @@
 
     .Assistant_Msg_who{
       @include Mixin.Hud_Label(9px);
-      letter-spacing: .18em;
+      letter-spacing: var(--label-tracking, .18em);
     }
 
     .Assistant_Msg_docs{
@@ -607,7 +609,7 @@
 
     .Assistant_Proposal_label{
       @include Mixin.Hud_Label(9px);
-      letter-spacing: .18em;
+      letter-spacing: var(--label-tracking, .18em);
       color: var(--stat-attention);
     }
 
@@ -620,7 +622,7 @@
   .Chat_Approval_Card{
     .Chat_Approval_Label{
       @include Mixin.Hud_Label(9px);
-      letter-spacing: .14em;
+      letter-spacing: var(--label-tracking, .14em);
       color: var(--text-faint);
     }
 
@@ -737,7 +739,7 @@
     color: var(--accent);
     font-family: Font.$font_family_mono;
     font-size: 11px;
-    letter-spacing: .08em;
+    letter-spacing: var(--label-tracking, .08em);
 
     &::before{
       content: '';

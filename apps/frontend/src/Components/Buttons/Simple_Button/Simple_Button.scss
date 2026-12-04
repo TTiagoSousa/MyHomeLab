@@ -6,7 +6,7 @@
   height: 100%;
   font-size: 13px;
   font-weight: 700;
-  letter-spacing: .04em;
+  letter-spacing: var(--label-tracking, .04em);
   position: relative;
   overflow: hidden;
 

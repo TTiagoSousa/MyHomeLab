@@ -17,8 +17,8 @@
     font-family: Font.$font_family_hud;
     font-size: 18px;
     font-weight: 600;
-    letter-spacing: .12em;
-    text-transform: uppercase;
+    letter-spacing: var(--label-tracking, .12em);
+    text-transform: var(--label-transform, uppercase);
     color: var(--accent-bright);
   }
 

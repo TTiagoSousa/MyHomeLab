@@ -62,8 +62,8 @@
 
     .Mobile_Bar_Brand{
       font-weight: 700;
-      letter-spacing: .17em;
-      text-transform: uppercase;
+      letter-spacing: var(--label-tracking, .17em);
+      text-transform: var(--label-transform, uppercase);
       color: var(--accent-bright);
     }
   }

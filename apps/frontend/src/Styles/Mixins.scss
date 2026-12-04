@@ -28,8 +28,8 @@
       font-family: Font.$font_family_hud;
       font-size: 24px;
       font-weight: 700;
-      letter-spacing: .12em;
-      text-transform: uppercase;
+      letter-spacing: var(--label-tracking, .12em);
+      text-transform: var(--label-transform, uppercase);
     }
   }
 
@@ -76,19 +76,19 @@
 }
 
 @mixin Hud_Label($size: 9.5px) {
-  font-family: Font.$font_family_mono;
-  font-size: $size;
-  font-weight: 500;
-  letter-spacing: .22em;
-  text-transform: uppercase;
+  font-family: var(--font-label);
+  font-size: calc(#{$size} * var(--label-scale));
+  font-weight: var(--label-weight);
+  letter-spacing: var(--label-tracking, .22em);
+  text-transform: var(--label-transform, uppercase);
 }
 
 @mixin Hud_Title($size: 15px) {
   font-family: Font.$font_family_hud;
-  font-size: $size;
+  font-size: calc(#{$size} * var(--title-scale));
   font-weight: 600;
-  letter-spacing: .12em;
-  text-transform: uppercase;
+  letter-spacing: var(--label-tracking, .12em);
+  text-transform: var(--label-transform, uppercase);
 }
 
 @mixin Panel_Surface {
@@ -114,7 +114,7 @@
   &:focus-within{
     outline: none;
     border-color: var(--accent);
-    box-shadow: 0 0 0 1px var(--accent-soft), 0 0 22px var(--accent-soft);
+    box-shadow: var(--focus-ring);
   }
 
   &:disabled{
@@ -188,7 +188,7 @@
   @include Frame_Corners;
   box-sizing: border-box;
   border-radius: var(--border-radius);
-  box-shadow: 0 24px 70px rgba(0, 0, 0, .5);
+  box-shadow: var(--modal-shadow);
   background-color: var(--modal-background);
   border: var(--card-border);
   color: var(--card-global-header-title-color);

@@ -255,8 +255,8 @@
       .Services_list_title{
         font-size: 13px;
         font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
+        text-transform: var(--label-transform, uppercase);
+        letter-spacing: var(--label-tracking, 0.04em);
         color: var(--navbar-vertical-default-link-color);
 
         &.Services_list_title_favorites{

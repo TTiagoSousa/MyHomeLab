@@ -14,7 +14,7 @@
   max-width: 400px;
   overflow: hidden;
   box-shadow: var(--card-box-shadow);
-  font-family: Font.$font_family_poppins;
+  font-family: Font.$font_family_sans;
   animation: sa-slide-in 0.3s ease forwards;
 
   &--exit {

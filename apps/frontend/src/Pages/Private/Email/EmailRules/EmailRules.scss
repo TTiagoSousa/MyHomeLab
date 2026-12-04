@@ -161,7 +161,8 @@
 
     .EmailRules_search_count{
       margin-left: auto;
-      font-family: Font.$font_family_mono;
+      font-family: var(--font-data);
+      font-variant-numeric: tabular-nums;
       font-size: 11px;
       color: var(--text-faint);
     }

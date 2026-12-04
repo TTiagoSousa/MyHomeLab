@@ -99,8 +99,8 @@
     border-radius: 10px;
     font-size: 10.5px;
     font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: .05em;
+    text-transform: var(--label-transform, uppercase);
+    letter-spacing: var(--label-tracking, .05em);
     border: 1px solid var(--hud-line-strong);
     color: var(--text-soft);
 
@@ -120,7 +120,8 @@
 
   .Doc_Proposal_Time{
     margin-left: auto;
-    font-family: Font.$font_family_mono;
+    font-family: var(--font-data);
+    font-variant-numeric: tabular-nums;
     font-size: 10.5px;
     color: var(--text-faint);
   }
@@ -175,8 +176,8 @@
     strong{
       min-width: 70px;
       font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
+      text-transform: var(--label-transform, uppercase);
+      letter-spacing: var(--label-tracking, 0.04em);
       color: var(--text-faint);
     }
 

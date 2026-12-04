@@ -50,7 +50,7 @@
       color: inherit;
       cursor: pointer;
 
-      &:hover{ background: var(--accent-glow); }
+      &:hover{ background: var(--accent-hover-wash, var(--accent-glow)); }
     }
   }
 }

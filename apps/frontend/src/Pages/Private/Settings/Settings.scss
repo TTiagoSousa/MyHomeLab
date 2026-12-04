@@ -93,8 +93,8 @@
           font-family: Font.$font_family_hud;
           font-size: 16px;
           font-weight: 600;
-          letter-spacing: .1em;
-          text-transform: uppercase;
+          letter-spacing: var(--label-tracking, .1em);
+          text-transform: var(--label-transform, uppercase);
         }
 
         .Settings_theme_hint{
@@ -139,4 +139,25 @@
     font-size: 13px;
     color: var(--danger-color);
   }
+}
+
+.Settings_style_swatch{
+  display: grid;
+  grid-template-columns: repeat(3, 10px);
+  gap: 3px;
+  flex-shrink: 0;
+
+  span{
+    width: 10px;
+    height: 28px;
+    border-radius: 3px;
+    border: 1px solid var(--hud-line);
+  }
+
+  &.business span:nth-child(1){ background: #F6F7F9; }
+  &.business span:nth-child(2){ background: #3F6FE8; }
+  &.business span:nth-child(3){ background: #191A1F; }
+  &.jarvis span:nth-child(1){ background: #04070D; }
+  &.jarvis span:nth-child(2){ background: #5FD8F5; }
+  &.jarvis span:nth-child(3){ background: #0D1826; }
 }

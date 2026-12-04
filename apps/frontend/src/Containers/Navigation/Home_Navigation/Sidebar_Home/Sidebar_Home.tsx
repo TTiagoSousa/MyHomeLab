@@ -16,7 +16,7 @@ interface Sidebar_Home_Props {
 export const Sidebar_Home: React.FC<Sidebar_Home_Props> = ({ open = false }) => {
   const { t } = useTranslation('nav');
   const location = useLocation();
-  const { mode, handleDarkMode, handleLightMode } = useTheme();
+  const { isDark, handleDarkMode, handleLightMode } = useTheme();
   const { role, logout } = useAuth();
   const [expandedMenus, setExpandedMenus] = useState<Set<string>>(new Set());
   const { servers } = useServers();
@@ -26,7 +26,7 @@ export const Sidebar_Home: React.FC<Sidebar_Home_Props> = ({ open = false }) => 
   );
 
   const toggleTheme = () => {
-    if (mode === 'dark') handleLightMode();
+    if (isDark) handleLightMode();
     else handleDarkMode();
   };
 
@@ -135,7 +135,7 @@ export const Sidebar_Home: React.FC<Sidebar_Home_Props> = ({ open = false }) => 
           onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && toggleTheme()}
         >
           <div className="Icon_Box">
-            {mode === 'dark' ? <Icon.Sun /> : <Icon.Moon />}
+            {isDark ? <Icon.Sun /> : <Icon.Moon />}
           </div>
           <span>{t('sidebar.theme')}</span>
         </div>

@@ -123,7 +123,7 @@
     border-radius: 4px;
     font-family: Font.$font_family_mono;
     font-size: 9.5px;
-    letter-spacing: .08em;
+    letter-spacing: var(--label-tracking, .08em);
     color: var(--agent-color);
   }
 
@@ -177,7 +177,8 @@
 
   .Workflow_Agent_count{
     margin-left: auto;
-    font-family: Font.$font_family_mono;
+    font-family: var(--font-data);
+    font-variant-numeric: tabular-nums;
     font-size: 11px;
     color: var(--text-faint);
     white-space: nowrap;
@@ -190,7 +191,8 @@
   }
 
   .Workflow_Agent_status{
-    font-family: Font.$font_family_mono;
+    font-family: var(--font-data);
+    font-variant-numeric: tabular-nums;
     font-size: 11px;
     color: var(--text-faint);
     overflow: hidden;
@@ -430,10 +432,11 @@
 
   .Workflow_Editor_tag,
   .Workflow_Editor_count{
-    font-family: Font.$font_family_mono;
+    font-family: var(--font-data);
+    font-variant-numeric: tabular-nums;
     font-size: 10.5px;
-    letter-spacing: .08em;
-    text-transform: uppercase;
+    letter-spacing: var(--label-tracking, .08em);
+    text-transform: var(--label-transform, uppercase);
     color: var(--text-faint);
   }
 
@@ -621,7 +624,7 @@
   .Workflow_Console_meta{
     font-family: Font.$font_family_mono;
     font-size: 9.5px;
-    letter-spacing: .1em;
+    letter-spacing: var(--label-tracking, .1em);
     color: var(--text-faint);
   }
 
