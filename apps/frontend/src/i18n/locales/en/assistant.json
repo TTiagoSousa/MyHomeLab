@@ -14,7 +14,7 @@
     "down": "Down",
     "newConversation": "New conversation",
     "settings": "Settings",
-    "workflow": "Workflow"
+    "workflow": "Team"
   },
   "conversation": {
     "meta": "history saved",
@@ -213,6 +213,10 @@
           "name": "Triggers",
           "description": "See the agents' triggers. Changing is creating, changing and deleting triggers (they run on their own, without you watching)."
         },
+        "workflows": {
+          "name": "Workflows",
+          "description": "See workflows and their runs. Change means creating and editing workflows (they stay off until you turn them on) and running them when you ask."
+        },
         "board": {
           "name": "Projects (board)",
           "description": "See, create and change tasks, comment and ask you for answers on the board."
@@ -298,7 +302,7 @@
           "description": "The secrets manager: projects, environments, folders and secrets."
         }
       },
-      "layers": "There are three places, from the widest to the finest: each agent's tools (Workflow), these areas (for every agent) and each connected app or server (on its page → Agents, per agent). An agent only does what all three allow."
+      "layers": "There are three places, from the widest to the finest: each agent's tools (Team), these areas (for every agent) and each connected app or server (on its page → Agents, per agent). An agent only does what all three allow."
     },
     "memory": {
       "title": "Memory",
@@ -345,7 +349,7 @@
     }
   },
   "workflow": {
-    "title": "Team workflow",
+    "title": "Team",
     "agentsTitle": "Team",
     "allAgents": "Whole team",
     "working": "{{count}}/{{total}} working",
@@ -395,6 +399,7 @@
       "docs": "Documents",
       "updates": "Updates",
       "schedules": "Triggers",
+      "workflows": "Workflows",
       "board": "Projects (board)",
       "nextcloud": "Nextcloud",
       "opengym": "openGym",
@@ -577,6 +582,12 @@
       "update_prepare": "Prepare an update (attempt and specification)",
       "update_run": "Run a prepared update",
       "update_verify": "Verify an installed update",
+      "workflow_list": "See the workflows",
+      "workflow_get": "Read a workflow",
+      "workflow_create": "Create a workflow",
+      "workflow_update": "Change a workflow",
+      "workflow_run": "Run a workflow",
+      "workflow_runs": "See workflow runs",
       "schedule_list": "See the triggers",
       "schedule_create": "Create a trigger",
       "schedule_update": "Change a trigger",
@@ -739,15 +750,15 @@
     "title": "Agents",
     "description": "What each agent can do in {{label}}.",
     "loading": "Loading…",
-    "nobody": "No agent has tools for this app (give them in Workflow).",
+    "nobody": "No agent has tools for this app (give them on the Team page).",
     "custom": "Limited here",
     "fromTools": "What its tools allow",
     "agentOff": "Agent turned off",
-    "noTools": "This agent has no tools for this (Workflow).",
+    "noTools": "This agent has no tools for this (Team).",
     "others": "No tools for this app: {{names}}.",
     "layers": "Applies together with the per-area permissions and each agent's tools.",
     "general": "Per-area permissions",
-    "tools": "Tools (Workflow)",
+    "tools": "Tools (Team)",
     "levels": {
       "NONE": "No access",
       "READ": "Read",

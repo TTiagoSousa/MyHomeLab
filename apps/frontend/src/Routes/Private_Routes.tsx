@@ -56,6 +56,8 @@ const Private_Routes = () => {
       <Route path='MyHomeLab/Projects/:taskId' element={ <Private_Page.Task /> } />
       <Route path='MyHomeLab/Schedules' element={ <Navigate to='/MyHomeLab/Projects?view=triggers' replace /> } />
       <Route path='MyHomeLab/Schedules/:scheduleId' element={ <Private_Page.Schedule /> } />
+      <Route path='MyHomeLab/Workflows' element={ <Private_Page.Workflows /> } />
+      <Route path='MyHomeLab/Workflows/:workflowId' element={ <Private_Page.Workflow /> } />
       <Route path='MyHomeLab/Notifications' element={ <Private_Page.Notifications /> } />
       <Route path='MyHomeLab/Help' element={ <Private_Page.Help /> } />
       <Route path='MyHomeLab/Apps' element={ <Private_Page.Apps /> } />

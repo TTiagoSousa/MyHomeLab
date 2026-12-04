@@ -1,0 +1,569 @@
+{
+  "title": "Workflows",
+  "intro": "Steps that run on their own, joined by lines: a \"When\" that starts it, fixed actions that spend no tokens (read emails, run rules, notify) and agent steps only where thinking is needed. You can also ask Jarvis for them.",
+  "loading": "Loading…",
+  "notFound": "That workflow doesn't exist.",
+  "newName": "New workflow",
+  "unsaved": "Not saved",
+  "nextRun": "Next: {{date}}",
+  "editorHint": "Drag from the dots on the right to link a step to the next one. The bottom dot is the error output. To delete a link, click it and press Delete.",
+  "steps_one": "{{count}} step",
+  "steps_other": "{{count}} steps",
+  "openRuns_one": "{{count}} in progress",
+  "openRuns_other": "{{count}} in progress",
+  "neverRan": "Hasn't run yet",
+  "draftBy": "Draft by {{name}}",
+  "tabs": {
+    "workflows": "Workflows",
+    "runs": "Runs",
+    "agenda": "Agenda"
+  },
+  "filters": {
+    "all": "All",
+    "none": "No project"
+  },
+  "state": {
+    "on": "On",
+    "off": "Off"
+  },
+  "kind": {
+    "workflow": "Workflow",
+    "schedule": "Trigger",
+    "wait": "Resumes"
+  },
+  "modes": {
+    "label": "Mode",
+    "edit": "Edit",
+    "runs": "Runs"
+  },
+  "actions": {
+    "new": "New workflow",
+    "save": "Save",
+    "saving": "Saving…",
+    "runNow": "Run now",
+    "enable": "Turn on",
+    "disable": "Turn off",
+    "confirmDelete": "Yes, delete",
+    "cancel": "Cancel",
+    "close": "Close",
+    "settings": "Settings",
+    "back": "Back to workflows"
+  },
+  "alerts": {
+    "saved": "Workflow saved.",
+    "running": "Running. Follow it in Runs.",
+    "deleted": "Workflow deleted.",
+    "duplicated": "Workflow duplicated.",
+    "dataLoaded": "This run’s data is now the input for the tests."
+  },
+  "empty": {
+    "title": "No workflows yet",
+    "text": "Create one here, or ask Jarvis (\"every day at 8 pm summarise my emails and let me know\")."
+  },
+  "palette": {
+    "label": "Add step"
+  },
+  "ports": {
+    "out": "next",
+    "sim": "yes",
+    "nao": "no",
+    "erro": "error",
+    "outro": "other",
+    "item": "for each",
+    "vazio": "empty",
+    "unnamed": "unnamed"
+  },
+  "outputs": {
+    "date": "date",
+    "time": "time",
+    "count": "count",
+    "text": "text",
+    "changed": "changed",
+    "decision": "decision",
+    "result": "result",
+    "title": "title",
+    "number": "number",
+    "until": "until",
+    "email": "email",
+    "emails": "emails",
+    "from": "from",
+    "subject": "subject",
+    "snippet": "preview",
+    "id": "id",
+    "to": "to",
+    "draftId": "draft",
+    "labels": "labels",
+    "label": "label",
+    "category": "category",
+    "data": "data",
+    "item": "item",
+    "index": "position",
+    "items": "items",
+    "case": "path",
+    "value": "value"
+  },
+  "stepStatus": {
+    "PENDING": "Not run yet",
+    "RUNNING": "Running",
+    "DONE": "Done",
+    "FAILED": "Failed",
+    "SKIPPED": "Didn't run",
+    "WAITING": "Waiting"
+  },
+  "runStatus": {
+    "QUEUED": "Queued",
+    "RUNNING": "Running",
+    "WAITING": "Waiting",
+    "DONE": "Done",
+    "FAILED": "Failed",
+    "CANCELLED": "Cancelled"
+  },
+  "runFilters": {
+    "all": "All",
+    "active": "Active",
+    "done": "Done",
+    "failed": "Failed",
+    "cancelled": "Cancelled"
+  },
+  "runs": {
+    "search": "Search runs",
+    "empty": "No runs with this filter.",
+    "none": "It hasn't run yet. Press \"Run now\"."
+  },
+  "run": {
+    "tokens_one": "{{count}} token",
+    "tokens_other": "{{count}} tokens",
+    "resume": "Resume now",
+    "cancel": "Cancel run",
+    "queued": "Queued: starts when there's room.",
+    "until": "until {{date}}",
+    "inspector": "What «{{name}}» gave",
+    "pickNode": "Click a step to see what went in and out.",
+    "log": "Log",
+    "live": "Live: updates on its own",
+    "workingFor": "running for {{time}}",
+    "working": "Working…",
+    "attempt_one": "attempt {{count}}",
+    "attempt_other": "attempt {{count}}",
+    "retry": "Run again from here",
+    "rerun": "Run again",
+    "useData": "Use this run’s data",
+    "useDataHint": "The editor tests will use what each step gave in this run.",
+    "parent": "See the original run"
+  },
+  "triggerKind": {
+    "schedule": "On schedule",
+    "manual": "By hand",
+    "jarvis": "By Jarvis",
+    "gmail": "New email",
+    "interval": "Every X time",
+    "retry": "Retried from the failure",
+    "rerun": "Run again",
+    "forEach": "From a \"For each\""
+  },
+  "trigger": {
+    "manualOnly": "By hand only",
+    "gmail": "New email",
+    "everyMinutes_one": "Every {{count}} minute",
+    "everyMinutes_other": "Every {{count}} minutes",
+    "everyHours_one": "Every hour",
+    "everyHours_other": "Every {{count}} hours"
+  },
+  "duration": {
+    "seconds_one": "{{count}} s",
+    "seconds_other": "{{count}} s",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "hours_one": "{{count}} h",
+    "hours_other": "{{count}} h",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days"
+  },
+  "subtitle": {
+    "accounts_one": "{{count}} account",
+    "accounts_other": "{{count}} accounts",
+    "allAccounts": "all accounts",
+    "noAgent": "no agent",
+    "docs_one": "{{count}} doc",
+    "docs_other": "{{count}} docs",
+    "cases_one": "{{count}} case",
+    "cases_other": "{{count}} cases"
+  },
+  "agenda": {
+    "intro": "Everything that runs at a set time: workflows, agent triggers and runs paused on a Wait.",
+    "empty": "Nothing scheduled with this filter.",
+    "waiting": "Resumes after «{{node}}»"
+  },
+  "settings": {
+    "title": "The workflow",
+    "hint": "Click a step to change it. This is what applies to the whole workflow.",
+    "name": "Name",
+    "description": "What it's for",
+    "project": "Project",
+    "agent": "Default agent",
+    "agentHint": "Agent steps use this one unless you pick another.",
+    "noAgent": "None",
+    "prompt": "General prompt",
+    "promptHint": "Applies to every agent step (e.g. \"European Portuguese, direct, no markdown\").",
+    "docs": "General documents",
+    "docsHint": "Every agent step reads these.",
+    "maxParallel": "Runs at the same time",
+    "maxParallelHint": "The others wait in the queue.",
+    "delete": "Delete workflow",
+    "confirmDelete": "Delete this workflow and all its runs? This can't be undone.",
+    "duplicate": "Duplicate workflow",
+    "maxSendsPerDay": "Maximum emails sent per day",
+    "maxSendsPerDayHint": "Sends, replies and drafts of this workflow. Empty = 30; 0 = no limit.",
+    "quiet": "Quiet hours",
+    "quietFrom": "From",
+    "quietTo": "To",
+    "quietHint": "Lisbon time. During these hours the email and every-X-time triggers do not start runs.",
+    "retentionDays": "Keep runs for (days)",
+    "retentionDaysHint": "From 1 to 365. Empty = 30. Older ones are deleted."
+  },
+  "panel": {
+    "name": "Step name",
+    "note": "Note",
+    "noteHint": "Just for you: why this step exists.",
+    "retries": "Retry on failure",
+    "retriesHint": "How many times (0 = no retry).",
+    "retryMinutes": "Minutes between tries",
+    "deleteNode": "Delete step",
+    "docs": "Documents",
+    "insertData": "Insert data from another step",
+    "addDoc": "Add a document",
+    "removeDoc": "Remove the document",
+    "missingDoc": "Deleted document",
+    "trigger": {
+      "mode": "Starts",
+      "manual": "By hand only",
+      "schedule": "At a set time",
+      "repeat": "Repeat",
+      "date": "Date and time",
+      "time": "Time",
+      "timeHint": "Lisbon time.",
+      "weekday": "Day of the week",
+      "monthDay": "Day of the month",
+      "gmail": "New email",
+      "gmailQuery": "Which emails",
+      "gmailQueryHint": "A Gmail search. Every new email that matches starts a run.",
+      "pollMinutes": "Check every how many minutes",
+      "pollMinutesHint": "From 1 to 60.",
+      "interval": "Every X time",
+      "every": "How often",
+      "everyHint": "Counts from when you turn it on or save.",
+      "gmailQueryPlaceholder": "in:inbox from:bank",
+      "batch": "In batch",
+      "batchHint": "One run per check, with all the new emails (instead of one per email).",
+      "skipOwn": "Ignore my own emails",
+      "skipOwnHint": "Does not start for emails sent by the account itself."
+    },
+    "gmail": {
+      "accounts": "Accounts",
+      "accountsHint": "With none picked, it reads every Gmail account.",
+      "rulesHint": "With none picked, it runs the rules of every Gmail account. Same as the rules' \"Run now\"; the cron jobs stay as they are.",
+      "scope": "What to read",
+      "scopes": {
+        "today": "Today's",
+        "unread": "Unread",
+        "query": "A Gmail search",
+        "inbox": "The whole inbox"
+      },
+      "query": "Search",
+      "queryHint": "The same you'd type in Gmail.",
+      "max": "At most (per account)",
+      "operation": "Action",
+      "from": "Account",
+      "chooseAccount": "Pick the account",
+      "messages": "Emails",
+      "messagesHint": "Drag from Input or pick: the trigger email, or the emails from a \"Read emails\".",
+      "triggerEmail": "The trigger email",
+      "emailsOf": "The emails from «{{name}}»",
+      "full": "Read",
+      "preview": "Preview only",
+      "fullText": "Full text",
+      "label": "Label",
+      "labelHint": "The path, as in Gmail (e.g. Invoices/2026). Created if missing.",
+      "to": "To",
+      "cc": "Cc",
+      "subject": "Subject",
+      "text": "Text",
+      "replyHint": "Goes to the sender, in the same thread.",
+      "writeWarning": "This action really changes your Gmail (or sends). \"Simulate\" changes nothing.",
+      "queryPlaceholder": "in:inbox newer_than:2d",
+      "labelPlaceholder": "Invoices/2026",
+      "itemOf": "The item of \"{{name}}\""
+    },
+    "agent": {
+      "agent": "Agent",
+      "workflowAgent": "The workflow's ({{name}})",
+      "chooseAgent": "Pick an agent",
+      "prompt": "What the agent does",
+      "promptPlaceholder": "E.g. Summarise the emails. Start with what's urgent.",
+      "promptHint": "With no data inserted, the agent gets everything the previous steps gave.",
+      "question": "Yes/no question",
+      "questionHint": "Optional. The answer goes in \"decision\", for an If afterwards.",
+      "questionPlaceholder": "E.g. Is any email urgent?",
+      "docsHint": "On top of the workflow's general documents.",
+      "agentHint": "The agent does this step with its own tools, docs and memory."
+    },
+    "if": {
+      "value": "Value",
+      "op": "Rule",
+      "compare": "Compare with",
+      "compareHint": "Case and accents don't matter: \"Não\" and \"nao\" are the same.",
+      "ops": {
+        "equals": "equals",
+        "not_equals": "is not",
+        "contains": "contains",
+        "not_contains": "doesn't contain",
+        "gt": "is greater than",
+        "gte": "is at least",
+        "lt": "is less than",
+        "lte": "is at most",
+        "empty": "is empty",
+        "not_empty": "is not empty"
+      }
+    },
+    "message": {
+      "title": "Title",
+      "message": "Message"
+    },
+    "todo": {
+      "list": "List",
+      "chooseList": "Pick the list",
+      "notes": "Notes"
+    },
+    "board": {
+      "project": "Project",
+      "chooseProject": "Pick the project",
+      "state": "Column",
+      "firstState": "The first one",
+      "description": "Description",
+      "assignee": "Assignee",
+      "assigneeHint": "A team agent picks the task up (comments and works on it).",
+      "nobody": "Nobody",
+      "me": "Me"
+    },
+    "wait": {
+      "amount": "How long",
+      "unit": "Unit",
+      "units": {
+        "minutes": "minutes",
+        "hours": "hours",
+        "days": "days"
+      }
+    },
+    "removeEntry": "Remove",
+    "unknownType": "This step is an old type: delete it and add a new one.",
+    "ai": {
+      "task": "What it does",
+      "textHint": "The fast model writes from what the previous steps gave. No tools.",
+      "classifyHint": "Picks one of the categories. Each category is an output; anything else goes to \"other\".",
+      "extractHint": "Pulls the fields you list. Each one is available to the next steps.",
+      "input": "What to analyse",
+      "inputHint": "Drag from Input (e.g. the email text). Empty = everything that came before.",
+      "categories": "Categories",
+      "categoriesHint": "A short name and what fits in it.",
+      "categoryName": "Name",
+      "categoryDescription": "What fits here",
+      "addCategory": "Add category",
+      "fields": "Fields",
+      "fieldsHint": "A name and what it is.",
+      "fieldName": "Name",
+      "fieldDescription": "What it is (e.g. amount in euros)",
+      "addField": "Add field",
+      "prompt": "What to write",
+      "extraPrompt": "Instructions (optional)"
+    },
+    "duplicateNode": "Duplicate",
+    "timeout": "Time limit (min)",
+    "timeoutHint": "From 1 to 120. After that, the step fails.",
+    "chat": {
+      "conversation": "Conversation",
+      "conversationHint": "Always the same keeps the messages in one conversation for this step.",
+      "new": "New each time",
+      "same": "Always the same"
+    },
+    "forEach": {
+      "hint": "The steps connected to \"for each\" run once per item, each in its own run. Inside, use {{item}} and {{index}}. The \"next\" output continues right away.",
+      "items": "List",
+      "itemsHint": "A list from an earlier step (e.g. the emails of a \"Read emails\").",
+      "max": "At most",
+      "maxHint": "From 1 to 100 items."
+    },
+    "filter": {
+      "hint": "Keeps the list items that match the rule. If none are left, it goes through \"empty\".",
+      "items": "List",
+      "itemsHint": "A list from an earlier step.",
+      "field": "Field of each item",
+      "fieldHint": "E.g. from, subject, snippet, account. Use dots to go inside a field.",
+      "fieldPlaceholder": "from"
+    },
+    "switch": {
+      "hint": "Compares the value with each case, in order, and follows the first that matches. If none matches, it goes through \"other\".",
+      "cases": "Cases",
+      "casesHint": "Each case is an output. Renaming it keeps the connections.",
+      "caseName": "Case name",
+      "addCase": "Add case"
+    },
+    "stop": {
+      "hint": "Ends the run here. The remaining steps do not run.",
+      "status": "Ends as",
+      "done": "Done",
+      "failed": "Failed",
+      "message": "Message"
+    }
+  },
+  "picker": {
+    "title": "Add step",
+    "search": "Search a step or an action…",
+    "noResults": "Nothing with that name.",
+    "agentEntry": "{{name}}",
+    "gmailHint": "{{count}} actions: read, send, labels, rules…",
+    "sections": {
+      "apps": "Apps",
+      "homelab": "MyHomeLab",
+      "ai": "Quick AI",
+      "team": "Your team",
+      "flow": "Flow"
+    },
+    "hints": {
+      "todo": "A task in one of your Tasks lists",
+      "board": "A task in a project, in the column you pick",
+      "notify": "An alert in Notifications",
+      "chat": "A new Jarvis conversation",
+      "ai-text": "Summarises, writes or answers yes/no. Cheap, no tools",
+      "ai-classify": "Picks a category and follows its output",
+      "ai-extract": "Pulls fields out of a text (amount, date, company…)",
+      "if": "Goes \"yes\" or \"no\" depending on a value",
+      "wait": "Pauses and carries on later",
+      "agent": "The agent does the step with its own tools",
+      "gmailRead": "Only reads, changes nothing",
+      "gmailWrite": "Changes your Gmail",
+      "forEach": "Runs the next steps once for each item of a list",
+      "filter": "Keeps only the items that match a rule. No AI",
+      "switch": "Follows the first case that matches. No AI",
+      "stop": "Ends the run here, as done or failed"
+    }
+  },
+  "gmailGroups": {
+    "messages": "Messages",
+    "drafts": "Drafts",
+    "labels": "Labels",
+    "rules": "Rules"
+  },
+  "gmailOps": {
+    "message": {
+      "getMany": "Read emails",
+      "get": "Read an email",
+      "send": "Send an email",
+      "reply": "Reply to an email",
+      "addLabel": "Add a label",
+      "removeLabel": "Remove a label",
+      "markRead": "Mark as read",
+      "markUnread": "Mark as unread",
+      "star": "Star",
+      "archive": "Archive",
+      "trash": "Move to trash"
+    },
+    "draft": {
+      "create": "Create a draft"
+    },
+    "label": {
+      "getMany": "List labels",
+      "create": "Create a label"
+    },
+    "rules": {
+      "run": "Run the rules"
+    }
+  },
+  "aiTasks": {
+    "text": "Write / summarise",
+    "classify": "Classify",
+    "extract": "Extract data"
+  },
+  "types": {
+    "trigger": "When",
+    "gmail": "Gmail",
+    "ai": "AI",
+    "agent": "Agent",
+    "if": "If",
+    "wait": "Wait",
+    "notify": "Notify",
+    "chat": "Post to chat",
+    "todo": "Task",
+    "board": "Board task",
+    "forEach": "For each",
+    "filter": "Filter",
+    "switch": "Choose path",
+    "stop": "Stop"
+  },
+  "ndv": {
+    "input": "Input",
+    "noInput": "This is the first step: it receives nothing.",
+    "dragHint": "Drag a value into a field in the middle.",
+    "noSample": "run or test to see",
+    "params": "Parameters",
+    "output": "Output",
+    "test": "Test step",
+    "testing": "Testing…",
+    "writeWarning": "This step really does the action (changes Gmail, creates the task, notifies…). Confirm to go ahead.",
+    "goes": "goes to «{{port}}»",
+    "noOutput": "No data yet. Press \"Test step\".",
+    "fromLastRun": "From the last run.",
+    "simulate": "Simulate",
+    "simulateHint": "Simulate shows what the step would do, without changing anything.",
+    "real": "Do it for real",
+    "confirmReal": "Yes, do it for real",
+    "dryRun": "Simulation: nothing was done. This is what the step would do."
+  },
+  "list": {
+    "name": "Workflow",
+    "trigger": "When it starts",
+    "steps": "Steps",
+    "last": "Last run"
+  },
+  "liveBanner": "Running now · view",
+  "copyName": "{{name}} (copy)",
+  "leave": {
+    "text": "You have unsaved changes. Leave anyway?",
+    "leave": "Leave without saving",
+    "stay": "Stay"
+  },
+  "toolbar": {
+    "label": "Editor tools",
+    "undo": "Undo",
+    "redo": "Redo",
+    "layout": "Tidy up",
+    "layoutHint": "Puts the steps in columns, in the order they run",
+    "minimap": "Workflow map"
+  },
+  "shortcuts": {
+    "save": "Save (Ctrl+S)",
+    "undo": "Undo (Ctrl+Z)",
+    "redo": "Redo (Ctrl+Shift+Z or Ctrl+Y)",
+    "duplicate": "Duplicate (Ctrl+D)"
+  },
+  "badges": {
+    "writes": "This step changes things (sends, creates or edits)",
+    "problems": "Needs fixing"
+  },
+  "problems": {
+    "title": "Needs fixing",
+    "blocked": "Fix these steps first: {{steps}}.",
+    "time": "The time is missing.",
+    "runAt": "The date and time are missing.",
+    "messages": "The emails are missing.",
+    "to": "The recipient is missing.",
+    "text": "The text is missing.",
+    "listId": "Choose a list.",
+    "projectId": "Choose a project.",
+    "agent": "Choose an agent (here or in the workflow settings).",
+    "categories": "Add at least one named category.",
+    "fields": "Add at least one named field.",
+    "value": "The value to compare is missing.",
+    "items": "The list is missing.",
+    "unreachable": "Nothing connects to this step: it will never run."
+  }
+}

@@ -1,0 +1,1270 @@
+@use '../../../Styles/Fonts.scss' as Font;
+@use '../../../Styles/Mixins.scss' as Mixin;
+
+.Workflows_Page{
+  @include Mixin.Pages_Configs;
+  min-width: 0;
+
+  .Workflows_Header{ @include Mixin.Page_Header; }
+
+  .Workflows_Intro{
+    margin: -6px 0 0;
+    max-width: 760px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text-soft);
+  }
+
+  .Workflow_Note{
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--text-faint);
+
+    &.error{ color: var(--danger-color); }
+  }
+
+  .Workflow_Muted{
+    font-size: 12.5px;
+    color: var(--text-soft);
+    overflow-wrap: anywhere;
+  }
+
+  .Workflow_Mono{
+    font-family: Font.$font_family_mono;
+    font-size: 12px;
+    color: var(--text-soft);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .Workflow_Grow{ flex: 1; }
+
+  .Workflow_Solid{
+    @include Mixin.Solid_Button;
+    height: 36px;
+    padding: 0 14px;
+
+    svg{ width: 14px; height: 14px; }
+
+    &.small{ height: 30px; padding: 0 12px; font-size: 12px; }
+  }
+
+  .Workflow_Ghost{
+    @include Mixin.Ghost_Button;
+    height: 36px;
+    padding: 0 12px;
+
+    svg{ width: 14px; height: 14px; }
+
+    &.small{ height: 28px; padding: 0 10px; font-size: 12px; align-self: flex-start; }
+
+    &.danger:hover:not(:disabled){
+      color: var(--danger-color);
+      border-color: var(--danger-color);
+      background: transparent;
+    }
+  }
+
+  .Workflow_Danger{
+    @include Mixin.Ghost_Button;
+    height: 32px;
+    padding: 0 12px;
+    color: var(--danger-color);
+    border-color: var(--danger-color);
+    align-self: flex-start;
+
+    &:hover:not(:disabled){
+      color: var(--danger-color);
+      border-color: var(--danger-color);
+      background: transparent;
+    }
+  }
+
+  .Workflow_Icon_Button{
+    @include Mixin.Ghost_Button;
+    width: 32px;
+    height: 36px;
+    padding: 0;
+    flex-shrink: 0;
+
+    svg{ width: 12px; height: 12px; }
+  }
+
+  .Workflow_Segmented{
+    display: inline-flex;
+    border: 1px solid var(--hud-line-strong);
+    border-radius: var(--ctrl-radius);
+    overflow: hidden;
+    align-self: flex-start;
+
+    button{
+      @include Mixin.Hud_Title(12px);
+      height: 34px;
+      padding: 0 12px;
+      border: 0;
+      background: transparent;
+      color: var(--text-soft);
+      cursor: pointer;
+
+      & + button{ border-left: 1px solid var(--hud-line); }
+
+      &[aria-pressed='true']{
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+    }
+  }
+
+  .Workflow_Status{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 9px;
+    border: 1px solid var(--hud-line-strong);
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-faint);
+    white-space: nowrap;
+
+    &.on, &.done{
+      border-color: var(--stat-positive);
+      background: var(--stat-positive-soft);
+      color: var(--stat-positive);
+    }
+
+    &.running, &.queued{
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    &.waiting{
+      border-color: var(--stat-attention);
+      background: var(--stat-attention-soft);
+      color: var(--stat-attention);
+    }
+
+    &.failed{
+      border-color: var(--danger-color);
+      color: var(--danger-color);
+    }
+  }
+
+  .Workflow_Tag{
+    @include Mixin.Hud_Label(9.5px);
+    padding: 1px 5px;
+    border: 1px solid currentColor;
+    border-radius: var(--ctrl-radius);
+    color: var(--accent);
+
+    &.schedule{ color: var(--agent-hue-3); }
+    &.wait{ color: var(--stat-attention); }
+  }
+
+  .Workflow_Chips{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+
+    button{
+      @include Mixin.Ghost_Button;
+      height: 28px;
+      padding: 0 10px;
+      font-size: 12px;
+
+      &.on{
+        color: var(--accent);
+        border-color: var(--accent);
+        background: var(--accent-soft);
+      }
+    }
+  }
+
+  .Workflow_Token, .Workflow_Doc_Chip{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 8px;
+    border: 1px solid var(--accent-deep);
+    border-radius: var(--ctrl-radius);
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-family: Font.$font_family_mono;
+    font-size: 11.5px;
+    overflow-wrap: anywhere;
+  }
+
+  .Workflow_Token[draggable='true']{ cursor: grab; }
+
+  .Workflow_Doc_Chip{
+    font-family: Font.$font_family_sans;
+    font-size: 12px;
+
+    button{
+      width: 14px;
+      height: 14px;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      cursor: pointer;
+    }
+  }
+
+  .Workflow_Warning{
+    margin: 0;
+    padding: 8px 10px;
+    border: 1px solid var(--stat-attention);
+    border-radius: var(--ctrl-radius);
+    background: var(--stat-attention-soft);
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--stat-attention);
+  }
+
+  .Workflow_Field{
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .Workflow_Field_label{
+    @include Mixin.Hud_Label(10px);
+    color: var(--text-soft);
+  }
+
+  .Workflow_Field_hint{
+    font-size: 11.5px;
+    line-height: 1.4;
+    color: var(--text-faint);
+  }
+
+  .Workflow_Field .Global_Input{ height: 36px; }
+
+  .Workflow_Row{
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+
+    &.triple{
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+
+      @media (max-width: 600px){ grid-template-columns: 1fr 1fr; }
+    }
+  }
+
+  .Workflow_Check{
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--text-main);
+    cursor: pointer;
+
+    input{
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      accent-color: var(--accent);
+    }
+  }
+
+  .Workflow_Case{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1fr) auto;
+    gap: 6px;
+    align-items: center;
+
+    .Global_Input{ height: 36px; }
+  }
+
+  .Workflow_Link{
+    padding: 0;
+    border: 0;
+    background: none;
+    font-family: Font.$font_family_sans;
+    font-size: 12.5px;
+    color: var(--accent);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  .Workflow_Simulation{
+    margin: 0;
+    padding: 8px 10px;
+    border: 1px dashed var(--accent);
+    border-radius: var(--ctrl-radius);
+    background: var(--accent-soft);
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--accent);
+  }
+
+  .Workflow_Text{
+    @include Mixin.Control_Surface;
+    width: 100%;
+    padding: 9px 11px;
+    box-sizing: border-box;
+    resize: vertical;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .Workflow_Docs, .Workflow_Entries{
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .Workflow_Entry{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto;
+    gap: 6px;
+
+    .Global_Input{ height: 36px; }
+  }
+
+  .Workflow_Panel_Hint{
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--text-soft);
+  }
+
+  .Workflow_Panel_Id{
+    font-family: Font.$font_family_mono;
+    font-size: 11px;
+    color: var(--text-faint);
+  }
+
+  .Workflow_Panel_Body, .Node_Params{
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .Workflow_Confirm{
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--danger-color);
+
+    div{ display: flex; gap: 8px; }
+  }
+
+  .Workflow_Run_Error{
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--danger-color);
+    overflow-wrap: anywhere;
+  }
+}
+
+.Workflows_Page:not(.Workflow_Editor_Page){
+  .Workflows_Tabs{
+    display: flex;
+    gap: 2px;
+    border-bottom: 1px solid var(--hud-line);
+    overflow-x: auto;
+
+    button{
+      @include Mixin.Hud_Title(13px);
+      padding: 10px 14px;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      background: transparent;
+      color: var(--text-soft);
+      cursor: pointer;
+      white-space: nowrap;
+
+      &.active{
+        color: var(--accent);
+        border-bottom-color: var(--accent);
+      }
+    }
+  }
+
+  .Workflows_Projects{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+
+    button{
+      @include Mixin.Ghost_Button;
+      height: 30px;
+      padding: 0 12px;
+
+      &.on{
+        color: var(--accent);
+        border-color: var(--accent);
+        background: var(--accent-soft);
+      }
+    }
+  }
+
+  .Workflows_Panel{
+    @include Mixin.Panel_Surface;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px;
+    min-width: 0;
+  }
+
+  .Workflows_Empty{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 32px 20px;
+    border: 1px dashed var(--hud-line-strong);
+    border-radius: var(--ctrl-radius);
+    text-align: center;
+
+    span{ @include Mixin.Hud_Title(18px); }
+
+    p{
+      margin: 0;
+      max-width: 560px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--text-soft);
+    }
+  }
+
+  .Workflows_Rows{
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+
+    li + li{ border-top: 1px solid var(--hud-line); }
+
+    button{
+      width: 100%;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1.4fr) minmax(0, 1.2fr) auto minmax(0, 1fr);
+      align-items: center;
+      gap: 14px;
+      padding: 12px 8px;
+      border: 0;
+      background: transparent;
+      color: var(--text-main);
+      text-align: left;
+      cursor: pointer;
+      font-family: Font.$font_family_sans;
+
+      &:hover{ background: var(--card-hover-background); }
+
+      @media (max-width: 900px){
+        grid-template-columns: auto minmax(0, 1fr);
+
+        > :nth-child(n + 3){ grid-column: 2; }
+      }
+    }
+  }
+
+  .Workflows_Table{
+    li > button, .Workflows_Table_Head{
+      grid-template-columns: 12px minmax(0, 1.5fr) minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(0, 1fr);
+    }
+
+    @media (max-width: 900px){
+      li > button{
+        grid-template-columns: 12px minmax(0, 1fr);
+
+        > :nth-child(n + 3){ grid-column: 2; }
+      }
+    }
+  }
+
+  .Workflows_Table_Head{
+    display: grid;
+    gap: 14px;
+    padding: 0 8px 8px;
+    border-bottom: 1px solid var(--hud-line);
+
+    span{
+      @include Mixin.Hud_Label(9.5px);
+      color: var(--text-faint);
+    }
+
+    span:last-child{ text-align: right; }
+
+    @media (max-width: 900px){ display: none; }
+  }
+
+  .Workflows_Table_Head + li{ border-top: 0; }
+
+  .Workflows_Trigger{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+
+    > span{
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    small{
+      font-family: Font.$font_family_mono;
+      font-size: 11px;
+      color: var(--text-faint);
+    }
+
+    .Node_Icon{
+      width: 30px;
+      height: 30px;
+      padding: 6px;
+    }
+  }
+
+  .Workflows_Icons{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+
+    small{
+      margin-left: 4px;
+      font-size: 11.5px;
+      color: var(--text-faint);
+    }
+
+    .Node_Icon{
+      width: 30px;
+      height: 30px;
+      padding: 6px;
+    }
+  }
+
+  .Workflows_Row_Main{
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+
+    b{
+      font-family: Font.$font_family_hud;
+      font-size: 16px;
+      font-weight: 700;
+    }
+  }
+
+  .Workflows_Row_Last{
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+
+    @media (max-width: 900px){ justify-content: flex-start; }
+  }
+
+  .Workflows_Agenda_At{ min-width: 120px; }
+}
+
+.Workflow_Runs_Filters{
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+
+  .Global_Input{ height: 36px; }
+
+  > :last-child{ min-width: 220px; flex: 1; max-width: 360px; }
+}
+
+.Workflow_Runs_List{
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+
+  li + li{ border-top: 1px solid var(--hud-line); }
+
+  button{
+    width: 100%;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 8px;
+    border: 0;
+    background: transparent;
+    color: var(--text-main);
+    text-align: left;
+    cursor: pointer;
+    font-family: Font.$font_family_sans;
+
+    &:hover{ background: var(--card-hover-background); }
+    &[aria-current='true']{
+      background: var(--accent-soft);
+      box-shadow: inset 3px 0 0 var(--accent);
+    }
+  }
+
+  .Workflow_Runs_Text{
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+
+    b{ font-family: Font.$font_family_hud; font-size: 15px; }
+
+    .Workflow_Muted{
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+  }
+
+  .Workflow_Runs_When{
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+
+    small{ color: var(--text-faint); }
+  }
+}
+
+.Workflow_Editor_Page{
+  height: calc(100vh - 20px);
+  min-height: 560px;
+
+  @media (max-width: 1100px){ height: auto; }
+
+  .Workflow_Header{
+    @include Mixin.Page_Header;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .Workflow_Title{
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .Workflow_Back{
+    @include Mixin.Ghost_Button;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    flex-shrink: 0;
+
+    svg{
+      width: 14px;
+      height: 14px;
+      transform: rotate(90deg);
+    }
+  }
+
+  .Workflow_Title_text{
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .Workflow_Name{
+    font-family: Font.$font_family_hud;
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+  }
+
+  .Workflow_Title_meta{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    font-size: 12px;
+    color: var(--text-soft);
+  }
+
+  .Workflow_Unsaved{ color: var(--stat-attention); }
+
+  .Workflow_Live{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 9px;
+    border: 1px solid var(--accent);
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+
+    .Workflow_Live_Dot{
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      animation: workflowPulse 1s ease-in-out infinite;
+    }
+  }
+
+  .Workflow_Actions{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .Workflow_Stage, .Workflow_Runs{
+    @include Mixin.Panel_Surface;
+    @include Mixin.Frame_Corners;
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+
+    @media (max-width: 1100px){ flex: none; height: 640px; }
+  }
+
+  .Workflow_Stage{ position: relative; }
+
+  .Workflow_Stage_Tools{
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    z-index: 5;
+    display: flex;
+    gap: 8px;
+  }
+
+  .Workflow_Tool_Group{
+    display: inline-flex;
+    border: 1px solid var(--hud-line-strong);
+    border-radius: var(--ctrl-radius);
+    overflow: hidden;
+    background: var(--panel-background);
+
+    button{
+      height: 34px;
+      padding: 0 12px;
+      border: 0;
+      background: transparent;
+      font-family: Font.$font_family_sans;
+      font-size: 12px;
+      color: var(--text-soft);
+      cursor: pointer;
+
+      & + button{ border-left: 1px solid var(--hud-line); }
+
+      &:hover:not(:disabled){
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+
+      &:disabled{
+        opacity: .45;
+        cursor: default;
+      }
+    }
+  }
+
+  .Workflow_Leave{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--stat-attention);
+    border-radius: var(--ctrl-radius);
+    background: var(--stat-attention-soft);
+    font-size: 13px;
+    color: var(--text-main);
+
+    > span{ flex: 1; min-width: 200px; }
+
+    .Workflow_Danger{ align-self: center; }
+  }
+
+  .Node_Editor_Problems{
+    margin: 10px 14px 0;
+
+    b{ font-weight: 700; }
+
+    ul{
+      margin: 4px 0 0;
+      padding-left: 18px;
+    }
+  }
+
+  .Node_Editor_Test_Buttons{
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .Node_Editor_Column pre.simulated{ border-style: dashed; border-color: var(--accent); }
+
+  .Workflow_Stage_Hint{
+    position: absolute;
+    left: 56px;
+    right: 14px;
+    bottom: 12px;
+    z-index: 4;
+    margin: 0;
+    font-size: 11.5px;
+    color: var(--text-faint);
+    pointer-events: none;
+  }
+
+  .Workflow_Drawer{
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 8;
+    width: min(380px, 100%);
+    display: flex;
+    flex-direction: column;
+    background: var(--modal-background);
+    border-left: 1px solid var(--hud-line-strong);
+    box-shadow: -18px 0 40px rgba(0, 0, 0, .25);
+
+    > header{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--hud-line);
+    }
+  }
+
+  .Workflow_Drawer_title{ @include Mixin.Hud_Title(14px); }
+
+  .Workflow_Drawer_back{
+    @include Mixin.Ghost_Button;
+    height: 30px;
+    padding: 0 10px;
+
+    svg{
+      width: 12px;
+      height: 12px;
+      transform: rotate(90deg);
+    }
+  }
+
+  .Workflow_Drawer_close{
+    @include Mixin.Ghost_Button;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    flex-shrink: 0;
+
+    svg{ width: 12px; height: 12px; }
+  }
+
+  .Workflow_Drawer_body{
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+
+    section{
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+  }
+
+  .Node_Picker_search{
+    @include Mixin.Control_Surface;
+    margin: 12px 14px 0;
+    height: 38px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+
+  .Node_Picker_list{
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+
+    button{
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px;
+      border: 1px solid transparent;
+      border-radius: var(--ctrl-radius);
+      background: transparent;
+      color: var(--text-main);
+      text-align: left;
+      cursor: pointer;
+      font-family: Font.$font_family_sans;
+
+      &:hover{
+        border-color: var(--hud-line-strong);
+        background: var(--card-hover-background);
+      }
+    }
+  }
+
+  .Node_Picker_text{
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    flex: 1;
+
+    b{ font-size: 13.5px; font-weight: 600; }
+    small{ font-size: 11.5px; color: var(--text-soft); line-height: 1.35; }
+  }
+
+  .Node_Picker_more svg{
+    width: 12px;
+    height: 12px;
+    transform: rotate(-90deg);
+    color: var(--text-faint);
+  }
+
+  .Node_Editor{
+    position: absolute;
+    inset: 14px;
+    z-index: 9;
+    display: flex;
+    flex-direction: column;
+    background: var(--modal-background);
+    border: 1px solid var(--hud-line-strong);
+    border-radius: var(--border-radius);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, .45);
+    animation: hlPop .2s ease both;
+  }
+
+  .Node_Editor_Head{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--hud-line);
+  }
+
+  .Node_Editor_Name{
+    @include Mixin.Control_Surface;
+    min-width: 0;
+    width: min(360px, 40vw);
+    height: 36px;
+    padding: 0 10px;
+    font-family: Font.$font_family_hud;
+    font-size: 17px;
+    font-weight: 700;
+  }
+
+  .Node_Editor_Body{
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(220px, .9fr) minmax(320px, 1.4fr) minmax(240px, 1fr);
+
+    @media (max-width: 1100px){
+      grid-template-columns: 1fr;
+      overflow-y: auto;
+    }
+  }
+
+  .Node_Editor_Column{
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+
+    & + .Node_Editor_Column{ border-left: 1px solid var(--hud-line); }
+
+    &.input, &.output{ background: var(--panel-background); }
+
+    pre{
+      margin: 0;
+      padding: 10px;
+      border: 1px solid var(--hud-line);
+      border-radius: var(--ctrl-radius);
+      background: var(--app-background);
+      font-family: Font.$font_family_mono;
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: var(--text-soft);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    @media (max-width: 1100px){
+      overflow: visible;
+      & + .Node_Editor_Column{
+        border-left: 0;
+        border-top: 1px solid var(--hud-line);
+      }
+    }
+  }
+
+  .Node_Editor_Source{
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+
+    ul{
+      list-style: none;
+      margin: 0;
+      padding: 0 0 0 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    li{
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 8px;
+      align-items: center;
+    }
+  }
+
+  .Node_Editor_Source_name{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: Font.$font_family_hud;
+    font-size: 14px;
+    font-weight: 700;
+
+    .Node_Icon{
+      width: 26px;
+      height: 26px;
+      padding: 5px;
+    }
+  }
+
+  .Node_Editor_Value{
+    font-size: 11.5px;
+    color: var(--text-soft);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .Node_Editor_Output_Head{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .Workflow_Insert{ max-width: 280px; }
+
+  .Workflow_Runs{
+    display: grid;
+    grid-template-columns: 340px minmax(0, 1fr);
+
+    @media (max-width: 1100px){
+      grid-template-columns: 1fr;
+      height: auto;
+    }
+  }
+
+  .Workflow_Runs_Side{
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+    border-right: 1px solid var(--hud-line);
+    overflow-y: auto;
+    min-height: 0;
+
+    > *{ flex-shrink: 0; }
+
+    .Workflow_Runs_Filters > :last-child{ max-width: none; }
+
+    @media (max-width: 1100px){
+      border-right: 0;
+      border-bottom: 1px solid var(--hud-line);
+      max-height: 320px;
+    }
+  }
+
+  .Workflow_Runs_Main{
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+
+    > .Workflow_Note{ padding: 16px; }
+  }
+
+  .Workflow_Run{
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+
+    > *{ flex-shrink: 0; }
+
+  }
+
+  .Workflow_Run_Head{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--hud-line);
+  }
+
+  .Workflow_Run > .Workflow_Run_Error{ padding: 8px 12px; }
+
+  .Workflow_Run_Canvas{
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 300px;
+  }
+
+  .Workflow_Run_Bottom{
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    border-top: 1px solid var(--hud-line);
+    height: 260px;
+
+    @media (max-width: 900px){
+      grid-template-columns: 1fr;
+      height: auto;
+    }
+  }
+
+  .Workflow_Run_Pane{
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+    min-width: 0;
+    padding: 10px 12px;
+    overflow-y: auto;
+  }
+
+  .Workflow_Live_Dot{
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: workflowPulse 1s ease-in-out infinite;
+  }
+
+  .Workflow_Logs{
+    list-style: none;
+    margin: 0;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    border: 1px solid var(--hud-line);
+    border-radius: var(--ctrl-radius);
+    background: var(--app-background);
+
+    li{
+      display: grid;
+      grid-template-columns: 64px minmax(0, 1fr);
+      gap: 8px;
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--text-soft);
+      overflow-wrap: anywhere;
+    }
+
+    li.action span:last-child{ color: var(--text-main); }
+    li.failed span:last-child{ color: var(--danger-color); }
+    li.done span:last-child{ color: var(--stat-positive); }
+  }
+
+  .Workflow_Timeline{
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+
+    button{
+      width: 100%;
+      display: grid;
+      grid-template-columns: 70px 12px minmax(0, 1fr);
+      gap: 8px;
+      align-items: baseline;
+      padding: 4px 6px;
+      border: 0;
+      border-radius: var(--ctrl-radius);
+      background: transparent;
+      color: var(--text-soft);
+      text-align: left;
+      cursor: pointer;
+      font-family: Font.$font_family_sans;
+      font-size: 12.5px;
+      line-height: 1.4;
+
+      &:hover, &[aria-current='true']{ background: var(--accent-soft); }
+
+      b{ color: var(--text-main); font-weight: 600; }
+      em{ font-style: normal; color: var(--accent); }
+    }
+
+    .dot{
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-faint);
+      align-self: center;
+    }
+
+    .done .dot{ background: var(--stat-positive); }
+    .running .dot{ background: var(--accent); animation: workflowPulse 1s infinite; }
+    .waiting .dot{ background: var(--stat-attention); }
+    .failed .dot{ background: var(--danger-color); }
+  }
+
+  .Workflow_Inspector{
+    border-left: 1px solid var(--hud-line);
+
+    pre{
+      margin: 0;
+      font-family: Font.$font_family_mono;
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: var(--text-soft);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    @media (max-width: 900px){
+      border-left: 0;
+      border-top: 1px solid var(--hud-line);
+      max-height: 260px;
+    }
+  }
+}

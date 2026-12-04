@@ -115,3 +115,5 @@ export { default as Today } from '../Pages/Private/Today/Today';
 export const SystemStatus = lazy(() => import('../Pages/Private/Admin/Status/Status'));
 export { default as Task } from '../Pages/Private/Tasks/Task_Detail';
 export { default as Schedule } from '../Pages/Private/Schedules/Schedule';
+export const Workflows = lazy(() => import('../Pages/Private/Workflows/Workflows'));
+export const Workflow = lazy(() => import('../Pages/Private/Workflows/Workflow'));

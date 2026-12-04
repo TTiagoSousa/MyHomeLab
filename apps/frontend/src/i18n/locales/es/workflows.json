@@ -1,0 +1,569 @@
+{
+  "title": "Workflows",
+  "intro": "Pasos que se ejecutan solos, unidos por líneas: un \"Cuándo\" que empieza, acciones fijas que no gastan tokens (leer correos, ejecutar reglas, avisar) y pasos de agente solo donde hace falta pensar. También se los puedes pedir a Jarvis.",
+  "loading": "Cargando…",
+  "notFound": "Ese workflow no existe.",
+  "newName": "Nuevo workflow",
+  "unsaved": "Sin guardar",
+  "nextRun": "Próxima: {{date}}",
+  "editorHint": "Arrastra desde los puntos de la derecha para unir un paso con el siguiente. El punto de abajo es la salida de error. Para borrar una unión, haz clic en ella y pulsa Supr.",
+  "steps_one": "{{count}} paso",
+  "steps_other": "{{count}} pasos",
+  "openRuns_one": "{{count}} en curso",
+  "openRuns_other": "{{count}} en curso",
+  "neverRan": "Aún no se ha ejecutado",
+  "draftBy": "Borrador de {{name}}",
+  "tabs": {
+    "workflows": "Workflows",
+    "runs": "Ejecuciones",
+    "agenda": "Agenda"
+  },
+  "filters": {
+    "all": "Todos",
+    "none": "Sin proyecto"
+  },
+  "state": {
+    "on": "Encendido",
+    "off": "Apagado"
+  },
+  "kind": {
+    "workflow": "Workflow",
+    "schedule": "Disparo",
+    "wait": "Reanuda"
+  },
+  "modes": {
+    "label": "Modo",
+    "edit": "Editar",
+    "runs": "Ejecuciones"
+  },
+  "actions": {
+    "new": "Nuevo workflow",
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "runNow": "Ejecutar ahora",
+    "enable": "Encender",
+    "disable": "Apagar",
+    "confirmDelete": "Sí, borrar",
+    "cancel": "Cancelar",
+    "close": "Cerrar",
+    "settings": "Ajustes",
+    "back": "Volver a los workflows"
+  },
+  "alerts": {
+    "saved": "Workflow guardado.",
+    "running": "En ejecución. Síguelo en Ejecuciones.",
+    "deleted": "Workflow borrado.",
+    "duplicated": "Workflow duplicado.",
+    "dataLoaded": "Los datos de esta ejecución son ahora la entrada de las pruebas."
+  },
+  "empty": {
+    "title": "Aún no hay workflows",
+    "text": "Crea uno aquí o pídeselo a Jarvis (\"todos los días a las 20h resúmeme los correos y avísame\")."
+  },
+  "palette": {
+    "label": "Añadir paso"
+  },
+  "ports": {
+    "out": "sigue",
+    "sim": "sí",
+    "nao": "no",
+    "erro": "error",
+    "outro": "otro",
+    "item": "para cada",
+    "vazio": "vacío",
+    "unnamed": "sin nombre"
+  },
+  "outputs": {
+    "date": "fecha",
+    "time": "hora",
+    "count": "cuántos",
+    "text": "texto",
+    "changed": "cambiados",
+    "decision": "decisión",
+    "result": "resultado",
+    "title": "título",
+    "number": "número",
+    "until": "hasta",
+    "email": "correo",
+    "emails": "correos",
+    "from": "de",
+    "subject": "asunto",
+    "snippet": "vista previa",
+    "id": "id",
+    "to": "para",
+    "draftId": "borrador",
+    "labels": "etiquetas",
+    "label": "etiqueta",
+    "category": "categoría",
+    "data": "datos",
+    "item": "elemento",
+    "index": "posición",
+    "items": "elementos",
+    "case": "camino",
+    "value": "valor"
+  },
+  "stepStatus": {
+    "PENDING": "Por ejecutar",
+    "RUNNING": "Ejecutando",
+    "DONE": "Hecho",
+    "FAILED": "Falló",
+    "SKIPPED": "No se ejecutó",
+    "WAITING": "En espera"
+  },
+  "runStatus": {
+    "QUEUED": "En cola",
+    "RUNNING": "Ejecutando",
+    "WAITING": "En espera",
+    "DONE": "Hecha",
+    "FAILED": "Falló",
+    "CANCELLED": "Cancelada"
+  },
+  "runFilters": {
+    "all": "Todas",
+    "active": "Activas",
+    "done": "Hechas",
+    "failed": "Fallaron",
+    "cancelled": "Canceladas"
+  },
+  "runs": {
+    "search": "Buscar en las ejecuciones",
+    "empty": "No hay ejecuciones con este filtro.",
+    "none": "Aún no se ha ejecutado. Pulsa \"Ejecutar ahora\"."
+  },
+  "run": {
+    "tokens_one": "{{count}} token",
+    "tokens_other": "{{count}} tokens",
+    "resume": "Reanudar ahora",
+    "cancel": "Cancelar ejecución",
+    "queued": "En cola: empieza cuando haya sitio.",
+    "until": "hasta {{date}}",
+    "inspector": "Lo que dio «{{name}}»",
+    "pickNode": "Haz clic en un paso para ver lo que entró y salió.",
+    "log": "Registro",
+    "live": "En vivo: se actualiza solo",
+    "workingFor": "ejecutando desde hace {{time}}",
+    "working": "Trabajando…",
+    "attempt_one": "intento {{count}}",
+    "attempt_other": "intento {{count}}",
+    "retry": "Ejecutar de nuevo desde aquí",
+    "rerun": "Ejecutar de nuevo",
+    "useData": "Usar los datos de esta ejecución",
+    "useDataHint": "Las pruebas del editor usarán lo que dio cada paso en esta ejecución.",
+    "parent": "Ver la ejecución de origen"
+  },
+  "triggerKind": {
+    "schedule": "A la hora fijada",
+    "manual": "A mano",
+    "jarvis": "Por Jarvis",
+    "gmail": "Correo nuevo",
+    "interval": "Cada X tiempo",
+    "retry": "Repetida desde el fallo",
+    "rerun": "Ejecutada de nuevo",
+    "forEach": "Desde un «Para cada»"
+  },
+  "trigger": {
+    "manualOnly": "Solo a mano",
+    "gmail": "Correo nuevo",
+    "everyMinutes_one": "Cada {{count}} minuto",
+    "everyMinutes_other": "Cada {{count}} minutos",
+    "everyHours_one": "Cada hora",
+    "everyHours_other": "Cada {{count}} horas"
+  },
+  "duration": {
+    "seconds_one": "{{count}} s",
+    "seconds_other": "{{count}} s",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "hours_one": "{{count}} h",
+    "hours_other": "{{count}} h",
+    "days_one": "{{count}} día",
+    "days_other": "{{count}} días"
+  },
+  "subtitle": {
+    "accounts_one": "{{count}} cuenta",
+    "accounts_other": "{{count}} cuentas",
+    "allAccounts": "todas las cuentas",
+    "noAgent": "sin agente",
+    "docs_one": "{{count}} doc",
+    "docs_other": "{{count}} docs",
+    "cases_one": "{{count}} caso",
+    "cases_other": "{{count}} casos"
+  },
+  "agenda": {
+    "intro": "Todo lo que se ejecuta a una hora: los workflows, los disparos de los agentes y las ejecuciones paradas en un Esperar.",
+    "empty": "Nada programado con este filtro.",
+    "waiting": "Reanuda después de «{{node}}»"
+  },
+  "settings": {
+    "title": "El workflow",
+    "hint": "Haz clic en un paso para cambiarlo. Aquí está lo que vale para todo el workflow.",
+    "name": "Nombre",
+    "description": "Para qué sirve",
+    "project": "Proyecto",
+    "agent": "Agente por defecto",
+    "agentHint": "Los pasos de agente usan este si no eliges otro.",
+    "noAgent": "Ninguno",
+    "prompt": "Prompt general",
+    "promptHint": "Vale para todos los pasos de agente (ej.: \"portugués europeo, directo, sin markdown\").",
+    "docs": "Documentos generales",
+    "docsHint": "Todos los pasos de agente leen estos.",
+    "maxParallel": "Ejecuciones a la vez",
+    "maxParallelHint": "Las demás esperan en la cola.",
+    "delete": "Borrar workflow",
+    "confirmDelete": "¿Borrar este workflow y todas sus ejecuciones? No se puede deshacer.",
+    "duplicate": "Duplicar workflow",
+    "maxSendsPerDay": "Máximo de correos enviados al día",
+    "maxSendsPerDayHint": "Envíos, respuestas y borradores de este workflow. Vacío = 30; 0 = sin límite.",
+    "quiet": "Horas de silencio",
+    "quietFrom": "Desde",
+    "quietTo": "Hasta",
+    "quietHint": "Hora de Lisboa. En estas horas los disparadores de correo y de cada X tiempo no inician ejecuciones.",
+    "retentionDays": "Guardar ejecuciones durante (días)",
+    "retentionDaysHint": "De 1 a 365. Vacío = 30. Las más antiguas se borran."
+  },
+  "panel": {
+    "name": "Nombre del paso",
+    "note": "Nota",
+    "noteHint": "Solo para ti: el porqué de este paso.",
+    "retries": "Repetir si falla",
+    "retriesHint": "Cuántas veces (0 = no repite).",
+    "retryMinutes": "Minutos entre intentos",
+    "deleteNode": "Borrar paso",
+    "docs": "Documentos",
+    "insertData": "Insertar un dato de otro paso",
+    "addDoc": "Añadir un documento",
+    "removeDoc": "Quitar el documento",
+    "missingDoc": "Documento borrado",
+    "trigger": {
+      "mode": "Empieza",
+      "manual": "Solo a mano",
+      "schedule": "A una hora",
+      "repeat": "Repetir",
+      "date": "Día y hora",
+      "time": "Hora",
+      "timeHint": "Hora de Lisboa.",
+      "weekday": "Día de la semana",
+      "monthDay": "Día del mes",
+      "gmail": "Correo nuevo",
+      "gmailQuery": "Qué correos",
+      "gmailQueryHint": "Una búsqueda de Gmail. Cada correo nuevo que la cumpla empieza una ejecución.",
+      "pollMinutes": "Mirar cada cuántos minutos",
+      "pollMinutesHint": "De 1 a 60.",
+      "interval": "Cada X tiempo",
+      "every": "Cada cuánto",
+      "everyHint": "Cuenta desde que lo enciendes o guardas.",
+      "gmailQueryPlaceholder": "in:inbox from:banco",
+      "batch": "En lote",
+      "batchHint": "Una sola ejecución por comprobación, con todos los correos nuevos (en lugar de una por correo).",
+      "skipOwn": "Ignorar mis correos",
+      "skipOwnHint": "No empieza con correos enviados por la propia cuenta."
+    },
+    "gmail": {
+      "accounts": "Cuentas",
+      "accountsHint": "Sin ninguna elegida, lee todas las cuentas de Gmail.",
+      "rulesHint": "Sin ninguna elegida, ejecuta las reglas de todas las cuentas de Gmail. Es lo mismo que el \"Ejecutar ahora\" de las reglas; los cron jobs quedan como están.",
+      "scope": "Qué leer",
+      "scopes": {
+        "today": "Los de hoy",
+        "unread": "Los no leídos",
+        "query": "Una búsqueda de Gmail",
+        "inbox": "Toda la bandeja de entrada"
+      },
+      "query": "Búsqueda",
+      "queryHint": "La misma que escribes en Gmail.",
+      "max": "Como máximo (por cuenta)",
+      "operation": "Acción",
+      "from": "Cuenta",
+      "chooseAccount": "Elige la cuenta",
+      "messages": "Correos",
+      "messagesHint": "Arrastra desde Entrada o elige: el correo del disparador, o los correos de un \"Leer correos\".",
+      "triggerEmail": "El correo del disparador",
+      "emailsOf": "Los correos de «{{name}}»",
+      "full": "Leer",
+      "preview": "Solo la vista previa",
+      "fullText": "El texto entero",
+      "label": "Etiqueta",
+      "labelHint": "La ruta, como en Gmail (ej.: Facturas/2026). Si no existe, se crea.",
+      "to": "Para",
+      "cc": "Cc",
+      "subject": "Asunto",
+      "text": "Texto",
+      "replyHint": "Va a quien escribió, en la misma conversación.",
+      "writeWarning": "Esta acción cambia tu Gmail de verdad (o envía). \"Simular\" no cambia nada.",
+      "queryPlaceholder": "in:inbox newer_than:2d",
+      "labelPlaceholder": "Facturas/2026",
+      "itemOf": "El elemento de «{{name}}»"
+    },
+    "agent": {
+      "agent": "Agente",
+      "workflowAgent": "El del workflow ({{name}})",
+      "chooseAgent": "Elige un agente",
+      "prompt": "Lo que hace el agente",
+      "promptPlaceholder": "Ej.: Resume los correos. Empieza por lo urgente.",
+      "promptHint": "Sin datos insertados, el agente recibe todo lo que dieron los pasos anteriores.",
+      "question": "Pregunta sí/no",
+      "questionHint": "Opcional. La respuesta queda en \"decisión\", para un Si después.",
+      "questionPlaceholder": "Ej.: ¿Hay algún correo urgente?",
+      "docsHint": "Además de los documentos generales del workflow.",
+      "agentHint": "El agente hace este paso con sus herramientas, documentos y memoria."
+    },
+    "if": {
+      "value": "Valor",
+      "op": "Regla",
+      "compare": "Comparar con",
+      "compareHint": "Sin mayúsculas ni acentos: \"Não\" y \"nao\" son iguales.",
+      "ops": {
+        "equals": "es igual a",
+        "not_equals": "es distinto de",
+        "contains": "contiene",
+        "not_contains": "no contiene",
+        "gt": "es mayor que",
+        "gte": "es mayor o igual a",
+        "lt": "es menor que",
+        "lte": "es menor o igual a",
+        "empty": "está vacío",
+        "not_empty": "no está vacío"
+      }
+    },
+    "message": {
+      "title": "Título",
+      "message": "Mensaje"
+    },
+    "todo": {
+      "list": "Lista",
+      "chooseList": "Elige la lista",
+      "notes": "Notas"
+    },
+    "board": {
+      "project": "Proyecto",
+      "chooseProject": "Elige el proyecto",
+      "state": "Columna",
+      "firstState": "La primera",
+      "description": "Descripción",
+      "assignee": "Responsable",
+      "assigneeHint": "Un agente del equipo coge la tarea (comenta y trabaja en ella).",
+      "nobody": "Nadie",
+      "me": "Yo"
+    },
+    "wait": {
+      "amount": "Cuánto",
+      "unit": "Unidad",
+      "units": {
+        "minutes": "minutos",
+        "hours": "horas",
+        "days": "días"
+      }
+    },
+    "removeEntry": "Quitar",
+    "unknownType": "Este paso es de un tipo antiguo: bórralo y pon uno nuevo.",
+    "ai": {
+      "task": "Qué hace",
+      "textHint": "El modelo rápido escribe con lo que dieron los pasos anteriores. Sin herramientas.",
+      "classifyHint": "Elige una de las categorías. Cada categoría es una salida; lo que no encaja va por \"otro\".",
+      "extractHint": "Saca los campos que escribas. Cada uno queda para los pasos siguientes.",
+      "input": "Qué analizar",
+      "inputHint": "Arrastra desde Entrada (ej.: el texto del correo). Vacío = todo lo que vino antes.",
+      "categories": "Categorías",
+      "categoriesHint": "Un nombre corto y lo que cabe en ella.",
+      "categoryName": "Nombre",
+      "categoryDescription": "Qué cabe aquí",
+      "addCategory": "Añadir categoría",
+      "fields": "Campos",
+      "fieldsHint": "Un nombre y qué es.",
+      "fieldName": "Nombre",
+      "fieldDescription": "Qué es (ej.: importe en euros)",
+      "addField": "Añadir campo",
+      "prompt": "Qué escribir",
+      "extraPrompt": "Instrucciones (opcional)"
+    },
+    "duplicateNode": "Duplicar",
+    "timeout": "Tiempo máximo (min)",
+    "timeoutHint": "De 1 a 120. Pasado esto, el paso falla.",
+    "chat": {
+      "conversation": "Conversación",
+      "conversationHint": "Siempre la misma junta los mensajes en una sola conversación de este paso.",
+      "new": "Nueva cada vez",
+      "same": "Siempre la misma"
+    },
+    "forEach": {
+      "hint": "Los pasos conectados a \"para cada\" se ejecutan una vez por elemento, cada uno en su ejecución. Dentro, usa {{item}} y {{index}}. La salida \"sigue\" continúa enseguida.",
+      "items": "Lista",
+      "itemsHint": "Una lista de un paso anterior (p. ej.: los correos de un \"Leer correos\").",
+      "max": "Como máximo",
+      "maxHint": "De 1 a 100 elementos."
+    },
+    "filter": {
+      "hint": "Se queda con los elementos de la lista que cumplen la regla. Si no queda ninguno, sigue por \"vacío\".",
+      "items": "Lista",
+      "itemsHint": "Una lista de un paso anterior.",
+      "field": "Campo de cada elemento",
+      "fieldHint": "P. ej.: from, subject, snippet, account. Para entrar en un campo usa puntos.",
+      "fieldPlaceholder": "from"
+    },
+    "switch": {
+      "hint": "Compara el valor con cada caso, por orden, y sigue por el primero que coincida. Si ninguno coincide, sigue por \"otro\".",
+      "cases": "Casos",
+      "casesHint": "Cada caso es una salida. Cambiar el nombre no deshace las conexiones.",
+      "caseName": "Nombre del caso",
+      "addCase": "Añadir caso"
+    },
+    "stop": {
+      "hint": "Termina la ejecución aquí. Los pasos que faltan no se ejecutan.",
+      "status": "Termina como",
+      "done": "Hecha",
+      "failed": "Fallida",
+      "message": "Mensaje"
+    }
+  },
+  "picker": {
+    "title": "Añadir paso",
+    "search": "Buscar un paso o una acción…",
+    "noResults": "Nada con ese nombre.",
+    "agentEntry": "{{name}}",
+    "gmailHint": "{{count}} acciones: leer, enviar, etiquetas, reglas…",
+    "sections": {
+      "apps": "Apps",
+      "homelab": "MyHomeLab",
+      "ai": "IA rápida",
+      "team": "Tu equipo",
+      "flow": "Flujo"
+    },
+    "hints": {
+      "todo": "Una tarea en una lista de Tareas",
+      "board": "Una tarea en un proyecto, en la columna que elijas",
+      "notify": "Un aviso en Notificaciones",
+      "chat": "Una conversación nueva de Jarvis",
+      "ai-text": "Resume, escribe o responde sí/no. Barato, sin herramientas",
+      "ai-classify": "Elige una categoría y sigue por su salida",
+      "ai-extract": "Saca campos de un texto (importe, fecha, empresa…)",
+      "if": "Sigue por \"sí\" o \"no\" según un valor",
+      "wait": "Se para y sigue más tarde",
+      "agent": "El agente hace el paso con sus herramientas",
+      "gmailRead": "Solo lee, no cambia nada",
+      "gmailWrite": "Cambia tu Gmail",
+      "forEach": "Ejecuta los pasos siguientes una vez por cada elemento de una lista",
+      "filter": "Se queda solo con los elementos que cumplen una regla. Sin IA",
+      "switch": "Sigue por el primer caso que coincida. Sin IA",
+      "stop": "Termina la ejecución aquí, como hecha o fallida"
+    }
+  },
+  "gmailGroups": {
+    "messages": "Mensajes",
+    "drafts": "Borradores",
+    "labels": "Etiquetas",
+    "rules": "Reglas"
+  },
+  "gmailOps": {
+    "message": {
+      "getMany": "Leer correos",
+      "get": "Leer un correo",
+      "send": "Enviar un correo",
+      "reply": "Responder a un correo",
+      "addLabel": "Poner una etiqueta",
+      "removeLabel": "Quitar una etiqueta",
+      "markRead": "Marcar como leído",
+      "markUnread": "Marcar como no leído",
+      "star": "Destacar",
+      "archive": "Archivar",
+      "trash": "Mandar a la papelera"
+    },
+    "draft": {
+      "create": "Crear un borrador"
+    },
+    "label": {
+      "getMany": "Ver las etiquetas",
+      "create": "Crear una etiqueta"
+    },
+    "rules": {
+      "run": "Ejecutar las reglas"
+    }
+  },
+  "aiTasks": {
+    "text": "Escribir / resumir",
+    "classify": "Clasificar",
+    "extract": "Extraer datos"
+  },
+  "types": {
+    "trigger": "Cuándo",
+    "gmail": "Gmail",
+    "ai": "IA",
+    "agent": "Agente",
+    "if": "Si",
+    "wait": "Esperar",
+    "notify": "Avisar",
+    "chat": "Poner en el chat",
+    "todo": "Tarea",
+    "board": "Tarea en el tablero",
+    "forEach": "Para cada",
+    "filter": "Filtrar",
+    "switch": "Elegir camino",
+    "stop": "Parar"
+  },
+  "ndv": {
+    "input": "Entrada",
+    "noInput": "Este es el primer paso: no recibe nada.",
+    "dragHint": "Arrastra un dato a un campo del medio.",
+    "noSample": "ejecuta o prueba para verlo",
+    "params": "Parámetros",
+    "output": "Salida",
+    "test": "Probar paso",
+    "testing": "Probando…",
+    "writeWarning": "Este paso hace la acción de verdad (cambia Gmail, crea la tarea, avisa…). Confirma para seguir.",
+    "goes": "sigue por «{{port}}»",
+    "noOutput": "Aún sin datos. Pulsa \"Probar paso\".",
+    "fromLastRun": "De la última ejecución.",
+    "simulate": "Simular",
+    "simulateHint": "Simular muestra lo que haría el paso, sin cambiar nada.",
+    "real": "Hacerlo de verdad",
+    "confirmReal": "Sí, hacerlo de verdad",
+    "dryRun": "Simulación: no se hizo nada. Esto es lo que haría el paso."
+  },
+  "list": {
+    "name": "Workflow",
+    "trigger": "Cuándo empieza",
+    "steps": "Pasos",
+    "last": "Última ejecución"
+  },
+  "liveBanner": "Ejecutando ahora · ver",
+  "copyName": "{{name}} (copia)",
+  "leave": {
+    "text": "Tienes cambios sin guardar. ¿Salir igualmente?",
+    "leave": "Salir sin guardar",
+    "stay": "Quedarme"
+  },
+  "toolbar": {
+    "label": "Herramientas del editor",
+    "undo": "Deshacer",
+    "redo": "Rehacer",
+    "layout": "Ordenar",
+    "layoutHint": "Pone los pasos en columnas, en el orden en que se ejecutan",
+    "minimap": "Mapa del workflow"
+  },
+  "shortcuts": {
+    "save": "Guardar (Ctrl+S)",
+    "undo": "Deshacer (Ctrl+Z)",
+    "redo": "Rehacer (Ctrl+Shift+Z o Ctrl+Y)",
+    "duplicate": "Duplicar (Ctrl+D)"
+  },
+  "badges": {
+    "writes": "Este paso cambia cosas (envía, crea o modifica)",
+    "problems": "Falta resolver"
+  },
+  "problems": {
+    "title": "Falta resolver",
+    "blocked": "Corrige primero estos pasos: {{steps}}.",
+    "time": "Falta la hora.",
+    "runAt": "Faltan el día y la hora.",
+    "messages": "Faltan los correos.",
+    "to": "Falta el destinatario.",
+    "text": "Falta el texto.",
+    "listId": "Falta elegir la lista.",
+    "projectId": "Falta elegir el proyecto.",
+    "agent": "Falta elegir el agente (aquí o en los ajustes del workflow).",
+    "categories": "Falta al menos una categoría con nombre.",
+    "fields": "Falta al menos un campo con nombre.",
+    "value": "Falta el valor a comparar.",
+    "items": "Falta la lista.",
+    "unreachable": "Nada conecta con este paso: nunca se ejecutará."
+  }
+}

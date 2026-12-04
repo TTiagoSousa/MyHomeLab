@@ -14,7 +14,7 @@
     "down": "Em baixo",
     "newConversation": "Nova conversa",
     "settings": "Definições",
-    "workflow": "Workflow"
+    "workflow": "Equipa"
   },
   "conversation": {
     "meta": "histórico guardado",
@@ -213,6 +213,10 @@
           "name": "Disparos",
           "description": "Ver os disparos dos agentes. Alterar é criar, mudar e apagar disparos (que correm sozinhos, sem ti a acompanhar)."
         },
+        "workflows": {
+          "name": "Workflows",
+          "description": "Ver os workflows e as execuções. Alterar é criar e mudar workflows (ficam desligados até tu os ligares) e corrê-los quando pedes."
+        },
         "board": {
           "name": "Projetos (quadro)",
           "description": "Ver, criar e mudar tarefas, comentar e pedir-te respostas no quadro."
@@ -298,7 +302,7 @@
           "description": "O gestor de segredos: projetos, ambientes, pastas e segredos."
         }
       },
-      "layers": "Há três sítios, do mais largo para o mais fino: as ferramentas de cada agente (Workflow), estas áreas (para todos os agentes) e cada app ligada ou servidor (na página dela → Agentes, por agente). Um agente só faz o que os três deixam."
+      "layers": "Há três sítios, do mais largo para o mais fino: as ferramentas de cada agente (Equipa), estas áreas (para todos os agentes) e cada app ligada ou servidor (na página dela → Agentes, por agente). Um agente só faz o que os três deixam."
     },
     "memory": {
       "title": "Memória",
@@ -345,7 +349,7 @@
     }
   },
   "workflow": {
-    "title": "Workflow da equipa",
+    "title": "Equipa",
     "agentsTitle": "Equipa",
     "allAgents": "Toda a equipa",
     "working": "{{count}}/{{total}} a trabalhar",
@@ -395,6 +399,7 @@
       "docs": "Documentos",
       "updates": "Atualizações",
       "schedules": "Disparos",
+      "workflows": "Workflows",
       "board": "Projetos (quadro)",
       "nextcloud": "Nextcloud",
       "opengym": "openGym",
@@ -577,6 +582,12 @@
       "update_prepare": "Preparar uma atualização (tentativa e especificação)",
       "update_run": "Correr uma atualização preparada",
       "update_verify": "Verificar uma atualização instalada",
+      "workflow_list": "Ver os workflows",
+      "workflow_get": "Ler um workflow",
+      "workflow_create": "Criar um workflow",
+      "workflow_update": "Mudar um workflow",
+      "workflow_run": "Correr um workflow",
+      "workflow_runs": "Ver as execuções dos workflows",
       "schedule_list": "Ver os disparos",
       "schedule_create": "Criar um disparo",
       "schedule_update": "Mudar um disparo",
@@ -739,15 +750,15 @@
     "title": "Agentes",
     "description": "O que cada agente pode fazer em {{label}}.",
     "loading": "A carregar…",
-    "nobody": "Nenhum agente tem ferramentas para esta app (dá-lhas em Workflow).",
+    "nobody": "Nenhum agente tem ferramentas para esta app (dá-lhas na Equipa).",
     "custom": "Limitado aqui",
     "fromTools": "O que as ferramentas dele deixam",
     "agentOff": "Agente desligado",
-    "noTools": "Este agente não tem ferramentas para isto (Workflow).",
+    "noTools": "Este agente não tem ferramentas para isto (Equipa).",
     "others": "Sem ferramentas para esta app: {{names}}.",
     "layers": "Vale junto com as permissões por área e as ferramentas de cada agente.",
     "general": "Permissões por área",
-    "tools": "Ferramentas (Workflow)",
+    "tools": "Ferramentas (Equipa)",
     "levels": {
       "NONE": "Sem acesso",
       "READ": "Ler",

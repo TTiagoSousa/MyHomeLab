@@ -385,6 +385,27 @@ The update lifecycle itself is driven by the board and the agents' tools; see
 | DELETE | `/schedules/:id` | Delete a trigger and its history |
 | POST | `/schedules/:id/run` | Run now, in the background |
 
+## Workflows · `/workflows`
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/workflows` | List workflows (`?projectId=`, `none` = without a project) with the last run |
+| GET | `/workflows/agenda` | What is coming: workflow schedule triggers, agent triggers and runs waiting on a Wait |
+| GET | `/workflows/runs` | Runs (`?workflowId=`, `projectId`, `status` comma-separated, `q`) |
+| GET | `/workflows/runs/:runId` | One run with its graph snapshot and steps; agent steps include the agent's log lines from that step (the live log) |
+| POST | `/workflows/runs/:runId/cancel` | Cancel a queued, running or waiting run |
+| POST | `/workflows/runs/:runId/resume` | Resume a waiting run now (ends its Wait) |
+| GET | `/workflows/:id` | One workflow (nodes, edges, settings) |
+| POST | `/workflows` | Create a workflow |
+| PATCH | `/workflows/:id` | Update a workflow (name, prompt, agent, project, docs, nodes, edges, `enabled`, `maxParallel`, `settings`) |
+| POST | `/workflows/:id/duplicate` | Copy a workflow (turned off) |
+| POST | `/workflows/runs/:runId/retry` | New run from the failed step of a failed run, with the earlier outputs |
+| POST | `/workflows/runs/:runId/rerun` | New run from the start with the same trigger data |
+| DELETE | `/workflows/:id` | Delete a workflow and its runs |
+| POST | `/workflows/:id/run` | Queue a manual run; the runner starts it within seconds |
+| GET | `/workflows/:id/samples` | The latest output of each node (sample data for the editor) |
+| POST | `/workflows/:id/test-node` | Test step: `{ nodeId, nodes, edges, inputs?, dryRun? }` runs that one node (with `dryRun`, the default, a node that writes only returns what it would do) with the unsaved graph and the upstream outputs (`inputs`, else the samples); nothing is saved. A Gmail trigger fetches the latest matching email |
+
 ## Board (Projects) · `/board`
 
 | Method | Path | Purpose |

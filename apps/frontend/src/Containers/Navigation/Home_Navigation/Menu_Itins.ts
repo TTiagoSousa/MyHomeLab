@@ -84,6 +84,14 @@ export const menuItems: MenuItem[] = [
     path: '/MyHomeLab/Projects'
   },
   {
+    id: 'workflows',
+    labelKey: 'menu.workflows',
+    hintKey: 'hints.workflows',
+    group: 'jarvis',
+    icon: Icon.Flow,
+    path: '/MyHomeLab/Workflows'
+  },
+  {
     id: 'docs',
     labelKey: 'menu.docs',
     hintKey: 'hints.docs',

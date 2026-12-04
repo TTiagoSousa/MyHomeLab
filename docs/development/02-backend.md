@@ -23,6 +23,7 @@ apps/backend/
 │   ├── agent-schedule/      triggers (agent jobs) and the daily summary
 │   ├── board/               projects board
 │   ├── todo/ todo-sync/     personal tasks and Google Tasks / Nextcloud sync
+│   ├── workflow/            workflows: node graph, durable engine, 5 s runner, node runners
 │   ├── docs/                documents, proposals, conflict checker
 │   ├── app-update/          app / host updates: records, attempts, runner
 │   ├── server-connection/   Proxmox servers, SSH commands
@@ -137,6 +138,66 @@ the same job twice at once), and `runEmailRules` only records `lastRunAt` after 
 (so the page never says "ran 5 min ago" when it failed). A Google account whose access was revoked (`invalid_grant`) is set inactive
 with a "reconnect" notification, so it leaves the loop instead of failing forever. Every
 request to Google has a 30 s timeout.
+
+**Workflows** are a separate mechanism (the cron jobs above are untouched). `WorkflowRunner`
+(`workflow/engine/workflow.runner.ts`) is an `@Interval('Workflows', 5000)` that launches due
+schedule, interval and Gmail triggers (skipping interval and Gmail ones inside the workflow's
+quiet hours, `helpers/inQuietHours.ts`; the Gmail poll runs outside the tick so a slow account
+does not hold the others), wakes runs whose **Wait** has ended, promotes queued runs up to each
+workflow's `maxParallel` (runs in a Wait do not take a slot) and hands running ones to
+`WorkflowEngine`. Once an hour it deletes finished runs older than `settings.retentionDays`
+(default 30). A run carries a snapshot
+of the graph and its pending node queue; the engine runs node by node and saves every step
+(`WorkflowRunStep`), so a restart resumes where it stopped (`recoverInterrupted` on boot: a
+read-only node runs again, a node that writes is marked interrupted and the run fails, so an
+email is never sent twice). A node can retry (`config.retries` / `retryMinutes`), has a time
+limit (`config.timeoutMinutes`, default 15 min for agents and 5 for the rest) and an `erro`
+port whose output keeps the error; an unhandled failure fails the run and sends a
+`workflow-failed:<id>` notification. A node with several parents waits until no pending branch
+can still reach it (`helpers/nextRunnable.ts`); graphs with cycles are refused
+(`helpers/parseGraph.ts`). Step outputs are capped at 200 000 characters
+(`helpers/capOutput.ts`). Cancelling is final: the engine only writes to runs still running.
+Node types (`workflow.types.ts`): `trigger`, `gmail`, `ai`, `agent`, `if`, `wait`, `notify`,
+`chat`, `todo`, `board`, `forEach`, `filter`, `switch`, `stop`. Text fields take
+`{{node.field}}` tokens (`helpers/renderTemplate.ts`).
+
+- `trigger`: mode `manual`, `interval` (every `everyMinutes`, 5–1440; `workflowNextRun` adds it to the last time), `schedule` or `gmail` ("New email", `engine/pollGmailTrigger.ts`:
+  checks the search every `pollMinutes` through `nextRunAt`; the first look only marks the
+  existing emails, then at most 10 new ones per round, one run per email with
+  `triggerData.email`, or one run with all of them when `batch` is on, up to 50). It skips the
+  account's own emails unless `skipOwn` is `false`. The seen ids live in `Workflow.triggerState`,
+  saved after the runs are created and cleared when the trigger config changes or the workflow
+  is turned on again. A failed poll opens a `workflow-trigger:<id>` notification.
+- `gmail`: one node with `config.operation`, as in n8n (`GMAIL_OPERATIONS`: read many / one,
+  send, reply, add / remove label, mark read / unread, star, archive, trash, create draft, list /
+  create labels, run the rules) — `nodes/runGmail.ts`. `nodes/gmailAccess.ts` resolves the
+  accounts (only the user's own Gmail accounts), caches tokens and parses the target emails
+  (`{{x.email}}`, `{{x.emails}}` or ids). Sends, replies and drafts count towards
+  `settings.maxSendsPerDay` (default 30 in 24 h).
+- `ai`: a quick model call without tools (`AssistantService.runWorkflowText`) — `text`,
+  `classify` (one port per category plus `outro`; each category keeps a fixed `port`, so
+  renaming it keeps its edges — `entriesOf`) or
+  `extract` (JSON fields).
+- `agent`: always a team agent with its tools (`runWorkflowAgent`).
+- `board`: optional `assignee` (agent key or `user`). `chat`: `conversation` `new` or `same`
+  (reuses the conversation named after the workflow and node).
+- `forEach` (`nodes/runFlow.ts`): for each item of a list (max 100) starts a child run
+  (`parentRunId`, `seed` with the outputs so far plus `{item, index}`) that runs the nodes on
+  the `item` port; `out` goes on at once.
+- `filter`: keeps the list items whose field matches (ports `out` / `vazio`). `switch`: the first
+  case that matches (`cases` with fixed ports, plus `outro`). `stop`: ends the run, done or
+  failed, with a message.
+
+Each workflow has `settings` (`maxSendsPerDay`, `quietFrom` / `quietTo` in Lisbon time,
+`retentionDays`). A run keeps a snapshot of the workflow's prompt, default agent and documents.
+**Retry** starts a new run from the failed node with the earlier outputs as `seed`; **rerun**
+starts again from the trigger with the same trigger data. **Duplicate** copies a workflow,
+turned off.
+
+**Test step** (`workflow-test.controller.ts`): `WorkflowEngine.samples` returns each node's
+latest output and `testNode` runs one node against the editor's graph, saving nothing. With
+`dryRun` (the default) a node that writes does not run: it returns its config with the tokens
+filled in (`helpers/dryRunResult.ts`).
 
 ## External app clients
 

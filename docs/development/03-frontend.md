@@ -15,9 +15,9 @@ apps/frontend/src/
 ├── Hooks/              one hook per resource, grouped by domain
 ├── Pages/
 │   ├── Public/         login
-│   └── Private/        Today, Services, Assistant (+ Workflow, Settings), Apps, Servers,
-│                       Projects (board), Todos, Schedules, Docs, Health, Notifications,
-│                       Help, Admin, Settings
+│   └── Private/        Today, Services, Assistant (+ Team, Settings), Apps, Servers,
+│                       Projects (board), Todos, Schedules, Workflows, Docs, Health,
+│                       Notifications, Help, Admin, Settings
 ├── Components/         shared UI (modals, inputs, buttons, charts, error boundary…)
 ├── Containers/         header and sidebar navigation
 ├── Service/            httpService (axios, withCredentials) and endPoints
@@ -29,10 +29,36 @@ apps/frontend/src/
 
 Private pages render inside `Main`, which draws the sidebar and wraps the routes in an
 error boundary, so a crash in one page shows a retry message instead of a blank app. The
-heavier pages (health dashboards, Docs, Todos, Assistant, Workflow, Admin and all the Apps
+heavier pages (health dashboards, Docs, Todos, Assistant, Team, Admin and all the Apps
 pages) are lazy-loaded behind one `Suspense` in `Private_Routes`, to keep the main bundle
 small. After an update, an open tab asking for a chunk that no longer exists reloads itself
 once (`vite:preloadError` in `main.tsx`, at most once every 10 seconds).
+
+The agents team page is labelled **Team** in the interface (`nav:menu.workflow`) but keeps
+its route, `/MyHomeLab/Assistant/Workflow`. **Workflows** (`Pages/Private/Workflows/`,
+namespace `workflows`, hooks in `Hooks/Workflows/`) is a separate area in the Jarvis group of
+the menu:
+
+| Route | What |
+|---|---|
+| `/MyHomeLab/Workflows` | list with tabs Workflows / Runs / Agenda; the Workflows tab is a table (name, trigger with its icon, step icons, last run); `?project=<id>` filters by project (`none` = without a project), which is how the Projects page's Workflows button opens it |
+| `/MyHomeLab/Workflows/:workflowId` | full-height editor with two modes: edit (full-width `Workflow_Canvas` on `@xyflow/react`, themed with the site tokens, an **Add step** button and a Settings drawer with `Workflow_Settings`) and runs (`Runs_List`, `Run_View`: the path taken lit on the graph, a timeline and each node's output) |
+
+- `Node_Picker`: searchable drawer — Apps (Gmail with its actions grouped), MyHomeLab, Quick AI,
+  Your team (each agent in its colour), Flow (If, Switch, Filter, For each, Wait, Stop).
+  `nodeCatalog.ts` describes the types, their ports and the problems that block running or
+  turning a workflow on (`nodeProblems`).
+- The editor keeps an undo history (Ctrl+Z / Ctrl+Shift+Z), saves with Ctrl+S, duplicates with
+  Ctrl+D, copies and pastes steps, lays them out (**Arrange**) and shows a minimap. It warns
+  before leaving with unsaved changes. Steps that write show a pencil, steps with problems a "!".
+- `Node_Editor`: three columns — Input (draggable data tokens from upstream nodes), Parameters
+  (`Node_Params`) and Output (**Simulate**, a dry run by default; steps that write also have
+  **Run for real**, with a confirmation).
+  `useWorkflowTesting` calls `/samples` and `/test-node`.
+- `Node_Icon` draws the app and agent icons (`Assets/Icons/Spark`, `Branch`); `useAgentNames`
+  also returns each agent's `color`.
+
+`@xyflow/react` (MIT) is only imported by the Workflows pages.
 
 Below 900 px wide the sidebar becomes a drawer: a top bar with a menu button opens it over
 the page, and it closes when you navigate or tap outside. Wide tables scroll inside their
@@ -110,7 +136,7 @@ The interface ships in **pt-PT** (source), **en** and **es**, using i18next.
 - Strings live in `src/i18n/locales/<language>/<namespace>.json`, one namespace per area
   (`common`, `nav`, `auth`, `ui`, `services`, `email`, `assistant`, `settings`, `admin`,
   `system`, `servers`, `notifications`, `help`, `health`, `docs`, `schedules`, `tasks`,
-  `todos`, …).
+  `todos`, `workflows`, …).
 - **The three files of a namespace always have the same keys.**
 - **Never hard-code visible text in JSX.** Add a key in all three languages.
 - In components: `const { t } = useTranslation('<ns>')`.
@@ -129,3 +155,8 @@ npm run lint             # from the root: backend + frontend
 npm run build            # from the root: shared → backend → frontend
 npm run dev:frontend     # Vite on http://localhost:5180 (strictPort)
 ```
+
+
+### Styles: Jarvis and Business
+
+The site has two looks over the same tokens. **Jarvis** is the original HUD (cyan, grid, Rajdhani). **Business** (`Styles/Business.scss`, the default) adds the `Business_Style` class on `body` next to `Dark_Mode`/`Light_Mode`: Inter, a calm blue accent, neutral greys, light shadows and no HUD decoration. The choice is saved in `localStorage` (`style`) by `ThemeContext` and picked in Settings → Appearance; the mode (light, dark or auto, re-checked every minute) is read before the first paint and `isDark` tells components which one is showing. Inter is only loaded for Business. Labels and headings use `--label-transform` / `--label-tracking` (uppercase and tracked in Jarvis, normal in Business) and numbers `--font-data`. Font families are CSS variables (`--font-sans`, `--font-hud`, `--font-mono`, `--font-label`), so components need no changes.

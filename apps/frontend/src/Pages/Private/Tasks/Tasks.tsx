@@ -193,6 +193,10 @@ const Tasks = () => {
           <Icon.Clock />
           {t('sections.triggers')}
         </button>
+        <button type='button' onClick={() => navigate(project ? `/MyHomeLab/Workflows?project=${project.id}` : '/MyHomeLab/Workflows')}>
+          <Icon.Flow />
+          {t('sections.workflows')}
+        </button>
       </nav>
 
       {view === 'triggers' ? (

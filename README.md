@@ -41,6 +41,7 @@ Docker) and updates itself from the app, with automatic rollback.
 | **Rules as documents** | Agents read the documents linked to them (an app, a server, an agent) before acting. They can propose changes; you approve them. |
 | **App updates on autopilot** | A new version becomes a task: the agent studies the release notes and open issues, you approve (or it installs low-risk ones by itself), it installs with a snapshot, verifies and rolls back if needed. Works for apps on your servers, Home Assistant parts, Nextcloud apps and the Proxmox host. |
 | **Projects and tasks** | A project board (columns, comments, schedules for the agents) and a personal to-do list. |
+| **Workflows** | Draw steps on a canvas (a schedule, fixed actions like reading emails or notifying, conditions, waits and AI agents only where needed); each run is recorded step by step. |
 | **Servers** | Proxmox nodes, storages and every VM/container; SMART disk health with alerts; commands run over SSH with a snapshot before anything that changes the machine. |
 | **Watched services** | HTTP(S) or TCP checks every N minutes. Alerts open when something goes down and close when it comes back. |
 | **Integrations** | Home Assistant, AdGuard Home, Nextcloud, Forgejo, TREK, openGym, GamesTracker Vault, Immich, Paperless-ngx, solidtime, Stirling-PDF, Plane, Gitea Mirror, Jellyfin, Dispatcharr, Coolify, Nginx Proxy Manager, ClickHouse, PostgreSQL, Vaultwarden, Infisical and TP-Link Archer routers — each with a connections page showing the token permissions and the API calls MyHomeLab makes. |

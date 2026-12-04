@@ -1,0 +1,50 @@
+@use '../../../Styles/Fonts.scss' as Font;
+
+.Node_Icon{
+  --kind: var(--accent);
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  border: 1px solid var(--kind);
+  border-radius: var(--ctrl-radius);
+  background: var(--app-background);
+  color: var(--kind);
+
+  svg{
+    width: 100%;
+    height: 100%;
+  }
+
+  &.app{ --kind: var(--agent-hue-4); }
+  &.ai{ --kind: var(--agent-hue-3); }
+  &.flow{ --kind: var(--agent-hue-1); }
+  &.homelab{ --kind: var(--agent-hue-2); }
+
+  &.agent{
+    --kind: var(--text-soft);
+    padding: 0;
+    border-radius: 50%;
+    background: var(--kind);
+    color: var(--app-background);
+  }
+
+  &.hue-1{ --kind: var(--agent-hue-1); }
+  &.hue-2{ --kind: var(--agent-hue-2); }
+  &.hue-3{ --kind: var(--agent-hue-3); }
+  &.hue-4{ --kind: var(--agent-hue-4); }
+  &.hue-5{ --kind: var(--agent-hue-5); }
+  &.hue-6{ --kind: var(--agent-hue-6); }
+  &.hue-7{ --kind: var(--agent-hue-7); }
+  &.hue-8{ --kind: var(--agent-hue-8); }
+
+  .Node_Icon_initials{
+    font-family: Font.$font_family_hud;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .04em;
+  }
+}

@@ -1,0 +1,67 @@
+import type { WorkflowNode } from '../../../Hooks/Workflows/workflowTypes';
+import * as Icon from '../../../Imports/icons';
+import { nodeKind } from './nodeCatalog';
+import './Node_Icon.scss';
+
+interface Node_Icon_Props {
+  node: Pick<WorkflowNode, 'type' | 'config' | 'name'>;
+  agentColor?: number;
+  agentName?: string;
+}
+
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase() ?? '')
+    .join('');
+
+const Node_Icon = ({ node, agentColor, agentName }: Node_Icon_Props) => {
+  const kind = nodeKind(node.type);
+  if (node.type === 'agent') {
+    return (
+      <span className={`Node_Icon agent hue-${agentColor ?? 'none'}`}>
+        <span className='Node_Icon_initials'>{initials(agentName ?? node.name)}</span>
+      </span>
+    );
+  }
+  const glyph = () => {
+    switch (node.type) {
+      case 'trigger':
+        if (node.config.mode === 'gmail') return <Icon.Gmail />;
+        if (node.config.mode === 'schedule') return <Icon.Clock />;
+        if (node.config.mode === 'interval') return <Icon.Refresh />;
+        return <Icon.Send />;
+      case 'gmail':
+        return <Icon.Gmail />;
+      case 'ai':
+        return <Icon.Spark />;
+      case 'if':
+        return <Icon.Branch />;
+      case 'wait':
+        return <Icon.Clock />;
+      case 'forEach':
+        return <Icon.Refresh />;
+      case 'filter':
+        return <Icon.Search />;
+      case 'switch':
+        return <Icon.Flow />;
+      case 'stop':
+        return <Icon.Close />;
+      case 'notify':
+        return <Icon.Bell />;
+      case 'chat':
+        return <Icon.Chat />;
+      case 'todo':
+        return <Icon.Checklist />;
+      case 'board':
+        return <Icon.Board />;
+      default:
+        return <Icon.Flow />;
+    }
+  };
+  return <span className={`Node_Icon ${kind}`}>{glyph()}</span>;
+};
+
+export default Node_Icon;

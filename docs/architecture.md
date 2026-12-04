@@ -91,7 +91,7 @@ Other cross-cutting decisions:
 ## The AI agent team
 
 Each user has a **team of agents**, stored in the database (`Agent` table) and edited on
-the **Workflow** page: name, description, who it reports to, model, effort, instructions
+the **Team** page: name, description, who it reports to, model, effort, instructions
 and tools.
 
 ```
@@ -113,7 +113,7 @@ and tools.
 
 - **Jarvis (CEO)** is the root agent (`reportsToId = null`) and the only one that talks to
   the user. A fresh install creates only Jarvis; the rest of the team is built on the
-  Workflow page (or by asking Jarvis) from the bundled templates.
+  Team page (or by asking Jarvis) from the bundled templates.
 - **One generic executor** (`runTeamAgent`) runs any agent from its configuration: it
   composes the instructions, picks the model and effort, builds the toolbox, and adds one
   `ask_<key>` tool per active subordinate. A delegation is just a tool call; the
@@ -123,7 +123,7 @@ and tools.
   Assistant, AdGuard, Nextcloud, team management…). The catalogue in
   `agent/tool-catalog.ts` lists every tool with its group and whether it reads or writes.
 - **Three permission layers** — an agent can only do what all three allow:
-  1. the tools assigned to the agent (Workflow page);
+  1. the tools assigned to the agent (Team page);
   2. per-area permissions for the whole assistant (Assistant → Settings → Permissions);
   3. per-app / per-server access for each agent: none, read or write.
 - **AI provider**: Anthropic's Claude through **Claude Code** only — the Claude CLI (`claude`)
@@ -255,6 +255,16 @@ validated / not validated / not applicable, with the evidence. See
 - Project settings → **Delete Done and Cancelled** deletes the project's closed tasks; a task
   of a finished update goes together with the update (its attempts, logs and notices).
 - **Triggers** (schedules) are agent jobs: run once, daily, weekly or monthly. The reply can go to a notification or to a new Jarvis conversation.
+- **Workflows** (menu Workflows, also from a project's Workflows button) are graphs of steps
+  drawn on a canvas: a **When** trigger (manual, schedule or "New email" in Gmail), fixed
+  actions without AI (a Gmail node with 15 operations — read, send, reply, label, archive, run
+  the rules… —, notify, post to chat, create a to-do or a board task, wait), **If** conditions,
+  quick **AI** steps (text, classify into branches, extract fields) and **Agent** steps (a team
+  agent with its tools). Each step can be tested on its own from the editor ("Test step"). A
+  durable engine runs them node by node and records each step; the Runs view lights the path
+  taken and shows each node's output. The Agenda tab merges workflow schedules, triggers and
+  runs paused on a Wait. Jarvis can list, create (always disabled, as a draft), change and run
+  them.
 - **Tasks** (personal to-dos) is a separate, simpler module with lists, due dates and
   sub-tasks, synced both ways with Google Tasks and Nextcloud (CalDAV). No code creates
   to-dos on its own: an agent adds one only when there is something the user really has to do

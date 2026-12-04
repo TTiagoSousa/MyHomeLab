@@ -1,0 +1,265 @@
+@use '../../../Styles/Fonts.scss' as Font;
+
+.Workflow_Canvas{
+  position: absolute;
+  inset: 0;
+  background: var(--app-background);
+
+  .react-flow{
+    --xy-edge-stroke: var(--hud-line-strong);
+    --xy-edge-stroke-selected: var(--accent);
+    --xy-connectionline-stroke: var(--accent);
+    --xy-handle-background-color: var(--panel-background);
+    --xy-handle-border-color: var(--accent);
+    background: transparent;
+  }
+
+  .react-flow__edge-path{ stroke-width: 2; }
+  .react-flow__edge.selected .react-flow__edge-path{ stroke: var(--accent); }
+
+  .react-flow__edge.port-erro .react-flow__edge-path{
+    stroke: var(--danger-color);
+    stroke-dasharray: 5 5;
+  }
+
+  .react-flow__edge.done .react-flow__edge-path{ stroke: var(--stat-positive); }
+  .react-flow__edge.live .react-flow__edge-path{ stroke: var(--accent); }
+  .react-flow__edge.skip .react-flow__edge-path{
+    stroke: var(--text-faint);
+    stroke-dasharray: 3 6;
+    opacity: .6;
+  }
+
+  .react-flow__edge-textbg{ fill: var(--app-background); }
+  .react-flow__edge-text{
+    font-family: Font.$font_family_mono;
+    font-size: 10.5px;
+    fill: var(--text-soft);
+  }
+
+  .react-flow__controls{
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--hud-line-strong);
+    border-radius: var(--ctrl-radius);
+    overflow: hidden;
+    box-shadow: none;
+  }
+
+  .react-flow__controls-button{
+    width: 28px;
+    height: 28px;
+    padding: 6px;
+    border: 0;
+    border-bottom: 1px solid var(--hud-line);
+    background: var(--panel-background);
+    color: var(--text-soft);
+    cursor: pointer;
+
+    &:last-child{ border-bottom: 0; }
+    &:hover{
+      background: var(--accent-soft);
+      color: var(--accent-bright);
+    }
+
+    svg{
+      width: 100%;
+      height: 100%;
+      fill: currentColor;
+    }
+  }
+
+  .react-flow__minimap{
+    --xy-minimap-background-color: var(--panel-background);
+    --xy-minimap-mask-background-color: var(--accent-soft);
+    --xy-minimap-mask-stroke-color: var(--accent);
+    --xy-minimap-mask-stroke-width: 1;
+    border: 1px solid var(--hud-line-strong);
+    border-radius: var(--ctrl-radius);
+    overflow: hidden;
+
+    @media (max-width: 700px){ display: none; }
+  }
+
+  &.readonly .react-flow__handle{ opacity: 0; }
+}
+
+.Workflow_Node{
+  --kind: var(--accent);
+  position: relative;
+  width: 230px;
+  min-height: 60px;
+  padding: 10px 12px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--panel-background);
+  border: 1px solid var(--hud-line-strong);
+  border-radius: var(--border-radius);
+  color: var(--text-main);
+  font-family: Font.$font_family_sans;
+  cursor: pointer;
+  transition: box-shadow .16s ease, border-color .16s ease, opacity .16s ease;
+
+  &.kind-app{ --kind: var(--agent-hue-4); }
+  &.kind-ai{ --kind: var(--agent-hue-3); }
+  &.kind-agent{ --kind: var(--text-soft); }
+  &.kind-flow{ --kind: var(--agent-hue-1); }
+  &.kind-homelab{ --kind: var(--agent-hue-2); }
+
+  &:hover{
+    background: var(--card-hover-background);
+    border-color: var(--kind);
+  }
+
+  &.selected{
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-glow);
+  }
+
+  .Workflow_Node_text{
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .Workflow_Node_name{
+    font-family: Font.$font_family_hud;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  .Workflow_Node_sub{
+    font-size: 11.5px;
+    line-height: 1.3;
+    color: var(--text-soft);
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .Workflow_Node_status{
+    position: absolute;
+    top: -9px;
+    right: -9px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid var(--app-background);
+    display: grid;
+    place-items: center;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--app-background);
+  }
+
+  &.status-done{
+    .Workflow_Node_status{ background: var(--stat-positive); }
+    .Workflow_Node_status::before{ content: '✓'; }
+  }
+
+  &.status-running{
+    box-shadow: 0 0 0 2px var(--accent-glow), 0 0 22px var(--accent-glow);
+    .Workflow_Node_status{
+      background: var(--accent);
+      animation: workflowPulse 1s ease-in-out infinite;
+    }
+  }
+
+  &.status-waiting{
+    border-color: var(--stat-attention);
+    .Workflow_Node_status{ background: var(--stat-attention); }
+    .Workflow_Node_status::before{ content: '!'; }
+  }
+
+  &.status-failed{
+    border-color: var(--danger-color);
+    .Workflow_Node_status{ background: var(--danger-color); }
+    .Workflow_Node_status::before{ content: '×'; }
+  }
+
+  &.status-skipped{
+    opacity: .45;
+    border-style: dashed;
+  }
+
+  &.status-pending{ opacity: .7; }
+
+  &.has-problems{ border-color: var(--stat-attention); }
+
+  .Workflow_Node_badges{
+    position: absolute;
+    top: -9px;
+    left: 10px;
+    display: flex;
+    gap: 4px;
+  }
+
+  .Workflow_Node_badge{
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid var(--app-background);
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+
+    svg{ width: 9px; height: 9px; }
+
+    &.writes{
+      background: var(--panel-background);
+      border-color: var(--hud-line-strong);
+      color: var(--text-soft);
+    }
+
+    &.problems{
+      background: var(--stat-attention);
+      color: var(--app-background);
+    }
+  }
+
+  .react-flow__handle{
+    width: 10px;
+    height: 10px;
+    background: var(--panel-background);
+    border: 2px solid var(--kind);
+  }
+
+  .react-flow__handle.port-erro{
+    width: 8px;
+    height: 8px;
+    border-color: var(--danger-color);
+  }
+
+  .Workflow_Node_port{
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: Font.$font_family_mono;
+    font-size: 10px;
+    color: var(--text-soft);
+    pointer-events: none;
+    white-space: nowrap;
+  }
+}
+
+@keyframes workflowPulse{
+  50%{
+    transform: scale(.75);
+    opacity: .6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce){
+  .Workflow_Node.status-running .Workflow_Node_status{ animation: none; }
+}

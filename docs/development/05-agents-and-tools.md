@@ -25,13 +25,18 @@ abilities.
 - The agent with no manager is the **CEO (Jarvis)** — the only one that answers the user.
   It cannot be deleted, deactivated or given a manager.
 - A new user gets only Jarvis. Other agents (administrative assistant, infrastructure
-  engineer, Proxmox operator, smart-home engineer, doctor, health data scientist, personal
+  engineer, Proxmox operator, network engineer, smart-home engineer, doctor, health data scientist, personal
   trainer, travel agent…) are templates: ask Jarvis for one and it calls
   `create_agent({ template: 'infra' })` (the list is at the end of `list_available_tools`), or
   send `template` to `POST /agent`. The agent keeps the built-in instructions (`prompt` `null`,
   so it gets later improvements), the template's tools, model and manager and, when free, the
-  template's key, which the starter documents link to. The Workflow page itself only creates
+  template's key, which the starter documents link to. The Team page itself only creates
   blank agents for now.
+- The **Network Engineer** template (`network`, under the Infrastructure Engineer) owns the
+  network: TP-Link routers and extenders, AdGuard (DNS) and Nginx Proxy Manager. The Infrastructure
+  Engineer no longer has those tools; it asks the Network Engineer and still installs AdGuard and
+  NPM updates. Migration `20261215140500_network_agent` adds it to existing teams that have an
+  Infrastructure Engineer and moves the tools.
 
 ## How a turn runs
 
@@ -100,7 +105,7 @@ export function buildTodoTools(context: AgentContext): AgentTool[] {
 
 Toolsets: `email`, `server`, `serverControl`, `serverShell`, `health`, `forgejo`,
 `homeAssistant`, `adguard`, `nextcloud`, `docs`, `updates`, `schedules`, `board`, `todos`,
-`team` (plus `trek`, `opengym`, `gametracker`, `immich`, `paperless`, `solidtime`, `stirling`, `chatFiles` and others). `buildToolbox(names, context)` builds only the
+`team`, `workflows` (plus `trek`, `opengym`, `gametracker`, `immich`, `paperless`, `solidtime`, `stirling`, `chatFiles` and others). `buildToolbox(names, context)` builds only the
 toolsets an agent uses.
 
 **Google Drive** (`drive`, Jarvis and the Archivist): search and read all of Drive, run exact
@@ -201,7 +206,7 @@ scheduled runs only each server's read tools are allowed: Drive `search_files`, 
 **GamesTracker Vault** has no MCP: the `gametracker_*` tools (overview, shelf, IGDB search, game,
 watchlist; set or remove a game, follow a price) call its REST API with the account's personal token
 (`gtv_…`) on either provider. The **Games Curator** template (`games`, under Jarvis) has them; add it in
-Workflow. `gametracker_set_game` merges with the current entry, because the API's `PUT` replaces the
+Team. `gametracker_set_game` merges with the current entry, because the API's `PUT` replaces the
 whole entry.
 
 **Immich** has no official MCP (only community servers), so the `immich_*` tools call its REST API
@@ -211,7 +216,7 @@ server settings (read); save an album (create, rename, add or remove photos), na
 run, pause or resume a queue or start a manual job, and change settings (write). It never deletes
 photos or albums. `immich_set_settings` merges the patch into the current `/system-config` and, without
 `confirm`, only returns the before → after list. The **Photo Curator** template (`photos`, under
-Jarvis) has them; add it in Workflow. Settings, queues and backups need an admin's key with the
+Jarvis) has them; add it in Team. Settings, queues and backups need an admin's key with the
 `all` permission.
 
 **Paperless-ngx** has no official MCP either: the `paperless_*` tools call its REST API with the
@@ -256,9 +261,9 @@ repositories or organisations and running mirror, sync and retry jobs (`x-api-ke
 
 **Coolify** (`coolify_*`, Infrastructure Engineer): connected with an API token from Keys & Tokens → API tokens (Bearer), against the v4 REST API at `/api/v1` (the API must be enabled in Settings → Advanced, and the MyHomeLab address must be allowed by Allowed IPs). Read tools give an overview (version, server reachability, projects and environments, unhealthy resources, running deployments), list and describe applications, services and databases, show a server's resources and domains, deployments and their logs, container logs and environment variable names (values only on request). Write tools — used only when asked — deploy by name, uuid or tag (optionally forcing a rebuild), start/stop/restart a resource and set an environment variable. Coolify also serves its own MCP at `/mcp` (Streamable HTTP, same token) when it is enabled for the instance and the token's team; in Claude Code it is attached directly to the agent, limited to the tools Coolify marks read-only (minus `get_env_values`) when the agent only has read access or runs on a schedule.
 
-**Nginx Proxy Manager** (`nginx_proxy_manager_*`, Infrastructure Engineer): NPM has no API tokens, so it is connected with the email and password of a panel user (stored as `username` + encrypted `appPassword`, like AdGuard). The client logs in with `POST /api/tokens {identity, secret}`, keeps the JWT in memory, refreshes it with `GET /api/tokens` before it expires and logs in again on a 401; plain-http LAN addresses (e.g. port 81) are accepted. Users with two-factor login cannot be used. Read tools give an overview (version from `GET /api/`, host counts, disabled hosts and nginx errors, certificates expiring within 30 days), list proxy hosts, redirections, 404 hosts and streams, describe a proxy host, and list certificates, access lists (no passwords) and the audit log. Write tools — used only when asked — create and update proxy hosts (only the fields the API accepts; certificates must already exist), enable or disable any host, renew a Let's Encrypt certificate (waiting up to 5 minutes, since the challenge can take about two; on a timeout the tool says it may still be running and not to retry yet, because of Let's Encrypt's rate limits), and delete a proxy host (the agent confirms first). There is no MCP.
+**Nginx Proxy Manager** (`nginx_proxy_manager_*`, Network Engineer): NPM has no API tokens, so it is connected with the email and password of a panel user (stored as `username` + encrypted `appPassword`, like AdGuard). The client logs in with `POST /api/tokens {identity, secret}`, keeps the JWT in memory, refreshes it with `GET /api/tokens` before it expires and logs in again on a 401; plain-http LAN addresses (e.g. port 81) are accepted. Users with two-factor login cannot be used. Read tools give an overview (version from `GET /api/`, host counts, disabled hosts and nginx errors, certificates expiring within 30 days), list proxy hosts, redirections, 404 hosts and streams, describe a proxy host, and list certificates, access lists (no passwords) and the audit log. Write tools — used only when asked — create and update proxy hosts (only the fields the API accepts; certificates must already exist), enable or disable any host, renew a Let's Encrypt certificate (waiting up to 5 minutes, since the challenge can take about two; on a timeout the tool says it may still be running and not to retry yet, because of Let's Encrypt's rate limits), and delete a proxy host (the agent confirms first). There is no MCP.
 
-**TP-Link router** (`tplink_router_*`, Infrastructure Engineer): TP-Link Archer routers (e.g. BE400) have no public API, so MyHomeLab talks to the router's own management page, as a port to NestJS of the GPL-3.0 library [tplinkrouterc6u](https://github.com/AlexandrErohin/TP-Link-Archer-C6U) (`src/tplink-router/`). It is connected with the router's local password (stored as `username` + encrypted `appPassword`; logging in with a TP-Link ID does not work). Five login schemes exist across devices and firmwares — `classic` (RSA + AES, MD5 signature), `v1_11` (RSA only, plain JSON requests), `sg` (AES, RSA-OAEP login signature, HMAC-SHA256 request signatures), and for range extenders `re_classic` (the classic encryption with form requests and the login coming from `webpages/login.html`, like the RE235BE) and `re_plain` (RSA key from `login?form=login`, plain form requests, like the RE813XE) — tried in that order when connecting; the one that works is saved in `scopes` (`tplink:<scheme>`). The same app also takes **range extenders** (e.g. RE225BE): after logging in, a device that answers `admin/status?form=ap_status` but has no `admin/status?form=all` is an extender (`tplink-kind:extender` in `scopes`); it shows its Wi-Fi, clients, CPU/memory and its backhaul to the main router (`rootAP`, `repeater`, `easy_mesh?form=mesh_info`), and allows Wi-Fi changes (the main network through `disabled_all`, the guest network through `admin/extend?form=guest_settings`) and reboot; DHCP, port forwards and access control belong to the main router. RSA is done by hand with BigInt (PKCS#1 v1.5, OAEP SHA-1 and no padding) because routers hand out small keys. The management page accepts one session at a time, so a session is opened only when needed, requests for an account run one at a time, and MyHomeLab logs out after 90 s idle (the idle timer stops while a request runs and restarts when it ends). If the session is interrupted (someone opens the management page, the router reboots, the network drops), or logging in fails for any reason other than a refused password, the account becomes **disconnected** — not an error: tools and the page say so with the next retry time, and a scheduler reconnects every 5 minutes (`ConnectedAccountScheduler.reconnectRouters`); a refused password is **failed** and is not retried, to avoid lockouts. Read tools: overview (firmware, WAN, CPU/memory, Wi-Fi networks, device counts, ports, mesh), clients, Wi-Fi networks (no passwords), DHCP leases and reservations, port forwards, access control and blocked devices. Write tools, only when asked: turn a Wi-Fi network on/off or rename/hide it, block/unblock a device, access control mode, IP reservations, port forwards (confirm first), renew the WAN IP and reboot (confirm first). There is no version check: TP-Link publishes firmware on its website only.
+**TP-Link router** (`tplink_router_*`, Network Engineer): TP-Link Archer routers (e.g. BE400) have no public API, so MyHomeLab talks to the router's own management page, as a port to NestJS of the GPL-3.0 library [tplinkrouterc6u](https://github.com/AlexandrErohin/TP-Link-Archer-C6U) (`src/tplink-router/`). It is connected with the router's local password (stored as `username` + encrypted `appPassword`; logging in with a TP-Link ID does not work). Five login schemes exist across devices and firmwares — `classic` (RSA + AES, MD5 signature), `v1_11` (RSA only, plain JSON requests), `sg` (AES, RSA-OAEP login signature, HMAC-SHA256 request signatures), and for range extenders `re_classic` (the classic encryption with form requests and the login coming from `webpages/login.html`, like the RE235BE) and `re_plain` (RSA key from `login?form=login`, plain form requests, like the RE813XE) — tried in that order when connecting; the one that works is saved in `scopes` (`tplink:<scheme>`). The same app also takes **range extenders** (e.g. RE225BE): after logging in, a device that answers `admin/status?form=ap_status` but has no `admin/status?form=all` is an extender (`tplink-kind:extender` in `scopes`); it shows its Wi-Fi, clients, CPU/memory and its backhaul to the main router (`rootAP`, `repeater`, `easy_mesh?form=mesh_info`), and allows Wi-Fi changes (the main network through `disabled_all`, the guest network through `admin/extend?form=guest_settings`) and reboot; DHCP, port forwards and access control belong to the main router. RSA is done by hand with BigInt (PKCS#1 v1.5, OAEP SHA-1 and no padding) because routers hand out small keys. The management page accepts one session at a time, so a session is opened only when needed, requests for an account run one at a time, and MyHomeLab logs out after 90 s idle (the idle timer stops while a request runs and restarts when it ends). If the session is interrupted (someone opens the management page, the router reboots, the network drops), or logging in fails for any reason other than a refused password, the account becomes **disconnected** — not an error: tools and the page say so with the next retry time, and a scheduler reconnects every 5 minutes (`ConnectedAccountScheduler.reconnectRouters`); a refused password is **failed** and is not retried, to avoid lockouts. Read tools: overview (firmware, WAN, CPU/memory, Wi-Fi networks, device counts, ports, mesh), clients, Wi-Fi networks (no passwords), DHCP leases and reservations, port forwards, access control and blocked devices. Write tools, only when asked: turn a Wi-Fi network on/off or rename/hide it, block/unblock a device, access control mode, IP reservations, port forwards (confirm first), renew the WAN IP and reboot (confirm first). There is no version check: TP-Link publishes firmware on its website only.
 
 **ClickHouse** is reached over its HTTP interface (port 8123/8443, or an HTTPS proxy; a pasted `/play` URL is normalised), with the user and password sent in the `X-ClickHouse-User` / `X-ClickHouse-Key` headers. Reads (`clickhouse_overview`, `clickhouse_tables`, `clickhouse_describe`, `clickhouse_query`, `clickhouse_queries`, `clickhouse_health`) run with `readonly=2`, `max_result_rows` and a 60 s limit (falling back to plain reads for users whose profile is already readonly); `clickhouse_execute` and `clickhouse_kill` are write tools. The official ClickHouse MCP is a separate Python stdio program, so MyHomeLab uses its own tools instead. The version comes from `SELECT version()` and the latest release is the highest `-stable`/`-lts` tag on GitHub.
 
@@ -272,7 +277,7 @@ repositories or organisations and running mirror, sync and retry jobs (`x-api-ke
 
 | Layer | Where it is set | Enforced by |
 |---|---|---|
-| Tools | Workflow page (`Agent.tools`) | only assigned tools are built |
+| Tools | Team page (`Agent.tools`) | only assigned tools are built |
 | Areas | Assistant → Settings → Permissions (read/write per area, for all agents) | `guardTools` + the tool's requirements |
 | Apps / servers | each app or server page → Agents (none / read / write per agent) | `appAccessBlock` |
 
@@ -333,14 +338,14 @@ cannot stop a model that read an injected email or page:
 2. Add the tool to a toolset in `assistant/toolsets/` (or create a new toolset and register
    it in `toolsets/toolbox.ts`).
 3. Register it in `agent/tool-catalog.ts`: name, toolset, group, `read` or `write`, and the
-   short status line shown on the Workflow page while it runs.
+   short status line shown on the Team page while it runs.
 4. Declare its permission area in `agent/helpers/assistantToolPermissions.ts`; if the
    toolset targets a connected app, map it in the app-access targets. A `write` tool must
    read the documents first and is refused in schedules unless it is added to the schedule
    list in `unattendedTools.ts`; a tool that returns text written by others goes in
    `EXTERNAL_OUTPUT_TOOLS` (`externalData.ts`).
 5. If template agents should get it, add it to `agent-templates.ts`. Existing teams keep
-   their tool lists; users add it on the Workflow page (or ship a migration).
+   their tool lists; users add it on the Team page (or ship a migration).
 6. Write tool descriptions as instructions for the model: when to use it, what the inputs
    mean, what it returns.
 
@@ -396,3 +401,28 @@ on the page).
 `agent-schedule/` runs agent jobs: once, daily, weekly or monthly. A trigger names an agent and an instruction; the result can notify the
 user or open a new conversation (`toChat`). Agents can create and edit triggers with the
 `schedules` toolset.
+
+## Workflows
+
+`workflow/` runs graphs of steps (see [Backend](./02-backend.md#schedulers)). The model
+appears in two node types: **AI** (`ai`) is a cheap direct call without tools
+(`AssistantService.runWorkflowText`) that writes text, classifies (one port per category) or
+extracts fields; **Agent** (`agent`) runs a team agent with its tools (`runWorkflowAgent`). The
+workflow's general prompt, default agent and documents apply to both. Everything else (the
+Gmail operations, notify, chat, to-do, board task, wait, If) is fixed code without AI.
+
+The `workflows` toolset (`assistant/toolsets/workflow-tools.ts`) lets Jarvis manage them:
+
+| Tool | Kind | Notes |
+|---|---|---|
+| `workflow_list` · `workflow_get` | read | list (with project and last run) and one workflow with its nodes and edges |
+| `workflow_create` | write | always created **disabled**, as a draft; Jarvis tells the user and asks before turning it on |
+| `workflow_update` | write | replaces what it sends (nodes and edges whole); `enabled` only when the user asks in chat |
+| `workflow_run` | write | queues a run (trigger `jarvis`); only in chat |
+| `workflow_runs` | read | recent runs, or one run's steps |
+
+`NODES_HELP` in that file tells the model the node types and their config (trigger modes, the
+Gmail operations, the AI tasks and their ports).
+
+Migration `20261215140700_workflow_tools` gives the six tools to agents that already have
+`schedule_create` (Jarvis); the CEO template includes the `workflows` toolset.

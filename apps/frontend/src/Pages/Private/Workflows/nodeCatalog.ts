@@ -1,0 +1,311 @@
+import type { WorkflowEdge, WorkflowNode, WorkflowNodeConfig, WorkflowNodeType } from '../../../Hooks/Workflows/workflowTypes';
+
+export type NodeKind = 'trigger' | 'app' | 'ai' | 'agent' | 'flow' | 'homelab';
+
+export const ERROR_PORT = 'erro';
+export const OTHER_PORT = 'outro';
+export const RESERVED_PORTS = ['out', ERROR_PORT, OTHER_PORT, 'item', 'vazio', 'sim', 'nao'];
+
+export const NODE_KIND: Record<string, NodeKind> = {
+  trigger: 'trigger',
+  gmail: 'app',
+  ai: 'ai',
+  agent: 'agent',
+  if: 'flow',
+  wait: 'flow',
+  forEach: 'flow',
+  filter: 'flow',
+  switch: 'flow',
+  stop: 'flow',
+  notify: 'homelab',
+  chat: 'homelab',
+  todo: 'homelab',
+  board: 'homelab',
+};
+
+export const nodeKind = (type: string): NodeKind => NODE_KIND[type] ?? 'flow';
+
+export type Gmail_Field = 'accounts' | 'account' | 'scope' | 'query' | 'max' | 'full' | 'messages' | 'label' | 'to' | 'cc' | 'subject' | 'text';
+
+interface Gmail_Operation {
+  op: string;
+  group: 'messages' | 'drafts' | 'labels' | 'rules';
+  write: boolean;
+  fields: Gmail_Field[];
+  outputs: string[];
+}
+
+export const GMAIL_OPERATIONS: Gmail_Operation[] = [
+  { op: 'message.getMany', group: 'messages', write: false, fields: ['accounts', 'scope', 'query', 'max', 'full'], outputs: ['count', 'emails', 'text'] },
+  { op: 'message.get', group: 'messages', write: false, fields: ['messages'], outputs: ['from', 'subject', 'text', 'date'] },
+  { op: 'message.send', group: 'messages', write: true, fields: ['account', 'to', 'cc', 'subject', 'text'], outputs: ['id', 'to'] },
+  { op: 'message.reply', group: 'messages', write: true, fields: ['messages', 'text'], outputs: ['id', 'to'] },
+  { op: 'message.addLabel', group: 'messages', write: true, fields: ['messages', 'label'], outputs: ['changed'] },
+  { op: 'message.removeLabel', group: 'messages', write: true, fields: ['messages', 'label'], outputs: ['changed'] },
+  { op: 'message.markRead', group: 'messages', write: true, fields: ['messages'], outputs: ['changed'] },
+  { op: 'message.markUnread', group: 'messages', write: true, fields: ['messages'], outputs: ['changed'] },
+  { op: 'message.star', group: 'messages', write: true, fields: ['messages'], outputs: ['changed'] },
+  { op: 'message.archive', group: 'messages', write: true, fields: ['messages'], outputs: ['changed'] },
+  { op: 'message.trash', group: 'messages', write: true, fields: ['messages'], outputs: ['changed'] },
+  { op: 'draft.create', group: 'drafts', write: true, fields: ['account', 'to', 'cc', 'subject', 'text'], outputs: ['draftId', 'to'] },
+  { op: 'label.getMany', group: 'labels', write: false, fields: ['accounts'], outputs: ['count', 'labels', 'text'] },
+  { op: 'label.create', group: 'labels', write: true, fields: ['accounts', 'label'], outputs: ['label'] },
+  { op: 'rules.run', group: 'rules', write: true, fields: ['accounts'], outputs: ['changed'] },
+];
+
+export const GMAIL_GROUPS: Gmail_Operation['group'][] = ['messages', 'drafts', 'labels', 'rules'];
+
+export const gmailOperation = (op: unknown) => GMAIL_OPERATIONS.find((item) => item.op === op) ?? GMAIL_OPERATIONS[0];
+
+export const AI_TASKS = ['text', 'classify', 'extract'] as const;
+
+export const CONDITION_OPS = ['equals', 'not_equals', 'contains', 'not_contains', 'gt', 'gte', 'lt', 'lte', 'empty', 'not_empty'];
+
+export const NO_COMPARE_OPS = ['empty', 'not_empty'];
+
+export const categoryPort = (name: string) =>
+  name
+    .normalize('NFD')
+    .replace(/[^\w\s-]/g, '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '-')
+    .slice(0, 30) || 'categoria';
+
+export const newEntryPort = (taken: string[]) => {
+  let port = '';
+  while (!port || taken.includes(port) || RESERVED_PORTS.includes(port)) port = `c${Math.random().toString(36).slice(2, 6)}`;
+  return port;
+};
+
+export interface Named_Entry {
+  port: string;
+  name: string;
+  description: string;
+}
+
+export interface Case_Entry {
+  port: string;
+  name: string;
+  op: string;
+  compare: string;
+}
+
+const entryRecords = (config: WorkflowNodeConfig, key: string): Record<string, unknown>[] => {
+  const value = config[key];
+  if (!Array.isArray(value)) return [];
+  return value.map((entry) => (typeof entry === 'object' && entry !== null ? (entry as Record<string, unknown>) : { name: String(entry) }));
+};
+
+const recordText = (record: Record<string, unknown>, key: string) => (typeof record[key] === 'string' ? (record[key] as string) : '');
+
+export const namedEntries = (config: WorkflowNodeConfig, key: string): Named_Entry[] =>
+  entryRecords(config, key).map((entry) => ({ port: recordText(entry, 'port'), name: recordText(entry, 'name'), description: recordText(entry, 'description') }));
+
+export const caseEntries = (config: WorkflowNodeConfig): Case_Entry[] =>
+  entryRecords(config, 'cases').map((entry) => ({ port: recordText(entry, 'port'), name: recordText(entry, 'name'), op: recordText(entry, 'op') || 'equals', compare: recordText(entry, 'compare') }));
+
+export const withEntryPorts = <T extends { port: string; name: string }>(entries: T[]): T[] => {
+  const taken: string[] = [];
+  return entries.map((entry) => {
+    const legacy = entry.name.trim() ? categoryPort(entry.name) : '';
+    const wanted = entry.port || legacy;
+    const port = wanted && !taken.includes(wanted) && !RESERVED_PORTS.includes(wanted) ? wanted : newEntryPort([...taken, ...entries.map((item) => item.port)]);
+    taken.push(port);
+    return port === entry.port ? entry : { ...entry, port };
+  });
+};
+
+export const withConfigPorts = (config: WorkflowNodeConfig): WorkflowNodeConfig => {
+  const next = { ...config };
+  if (Array.isArray(config.categories)) next.categories = withEntryPorts(namedEntries(config, 'categories'));
+  if (Array.isArray(config.fields)) next.fields = withEntryPorts(namedEntries(config, 'fields'));
+  if (Array.isArray(config.cases)) next.cases = withEntryPorts(caseEntries(config));
+  return next;
+};
+
+export const withNodePorts = (nodes: WorkflowNode[]) => nodes.map((node) => ({ ...node, config: withConfigPorts(node.config) }));
+
+const entryPort = (entry: { port: string; name: string }) => entry.port || categoryPort(entry.name);
+
+const routedEntries = (node: Pick<WorkflowNode, 'type' | 'config'>): { port: string; name: string }[] => {
+  if (node.type === 'ai' && node.config.task === 'classify') return namedEntries(node.config, 'categories');
+  if (node.type === 'switch') return caseEntries(node.config);
+  return [];
+};
+
+export const nodePorts = (node: Pick<WorkflowNode, 'type' | 'config'>): string[] => {
+  switch (node.type) {
+    case 'if':
+      return ['sim', 'nao'];
+    case 'forEach':
+      return ['item', 'out'];
+    case 'filter':
+      return ['out', 'vazio'];
+    case 'stop':
+      return [];
+    case 'switch':
+      return [...routedEntries(node).filter((entry) => entry.port || entry.name.trim()).map(entryPort), OTHER_PORT];
+    case 'ai':
+      if (node.config.task === 'classify') return [...routedEntries(node).filter((entry) => entry.port || entry.name.trim()).map(entryPort), OTHER_PORT];
+      return ['out'];
+    default:
+      return ['out'];
+  }
+};
+
+export const portLabel = (node: Pick<WorkflowNode, 'type' | 'config'>, port: string, translate: (key: string) => string) => {
+  const entry = routedEntries(node).find((item) => entryPort(item) === port);
+  if (entry && port !== OTHER_PORT) return entry.name.trim() || translate('ports.unnamed');
+  return translate(`ports.${port}`);
+};
+
+export const nodeOutputs = (node: Pick<WorkflowNode, 'type' | 'config'>): string[] => {
+  switch (node.type) {
+    case 'trigger':
+      if (node.config.mode !== 'gmail') return ['date', 'time'];
+      return node.config.batch === true ? ['emails', 'count', 'text'] : ['email', 'from', 'subject', 'snippet', 'text', 'date', 'time'];
+    case 'gmail':
+      return gmailOperation(node.config.operation).outputs;
+    case 'ai':
+      if (node.config.task === 'classify') return ['category'];
+      if (node.config.task === 'extract') return [...namedEntries(node.config, 'fields').map((entry) => entry.name).filter(Boolean), 'data'];
+      return ['text', 'decision'];
+    case 'agent':
+      return ['text', 'decision'];
+    case 'if':
+      return ['result'];
+    case 'wait':
+      return ['until'];
+    case 'forEach':
+      return ['item', 'index', 'count', 'items'];
+    case 'filter':
+      return ['items', 'count', 'text'];
+    case 'switch':
+      return ['case', 'value'];
+    case 'stop':
+      return [];
+    case 'board':
+      return ['title', 'number'];
+    default:
+      return ['title'];
+  }
+};
+
+export const isWriteNode = (node: Pick<WorkflowNode, 'type' | 'config'>) =>
+  (node.type === 'gmail' && gmailOperation(node.config.operation).write) || ['notify', 'chat', 'todo', 'board', 'agent'].includes(node.type);
+
+export const defaultTimeout = (type: WorkflowNodeType) => (type === 'agent' ? 15 : 5);
+
+const ID_BASE: Record<string, string> = {
+  trigger: 'quando',
+  gmail: 'gmail',
+  ai: 'ia',
+  agent: 'agente',
+  if: 'se',
+  wait: 'esperar',
+  forEach: 'paracada',
+  filter: 'filtrar',
+  switch: 'escolher',
+  stop: 'parar',
+  notify: 'aviso',
+  chat: 'chat',
+  todo: 'tarefa',
+  board: 'quadro',
+};
+
+export const nextNodeId = (type: WorkflowNodeType, nodes: WorkflowNode[], reserved: string[] = []) => {
+  const base = ID_BASE[type] ?? 'passo';
+  const used = (id: string) => nodes.some((node) => node.id === id) || reserved.includes(id);
+  if (!used(base)) return base;
+  let index = 2;
+  while (used(`${base}${index}`)) index += 1;
+  return `${base}${index}`;
+};
+
+export const configString = (config: WorkflowNodeConfig, key: string) => {
+  const value = config[key];
+  return typeof value === 'string' ? value : typeof value === 'number' ? String(value) : '';
+};
+
+export const configList = (config: WorkflowNodeConfig, key: string) => {
+  const value = config[key];
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+};
+
+export const reachableFrom = (startId: string | undefined, edges: WorkflowEdge[]) => {
+  const found = new Set<string>();
+  if (!startId) return found;
+  const queue = [startId];
+  found.add(startId);
+  while (queue.length) {
+    const current = queue.shift()!;
+    for (const edge of edges) {
+      if (edge.from !== current || found.has(edge.to)) continue;
+      found.add(edge.to);
+      queue.push(edge.to);
+    }
+  }
+  return found;
+};
+
+export interface Problems_Context {
+  reachable: Set<string>;
+  workflowAgent: string | null;
+}
+
+export const problemsContext = (nodes: WorkflowNode[], edges: WorkflowEdge[], workflowAgent: string | null): Problems_Context => ({
+  reachable: reachableFrom(nodes.find((node) => node.type === 'trigger')?.id, edges),
+  workflowAgent,
+});
+
+export const nodeProblems = (node: WorkflowNode, context: Problems_Context): string[] => {
+  const config = node.config;
+  const blank = (key: string) => !configString(config, key).trim();
+  const problems: string[] = [];
+  switch (node.type) {
+    case 'trigger':
+      if (config.mode === 'schedule' && config.repeat === 'ONCE' && blank('runAt')) problems.push('problems.runAt');
+      if (config.mode === 'schedule' && config.repeat !== 'ONCE' && blank('time')) problems.push('problems.time');
+      break;
+    case 'gmail': {
+      const fields = gmailOperation(config.operation).fields;
+      if (fields.includes('messages') && blank('messages')) problems.push('problems.messages');
+      if (fields.includes('to') && blank('to')) problems.push('problems.to');
+      if (fields.includes('text') && blank('text')) problems.push('problems.text');
+      break;
+    }
+    case 'todo':
+      if (blank('listId')) problems.push('problems.listId');
+      break;
+    case 'board':
+      if (blank('projectId')) problems.push('problems.projectId');
+      break;
+    case 'agent':
+      if (blank('agentKey') && !context.workflowAgent) problems.push('problems.agent');
+      break;
+    case 'ai':
+      if (config.task === 'classify' && !namedEntries(config, 'categories').some((entry) => entry.name.trim())) problems.push('problems.categories');
+      if (config.task === 'extract' && !namedEntries(config, 'fields').some((entry) => entry.name.trim())) problems.push('problems.fields');
+      break;
+    case 'if':
+    case 'switch':
+      if (blank('value')) problems.push('problems.value');
+      break;
+    case 'filter':
+    case 'forEach':
+      if (blank('items')) problems.push('problems.items');
+      break;
+  }
+  if (node.type !== 'trigger' && !context.reachable.has(node.id)) problems.push('problems.unreachable');
+  return problems;
+};
+
+export interface Picker_Entry {
+  key: string;
+  type: WorkflowNodeType;
+  config: WorkflowNodeConfig;
+  nameKey: string;
+  nameValues?: Record<string, string>;
+  agentColor?: number;
+}

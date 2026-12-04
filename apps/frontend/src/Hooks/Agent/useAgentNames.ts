@@ -9,7 +9,7 @@ export const useAgentNames = () => {
   const fetchAgents = async () => {
     try {
       const response = await http.get(End_Points.Agent_Endpoint(), { withCredentials: true });
-      setAgents(response.data.map((agent: ScheduleAgent) => ({ key: agent.key, name: agent.name, isActive: agent.isActive })));
+      setAgents(response.data.map((agent: ScheduleAgent) => ({ key: agent.key, name: agent.name, isActive: agent.isActive, color: agent.color })));
     } catch {
       setAgents([]);
     }

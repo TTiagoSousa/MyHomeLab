@@ -2,7 +2,7 @@
   "menu": {
     "services": "Services",
     "assistant": "Assistant",
-    "workflow": "Workflow",
+    "workflow": "Team",
     "docs": "Documents",
     "health": "Health",
     "servers": "Servers",
@@ -13,7 +13,8 @@
     "admin": "Admin",
     "tasks": "Tasks",
     "today": "Today",
-    "projects": "Projects"
+    "projects": "Projects",
+    "workflows": "Workflows"
   },
   "sidebar": {
     "theme": "Theme",
@@ -38,6 +39,7 @@
     "addons": "Accounts Jarvis uses: Gmail, Forgejo, Nextcloud…",
     "assistant": "Talk to Jarvis",
     "projects": "The board where the agents work",
+    "workflows": "Steps that run on their own: emails, alerts, agents",
     "docs": "Guides and logs the agents write and read",
     "health": "Sleep, activity, meals and health",
     "settings": "Language, theme and preferences",
