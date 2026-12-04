@@ -117,7 +117,7 @@
     "addPath": "+ Add path",
     "titleNew": "New rule",
     "titleEdit": "Edit rule",
-    "chipsHint": "Enter or comma to add another; you can paste a list.",
+    "chipsHint": "Enter to add another; you can paste a list, one per line.",
     "removeValue": "Remove",
     "senderCount_one": "{{count}} email",
     "senderCount_other": "{{count}} emails",

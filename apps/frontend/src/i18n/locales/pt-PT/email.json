@@ -117,7 +117,7 @@
     "addPath": "+ Adicionar caminho",
     "titleNew": "Nova regra",
     "titleEdit": "Mudar a regra",
-    "chipsHint": "Enter ou vírgula para juntar mais um; podes colar uma lista.",
+    "chipsHint": "Enter para juntar mais um; podes colar uma lista, um por linha.",
     "removeValue": "Tirar",
     "senderCount_one": "{{count}} email",
     "senderCount_other": "{{count}} emails",

@@ -117,7 +117,7 @@
     "addPath": "+ Añadir ruta",
     "titleNew": "Nueva regla",
     "titleEdit": "Cambiar la regla",
-    "chipsHint": "Enter o coma para añadir otro; puedes pegar una lista.",
+    "chipsHint": "Enter para añadir otro; puedes pegar una lista, uno por línea.",
     "removeValue": "Quitar",
     "senderCount_one": "{{count}} email",
     "senderCount_other": "{{count}} emails",

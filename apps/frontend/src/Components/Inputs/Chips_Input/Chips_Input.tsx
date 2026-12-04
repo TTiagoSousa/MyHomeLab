@@ -20,7 +20,7 @@ const MAX_SHOWN = 8;
 
 const splitValues = (text: string) =>
   text
-    .split(',')
+    .split(/\r?\n/)
     .map((value) => value.trim())
     .filter(Boolean);
 
@@ -43,7 +43,7 @@ const Chips_Input = ({ id, values, onChange, placeholder, suggestions = [], remo
   const remove = (index: number) => onChange(values.filter((_, position) => position !== index));
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if ((event.key === 'Enter' || event.key === ',') && draft.trim()) {
+    if (event.key === 'Enter' && draft.trim()) {
       event.preventDefault();
       add(splitValues(draft));
     } else if (event.key === 'Backspace' && !draft && values.length) {
@@ -53,9 +53,9 @@ const Chips_Input = ({ id, values, onChange, placeholder, suggestions = [], remo
 
   const handlePaste = (event: ClipboardEvent<HTMLInputElement>) => {
     const text = event.clipboardData.getData('text');
-    if (!text.includes(',')) return;
+    if (!/\r?\n/.test(text.trim())) return;
     event.preventDefault();
-    add(splitValues(`${draft},${text}`));
+    add(splitValues(`${draft}\n${text}`));
   };
 
   const query = draft.trim().toLowerCase();
