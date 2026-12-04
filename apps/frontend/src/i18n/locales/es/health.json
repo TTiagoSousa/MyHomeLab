@@ -179,6 +179,7 @@
     "openGym": {
       "help": "Conecta tu instancia de openGym para que los entrenamientos del gimnasio lleguen solos, con los ejercicios, las series y los descansos. En openGym, ve a Ajustes → emparejar la app del móvil, genera el código (8 letras, válido 5 minutos) y ponlo aquí.",
       "url": "Dirección de openGym",
+      "urlPlaceholder": "https://opengym.ejemplo.com",
       "code": "Código de emparejamiento",
       "connect": "Conectar",
       "connecting": "Conectando…",

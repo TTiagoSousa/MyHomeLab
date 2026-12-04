@@ -179,6 +179,7 @@
     "openGym": {
       "help": "Connect your openGym instance so your gym workouts arrive on their own, with the exercises, sets and rests. In openGym, go to Settings → pair the mobile app, generate the code (8 letters, valid for 5 minutes) and enter it here.",
       "url": "openGym address",
+      "urlPlaceholder": "https://opengym.example.com",
       "code": "Pairing code",
       "connect": "Connect",
       "connecting": "Connecting…",

@@ -116,7 +116,7 @@ const Health_Import_OpenGym = ({ openGym, onSynced, onClose }: Health_Import_Ope
             <Global_Input
               id='opengym-url'
               value={baseUrl}
-              placeholder='https://opengym.exemplo.com'
+              placeholder={t('import.openGym.urlPlaceholder')}
               onChange={(e) => setBaseUrl(e.target.value)}
             />
           </div>

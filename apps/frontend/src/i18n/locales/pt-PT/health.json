@@ -179,6 +179,7 @@
     "openGym": {
       "help": "Liga a tua instância do openGym para os treinos do ginásio chegarem sozinhos, com os exercícios, as séries e as pausas. No openGym, vai a Definições → emparelhar a app do telemóvel, gera o código (8 letras, vale 5 minutos) e mete-o aqui.",
       "url": "Endereço do openGym",
+      "urlPlaceholder": "https://opengym.exemplo.com",
       "code": "Código de emparelhamento",
       "connect": "Ligar",
       "connecting": "A ligar…",
