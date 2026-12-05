@@ -514,6 +514,31 @@
       letter-spacing: var(--label-tracking, .18em);
     }
 
+    .Assistant_Msg_actions{
+      margin-top: 4px;
+      font-size: 11.5px;
+      color: var(--text-faint);
+
+      summary{
+        cursor: pointer;
+        width: fit-content;
+        font-weight: 600;
+        color: var(--text-soft);
+
+        &:hover{ color: var(--accent-bright); }
+      }
+
+      ul{
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        margin: 6px 0 0;
+        padding-left: 16px;
+        line-height: 1.45;
+        overflow-wrap: anywhere;
+      }
+    }
+
     .Assistant_Msg_docs{
       display: flex;
       flex-wrap: wrap;
@@ -842,6 +867,18 @@
     }
 
     svg{ width: 16px; height: 16px; }
+
+    &.Assistant_Stop{
+      border-color: var(--danger-color);
+      background: var(--danger-color-soft);
+      color: var(--danger-color);
+
+      &:hover:not(:disabled){
+        background: var(--danger-color);
+        border-color: var(--danger-color);
+        color: var(--on-accent);
+      }
+    }
   }
 
   @media (max-width: 700px){

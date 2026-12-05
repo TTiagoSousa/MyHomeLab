@@ -13,6 +13,7 @@ export { default as Close } from '../Assets/Icons/Close/Close';
 export { default as Menu } from '../Assets/Icons/Menu/Menu';
 export { default as Chat } from '../Assets/Icons/Chat/Chat';
 export { default as Send } from '../Assets/Icons/Send/Send';
+export { default as Stop } from '../Assets/Icons/Stop/Stop';
 export { default as Paperclip } from '../Assets/Icons/Paperclip/Paperclip';
 export { default as Chevron } from '../Assets/Icons/Chevron/Chevron';
 export { default as Agents } from '../Assets/Icons/Agents/Agents';

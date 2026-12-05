@@ -27,6 +27,19 @@ export class AskAssistantDto {
   )
   @IsBoolean()
   newConversation?: boolean;
+
+  /** Um id por envio (o browser gera-o): o mesmo envio repetido não corre duas vezes. */
+  @IsOptional()
+  @IsUUID()
+  requestId?: string;
+}
+
+/** Uma conversa nova, antes da primeira mensagem (o título sai dela). */
+export class CreateConversationDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(4000)
+  message?: string;
 }
 
 export class RenameConversationDto {

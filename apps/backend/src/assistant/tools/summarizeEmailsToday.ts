@@ -81,12 +81,7 @@ export async function summarizeEmailsToday(
     const response = await client.messages.create({
       // Resumir é execução pura — não precisa do Opus.
       model: SUBAGENT_MODEL,
-      // Eram 500, e num dia com muitos emails o resumo saía cortado a meio de
-      // uma frase, sem erro nenhum. Só se paga o que sai, portanto um teto
-      // folgado não custa nada nos dias calmos.
-      max_tokens: 2000,
       output_config: { effort: 'low' },
-      cache_control: { type: 'ephemeral' },
       system: SUMMARY_SYSTEM_PROMPT,
       messages: [
         {

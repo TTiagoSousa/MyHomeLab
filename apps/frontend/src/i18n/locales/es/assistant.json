@@ -28,7 +28,10 @@
     "openTask": "Abrir tarea {{key}}",
     "proposal": "Propuesta por decidir",
     "proposalHint": "Apruébala o recházala aquí, o dile a Jarvis que la apruebas.",
-    "approvalHint": "Aprueba o rechaza aquí, o díselo a Jarvis."
+    "approvalHint": "Aprueba o rechaza aquí, o díselo a Jarvis.",
+    "stop": "Detener",
+    "actionsDone_one": "Lo que hizo el equipo ({{count}} acción)",
+    "actionsDone_other": "Lo que hizo el equipo ({{count}} acciones)"
   },
   "core": {
     "working": "trabajando"
@@ -473,7 +476,18 @@
       "deleteHint": "Quien le respondía pasa a responder a {{name}}.",
       "created": "Agente creado — ya puede recibir trabajo.",
       "saved": "Agente guardado — vale desde el próximo mensaje.",
-      "deleted": "Agente borrado."
+      "deleted": "Agente borrado.",
+      "deleteAffects": "También cambia:",
+      "deleteNothing": "No hay disparos, workflows, permisos, documentos ni proyectos vinculados a él.",
+      "deleteChecking": "Comprobando qué se ve afectado…",
+      "deleteFields": {
+        "schedules": "Disparos",
+        "workflows": "Workflows",
+        "workflowNodes": "Pasos de workflows",
+        "appAccess": "Permisos por app",
+        "docLinks": "Documentos",
+        "projects": "Proyectos"
+      }
     },
     "toolNames": {
       "search_emails": "Buscar correos",
@@ -588,6 +602,12 @@
       "workflow_update": "Cambiar un workflow",
       "workflow_run": "Ejecutar un workflow",
       "workflow_runs": "Ver las ejecuciones de los workflows",
+      "workflow_ids": "Ver las cuentas y los proyectos para un workflow",
+      "workflow_templates": "Ver las plantillas de workflows",
+      "workflow_create_from_template": "Crear un workflow a partir de una plantilla",
+      "workflow_test": "Simular un workflow",
+      "workflow_cancel": "Cancelar una ejecución de un workflow",
+      "workflow_retry": "Volver a ejecutar una ejecución de un workflow",
       "schedule_list": "Ver los disparos",
       "schedule_create": "Crear un disparo",
       "schedule_update": "Cambiar un disparo",
@@ -728,7 +748,13 @@
       "infisical_secret_delete": "Borrar un secreto",
       "infisical_folder_create": "Crear una carpeta",
       "approval_decide": "Decidir las tarjetas del chat cuando se lo dices"
-    }
+    },
+    "usage": "{{tokens}} tokens · ~{{cost}}",
+    "repeat": "×{{count}}",
+    "unreachable": "activo, pero {{boss}} está apagado",
+    "unreachableTitle": "Agentes a los que nadie puede pasar trabajo",
+    "unreachableHint": "Están activos pero responden a un agente apagado, así que nadie les pide nada. Enciende al jefe o cambia a quién responden.",
+    "unreachableLine": "{{name}} → {{boss}} (apagado)"
   },
   "conversations": {
     "title": "Conversaciones",
@@ -786,6 +812,7 @@
     "action": {
       "EMAIL_SEND": "Enviar correo",
       "UPDATE_INSTALL": "Instalar actualización",
+      "TOOL_RUN": "Ejecutar acción",
       "AGENT_CHANGE": {
         "create": "Crear agente",
         "update": "Cambiar agente",
@@ -795,12 +822,17 @@
     "approve": {
       "EMAIL_SEND": "Enviar",
       "AGENT_CHANGE": "Aprobar",
-      "UPDATE_INSTALL": "Instalar"
+      "UPDATE_INSTALL": "Instalar",
+      "TOOL_RUN": "Ejecutar"
     },
     "done": {
       "EMAIL_SEND": "Correo enviado.",
       "AGENT_CHANGE": "Equipo actualizado.",
-      "UPDATE_INSTALL": "La actualización quedó en Ready to update."
+      "UPDATE_INSTALL": "La actualización quedó en Ready to update.",
+      "TOOL_RUN": "Hecho."
+    },
+    "tool": {
+      "warning": "Esto borra o no se puede deshacer. Se ejecuta tal cual como aparece arriba."
     },
     "email": {
       "to": "Para",
@@ -825,12 +857,27 @@
         "model": "Modelo",
         "effort": "Esfuerzo",
         "reportsTo": "Responde a",
-        "active": "Activo"
+        "active": "Activo",
+        "schedules": "Disparos",
+        "workflows": "Workflows",
+        "workflowNodes": "Pasos de workflows",
+        "appAccess": "Permisos por app",
+        "docLinks": "Documentos",
+        "projects": "Proyectos"
       }
     }
   },
   "memoryNote": {
     "saved": "Memoria actualizada: {{items}}",
     "forgotten": "Olvidó: {{items}}"
+  },
+  "turn": {
+    "queued": "en cola (n.º {{position}}) — esperando turno",
+    "queuedBehind": "en cola (n.º {{position}}), detrás de: {{busyWith}}",
+    "working": "trabajando: {{action}}",
+    "stopping": "deteniendo…"
+  },
+  "errors": {
+    "chatBusy": "Jarvis todavía está respondiendo en esta conversación. Espera la respuesta o pulsa Detener."
   }
 }

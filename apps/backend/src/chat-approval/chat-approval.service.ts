@@ -11,14 +11,24 @@ import { PrismaAgentRepository } from 'src/agent/repositories/prisma/prisma-agen
 import { AppUpdateService } from 'src/app-update/app-update.service';
 import { sendEmailDraft } from 'src/assistant/tools/emailMessages';
 import { applyAgentChange } from 'src/assistant/tools/manageTeam';
+import { createHash } from 'crypto';
 import type {
   AgentChangePayload,
   EmailSendPayload,
+  ToolRunPayload,
   UpdateInstallPayload,
 } from './chat-approval.types';
 import { chatDecisionBlock } from './helpers/chatDecisionBlock';
+import { approvalIntent } from './helpers/approvalIntent';
 
-type Payload = EmailSendPayload | AgentChangePayload | UpdateInstallPayload;
+type Payload =
+  EmailSendPayload | AgentChangePayload | UpdateInstallPayload | ToolRunPayload;
+
+/** Um cartão por decidir há mais do que isto já não vale: ele decidia sem contexto. */
+const CARD_TTL_MS = 6 * 60 * 60_000;
+
+/** O resultado de uma ferramenta guardado no cartão (o resto fica no chat). */
+const RESULT_MAX = 4000;
 
 /**
  * O que um agente quer fazer e só acontece com o sim do utilizador: enviar um email,
@@ -28,6 +38,13 @@ type Payload = EmailSendPayload | AgentChangePayload | UpdateInstallPayload;
  */
 @Injectable()
 export class ChatApprovalService {
+  /**
+   * O que corre quando ele aprova um cartão de ferramenta: a chamada tal e qual, já com
+   * as permissões verificadas. Só em memória (o pedido pode ter segredos e o contexto da
+   * volta não se grava): com o servidor reiniciado, o cartão falha e ele pede outra vez.
+   */
+  private readonly toolRuns = new Map<string, () => Promise<string>>();
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly connectedAccounts: PrismaConnectedAccountRepository,
@@ -77,8 +94,63 @@ export class ChatApprovalService {
     });
   }
 
+  /**
+   * Um cartão de ferramenta (apagar, repor, reiniciar o router, SQL que escreve): a
+   * chamada só corre quando ele aprova. Devolve o texto para o modelo.
+   */
+  async proposeToolRun(
+    userId: string,
+    proposedBy: string,
+    tool: string,
+    input: unknown,
+    summary: string,
+    chat: { conversationId: string; turnId: string },
+    run: () => Promise<string>,
+  ): Promise<string> {
+    const inputKey = createHash('sha256')
+      .update(`${tool}:${JSON.stringify(input ?? {})}`)
+      .digest('hex')
+      .slice(0, 32);
+    const approval = await this.create(
+      userId,
+      ChatApprovalKind.TOOL_RUN,
+      proposedBy,
+      { tool, summary, inputKey },
+      chat,
+      (payload) => (payload as unknown as ToolRunPayload).inputKey === inputKey,
+    );
+    this.toolRuns.set(approval.id, run);
+    return `Ainda não correu: isto apaga ou não se desfaz, por isso aparece-lhe um cartão no chat (${approval.id}) com o pedido. Só corre quando ele carrega em Aprovar (ou diz que sim numa mensagem nova e o Jarvis decide com approval_decide). Diz-lhe numa frase o que vai acontecer.`;
+  }
+
+  /** Os cartões por decidir há mais de CARD_TTL_MS passam a recusados. */
+  private async expireOld(userId: string) {
+    const old = await this.prisma.chatApproval.findMany({
+      where: {
+        userId,
+        status: ChatApprovalStatus.PENDING,
+        createdAt: { lt: new Date(Date.now() - CARD_TTL_MS) },
+      },
+      select: { id: true },
+    });
+    if (!old.length) return;
+    await this.prisma.chatApproval.updateMany({
+      where: {
+        id: { in: old.map((row) => row.id) },
+        status: ChatApprovalStatus.PENDING,
+      },
+      data: {
+        status: ChatApprovalStatus.REJECTED,
+        result: 'Expirou sem decisão.',
+        decidedAt: new Date(),
+      },
+    });
+    for (const row of old) this.toolRuns.delete(row.id);
+  }
+
   /** As por decidir (de uma conversa, para os cartões do chat). */
-  pending(userId: string, conversationId?: string) {
+  async pending(userId: string, conversationId?: string) {
+    await this.expireOld(userId);
     return this.prisma.chatApproval.findMany({
       where: {
         userId,
@@ -104,6 +176,7 @@ export class ChatApprovalService {
   /** Ele carregou em Recusar no cartão. */
   async reject(userId: string, id: string) {
     const approval = await this.findPending(userId, id);
+    this.toolRuns.delete(approval.id);
     return this.prisma.chatApproval.update({
       where: { id: approval.id },
       data: {
@@ -114,7 +187,11 @@ export class ChatApprovalService {
     });
   }
 
-  /** O Jarvis decide porque ele o disse no chat (approval_decide). */
+  /**
+   * O Jarvis decide porque ele o disse no chat (approval_decide). Não chega o modelo
+   * achar que ele disse: a mensagem dele desta volta tem de ser um sim ou um não curto e
+   * explícito, e apontar para este cartão (o único por decidir, ou o que ele nomeia).
+   */
   async decideFromChat(
     userId: string,
     id: string,
@@ -124,14 +201,30 @@ export class ChatApprovalService {
       depth?: number;
       conversationId?: string;
       turnId: string;
+      userMessage?: string;
     },
   ): Promise<string> {
+    await this.expireOld(userId);
     const approval = await this.prisma.chatApproval.findFirst({
       where: { id: id.trim(), userId },
     });
     if (!approval) return 'Não há nenhuma proposta com esse id.';
     const blocked = chatDecisionBlock(approval, turn);
     if (blocked) return blocked;
+    const open = (await this.pending(userId, turn.conversationId)).filter(
+      (row) => row.turnId !== turn.turnId,
+    );
+    const intent = approvalIntent(
+      turn.userMessage,
+      open.map((row) => ({ id: row.id, text: describe(row) })),
+    );
+    if (typeof intent === 'string') return intent;
+    if (intent.id !== approval.id) {
+      return `Recusado: a mensagem dele aponta para outro cartão (${intent.id}), não para este.`;
+    }
+    if (intent.decision !== decision) {
+      return `Recusado: a mensagem dele diz ${intent.decision === 'approve' ? 'que sim' : 'que não'}, não o contrário.`;
+    }
     if (decision === 'reject') {
       await this.reject(userId, approval.id);
       return `Recusada: ${describe(approval)}.`;
@@ -143,6 +236,7 @@ export class ChatApprovalService {
   }
 
   private async findPending(userId: string, id: string) {
+    await this.expireOld(userId);
     const approval = await this.prisma.chatApproval.findFirst({
       where: { id, userId, status: ChatApprovalStatus.PENDING },
     });
@@ -195,6 +289,14 @@ export class ChatApprovalService {
         { userId, team, agentRepository: this.agents },
       );
     }
+    if (approval.kind === ChatApprovalKind.TOOL_RUN) {
+      const run = this.toolRuns.get(approval.id);
+      this.toolRuns.delete(approval.id);
+      if (!run) {
+        return 'Não deu: o pedido já não está guardado (o servidor reiniciou). Pede outra vez ao Jarvis.';
+      }
+      return (await run()).slice(0, RESULT_MAX);
+    }
     const install = approval.payload as unknown as UpdateInstallPayload;
     const update = await this.updates.get(userId, install.updateId);
     return this.updates.setStatus(update, 'todo', install.comment);
@@ -213,6 +315,9 @@ function describe(approval: ChatApproval): string {
       change.action
     ];
     return `${verb} o agente "${change.agentName}"`;
+  }
+  if (approval.kind === ChatApprovalKind.TOOL_RUN) {
+    return (approval.payload as unknown as ToolRunPayload).summary;
   }
   const install = approval.payload as unknown as UpdateInstallPayload;
   return `instalar ${install.label}`;

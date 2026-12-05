@@ -10,7 +10,7 @@ import { resolveAccount, describeRule } from './manageEmailRules';
 
 /** O cron job das propostas de cada conta (Apps ligadas → Gmail → Cron jobs). */
 const JOB = EMAIL_CRON_JOBS.ruleProposals;
-const HOURS = [0, 1, 6, 12, 24, 168] as const;
+const HOURS = [0, 6, 12, 24, 168] as const;
 
 interface ProposalSettings {
   id: string;
@@ -97,7 +97,9 @@ export async function setProposalSettingsTool(
           ? 24
           : null;
   if (hours !== null && !(HOURS as readonly number[]).includes(hours))
-    throw new Error('every_hours só pode ser 0, 1, 6, 12, 24 ou 168.');
+    throw new Error(
+      'every_hours só pode ser 0, 6, 12, 24 ou 168 (com IA, no mínimo de 6 em 6 horas).',
+    );
   if (input.mode !== undefined && !['auto', 'approve'].includes(input.mode))
     throw new Error('mode só pode ser "auto" ou "approve".');
   const next: ProposalJob = {

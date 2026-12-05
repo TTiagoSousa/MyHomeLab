@@ -13,7 +13,6 @@ interface Assistant_Conversations_Props {
   onRename: (id: string, title: string) => Promise<boolean>;
   onDelete: (id: string) => void;
   answeringIds: string[];
-  answeringNew: boolean;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -29,7 +28,7 @@ const groupOf = (date: string) => {
   return 'older';
 };
 
-const Assistant_Conversations = ({ conversations, activeId, open, onSelect, onNew, onRename, onDelete, answeringIds, answeringNew }: Assistant_Conversations_Props) => {
+const Assistant_Conversations = ({ conversations, activeId, open, onSelect, onNew, onRename, onDelete, answeringIds }: Assistant_Conversations_Props) => {
   const { t } = useTranslation('assistant');
   const [renaming, setRenaming] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
@@ -51,18 +50,7 @@ const Assistant_Conversations = ({ conversations, activeId, open, onSelect, onNe
       </button>
 
       <div className='Assistant_Side_list'>
-        {answeringNew && (
-          <div className={`Assistant_Side_item${activeId === null ? ' active' : ''}`}>
-            <button type='button' className='Assistant_Side_open' onClick={onNew}>
-              <span className='Assistant_Side_title'>{t('conversations.new')}</span>
-              <span className='Assistant_Side_date'>
-                <span className='Assistant_Side_answering'>{t('conversations.answering')}</span>
-              </span>
-            </button>
-          </div>
-        )}
-
-        {conversations.length === 0 && !answeringNew && <span className='Assistant_Side_empty'>{t('conversations.empty')}</span>}
+        {conversations.length === 0 && <span className='Assistant_Side_empty'>{t('conversations.empty')}</span>}
 
         {groups.map(({ group, items }) => (
           <div key={group} className='Assistant_Side_group'>

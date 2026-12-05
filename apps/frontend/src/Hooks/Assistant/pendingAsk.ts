@@ -11,10 +11,13 @@ export interface Ask_Reply {
   docsUsed?: { id: string; title: string }[];
   memoryNote?: Memory_Note;
   files?: Chat_File[];
+  actions?: string[];
+  stopped?: boolean;
 }
 
 export interface Pending_Ask {
-  conversationId: string | null;
+  requestId: string;
+  conversationId: string;
   text: string;
   done: boolean;
   reply?: Ask_Reply;
@@ -26,14 +29,15 @@ const listeners = new Set<(ask: Pending_Ask) => void>();
 
 export const pendingAsks = () => asks;
 
-export const pendingAsk = (conversationId: string | null) => asks.find((ask) => ask.conversationId === conversationId) ?? null;
+export const pendingAsk = (conversationId: string | null) =>
+  conversationId ? asks.find((ask) => ask.conversationId === conversationId) ?? null : null;
 
 export const clearPendingAsk = (ask: Pending_Ask) => {
   asks = asks.filter((item) => item !== ask);
 };
 
-export const startPendingAsk = (conversationId: string | null, text: string, request: Promise<Ask_Reply>) => {
-  const ask: Pending_Ask = { conversationId, text, done: false };
+export const startPendingAsk = (requestId: string, conversationId: string, text: string, request: Promise<Ask_Reply>) => {
+  const ask: Pending_Ask = { requestId, conversationId, text, done: false };
   asks = [...asks.filter((item) => item.conversationId !== conversationId), ask];
   listeners.forEach((listener) => listener(ask));
   request

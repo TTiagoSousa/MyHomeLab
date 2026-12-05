@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID, timingSafeEqual } from 'crypto';
 import type { AgentTool } from 'src/assistant/claude-agent.client';
-import { clip } from './clipToolResult';
+import { clip, pagingHint } from './clipToolResult';
 
 /** O nome do servidor MCP do MyHomeLab: as ferramentas chegam como mcp__myhomelab__<nome>. */
 export const BRIDGE_SERVER = 'myhomelab';
@@ -98,7 +98,10 @@ async function answer(bridge: Bridge, request: RpcRequest) {
     // Uma ferramenta que rebenta é um facto (serviço em baixo, credenciais más):
     // volta ao modelo como resultado, para ele explicar o que se passou.
     try {
-      const text = clip(await tool.handler(params?.arguments ?? {}));
+      const text = clip(
+        await tool.handler(params?.arguments ?? {}),
+        pagingHint(tool.name, tool.inputSchema),
+      );
       return reply(id, { content: [{ type: 'text', text }] });
     } catch (error) {
       return reply(id, {

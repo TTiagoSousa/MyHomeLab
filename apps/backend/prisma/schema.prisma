@@ -2779,6 +2779,7 @@ enum ChatApprovalKind {
   EMAIL_SEND // um rascunho do Gmail que o agente quer enviar
   AGENT_CHANGE // criar, mudar ou apagar um agente da equipa
   UPDATE_INSTALL // pôr uma atualização em Ready to update (instala-se)
+  TOOL_RUN // uma ferramenta que apaga ou não se desfaz (no chat, só com o sim dele)
 }
 
 enum ChatApprovalStatus {

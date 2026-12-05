@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { End_Points } from "../../Service/endPoints";
 import http from "../../Service/httpService";
+import i18n from "../../i18n";
 import { useAlert } from "../../Contexts/Alert_Context";
 import { aiErrorMessage } from "../Ai/useAiProviders";
 import { awaitReply, isCutOff } from "./awaitReply";
@@ -14,6 +15,7 @@ export interface AssistantMessage {
   docsUsed?: { id: string; title: string }[];
   files?: Chat_File[];
   memoryNote?: Memory_Note;
+  actions?: string[];
 }
 
 interface ChatEntry {
@@ -24,6 +26,7 @@ interface ChatEntry {
   docsUsed?: { id: string; title: string }[];
   files?: Chat_File[];
   memoryNote?: Memory_Note;
+  actions?: string[];
 }
 
 const userMessage = (text: string, files?: Chat_File[]): AssistantMessage => ({ id: crypto.randomUUID(), role: 'user', text, files });
@@ -31,14 +34,23 @@ const userMessage = (text: string, files?: Chat_File[]): AssistantMessage => ({ 
 const localFiles = (files: File[]): Chat_File[] =>
   files.map((file) => ({ id: '', name: file.name, mimeType: file.type, size: file.size }));
 
-const chatBody = (conversationId: string | null, text: string, files: File[]) => {
-  if (!files.length) return conversationId ? { message: text, conversationId } : { message: text, newConversation: true };
+const chatBody = (conversationId: string, requestId: string, text: string, files: File[]) => {
+  if (!files.length) return { message: text, conversationId, requestId };
   const form = new FormData();
   form.append('message', text);
-  if (conversationId) form.append('conversationId', conversationId);
-  else form.append('newConversation', 'true');
+  form.append('conversationId', conversationId);
+  form.append('requestId', requestId);
   files.forEach((file) => form.append('files', file, file.name));
   return form;
+};
+
+const chatErrorMessage = (error: any) =>
+  error?.response?.data?.code === 'CHAT_BUSY' ? i18n.t('assistant:errors.chatBusy') : aiErrorMessage(error);
+
+const withPending = (saved: AssistantMessage[], pendingText?: string) => {
+  if (pendingText === undefined) return saved;
+  const last = saved[saved.length - 1];
+  return last?.role === 'user' && last.text === pendingText ? saved : [...saved, userMessage(pendingText)];
 };
 
 export const useAssistant = (conversationId: string | null, onConversation: (id: string) => void) => {
@@ -49,7 +61,7 @@ export const useAssistant = (conversationId: string | null, onConversation: (id:
   const setMessages = (update: (previous: AssistantMessage[]) => AssistantMessage[]) =>
     setChat((current) => (current.conversationId === conversationId ? { conversationId, messages: update(current.messages) } : current));
 
-  const showError = (error: any) => setAlert({ open: true, message: aiErrorMessage(error), type: 'error' });
+  const showError = (error: any) => setAlert({ open: true, message: chatErrorMessage(error), type: 'error' });
 
   const fetchMessages = async (pendingText?: string) => {
     if (!conversationId) {
@@ -60,8 +72,8 @@ export const useAssistant = (conversationId: string | null, onConversation: (id:
       const response = await http.get<ChatEntry[]>(End_Points.Assistant_Conversation_Messages_Endpoint(conversationId), {
         withCredentials: true,
       });
-      const saved = response.data.map((entry): AssistantMessage => ({ id: entry.id, role: entry.role, text: entry.content, docsUsed: entry.docsUsed, files: entry.files, memoryNote: entry.memoryNote }));
-      setMessages(() => (pendingText ? [...saved, userMessage(pendingText)] : saved));
+      const saved = response.data.map((entry): AssistantMessage => ({ id: entry.id, role: entry.role, text: entry.content, docsUsed: entry.docsUsed, files: entry.files, memoryNote: entry.memoryNote, actions: entry.actions }));
+      setMessages(() => withPending(saved, pendingText));
     } catch (error: any) {
       showError(error);
     }
@@ -76,7 +88,7 @@ export const useAssistant = (conversationId: string | null, onConversation: (id:
       return;
     }
     const reply = ask.reply;
-    setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: 'assistant', text: reply.reply, docsUsed: reply.docsUsed, memoryNote: reply.memoryNote, files: reply.files }]);
+    setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: 'assistant', text: reply.reply, docsUsed: reply.docsUsed, memoryNote: reply.memoryNote, files: reply.files, actions: reply.actions }]);
     onConversation(reply.conversationId);
   };
 
@@ -100,13 +112,14 @@ export const useAssistant = (conversationId: string | null, onConversation: (id:
     if (ask) {
       clearPendingAsk(ask);
       if (ask.error) showError(ask.error);
-      if (ask.reply && !conversationId) {
-        onConversation(ask.reply.conversationId);
-        return;
-      }
     }
     fetchMessages();
   }, [conversationId]);
+
+  const createConversation = async (firstMessage: string) => {
+    const response = await http.post<{ id: string }>(End_Points.Assistant_Conversations_Endpoint(), { message: firstMessage }, { withCredentials: true });
+    return response.data.id;
+  };
 
   const sendMessage = async (text: string, files: File[] = []) => {
     if (!text.trim() && !files.length) return;
@@ -115,11 +128,26 @@ export const useAssistant = (conversationId: string | null, onConversation: (id:
     setLoading(true);
     const askedAt = Date.now();
 
+    let target = conversationId;
+    if (!target) {
+      try {
+        target = await createConversation(text.trim() || files.map((file) => file.name).join(', '));
+      } catch (error: any) {
+        setLoading(false);
+        showError(error);
+        setMessages(() => []);
+        return;
+      }
+    }
+    const targetId = target;
+    const requestId = crypto.randomUUID();
+
     const request = http
-      .post<Ask_Reply>(End_Points.Assistant_Chat_Endpoint(), chatBody(conversationId, text, files), { withCredentials: true })
+      .post<Ask_Reply>(End_Points.Assistant_Chat_Endpoint(), chatBody(targetId, requestId, text, files), { withCredentials: true })
       .then((response) => response.data)
-      .catch((error) => (isCutOff(error) ? awaitReply(conversationId, text, askedAt) : Promise.reject(error)));
-    startPendingAsk(conversationId, text, request);
+      .catch((error) => (isCutOff(error) ? awaitReply(targetId, text, askedAt) : Promise.reject(error)));
+    startPendingAsk(requestId, targetId, text, request);
+    if (targetId !== conversationId) onConversation(targetId);
   };
 
   return { messages: chat.messages, loading, sendMessage };

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import './Assistant.scss';
 import { useAssistant } from '../../../Hooks/Assistant/useAssistant';
-import { clearPendingAsk, listenPendingAsks, pendingAsks } from '../../../Hooks/Assistant/pendingAsk';
+import { listenPendingAsks, pendingAsks } from '../../../Hooks/Assistant/pendingAsk';
 import { useConversations } from '../../../Hooks/Assistant/useConversations';
 import Assistant_Conversations from './Assistant_Conversations';
 import { useAgents } from '../../../Hooks/Agent/useAgents';
@@ -22,6 +22,7 @@ import Doc_Proposal_Card from '../Docs/Doc_Proposal_Card';
 import Chat_Approval_Card from './Chat_Approval_Card';
 import Assistant_Memory_Note from './Assistant_Memory_Note';
 import { useChatApprovals } from '../../../Hooks/Assistant/useChatApprovals';
+import { useChatTurn } from '../../../Hooks/Assistant/useChatTurn';
 import '../Docs/Doc_Proposals.scss';
 
 const SUGGESTED_PROMPTS = [
@@ -31,6 +32,8 @@ const SUGGESTED_PROMPTS = [
 ] as const;
 
 const shortName = (name: string) => name.replace(/^Agente d[eoa]s? /i, '');
+
+const actionLine = (action: string) => action.replace(/^([^:]+): /, '$1 → ');
 
 const NEW = 'new';
 
@@ -59,6 +62,7 @@ const Assistant = () => {
 
   const { proposals, busyId, fetchProposals, approveProposal, rejectProposal } = useDocProposals(activeId);
   const { approvals, busyId: approvalBusyId, fetchApprovals, approveApproval, rejectApproval } = useChatApprovals(activeId);
+  const { turn, stopping, stopTurn } = useChatTurn(activeId, loading);
 
   useEffect(() => {
     if (!loading) {
@@ -76,10 +80,7 @@ const Assistant = () => {
   useEffect(
     () =>
       listenPendingAsks((ask) => {
-        if (ask.done) {
-          if (ask.conversationId === null && activeId !== null) clearPendingAsk(ask);
-          fetchConversations();
-        }
+        if (ask.done) fetchConversations();
         setRunning(pendingAsks().filter((item) => !item.done));
       }),
     [activeId],
@@ -143,6 +144,14 @@ const Assistant = () => {
   const busyCount = working.length;
 
   const thinkingText = (() => {
+    if (stopping) return t('turn.stopping');
+    if (turn?.running && turn.queued) {
+      return turn.busyWith?.length
+        ? t('turn.queuedBehind', { position: turn.position ?? 1, busyWith: turn.busyWith.join(', ') })
+        : t('turn.queued', { position: turn.position ?? 1 });
+    }
+    const lastAction = turn?.actions?.[turn.actions.length - 1];
+    if (lastAction) return t('turn.working', { action: actionLine(lastAction) });
     if (working.length === 1) {
       return t('thinking.single', {
         agent: shortName(working[0].name).toLowerCase(),
@@ -219,8 +228,7 @@ const Assistant = () => {
           onNew={startConversation}
           onRename={renameConversation}
           onDelete={(id) => void removeConversation(id)}
-          answeringIds={running.flatMap((ask) => (ask.conversationId ? [ask.conversationId] : []))}
-          answeringNew={running.some((ask) => ask.conversationId === null)}
+          answeringIds={running.map((ask) => ask.conversationId)}
         />
 
         <section
@@ -293,6 +301,16 @@ const Assistant = () => {
                 )}
                 {message.role !== 'user' && message.files && message.files.length > 0 && <Assistant_Message_Files files={message.files} />}
                 {message.memoryNote && <Assistant_Memory_Note note={message.memoryNote} />}
+                {message.role !== 'user' && message.actions && message.actions.length > 0 && (
+                  <details className='Assistant_Msg_actions'>
+                    <summary>{t('conversation.actionsDone', { count: message.actions.length })}</summary>
+                    <ul>
+                      {message.actions.map((action, index) => (
+                        <li key={index}>{actionLine(action)}</li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
                 {message.docsUsed && message.docsUsed.length > 0 && (
                   <div className='Assistant_Msg_docs'>
                     <span>{t('conversation.docsUsed')}</span>
@@ -404,15 +422,28 @@ const Assistant = () => {
                 }}
               />
 
-              <button
-                type='button'
-                className='Assistant_Send'
-                onClick={() => handleSend(input)}
-                disabled={loading || noKey || (!input.trim() && !attached.length)}
-                aria-label={t('conversation.send')}
-              >
-                <Icon.Send />
-              </button>
+              {loading ? (
+                <button
+                  type='button'
+                  className='Assistant_Send Assistant_Stop'
+                  onClick={() => void stopTurn()}
+                  disabled={stopping || !activeId}
+                  aria-label={t('conversation.stop')}
+                  title={t('conversation.stop')}
+                >
+                  <Icon.Stop />
+                </button>
+              ) : (
+                <button
+                  type='button'
+                  className='Assistant_Send'
+                  onClick={() => handleSend(input)}
+                  disabled={noKey || (!input.trim() && !attached.length)}
+                  aria-label={t('conversation.send')}
+                >
+                  <Icon.Send />
+                </button>
+              )}
             </div>
           </div>
         </section>

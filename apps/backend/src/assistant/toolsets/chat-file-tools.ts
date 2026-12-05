@@ -1,5 +1,5 @@
 import type { ContentBlockParam } from '@anthropic-ai/sdk/resources/messages';
-import { AGENT_MODEL, AgentTool } from '../claude-agent.client';
+import { AgentTool, SUBAGENT_MODEL } from '../claude-agent.client';
 import { AgentContext } from '../agents/agent-context';
 import { fileLine } from 'src/chat-file/chat-file.service';
 import {
@@ -30,7 +30,8 @@ export const COLUMN = {
 };
 
 const MAX_READ_ROWS = 300;
-const READ_CHARS = 40_000;
+// Abaixo do corte da ponte (clipToolResult): um pedaço chega sempre inteiro.
+const READ_CHARS = 16_000;
 
 export const failure = (error: unknown) =>
   `Não consegui: ${error instanceof Error ? error.message : String(error)}`;
@@ -170,9 +171,10 @@ export async function askFile(
               ? describeTables(content.tables)
               : cutText(content.text ?? ''),
           };
+  // Ler e citar um ficheiro é execução: o Sonnet chega (o Opus fica para quem decide).
   const response = await context.ai.messages.create({
-    model: AGENT_MODEL,
-    max_tokens: 8000,
+    model: SUBAGENT_MODEL,
+    signal: context.signal,
     messages: [
       {
         role: 'user',
@@ -254,7 +256,7 @@ export function buildChatFileTools(context: AgentContext): AgentTool[] {
     {
       name: 'chat_file_read',
       description:
-        'Lê um ficheiro que ele mandou. Excel e CSV: o perfil das colunas e as linhas de uma folha (fromRow e toRow são as linhas do Excel; até 300 de cada vez). Word e texto: o texto em Markdown, a partir de offset (40 000 caracteres de cada vez). PDF e imagens: usa chat_file_ask.',
+        'Lê um ficheiro que ele mandou. Excel e CSV: o perfil das colunas e as linhas de uma folha (fromRow e toRow são as linhas do Excel; até 300 de cada vez). Word e texto: o texto em Markdown, a partir de offset (16 000 caracteres de cada vez). PDF e imagens: usa chat_file_ask.',
       inputSchema: {
         type: 'object',
         properties: {

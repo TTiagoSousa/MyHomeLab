@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import {
   BadRequestException,
+  ConflictException,
   HttpException,
   Injectable,
   NotFoundException,
@@ -48,6 +49,7 @@ import {
   docsSection,
 } from 'src/agent/helpers/composeSystemPrompt';
 import { guardTools } from 'src/agent/helpers/assistantToolPermissions';
+import { replayedContent } from 'src/agent/helpers/externalData';
 import { ChatApprovalService } from 'src/chat-approval/chat-approval.service';
 import { CronJobService } from 'src/cron-job/cron-job.service';
 import {
@@ -88,6 +90,21 @@ import {
   MemoryNote,
   UserMemoryService,
 } from 'src/user-memory/user-memory.service';
+import { TurnBusyError, turnState } from 'src/claude-code/claudeCodeQueue';
+import {
+  ChatTurn,
+  beginTurn,
+  finishTurn,
+  rememberRequest,
+  repeatedRequest,
+  runningTurn,
+  stopTurn,
+} from './chatTurns';
+import {
+  boundHistory,
+  isFailedReply,
+  windowStart,
+} from './helpers/boundHistory';
 
 export interface ChatEntry {
   id: string;
@@ -104,16 +121,39 @@ export interface ChatEntry {
   memoryNote?: MemoryNote;
 }
 
-// A memória aprende ao mesmo tempo que a equipa responde; se demorar mais do que isto,
-// a resposta não espera e a nota grava-se na mensagem quando acabar.
-const MEMORY_WAIT_MS = 20_000;
+/** A resposta a uma mensagem do chat. */
+export interface AskResult {
+  reply: string;
+  conversationId: string;
+  docsUsed?: { id: string; title: string }[];
+  memoryNote?: MemoryNote;
+  files?: ChatFileInfo[];
+  /** O que a equipa fez (aparece por baixo da resposta). */
+  actions?: string[];
+  /** Ele carregou em Parar a meio. */
+  stopped?: boolean;
+}
+
+/** Como vai a resposta de uma conversa (a página mostra "na fila" ou o que se faz). */
+export type TurnStatus =
+  | { running: false }
+  | {
+      running: true;
+      startedAt: Date;
+      queued: boolean;
+      position: number | null;
+      busyWith: string[];
+      actions: string[];
+      stopping: boolean;
+    };
 
 /** O nome de um ficheiro como o browser o mandou (o multer lê-o em latin1). */
 const uploadName = (file: UploadedChatFile) =>
   Buffer.from(file.originalname, 'latin1').toString('utf8');
 
-// Quantas falas anteriores vão como contexto para o modelo. O histórico completo
-// fica na base de dados; isto é só a janela que a conversa arrasta consigo.
+// Quantas falas anteriores vão como contexto para o modelo (pelo menos; a janela anda
+// de 10 em 10, ver windowStart). O histórico completo fica na base de dados; isto é só a
+// janela que a conversa arrasta consigo, e com teto de tamanho (boundHistory).
 const CONTEXT_MESSAGES = 20;
 
 /** Como o histórico marca o que a equipa fez numa resposta (não é para o modelo repetir). */
@@ -412,6 +452,15 @@ ${reply.trim()}`,
     return conversation;
   }
 
+  /** Uma conversa nova, com o título tirado da primeira mensagem (a página do chat). */
+  async startConversation(userId: string, firstMessage: string) {
+    const conversation = await this.createConversation(
+      userId,
+      titleFrom(firstMessage),
+    );
+    return { id: conversation.id, title: conversation.title };
+  }
+
   /** Uma conversa nova, já com o título. */
   async createConversation(userId: string, title: string) {
     return this.prisma.conversation.create({
@@ -436,10 +485,12 @@ ${reply.trim()}`,
     if (target.conversationId) {
       return this.findConversation(userId, target.conversationId);
     }
+    // A "mais recente" nunca é a conversa de uma tarefa do quadro: essa só recebe o que
+    // vem com o id dela (falar ali responde à tarefa).
     const latest = target.newConversation
       ? null
       : await this.prisma.conversation.findFirst({
-          where: { userId },
+          where: { userId, boardTaskId: null },
           orderBy: { lastMessageAt: 'desc' },
         });
     return latest ?? this.createConversation(userId, titleFrom(message));
@@ -484,10 +535,10 @@ ${reply.trim()}`,
     return this.chatFiles.get(userId, id);
   }
 
-  /** As últimas mensagens da conversa mais recente (o que a app Android mostra). */
+  /** As últimas mensagens da conversa mais recente, fora as das tarefas (o que a app Android mostra). */
   async history(userId: string, limit: number): Promise<ChatEntry[]> {
     const latest = await this.prisma.conversation.findFirst({
-      where: { userId },
+      where: { userId, boardTaskId: null },
       orderBy: { lastMessageAt: 'desc' },
     });
     if (!latest) return [];
@@ -500,17 +551,64 @@ ${reply.trim()}`,
     await this.prisma.chatMessage.deleteMany({ where: { userId } });
   }
 
-  async ask(
+  /**
+   * Uma mensagem dele no chat. O mesmo envio repetido (a mesma `requestId`: um duplo
+   * clique, um reenvio do browser) não corre duas vezes — recebe a mesma resposta.
+   */
+  ask(
     user: JwtPayload,
     message: string,
     target: ConversationTarget = {},
     uploads: UploadedChatFile[] = [],
-  ): Promise<{
-    reply: string;
-    conversationId: string;
-    docsUsed?: { id: string; title: string }[];
-    memoryNote?: MemoryNote;
-  }> {
+    requestId?: string,
+  ): Promise<AskResult> {
+    const repeated = repeatedRequest(user.id, requestId);
+    if (repeated) return repeated as Promise<AskResult>;
+    const result = this.answerTurn(user, message, target, uploads, requestId);
+    if (requestId) rememberRequest(user.id, requestId, result);
+    return result;
+  }
+
+  /** O "Parar": cancela a resposta que está a correr nesta conversa (e os subagentes). */
+  stop(userId: string, conversationId: string): { stopped: boolean } {
+    return { stopped: stopTurn(userId, conversationId) };
+  }
+
+  /**
+   * Como vai a resposta desta conversa (a página pergunta enquanto espera): na fila do
+   * Claude Code (e atrás de quê) ou a trabalhar, com as últimas ações da equipa.
+   */
+  turnStatus(userId: string, conversationId: string): TurnStatus {
+    const turn = runningTurn(conversationId);
+    if (!turn || turn.userId !== userId) return { running: false };
+    const queued = (turn.queuePosition ?? 0) > 0;
+    return {
+      running: true,
+      startedAt: turn.startedAt,
+      queued,
+      position: queued ? turn.queuePosition : null,
+      busyWith: queued ? turnState(userId).busyWith : [],
+      actions: turn.actions.slice(-5),
+      stopping: turn.controller.signal.aborted,
+    };
+  }
+
+  /** As mensagens que vão como contexto: uma janela que só anda de 10 em 10 (a cache). */
+  private async contextMessages(conversationId: string): Promise<ChatEntry[]> {
+    const count = await this.prisma.chatMessage.count({
+      where: { conversationId },
+    });
+    const size = count - windowStart(count, CONTEXT_MESSAGES);
+    return size > 0 ? this.messagesOf(conversationId, size) : [];
+  }
+
+  private async answerTurn(
+    user: JwtPayload,
+    message: string,
+    target: ConversationTarget,
+    uploads: UploadedChatFile[],
+    requestId?: string,
+  ): Promise<AskResult> {
     // A hora da pergunta: gravadas juntas no fim, a pergunta e a resposta ficariam com
     // a mesma hora, e a ordem entre as duas deixava de ser certa.
     const askedAt = new Date();
@@ -529,7 +627,41 @@ ${reply.trim()}`,
       message.trim() || uploads.map(uploadName).join(', '),
       target,
     );
-    const previous = await this.messagesOf(thread.id, CONTEXT_MESSAGES);
+    // Uma volta de cada vez por conversa: duas equipas a responder por cima uma da outra
+    // baralhavam o histórico e as aprovações.
+    const turn = beginTurn(user.id, thread.id, requestId);
+    if (!turn) {
+      throw new ConflictException({
+        code: 'CHAT_BUSY',
+        message:
+          'O Jarvis ainda está a responder nesta conversa. Espera pela resposta ou carrega em Parar.',
+      });
+    }
+    try {
+      return await this.runTurn(
+        user,
+        ai,
+        thread,
+        message,
+        uploads,
+        askedAt,
+        turn,
+      );
+    } finally {
+      finishTurn(turn);
+    }
+  }
+
+  private async runTurn(
+    user: JwtPayload,
+    ai: AiClient,
+    thread: { id: string; boardTaskId: string | null },
+    message: string,
+    uploads: UploadedChatFile[],
+    askedAt: Date,
+    turn: ChatTurn,
+  ): Promise<AskResult> {
+    const previous = await this.contextMessages(thread.id);
     // A pergunta grava-se já: um pedido longo (o Jarvis a delegar) pode passar o tempo
     // de um proxy à frente do MyHomeLab, e a página volta a buscá-la ao histórico. Se a
     // equipa falhar, fica uma resposta a dizer porquê — nunca uma pergunta sem resposta.
@@ -579,98 +711,133 @@ ${reply.trim()}`,
           data: { lastMessageAt: new Date() },
         }),
       ]);
-    // A conversa de uma tarefa: falar aqui responde à tarefa, e o Jarvis recebe-a.
-    const taskNotice = thread.boardTaskId
-      ? await this.board.chatContext(user.id, thread.boardTaskId)
-      : '';
-    if (thread.boardTaskId) {
-      await this.board
-        .answeredInChat(user.id, thread.boardTaskId)
-        .catch(() => undefined);
-    }
 
-    // Os ficheiros desta mensagem vão inteiros (ou lidos) no pedido; os das mensagens
-    // anteriores vão só pelo nome e id, e os agentes voltam a eles pelas chat_file_*.
-    const files = uploads.length
-      ? await this.chatFiles.save(user.id, thread.id, question.id, uploads)
-      : [];
-    const conversation: MessageParam[] = previous.map((entry) => ({
-      role: entry.role,
-      content:
-        entry.role === 'assistant' && entry.actions?.length
-          ? `${entry.content}\n\n${ACTIONS_NOTE} ${entry.actions.join('; ')}]`
-          : entry.files?.length
-            ? `${entry.content}\n\n[Ficheiros desta mensagem (lê-os com chat_file_read, chat_file_query ou chat_file_ask): ${entry.files.map(fileLine).join('; ')}]`
-            : entry.content,
-    }));
-    conversation.push({
-      role: 'user',
-      content: files.length
-        ? this.chatFiles.turnContent(files, message)
-        : message,
-    });
-
-    // Uma volta de conversa = uma mensagem dele e a resposta que se lhe segue.
-    // As alterações de prompt que o agente proponha ficam presas a este id e não
-    // podem ser aplicadas antes de haver uma volta nova — ou seja, antes de uma
-    // pessoa ter escrito outra coisa qualquer.
-    const turnId = randomUUID();
-    const team = await this.team(user.id);
-    const ceo = team.find((agent) => !agent.reportsToId)!;
-    const context = this.buildContext(
-      user,
-      ai,
-      turnId,
-      await this.agentSettingRepository.findDeniedPermissions(user.id),
-      team,
-    );
-    context.conversationId = thread.id;
-    context.sharedFiles = [];
-    context.filesInTurn = files.length > 0;
-    context.userMessage = message;
-
-    // Estado que muda de volta para volta entra aqui, no fim das mensagens — e
-    // nunca no system prompt, que tem de ficar byte a byte igual para a cache
-    // valer. Vai com papel "system": no Claude Code vira "[Nota do sistema]".
-    // A memória dele (o que se sabe de conversas anteriores) e, se ele pediu para lembrar
-    // ou esquecer alguma coisa, o tratamento disso em paralelo com a resposta (o resto
-    // aprende-se quando a conversa ficar parada).
-    const memory = await this.memory.block(user.id).catch(() => '');
-    const learning = this.memory.learnNow(user.id, {
-      conversationId: thread.id,
-      message,
-      context: previous
-        .slice(-4)
-        .map((entry) => ({ role: entry.role, content: entry.content })),
-    });
-    const notice = [
-      memory,
-      taskNotice,
-      describePendingProposals(context).trim(),
-      await this.describePendingApprovals(user.id, thread.id),
-      await this.describeWaitingUpdates(user.id),
-    ]
-      .filter(Boolean)
-      .join('\n\n');
-    if (notice) {
-      conversation.push({
-        role: 'system',
-        content: notice,
-      } as unknown as MessageParam);
-    }
-
+    // Daqui para baixo tudo o que falhe deixa uma resposta gravada (o porquê): a
+    // pergunta já está no histórico e nunca fica sem resposta.
+    let context: AgentContext | null = null;
+    let learning: Promise<MemoryNote | null> = Promise.resolve(null);
     let replyText: string;
     try {
+      // A conversa de uma tarefa: falar aqui responde à tarefa, e o Jarvis recebe-a.
+      const taskNotice = thread.boardTaskId
+        ? await this.board.chatContext(user.id, thread.boardTaskId)
+        : '';
+      if (thread.boardTaskId) {
+        await this.board
+          .answeredInChat(user.id, thread.boardTaskId)
+          .catch(() => undefined);
+      }
+
+      // Os ficheiros desta mensagem vão inteiros (ou lidos) no pedido; os das mensagens
+      // anteriores vão só pelo nome e id, e os agentes voltam a eles pelas chat_file_*.
+      const files = uploads.length
+        ? await this.chatFiles.save(user.id, thread.id, question.id, uploads)
+        : [];
+      // O histórico com teto (por mensagem e no total), sem as respostas falhadas.
+      const conversation: MessageParam[] = boundHistory(
+        previous.map((entry) => ({
+          role: entry.role,
+          content:
+            entry.role === 'assistant' && entry.actions?.length
+              ? `${entry.content}\n\n${ACTIONS_NOTE} ${entry.actions.join('; ')}]`
+              : entry.files?.length
+                ? `${entry.content}\n\n[Ficheiros desta mensagem (lê-os com chat_file_read, chat_file_query ou chat_file_ask): ${entry.files.map(fileLine).join('; ')}]`
+                : replayedContent(entry.role, entry.content),
+        })),
+      );
+      conversation.push({
+        role: 'user',
+        content: files.length
+          ? this.chatFiles.turnContent(files, message)
+          : message,
+      });
+
+      // Uma volta de conversa = uma mensagem dele e a resposta que se lhe segue.
+      // As alterações de prompt que o agente proponha ficam presas a este id e não
+      // podem ser aplicadas antes de haver uma volta nova — ou seja, antes de uma
+      // pessoa ter escrito outra coisa qualquer.
+      const turnId = randomUUID();
+      const team = await this.team(user.id);
+      const ceo = team.find((agent) => !agent.reportsToId)!;
+      context = this.buildContext(
+        user,
+        ai,
+        turnId,
+        await this.agentSettingRepository.findDeniedPermissions(user.id),
+        team,
+      );
+      context.conversationId = thread.id;
+      context.sharedFiles = [];
+      context.filesInTurn = files.length > 0;
+      context.userMessage = message;
+      // O "Parar" e o que a página mostra enquanto espera (a fila, as ações).
+      context.signal = turn.controller.signal;
+      context.actionsDone = turn.actions;
+      context.onQueuePosition = (position) => {
+        turn.queuePosition = position;
+      };
+
+      // Estado que muda de volta para volta entra aqui, no fim das mensagens — e
+      // nunca no system prompt, que tem de ficar byte a byte igual para a cache
+      // valer. Vai com papel "system": no Claude Code vira "[Nota do sistema]".
+      // A memória dele (o que se sabe de conversas anteriores) e, se ele pediu para lembrar
+      // ou esquecer alguma coisa, o tratamento disso em paralelo com a resposta (o resto
+      // aprende-se quando a conversa ficar parada). A memória corre fora da fila e no
+      // modelo mais barato: a resposta nunca espera por ela.
+      const memory = await this.memory.block(user.id).catch(() => '');
+      learning = this.memory.learnNow(user.id, {
+        conversationId: thread.id,
+        message,
+        context: previous
+          .filter(
+            (entry) =>
+              !isFailedReply({ role: entry.role, content: entry.content }),
+          )
+          .slice(-4)
+          .map((entry) => ({ role: entry.role, content: entry.content })),
+      });
+      const notice = [
+        memory,
+        taskNotice,
+        describePendingProposals(context).trim(),
+        await this.describePendingApprovals(user.id, thread.id),
+        await this.describeWaitingUpdates(user.id),
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+      if (notice) {
+        conversation.push({
+          role: 'system',
+          content: notice,
+        } as unknown as MessageParam);
+      }
+
+      const running = context;
       ({ replyText } = await this.activity.track(
         user.id,
         ceo.key,
         'a responder',
         // O CEO corre como qualquer agente da equipa: as instruções, o modelo e
         // as ferramentas vêm da configuração dele, e a equipa entra como ferramentas.
-        () => runTeamAgent(ceo, conversation, context),
+        () => runTeamAgent(ceo, conversation, running),
         { from: 'user', text: message },
       ));
     } catch (error) {
+      const actions = turn.actions.slice(0, 60);
+      // Ele carregou em Parar: fica o que a equipa chegou a fazer, sem erro.
+      if (turn.controller.signal.aborted) {
+        const reply = actions.length
+          ? '⏹️ Parei a meio, como pediste. O que a equipa chegou a fazer está por baixo.'
+          : '⏹️ Parei, como pediste.';
+        await answer(reply, { actions }).catch(() => undefined);
+        return { reply, conversationId: thread.id, actions, stopped: true };
+      }
+      // A fila do Claude Code está cheia há demasiado tempo: diz com quê, sem erro.
+      if (error instanceof TurnBusyError) {
+        const reply = `⏳ ${error.message}`;
+        await answer(reply).catch(() => undefined);
+        return { reply, conversationId: thread.id };
+      }
       // Chave revogada depois de gravada, conta sem crédito, limite de pedidos:
       // são da conta de quem fala, e chegam ao browser com um código traduzível.
       const failure: unknown = aiFailure(error) ?? error;
@@ -683,6 +850,7 @@ ${reply.trim()}`,
             : String(failure);
       await answer(
         `⚠️ Não consegui responder: ${reason}\n\nVolta a perguntar quando quiseres.`,
+        { actions },
       ).catch(() => undefined);
       throw failure;
     }
@@ -691,18 +859,16 @@ ${reply.trim()}`,
     const reply =
       stripActionsNote(replyText) || 'Não consegui gerar uma resposta.';
 
+    // A memória não atrasa a resposta: se já acabou, a nota vai com ela; senão grava-se
+    // na mensagem quando acabar (e aparece quando a conversa voltar a carregar).
     const late = Symbol('late');
-    const learned = await Promise.race([
-      learning,
-      new Promise<typeof late>((resolve) =>
-        setTimeout(() => resolve(late), MEMORY_WAIT_MS),
-      ),
-    ]);
+    const learned = await Promise.race([learning, Promise.resolve(late)]);
     const memoryNote = learned === late ? null : learned;
 
+    const actions = turn.actions.slice(0, 60);
     const [saved] = await answer(reply, {
       docsUsed: docsList(context.docsUsed),
-      actions: context.actionsDone?.slice(0, 60),
+      actions,
       memoryNote,
     });
     if (learned === late) {
@@ -721,6 +887,7 @@ ${reply.trim()}`,
       reply,
       conversationId: thread.id,
       docsUsed: docsList(context.docsUsed),
+      ...(actions.length ? { actions } : {}),
       ...(memoryNote ? { memoryNote } : {}),
       ...(sharedFiles.length ? { files: sharedFiles } : {}),
     };
@@ -1082,7 +1249,6 @@ ${pending}`
     const ai = await this.aiCredentials.requireClient(input.userId);
     const response = await ai.messages.create({
       model: SUBAGENT_MODEL,
-      max_tokens: 4000,
       output_config: { effort: 'low' },
       system: input.system,
       messages: [{ role: 'user', content: input.request }],
@@ -1114,6 +1280,10 @@ ${pending}`
     agentKey: string;
     title: string;
     request: string;
+    /** Só estas ferramentas do agente (o encaixe "Ferramentas" do passo); vazio = todas. */
+    tools?: string[];
+    /** O modelo do passo ("OPUS" ou "SONNET"); vazio = o do agente. */
+    model?: string;
   }): Promise<{
     reply: string;
     tokensIn: number;
@@ -1126,12 +1296,25 @@ ${pending}`
     });
     const ai = await this.aiCredentials.requireClient(input.userId);
     const team = await this.team(input.userId);
-    const agent = team.find((member) => member.key === input.agentKey);
-    if (!agent?.isActive) {
+    const member = team.find((entry) => entry.key === input.agentKey);
+    if (!member?.isActive) {
       throw new Error(
-        `O agente "${input.agentKey}" ${agent ? 'está desligado' : 'já não existe'} (Assistente → Equipa).`,
+        `O agente "${input.agentKey}" ${member ? 'está desligado' : 'já não existe'} (Assistente → Equipa).`,
       );
     }
+    // O passo pode só tirar ferramentas ao agente, nunca dar-lhe outras.
+    const allowed = input.tools?.length
+      ? member.tools.filter((tool) => input.tools!.includes(tool))
+      : member.tools;
+    const model =
+      input.model === 'OPUS' || input.model === 'SONNET'
+        ? input.model
+        : member.model;
+    const agent = { ...member, tools: allowed, model };
+    // Com as ferramentas limitadas não delega: um subagente teria as dele todas.
+    const crew = input.tools?.length
+      ? team.filter((entry) => entry.reportsToId !== member.id)
+      : team;
     const usage = { input: 0, output: 0 };
     const context: AgentContext = {
       ...this.buildContext(
@@ -1139,7 +1322,7 @@ ${pending}`
         ai,
         randomUUID(),
         await this.agentSettingRepository.findDeniedPermissions(input.userId),
-        team,
+        crew,
         'workflow',
       ),
       onUsage: (used) => {

@@ -28,7 +28,10 @@
     "openTask": "Open task {{key}}",
     "proposal": "Proposal to decide",
     "proposalHint": "Approve or reject it here, or tell Jarvis you approve.",
-    "approvalHint": "Approve or reject here, or tell Jarvis."
+    "approvalHint": "Approve or reject here, or tell Jarvis.",
+    "stop": "Stop",
+    "actionsDone_one": "What the team did ({{count}} action)",
+    "actionsDone_other": "What the team did ({{count}} actions)"
   },
   "core": {
     "working": "working"
@@ -473,7 +476,18 @@
       "deleteHint": "Whoever reported to it will report to {{name}}.",
       "created": "Agent created — it can take work right away.",
       "saved": "Agent saved — it applies from the next message.",
-      "deleted": "Agent deleted."
+      "deleted": "Agent deleted.",
+      "deleteAffects": "This also changes:",
+      "deleteNothing": "No scheduled runs, workflows, access settings, documents or projects point to it.",
+      "deleteChecking": "Checking what is affected…",
+      "deleteFields": {
+        "schedules": "Scheduled runs",
+        "workflows": "Workflows",
+        "workflowNodes": "Workflow steps",
+        "appAccess": "Per-app access",
+        "docLinks": "Documents",
+        "projects": "Projects"
+      }
     },
     "toolNames": {
       "search_emails": "Search emails",
@@ -588,6 +602,12 @@
       "workflow_update": "Change a workflow",
       "workflow_run": "Run a workflow",
       "workflow_runs": "See workflow runs",
+      "workflow_ids": "See the accounts and projects for a workflow",
+      "workflow_templates": "See the workflow templates",
+      "workflow_create_from_template": "Create a workflow from a template",
+      "workflow_test": "Simulate a workflow",
+      "workflow_cancel": "Cancel a workflow run",
+      "workflow_retry": "Run a workflow run again",
       "schedule_list": "See the triggers",
       "schedule_create": "Create a trigger",
       "schedule_update": "Change a trigger",
@@ -728,7 +748,13 @@
       "infisical_secret_delete": "Delete a secret",
       "infisical_folder_create": "Create a folder",
       "approval_decide": "Decide chat cards when you tell it"
-    }
+    },
+    "usage": "{{tokens}} tokens · ~{{cost}}",
+    "repeat": "×{{count}}",
+    "unreachable": "on, but {{boss}} is off",
+    "unreachableTitle": "Agents nobody can hand work to",
+    "unreachableHint": "They are on but report to an agent that is off, so nobody asks them anything. Turn the boss on or change who they report to.",
+    "unreachableLine": "{{name}} → {{boss}} (off)"
   },
   "conversations": {
     "title": "Conversations",
@@ -786,6 +812,7 @@
     "action": {
       "EMAIL_SEND": "Send email",
       "UPDATE_INSTALL": "Install update",
+      "TOOL_RUN": "Run action",
       "AGENT_CHANGE": {
         "create": "Create agent",
         "update": "Change agent",
@@ -795,12 +822,17 @@
     "approve": {
       "EMAIL_SEND": "Send",
       "AGENT_CHANGE": "Approve",
-      "UPDATE_INSTALL": "Install"
+      "UPDATE_INSTALL": "Install",
+      "TOOL_RUN": "Run"
     },
     "done": {
       "EMAIL_SEND": "Email sent.",
       "AGENT_CHANGE": "Team updated.",
-      "UPDATE_INSTALL": "The update is now Ready to update."
+      "UPDATE_INSTALL": "The update is now Ready to update.",
+      "TOOL_RUN": "Done."
+    },
+    "tool": {
+      "warning": "This deletes or cannot be undone. It runs exactly as shown above."
     },
     "email": {
       "to": "To",
@@ -825,12 +857,27 @@
         "model": "Model",
         "effort": "Effort",
         "reportsTo": "Reports to",
-        "active": "On"
+        "active": "On",
+        "schedules": "Scheduled runs",
+        "workflows": "Workflows",
+        "workflowNodes": "Workflow steps",
+        "appAccess": "Per-app access",
+        "docLinks": "Documents",
+        "projects": "Projects"
       }
     }
   },
   "memoryNote": {
     "saved": "Memory updated: {{items}}",
     "forgotten": "Forgot: {{items}}"
+  },
+  "turn": {
+    "queued": "queued (#{{position}}) — waiting for a free slot",
+    "queuedBehind": "queued (#{{position}}), behind: {{busyWith}}",
+    "working": "working: {{action}}",
+    "stopping": "stopping…"
+  },
+  "errors": {
+    "chatBusy": "Jarvis is still answering in this conversation. Wait for the reply or press Stop."
   }
 }

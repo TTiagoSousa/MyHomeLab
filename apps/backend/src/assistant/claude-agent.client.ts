@@ -8,7 +8,7 @@ import {
 } from 'src/ai-credential/ai-client';
 import type { ModelUsage } from 'src/ai-credential/ai-usage.service';
 import { runClaudeCode } from 'src/claude-code/claudeCode.runner';
-import { inTurn } from 'src/claude-code/claudeCodeQueue';
+import { TurnOptions, inTurn } from 'src/claude-code/claudeCodeQueue';
 import {
   BRIDGE_PREFIX,
   BRIDGE_SERVER,
@@ -64,6 +64,15 @@ export interface RunAgentOptions {
    * trabalho de topo: um subagente de um trabalho no Claude Code corre na vez do chefe.
    */
   queued?: boolean;
+
+  /** A prioridade, o nome e o tempo máximo de espera na fila (o chat passa à frente). */
+  turn?: Omit<TurnOptions, 'signal'>;
+
+  /** O "Parar" ou o chefe que acabou: sai da fila ou mata o processo. */
+  signal?: AbortSignal;
+
+  /** Quanto pode durar a corrida (os subagentes mais fundos têm menos). */
+  timeoutMs?: number;
 }
 
 /**
@@ -81,11 +90,15 @@ export async function runAgent(
 ): Promise<RunAgentResult> {
   if (options.queued && client.turn) {
     const { key, max } = client.turn;
-    return inTurn(key, max, () =>
-      runAgent(client, systemPrompt, tools, messages, {
-        ...options,
-        queued: false,
-      }),
+    return inTurn(
+      key,
+      max,
+      () =>
+        runAgent(client, systemPrompt, tools, messages, {
+          ...options,
+          queued: false,
+        }),
+      { ...options.turn, signal: options.signal },
     );
   }
   const bridge = openBridge(tools);
@@ -106,6 +119,8 @@ export async function runAgent(
         ...(options.allowedTools ?? []),
       ],
       token: client.token,
+      signal: options.signal,
+      timeoutMs: options.timeoutMs,
       onToolUse: (name, input) =>
         options.onToolUse?.(
           name.startsWith(BRIDGE_PREFIX)

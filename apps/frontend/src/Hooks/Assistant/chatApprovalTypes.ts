@@ -1,4 +1,4 @@
-export type ChatApprovalKind = 'EMAIL_SEND' | 'AGENT_CHANGE' | 'UPDATE_INSTALL';
+export type ChatApprovalKind = 'EMAIL_SEND' | 'AGENT_CHANGE' | 'UPDATE_INSTALL' | 'TOOL_RUN';
 
 export type ChatApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'FAILED';
 
@@ -31,6 +31,11 @@ export interface UpdateInstallPayload {
   comment: string;
 }
 
+export interface ToolRunPayload {
+  tool: string;
+  summary: string;
+}
+
 interface ChatApprovalBase {
   id: string;
   status: ChatApprovalStatus;
@@ -44,4 +49,5 @@ export type ChatApproval = ChatApprovalBase &
     | { kind: 'EMAIL_SEND'; payload: EmailSendPayload }
     | { kind: 'AGENT_CHANGE'; payload: AgentChangePayload }
     | { kind: 'UPDATE_INSTALL'; payload: UpdateInstallPayload }
+    | { kind: 'TOOL_RUN'; payload: ToolRunPayload }
   );

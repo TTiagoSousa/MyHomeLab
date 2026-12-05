@@ -633,7 +633,7 @@ export function buildEmailTools(context: AgentContext): AgentTool[] {
           },
           every_hours: {
             type: 'integer',
-            enum: [0, 1, 6, 12, 24, 168],
+            enum: [0, 6, 12, 24, 168],
             description:
               'De quantas em quantas horas se analisa (0 desliga; 24 = uma vez por dia; 168 = uma vez por semana).',
           },

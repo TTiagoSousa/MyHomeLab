@@ -26,6 +26,7 @@ import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import { AssistantService } from './assistant.service';
 import {
   AskAssistantDto,
+  CreateConversationDto,
   RenameConversationDto,
 } from './dto/ask-assistant.dto';
 import { PreviewStyleDto } from './dto/preview-style.dto';
@@ -51,6 +52,21 @@ export class AssistantController {
     return this.assistantService.conversations(req.user.id);
   }
 
+  /**
+   * Uma conversa nova, já com o título (o começo da primeira mensagem). A página cria-a
+   * antes de mandar a mensagem: assim sabe sempre o id dela, mesmo que a ligação caia.
+   */
+  @Post('conversations')
+  startConversation(
+    @Body() dto: CreateConversationDto,
+    @Req() req: Request & { user: JwtPayload },
+  ) {
+    return this.assistantService.startConversation(
+      req.user.id,
+      dto.message ?? '',
+    );
+  }
+
   /** A conversa de uma tarefa do quadro (cria-a na primeira vez). */
   @Post('conversations/task/:taskId')
   taskConversation(
@@ -66,6 +82,22 @@ export class AssistantController {
     @Req() req: Request & { user: JwtPayload },
   ) {
     return this.assistantService.conversationMessages(req.user.id, id);
+  }
+
+  /** Como vai a resposta desta conversa: na fila, a trabalhar (e em quê), ou parada. */
+  @Get('conversations/:id/turn')
+  turnStatus(
+    @Param('id') id: string,
+    @Req() req: Request & { user: JwtPayload },
+  ) {
+    return this.assistantService.turnStatus(req.user.id, id);
+  }
+
+  /** O "Parar": cancela a resposta que está a correr nesta conversa. */
+  @Post('conversations/:id/stop')
+  @HttpCode(200)
+  stop(@Param('id') id: string, @Req() req: Request & { user: JwtPayload }) {
+    return this.assistantService.stop(req.user.id, id);
   }
 
   @Patch('conversations/:id')
@@ -107,6 +139,7 @@ export class AssistantController {
         newConversation: dto.newConversation,
       },
       files ?? [],
+      dto.requestId,
     );
   }
 

@@ -2,7 +2,8 @@ import { spawn } from 'child_process';
 import { existsSync } from 'fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
-import { join } from 'path';
+import { join, resolve } from 'path';
+import { readPermissions } from './readPermissions';
 
 /**
  * Quando falta memória, o kernel mata primeiro este processo do Claude Code em vez
@@ -43,6 +44,8 @@ export interface ClaudeCodeRunOptions {
   /** Ficheiros (PDF, imagens) que o modelo pode ler, e só esses. */
   files?: ClaudeCodeFile[];
   timeoutMs?: number;
+  /** O "Parar" (ou o chefe que acabou): mata o processo e falha com ABORTED. */
+  signal?: AbortSignal;
   onToolUse?: (name: string, input: unknown) => void;
   /** O token da subscrição (CLAUDE_CODE_OAUTH_TOKEN); sem ele, o login da máquina. */
   token?: string | null;
@@ -57,7 +60,12 @@ export interface ClaudeCodeResult {
 }
 
 export type ClaudeCodeErrorCode =
-  'NOT_INSTALLED' | 'NOT_LOGGED_IN' | 'LIMIT' | 'TIMEOUT' | 'FAILED';
+  | 'NOT_INSTALLED'
+  | 'NOT_LOGGED_IN'
+  | 'LIMIT'
+  | 'TIMEOUT'
+  | 'ABORTED'
+  | 'FAILED';
 
 export class ClaudeCodeError extends Error {
   constructor(
@@ -69,6 +77,9 @@ export class ClaudeCodeError extends Error {
 }
 
 const DEFAULT_TIMEOUT_MS = 20 * 60_000;
+
+const abortedError = () =>
+  new ClaudeCodeError('ABORTED', 'Parado a meio, a pedido.');
 
 /**
  * O executável do Claude Code: CLAUDE_BIN, ou (no Windows) o binário que o npm
@@ -197,10 +208,14 @@ function classify(text: string): ClaudeCodeErrorCode {
 export async function runClaudeCode(
   options: ClaudeCodeRunOptions,
 ): Promise<ClaudeCodeResult> {
+  if (options.signal?.aborted) throw abortedError();
+  // Duas pastas: a de trabalho (o cwd, só com os ficheiros que ele pode ler) e a da
+  // configuração (mcp.json com os tokens, as instruções), fora do alcance do Read.
   const dir = await mkdtemp(join(tmpdir(), 'mhl-claude-'));
+  const configDir = await mkdtemp(join(tmpdir(), 'mhl-claude-cfg-'));
   try {
-    const systemFile = join(dir, 'system.txt');
-    await writeFile(systemFile, options.systemPrompt);
+    const systemFile = join(configDir, 'system.txt');
+    await writeFile(systemFile, options.systemPrompt, { mode: 0o600 });
     const args = [
       '-p',
       '--output-format',
@@ -220,10 +235,11 @@ export async function runClaudeCode(
     ];
     if (options.effort) args.push('--effort', options.effort);
     if (options.mcpServers && Object.keys(options.mcpServers).length) {
-      const mcpFile = join(dir, 'mcp.json');
+      const mcpFile = join(configDir, 'mcp.json');
       await writeFile(
         mcpFile,
         JSON.stringify({ mcpServers: options.mcpServers }),
+        { mode: 0o600 },
       );
       args.push('--mcp-config', mcpFile);
     }
@@ -234,8 +250,22 @@ export async function runClaudeCode(
       for (const file of options.files) {
         await writeFile(join(filesDir, file.name), file.data);
       }
-      args.push('--tools', 'Read', '--add-dir', filesDir);
-      allowed.push('Read');
+      // O Read só na pasta dos ficheiros (nunca um Read solto, que lia qualquer
+      // caminho): a configuração, o código do MyHomeLab e os .env ficam negados.
+      args.push(
+        '--tools',
+        'Read',
+        '--add-dir',
+        filesDir,
+        '--settings',
+        JSON.stringify(
+          readPermissions(filesDir, [
+            configDir,
+            process.cwd(),
+            resolve(process.cwd(), '..', '..'),
+          ]),
+        ),
+      );
     } else {
       args.push('--tools', '');
     }
@@ -270,6 +300,16 @@ export async function runClaudeCode(
           new ClaudeCodeError('TIMEOUT', 'O Claude Code demorou demasiado.'),
         );
       }, options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+      // Parado: mata o processo já (os subagentes dele param pelo sinal do chefe).
+      const onAbort = () => {
+        clearTimeout(timer);
+        child.kill();
+        reject(abortedError());
+      };
+      options.signal?.addEventListener('abort', onAbort, { once: true });
+      if (options.signal?.aborted) onAbort();
+      const stopListening = () =>
+        options.signal?.removeEventListener('abort', onAbort);
 
       const onEvent = (event: StreamEvent) => {
         if (event.type === 'assistant' && event.message) {
@@ -313,6 +353,7 @@ export async function runClaudeCode(
       });
       child.on('error', (error: NodeJS.ErrnoException) => {
         clearTimeout(timer);
+        stopListening();
         reject(
           error.code === 'ENOENT'
             ? new ClaudeCodeError(
@@ -324,6 +365,7 @@ export async function runClaudeCode(
       });
       child.on('close', (exitCode) => {
         clearTimeout(timer);
+        stopListening();
         const done = result;
         if (done && !done.is_error) {
           resolve({
@@ -359,5 +401,8 @@ export async function runClaudeCode(
     });
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+    await rm(configDir, { recursive: true, force: true }).catch(
+      () => undefined,
+    );
   }
 }

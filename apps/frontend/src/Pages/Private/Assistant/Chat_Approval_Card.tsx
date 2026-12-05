@@ -19,6 +19,7 @@ const Chat_Approval_Card = ({ approval, busy, onApprove, onReject }: Chat_Approv
   const title = () => {
     if (approval.kind === 'EMAIL_SEND') return approval.payload.subject;
     if (approval.kind === 'AGENT_CHANGE') return approval.payload.agentName;
+    if (approval.kind === 'TOOL_RUN') return toolName(approval.payload.tool);
     return approval.payload.label;
   };
 
@@ -129,6 +130,13 @@ const Chat_Approval_Card = ({ approval, busy, onApprove, onReject }: Chat_Approv
       )}
 
       {approval.kind === 'UPDATE_INSTALL' && <p className='Chat_Approval_Text'>{approval.payload.comment}</p>}
+
+      {approval.kind === 'TOOL_RUN' && (
+        <>
+          <p className='Chat_Approval_Text'>{approval.payload.summary}</p>
+          <p className='Chat_Approval_Warning'>{t('approvals.tool.warning')}</p>
+        </>
+      )}
 
       <footer>
         <button type='button' className='Doc_Proposal_Reject' onClick={onReject} disabled={busy}>

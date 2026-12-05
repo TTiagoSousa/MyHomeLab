@@ -274,7 +274,6 @@ async function readOneAttachment(
 
   const response = await ai.messages.create({
     model: SUBAGENT_MODEL,
-    max_tokens: 4000,
     messages: [
       {
         role: 'user',

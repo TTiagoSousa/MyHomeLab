@@ -33,6 +33,18 @@ export interface AgentChangePayload {
   changes: { field: string; before: string | null; after: string | null }[];
 }
 
+/**
+ * Uma ferramenta que apaga ou não se desfaz, pedida no chat: corre (com o pedido tal e
+ * qual) só quando ele aprova o cartão.
+ */
+export interface ToolRunPayload {
+  tool: string;
+  /** O pedido numa linha, para o cartão. */
+  summary: string;
+  /** Para reconhecer o mesmo pedido outra vez (substitui o cartão antigo). */
+  inputKey: string;
+}
+
 /** Instalar uma atualização: passa a Ready to update com o comentário. */
 export interface UpdateInstallPayload {
   updateId: string;
