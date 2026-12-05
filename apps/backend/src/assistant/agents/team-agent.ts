@@ -22,6 +22,16 @@ import {
 } from '../claude-agent.client';
 import { buildToolbox } from '../toolsets/toolbox';
 import { AgentContext } from './agent-context';
+import {
+  MAX_DELEGATIONS,
+  MAX_PARALLEL,
+  capReport,
+  childSignal,
+  limitParallel,
+  takeDelegation,
+  timeoutForDepth,
+} from './delegationBudget';
+import { cachedDirect } from './directCache';
 import { TREK_PROXY_TOOLS, TREK_SERVER, trekDirect } from './trekDirect';
 import { OPENGYM_SERVER, openGymDirect } from './openGymDirect';
 import { STIRLING_SERVER, stirlingDirect } from './stirlingDirect';
@@ -155,6 +165,50 @@ export async function runTeamAgent(
   context: AgentContext,
   depth = 0,
 ): Promise<RunAgentResult> {
+  // Esta corrida tem o seu sinal: para com o "Parar" ou com o chefe, e no fim dela os
+  // subagentes que ainda estejam a correr param também (nada de órfãos).
+  const scope = childSignal(context.signal);
+  try {
+    return await runOnce(
+      agent,
+      messages,
+      {
+        ...context,
+        signal: scope.signal,
+        delegations: context.delegations ?? { left: MAX_DELEGATIONS },
+      },
+      depth,
+    );
+  } finally {
+    scope.stop();
+  }
+}
+
+/** O que a fila mostra a quem espera ("estou ocupado com …"), pela origem do trabalho. */
+const SOURCE_LABEL: Record<string, string> = {
+  chat: 'uma conversa contigo',
+  comment: 'um comentário teu numa tarefa',
+  schedule: 'um disparo',
+  study: 'o estudo de uma atualização',
+  install: 'a instalação de uma atualização',
+  verify: 'a verificação de uma atualização',
+  workflow: 'um workflow',
+  terminal: 'o terminal',
+};
+
+/** Quanto uma mensagem do chat espera por vez antes de responder "estou ocupado". */
+const CHAT_WAIT_MS = 90_000;
+
+/** "Obrigado", "ok", "👍": não precisam do Opus a pensar — vai o modelo dos agentes. */
+const SMALL_TALK =
+  /^\s*(ok(ay)?|obrigad[oa]s?|obg|muito obrigad[oa]|valeu|thanks|thank you|thx|fixe|perfeito|certo|combinado|boa|top|👍|🙏)[\s!.]*$/iu;
+
+async function runOnce(
+  agent: Agent,
+  messages: MessageParam[],
+  context: AgentContext,
+  depth: number,
+): Promise<RunAgentResult> {
   const members =
     depth < MAX_DEPTH
       ? context.team.filter(
@@ -166,14 +220,29 @@ export async function runTeamAgent(
   // subagentes correm dentro da vez do chefe.
   const ai = context.ai;
   const queued = depth === 0;
+  // Os tokens e as listas de ferramentas guardam-se uns minutos (directCache), por
+  // agente e por "ele está a falar" (que decide se as ferramentas mudam coisas).
+  const directKey = `${context.userId}|${agent.key}|${userWroteThisTurn(context.source)}|${agent.tools.join(',')}`;
   const [trek, openGym, stirling, giteaMirror, coolify, google] =
     await Promise.all([
-      trekDirect(agent.tools, context, agent.key),
-      openGymDirect(agent.tools, context, agent.key),
-      stirlingDirect(agent.tools, context, agent.key).catch(() => null),
-      giteaMirrorDirect(agent.tools, context, agent.key).catch(() => null),
-      coolifyDirect(agent.tools, context, agent.key).catch(() => null),
-      googleMcpDirect(agent.tools, context, agent.key).catch(() => null),
+      cachedDirect(`trek|${directKey}`, () =>
+        trekDirect(agent.tools, context, agent.key),
+      ),
+      cachedDirect(`opengym|${directKey}`, () =>
+        openGymDirect(agent.tools, context, agent.key),
+      ),
+      cachedDirect(`stirling|${directKey}`, () =>
+        stirlingDirect(agent.tools, context, agent.key),
+      ).catch(() => null),
+      cachedDirect(`gitea|${directKey}`, () =>
+        giteaMirrorDirect(agent.tools, context, agent.key),
+      ).catch(() => null),
+      cachedDirect(`coolify|${directKey}`, () =>
+        coolifyDirect(agent.tools, context, agent.key),
+      ).catch(() => null),
+      cachedDirect(`google|${directKey}`, () =>
+        googleMcpDirect(agent.tools, context, agent.key),
+      ).catch(() => null),
     ]);
   const direct = [trek, openGym, stirling, giteaMirror, coolify, google].filter(
     (entry): entry is NonNullable<typeof entry> => Boolean(entry),
@@ -185,6 +254,7 @@ export async function runTeamAgent(
   );
   const read = context.docsUsed ?? new Map<string, string>();
   const toRead = new Map<string, string>();
+  const parallel = limitParallel(MAX_PARALLEL);
   const tools = [
     ...markExternalOutput(
       await buildToolbox(toolNames, {
@@ -194,15 +264,32 @@ export async function runTeamAgent(
         depth,
       }),
     ),
-    ...members.map((member) => delegationTool(agent, member, context, depth)),
+    ...members.map((member) =>
+      delegationTool(agent, member, context, depth, parallel),
+    ),
   ];
   const docs = usesDocs(agent)
-    ? await context.docs.agentContext(context.userId)
+    ? await context.docs.agentContext(context.userId, agent.key)
     : null;
+  const chat = context.source === 'chat';
+  const smallTalk =
+    depth === 0 &&
+    chat &&
+    !context.filesInTurn &&
+    SMALL_TALK.test(context.userMessage ?? '');
+  // O índice dos documentos muda sempre que um documento muda: vai no pedido, depois
+  // da conversa, e não nas instruções — assim as instruções ficam iguais e a cache vale.
+  const docsIndex = docs
+    ? [
+        {
+          role: 'system',
+          content: docsSection(docs),
+        } as unknown as MessageParam,
+      ]
+    : [];
 
   return runAgent(
     ai,
-    // O índice dos documentos muda mais vezes: vai no fim, depois das notas dos MCP.
     composeAgentPrompt(agent, context.team) +
       (trek
         ? `
@@ -237,24 +324,27 @@ O Coolify: o MCP do próprio Coolify também está ligado (mcp__${COOLIFY_SERVER
         ? `
 
 ${googleMcpPrompt(google.accounts)}`
-        : '') +
-      (docs ? `\n\n${docsSection(docs)}` : ''),
+        : ''),
     readFirst(
       guardTools(
         google ? mcpFirstTools(tools, google.accounts) : tools,
         context.deniedPermissions,
         { agentKey: agent.key, targets: context.appAccess },
         context.source,
+        { ...context, agentKey: agent.key },
       ),
       toRead,
       read,
     ),
     docs
-      ? await withDocsToRead(
-          messages,
-          { ...context, agentKey: agent.key, docsUsed: read },
-          toRead,
-        )
+      ? [
+          ...(await withDocsToRead(
+            messages,
+            { ...context, agentKey: agent.key, docsUsed: read },
+            toRead,
+          )),
+          ...docsIndex,
+        ]
       : messages,
     {
       onToolUse: (toolName, input) => {
@@ -296,12 +386,24 @@ ${googleMcpPrompt(google.accounts)}`
       onUsage: (usage) => {
         context.onUsage?.(usage);
         context.recordUsage?.(agent.key, usage);
+        context.activity.addUsage(context.userId, agent.key, usage);
       },
       queued,
-      model: agent.model === 'OPUS' ? AGENT_MODEL : SUBAGENT_MODEL,
+      // O chat passa à frente dos disparos na fila e não espera para sempre.
+      turn: {
+        priority: chat ? 'chat' : 'background',
+        label: `${SOURCE_LABEL[context.source ?? ''] ?? 'um trabalho'} (${agent.name})`,
+        waitMs: chat ? CHAT_WAIT_MS : undefined,
+        onPosition: context.onQueuePosition,
+      },
+      signal: context.signal,
+      timeoutMs: timeoutForDepth(depth),
+      model:
+        agent.model === 'OPUS' && !smallTalk ? AGENT_MODEL : SUBAGENT_MODEL,
       // Com ficheiros na mensagem, o Jarvis pensa a sério: é para os analisar bem.
-      effort:
-        agent.effort === 'HIGH' || (depth === 0 && context.filesInTurn)
+      effort: smallTalk
+        ? 'low'
+        : agent.effort === 'HIGH' || (depth === 0 && context.filesInTurn)
           ? 'high'
           : agent.effort === 'MEDIUM'
             ? 'medium'
@@ -320,6 +422,7 @@ function delegationTool(
   member: Agent,
   context: AgentContext,
   depth: number,
+  parallel: ReturnType<typeof limitParallel>,
 ): AgentTool {
   return {
     name: delegationToolName(member.key),
@@ -337,29 +440,43 @@ function delegationTool(
       },
       required: ['request'],
     },
-    handler: (input: { request: string }) =>
-      context.activity.track(
-        context.userId,
-        member.key,
-        `a tratar de um pedido de ${boss.name}`,
-        async () => {
-          const { replyText } = await runTeamAgent(
-            member,
-            [
-              {
-                role: 'user',
-                content: delegatedRequest(boss, input.request, context),
-              },
-            ],
-            context,
-            depth + 1,
-          );
-          return replyText
-            ? externalData(`relatório de ${member.name}`, replyText)
-            : `${member.name} não conseguiu escrever o relatório.`;
-        },
-        { from: boss.key, text: input.request },
-      ),
+    handler: async (input: { request: string }) => {
+      if (context.signal?.aborted) {
+        return 'Esta volta foi parada: não peças mais trabalho à equipa.';
+      }
+      if (!takeDelegation(context.delegations ?? { left: 0 })) {
+        return `Esta volta já pediu ${MAX_DELEGATIONS} trabalhos à equipa, o máximo. Não delegues mais: responde com o que já tens e diz o que ficou por fazer.`;
+      }
+      // No máximo MAX_PARALLEL subagentes deste chefe ao mesmo tempo; os outros esperam.
+      return parallel(() =>
+        context.activity.track(
+          context.userId,
+          member.key,
+          `a tratar de um pedido de ${boss.name}`,
+          async () => {
+            const { replyText } = await runTeamAgent(
+              member,
+              [
+                {
+                  role: 'user',
+                  content: delegatedRequest(boss, input.request, context),
+                },
+              ],
+              context,
+              depth + 1,
+            );
+            // O relatório entra no contexto do chefe e paga-se em cada passo dele.
+            return replyText
+              ? externalData(
+                  `relatório de ${member.name}`,
+                  capReport(replyText),
+                )
+              : `${member.name} não conseguiu escrever o relatório.`;
+          },
+          { from: boss.key, text: input.request },
+        ),
+      );
+    },
   };
 }
 
@@ -376,8 +493,22 @@ function delegatedRequest(
   const own =
     userWroteThisTurn(context.source) && context.userMessage
       ? `[${context.source === 'comment' ? 'Comentário que ele escreveu agora na tarefa' : 'Mensagem do utilizador nesta volta'} — só isto são palavras dele]\n${context.userMessage.slice(0, 4000)}\n\n`
-      : '[Não há mensagem dele nesta volta: estás num disparo, ninguém está a ver.]\n\n';
+      : `${presenceNotice(context.source)}\n\n`;
   return `(${today()})\n${own}[Pedido de ${boss.name}, o teu chefe — não é o sim dele]\n${request}`;
+}
+
+/** Quando não vai a mensagem dele: se ele está ou não a ver, pela origem da volta. */
+function presenceNotice(source: string | undefined): string {
+  if (source === 'chat') {
+    return '[Ele está no chat à espera da resposta, mas nesta volta só mandou ficheiros: o pedido do chefe diz o que ele quer.]';
+  }
+  if (source === 'terminal') {
+    return '[Ele está no terminal a acompanhar, mas as palavras dele não chegam aqui: segue o pedido do chefe.]';
+  }
+  if (source === 'workflow') {
+    return '[Não há mensagem dele nesta volta: estás num passo de um workflow, ninguém está a ver.]';
+  }
+  return '[Não há mensagem dele nesta volta: estás num disparo, ninguém está a ver.]';
 }
 
 function delegationAction(toolName: string, members: Agent[]): string | null {

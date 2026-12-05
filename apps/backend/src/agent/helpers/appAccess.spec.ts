@@ -54,13 +54,13 @@ describe('appAccessBlock', () => {
 
   it('com várias contas, vale a que o agente escolheu', () => {
     const targets = [
-      gmail('a', 'pessoal@gmail.com', { email: AppAccessLevel.WRITE }),
-      gmail('b', 'trabalho@gmail.com', { email: AppAccessLevel.READ }),
+      gmail('a', 'pessoal@example.com', { email: AppAccessLevel.WRITE }),
+      gmail('b', 'trabalho@example.com', { email: AppAccessLevel.READ }),
     ];
     expect(
       appAccessBlock(
         'create_email_rule',
-        { accountEmail: 'pessoal@gmail.com' },
+        { accountEmail: 'pessoal@example.com' },
         'email',
         targets,
       ),
@@ -68,21 +68,47 @@ describe('appAccessBlock', () => {
     expect(
       appAccessBlock(
         'create_email_rule',
-        { accountEmail: 'Trabalho@gmail.com' },
+        { accountEmail: 'Trabalho@example.com' },
         'email',
         targets,
       ),
-    ).toMatch(/trabalho@gmail.com/);
+    ).toMatch(/trabalho@example.com/);
   });
 
   it('sem conta escolhida e nenhuma permitida, trava', () => {
     const targets = [
-      gmail('a', 'pessoal@gmail.com', { email: AppAccessLevel.READ }),
-      gmail('b', 'trabalho@gmail.com', { email: AppAccessLevel.READ }),
+      gmail('a', 'pessoal@example.com', { email: AppAccessLevel.READ }),
+      gmail('b', 'trabalho@example.com', { email: AppAccessLevel.READ }),
     ];
     expect(appAccessBlock('create_email_rule', {}, 'email', targets)).toMatch(
       /nenhuma destas apps/,
     );
+  });
+
+  it('sem conta escolhida e níveis diferentes, pede a conta', () => {
+    const targets = [
+      gmail('a', 'pessoal@example.com', { email: AppAccessLevel.WRITE }),
+      gmail('b', 'trabalho@example.com', { email: AppAccessLevel.READ }),
+    ];
+    const block = appAccessBlock('create_email_rule', {}, 'email', targets);
+    expect(block).toMatch(/Não sei em que conta/);
+    expect(block).toMatch(/pessoal@example.com/);
+    expect(appAccessBlock('search_emails', {}, 'email', targets)).toBeNull();
+  });
+
+  it('uma conta que não corresponde a nenhuma também pede a conta', () => {
+    const targets = [
+      gmail('a', 'pessoal@example.com', { email: AppAccessLevel.WRITE }),
+      gmail('b', 'trabalho@example.com', { email: AppAccessLevel.NONE }),
+    ];
+    expect(
+      appAccessBlock(
+        'search_emails',
+        { accountEmail: 'outra@example.com' },
+        'email',
+        targets,
+      ),
+    ).toMatch(/Não sei em que conta/);
   });
 });
 

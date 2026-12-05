@@ -9,7 +9,8 @@ The backend uses **Jest** with `ts-jest`, configured in `apps/backend/package.js
 Tests sit **next to the code** they cover, for example:
 
 - `app-update/update-flow.spec.ts`, `update-attempt.spec.ts`, `host-update.spec.ts`
-- `agent/helpers/appAccess.spec.ts`
+- `agent/helpers/appAccess.spec.ts`, `composeSystemPrompt.spec.ts`, `deleteTeamAgent.spec.ts`; `assistant/tools/manageTeam.spec.ts`
+- `docs/helpers/rankDocs.spec.ts` (document index order and the forced reads)
 - `server-connection/helpers/commandSafety.spec.ts`, `snapshotBeforeCommand.spec.ts`
 - `todo-sync/reconcile-group.spec.ts`, `nextcloud-tasks.spec.ts`
 - `claude-code/mcpBridge.spec.ts`, `utils/lisbonTime.spec.ts`

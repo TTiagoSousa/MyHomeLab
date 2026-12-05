@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { Agent } from '../../../../Hooks/Agent/useAgents';
 import { formatAgo } from './workflowFormat';
-import { orderTeam } from './workflowTeam';
+import { orderTeam, unreachableAgents } from './workflowTeam';
 import * as Icon from '../../../../Imports/icons';
 
 interface Workflow_Agent_List_Props {
@@ -14,9 +14,12 @@ interface Workflow_Agent_List_Props {
 const Workflow_Agent_List = ({ agents, selected, onSelect, onCreate }: Workflow_Agent_List_Props) => {
   const { t } = useTranslation('assistant');
   const working = agents.filter((agent) => agent.status === 'ACTIVE').length;
+  const offBoss = new Map(unreachableAgents(agents).map(({ agent, boss }) => [agent.id, boss]));
 
   const statusLine = (agent: Agent) => {
     if (!agent.isActive) return t('workflow.inactive');
+    const boss = offBoss.get(agent.id);
+    if (boss) return t('workflow.unreachable', { boss: boss.name });
     if (agent.status === 'ACTIVE') return agent.action ?? t('core.working');
     if (agent.lastActiveAt) return t('workflow.lastActive', { when: formatAgo(agent.lastActiveAt) });
     return t('workflow.neverActive');
@@ -49,7 +52,7 @@ const Workflow_Agent_List = ({ agents, selected, onSelect, onCreate }: Workflow_
             {agent.isRoot && <span className='Workflow_Agent_badge'>{t('workflow.ceo')}</span>}
           </span>
           <span className='Workflow_Agent_description'>{agent.description}</span>
-          <span className='Workflow_Agent_status'>{statusLine(agent)}</span>
+          <span className={`Workflow_Agent_status${offBoss.has(agent.id) ? ' warn' : ''}`}>{statusLine(agent)}</span>
         </button>
       ))}
 

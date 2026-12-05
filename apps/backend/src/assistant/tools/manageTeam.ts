@@ -9,6 +9,10 @@ import { AGENT_TEMPLATES } from 'src/agent/agent-templates';
 import { createTeamAgent } from 'src/agent/helpers/createTeamAgent';
 import { updateTeamAgent } from 'src/agent/helpers/updateTeamAgent';
 import { deleteTeamAgent } from 'src/agent/helpers/deleteTeamAgent';
+import {
+  AgentReferenceLine,
+  describeAgentReferences,
+} from 'src/agent/helpers/describeAgentReferences';
 import type { AgentContext } from '../agents/agent-context';
 import type {
   AgentChangePayload,
@@ -57,6 +61,15 @@ function resolveTools(names: string[]): string[] | string {
     (entry) => entry.name,
   );
 }
+
+const CLEANUP_LABELS: Record<AgentReferenceLine['field'], string> = {
+  schedules: 'disparos',
+  workflows: 'workflows',
+  workflowNodes: 'passos de workflows',
+  appAccess: 'permissões',
+  docLinks: 'documentos',
+  projects: 'projetos',
+};
 
 const reportsToName = (context: TeamContext, agent: Agent) =>
   context.team.find((member) => member.id === agent.reportsToId)?.name ??
@@ -114,7 +127,8 @@ export function listAvailableTools(): string {
 
 /**
  * Um agente do site (input.template): o que não vier no pedido sai do template, e o
- * chefe é o agente da equipa com a chave (ou o template) do chefe do site, se existir.
+ * chefe é o agente da equipa com a chave (ou o template) do chefe do site, se existir e
+ * estiver ligado (senão, o CEO).
  */
 function withTemplate(
   input: CreateInput,
@@ -125,10 +139,13 @@ function withTemplate(
   if (!template) {
     return `Não há o agente do site "${input.template}". Os que há: ${SITE_AGENTS.map((entry) => entry.key).join(', ')}.`;
   }
+  // Um chefe desligado deixava o agente novo sem ninguém que lhe pedisse trabalho: sem
+  // ele ativo, fica a responder ao CEO.
   const boss = context.team.find(
     (member) =>
-      member.key === template.reportsTo ||
-      member.template === template.reportsTo,
+      member.isActive &&
+      (member.key === template.reportsTo ||
+        member.template === template.reportsTo),
   );
   return {
     ...input,
@@ -268,9 +285,23 @@ export async function deleteAgent(
   const agent = findAgent(context, input.agent);
   if (typeof agent === 'string') return agent;
   try {
-    await deleteTeamAgent(agent.id, context.agentRepository, context.userId);
+    const deletion = await deleteTeamAgent(
+      agent.id,
+      context.agentRepository,
+      context.userId,
+    );
+    const bossName = reportsToName(context, agent);
     await refreshTeam(context);
-    return `Apagado o agente ${agent.name} (${agent.key}). Quem lhe respondia passa a responder a ${reportsToName(context, agent)}.`;
+    const cleanup = describeAgentReferences(deletion, bossName).map(
+      (line) => `- ${CLEANUP_LABELS[line.field]}: ${line.text}`,
+    );
+    return (
+      `Apagado o agente ${agent.name} (${agent.key}). ` +
+      (deletion.team
+        ? `${deletion.team} que lhe respondiam passam a responder a ${bossName}.`
+        : 'Não tinha ninguém a responder-lhe.') +
+      (cleanup.length ? `\nO que mudou com ele:\n${cleanup.join('\n')}` : '')
+    );
   } catch (error) {
     return failure(error);
   }
@@ -297,11 +328,11 @@ type UpdateInput = AgentInput & {
  * O que create_agent, update_agent e delete_agent iam fazer, sem o fazer: valida o
  * pedido e devolve o resumo do cartão que ele aprova (ou o erro, para o modelo).
  */
-export function planAgentChange(
+export async function planAgentChange(
   action: AgentChangePayload['action'],
   input: Record<string, unknown>,
   context: TeamContext,
-): AgentChangePayload | string {
+): Promise<AgentChangePayload | string> {
   if (action === 'create') {
     const create = withTemplate(input as unknown as CreateInput, context);
     if (typeof create === 'string') return create;
@@ -347,6 +378,11 @@ export function planAgentChange(
     return 'O CEO (tu) não se muda por aqui: as tuas ferramentas, o modelo e o lugar mudam-se no site, em Assistente → Equipa.';
   }
   if (action === 'delete') {
+    // O cartão mostra o que apagar toca, para ele decidir a saber.
+    const references = await context.agentRepository.findReferences(
+      context.userId,
+      agent.key,
+    );
     return {
       action,
       agentKey: agent.key,
@@ -354,7 +390,10 @@ export function planAgentChange(
       input,
       addedTools: [],
       removedTools: [],
-      changes: [],
+      changes: describeAgentReferences(
+        references,
+        reportsToName(context, agent),
+      ).map((line) => ({ field: line.field, before: null, after: line.text })),
     };
   }
   const update = input as unknown as UpdateInput;

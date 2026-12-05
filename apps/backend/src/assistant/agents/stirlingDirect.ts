@@ -4,6 +4,7 @@ import { createStirlingClient } from 'src/stirling/stirling.client';
 import { stirlingTarget } from '../tools/stirlingTools';
 import { AgentContext } from './agent-context';
 import { DirectMcp } from './trekDirect';
+import { directAllowedTools, directMcpMode } from './directMcpAccess';
 
 export const STIRLING_SERVER = 'stirling';
 
@@ -29,16 +30,26 @@ export async function stirlingDirect(
   const target = (await context.appAccess()).find(
     (entry) => entry.type === 'APP' && entry.id === account.id,
   );
-  const level = target?.levels[agentKey] ?? AppAccessLevel.WRITE;
-  if (level === AppAccessLevel.NONE) return null;
+  const mode = directMcpMode(
+    'stirling',
+    context.deniedPermissions,
+    target?.levels[agentKey] ?? AppAccessLevel.WRITE,
+    userWroteThisTurn(context.source),
+  );
+  if (mode === 'none') return null;
   const client = createStirlingClient(
     account.baseUrl ?? '',
     account.accessToken ?? '',
   );
   const tools = await client.mcpTools();
   if (!tools?.length) return null;
-  const readOnly =
-    level === AppAccessLevel.READ || !userWroteThisTurn(context.source);
+  const allowedTools = directAllowedTools(
+    STIRLING_SERVER,
+    tools,
+    mode,
+    (tool) => tool.annotations?.readOnlyHint === true,
+  );
+  if (!allowedTools.length) return null;
   return {
     servers: {
       [STIRLING_SERVER]: {
@@ -47,10 +58,6 @@ export async function stirlingDirect(
         headers: { 'X-API-KEY': account.accessToken ?? '' },
       },
     },
-    allowedTools: readOnly
-      ? tools
-          .filter((tool) => tool.annotations?.readOnlyHint === true)
-          .map((tool) => `mcp__${STIRLING_SERVER}__${tool.name}`)
-      : [`mcp__${STIRLING_SERVER}__*`],
+    allowedTools,
   };
 }

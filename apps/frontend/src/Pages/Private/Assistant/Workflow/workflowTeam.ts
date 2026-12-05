@@ -32,3 +32,24 @@ export const teamBelow = (agents: Agent[], id: string): Set<string> => {
 };
 
 export const AGENT_COLORS = [1, 2, 3, 4, 5, 6, 7, 8];
+
+export interface UnreachableAgent {
+  agent: Agent;
+  boss: Agent;
+}
+
+export const unreachableAgents = (agents: Agent[]): UnreachableAgent[] => {
+  const byId = new Map(agents.map((agent) => [agent.id, agent]));
+  const offAbove = (agent: Agent): Agent | null => {
+    let current = agent.reportsToId ? byId.get(agent.reportsToId) : undefined;
+    for (let hops = 0; current && hops < 20; hops++) {
+      if (!current.isActive) return current;
+      current = current.reportsToId ? byId.get(current.reportsToId) : undefined;
+    }
+    return null;
+  };
+  return agents
+    .filter((agent) => agent.isActive && !agent.isRoot)
+    .map((agent) => ({ agent, boss: offAbove(agent) }))
+    .filter((entry): entry is UnreachableAgent => entry.boss !== null);
+};

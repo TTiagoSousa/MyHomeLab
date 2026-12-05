@@ -531,13 +531,17 @@ export function buildCoolifyTools(context: AgentContext): AgentTool[] {
     {
       name: 'coolify_envs',
       description:
-        'As variáveis de ambiente de uma aplicação, serviço ou base de dados do Coolify: os nomes e se são de build, de runtime ou das pré-visualizações. Os valores são segredos: mostra-os (show_values) só quando ele pedir mesmo o valor.',
+        'As variáveis de ambiente de uma aplicação, serviço ou base de dados do Coolify: os nomes e se são de build, de runtime ou das pré-visualizações. Os valores são segredos e vêm escondidos: só com reveal: true, e só quando ele pedir mesmo o valor.',
       inputSchema: {
         type: 'object',
         properties: {
           resource: { type: 'string', description: 'O nome ou o uuid.' },
           kind: KIND,
-          show_values: { type: 'boolean' },
+          reveal: {
+            type: 'boolean',
+            description:
+              'true mostra os valores verdadeiros (só quando ele o pede). Sem isto, só os nomes.',
+          },
           account: ACCOUNT,
         },
         required: ['resource'],
@@ -548,7 +552,7 @@ export function buildCoolifyTools(context: AgentContext): AgentTool[] {
           input: {
             resource: string;
             kind?: CoolifyKind;
-            show_values?: boolean;
+            reveal?: boolean;
           },
         ) => {
           const { kind, resource } = await findResource(
@@ -562,7 +566,7 @@ export function buildCoolifyTools(context: AgentContext): AgentTool[] {
             `${resource.name} — ${envs.length} variáveis:`,
             ...envs.map(
               (env) =>
-                `- ${env.key}${env.is_preview ? ' (pré-visualização)' : ''}${env.is_buildtime ? ' build' : ''}${env.is_runtime === false ? '' : ' runtime'}${env.is_shown_once ? ' (bloqueada)' : ''}${input.show_values ? ` = ${env.real_value ?? env.value ?? '(escondido)'}` : ''}`,
+                `- ${env.key}${env.is_preview ? ' (pré-visualização)' : ''}${env.is_buildtime ? ' build' : ''}${env.is_runtime === false ? '' : ' runtime'}${env.is_shown_once ? ' (bloqueada)' : ''}${input.reveal === true ? ` = ${env.real_value ?? env.value ?? '(escondido)'}` : ''}`,
             ),
           ].join('\n');
         },

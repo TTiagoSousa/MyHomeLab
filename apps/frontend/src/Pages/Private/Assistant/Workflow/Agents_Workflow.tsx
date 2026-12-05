@@ -7,6 +7,7 @@ import Workflow_Agent_List from './Workflow_Agent_List';
 import Workflow_Activity from './Workflow_Activity';
 import Workflow_Agent_Panel, { type WorkflowTab } from './Workflow_Agent_Panel';
 import Workflow_Agent_Editor from './Workflow_Agent_Editor';
+import { unreachableAgents } from './workflowTeam';
 
 const Agents_Workflow = () => {
   const { t } = useTranslation('assistant');
@@ -17,6 +18,7 @@ const Agents_Workflow = () => {
   const { tools } = useAgentTools();
 
   const agent = agents.find((entry) => entry.id === selected) ?? null;
+  const unreachable = unreachableAgents(agents);
 
   const select = (id: string | null) => {
     setSelected(id);
@@ -50,6 +52,18 @@ const Agents_Workflow = () => {
       </header>
 
       {error && <p className='Agents_Workflow_error'>{error}</p>}
+
+      {unreachable.length > 0 && (
+        <div className='Agents_Workflow_warning' role='status'>
+          <strong>{t('workflow.unreachableTitle')}</strong>
+          <p>{t('workflow.unreachableHint')}</p>
+          <ul>
+            {unreachable.map(({ agent: member, boss }) => (
+              <li key={member.id}>{t('workflow.unreachableLine', { name: member.name, boss: boss.name })}</li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className='Agents_Workflow_layout'>
         <Workflow_Agent_List agents={agents} selected={selected} onSelect={select} onCreate={() => setSelected('new')} />

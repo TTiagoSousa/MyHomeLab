@@ -9,6 +9,7 @@ import {
 import { openGymTarget } from '../tools/openGymTools';
 import { AgentContext } from './agent-context';
 import { DirectMcp } from './trekDirect';
+import { directAllowedTools, directMcpMode } from './directMcpAccess';
 
 export const OPENGYM_SERVER = 'opengym';
 
@@ -36,12 +37,22 @@ export async function openGymDirect(
   const target = (await context.appAccess()).find(
     (entry) => entry.type === 'APP' && entry.id === account.id,
   );
-  const level = target?.levels[agentKey] ?? AppAccessLevel.WRITE;
-  if (level === AppAccessLevel.NONE) return null;
+  const mode = directMcpMode(
+    'opengym',
+    context.deniedPermissions,
+    target?.levels[agentKey] ?? AppAccessLevel.WRITE,
+    userWroteThisTurn(context.source),
+  );
+  if (mode === 'none') return null;
   try {
     const tools = await openGymMcpTools(mcp);
-    const readOnly =
-      level === AppAccessLevel.READ || !userWroteThisTurn(context.source);
+    const allowedTools = directAllowedTools(
+      OPENGYM_SERVER,
+      tools,
+      mode,
+      isReadOnlyOpenGymTool,
+    );
+    if (!allowedTools.length) return null;
     return {
       servers: {
         [OPENGYM_SERVER]: {
@@ -50,11 +61,7 @@ export async function openGymDirect(
           headers: { Authorization: `Bearer ${mcp.token}` },
         },
       },
-      allowedTools: readOnly
-        ? tools
-            .filter(isReadOnlyOpenGymTool)
-            .map((tool) => `mcp__${OPENGYM_SERVER}__${tool.name}`)
-        : [`mcp__${OPENGYM_SERVER}__*`],
+      allowedTools,
     };
   } catch {
     return null;

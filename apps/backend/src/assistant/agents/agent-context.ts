@@ -120,6 +120,13 @@ export interface AgentContext {
   /** Fica no consumo da IA (por agente e origem: conversa, disparo, estudo…). */
   recordUsage?: (agentKey: string, usage: ModelUsage) => void;
 
+  /** O "Parar" desta volta (ou o fim do chefe): o agente e os subagentes param com ele. */
+  signal?: AbortSignal;
+  /** A posição na fila do Claude Code, quando muda (o chat mostra "na fila"); 0 = a correr. */
+  onQueuePosition?: (position: number) => void;
+  /** As delegações (ask_*) que ainda pode haver nesta volta — partilhado pela cadeia toda. */
+  delegations?: { left: number };
+
   /** O agente que está a correr (cada um recebe a sua cópia do contexto). */
   agentKey?: string;
   /** 0 = o agente de topo (o que fala com ele); um subagente recebe o pedido do chefe. */

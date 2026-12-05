@@ -136,6 +136,15 @@ export class AgentController {
     return this.agentService.update(id, dto, req.user.id);
   }
 
+  /** O que apagar o agente toca (disparos, workflows, permissões, documentos, projetos). */
+  @Get(':id/references')
+  findReferences(
+    @Param('id') id: string,
+    @Req() req: Request & { user: JwtPayload },
+  ) {
+    return this.agentService.findReferences(id, req.user.id);
+  }
+
   @Delete(':id')
   remove(@Param('id') id: string, @Req() req: Request & { user: JwtPayload }) {
     return this.agentService.remove(id, req.user.id);

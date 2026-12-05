@@ -4,6 +4,7 @@ import { createGiteaMirrorClient } from 'src/gitea-mirror/gitea-mirror.client';
 import { giteaMirrorTarget } from '../toolsets/gitea-mirror-tools';
 import { AgentContext } from './agent-context';
 import { DirectMcp } from './trekDirect';
+import { directAllowedTools, directMcpMode } from './directMcpAccess';
 
 export const GITEA_MIRROR_SERVER = 'gitea_mirror';
 
@@ -25,22 +26,32 @@ export async function giteaMirrorDirect(
   const target = (await context.appAccess()).find(
     (entry) => entry.type === 'APP' && entry.id === account.id,
   );
-  const level = target?.levels[agentKey] ?? AppAccessLevel.WRITE;
-  if (level === AppAccessLevel.NONE) return null;
+  const mode = directMcpMode(
+    'giteaMirror',
+    context.deniedPermissions,
+    target?.levels[agentKey] ?? AppAccessLevel.WRITE,
+    userWroteThisTurn(context.source),
+  );
+  if (mode === 'none') return null;
   const client = createGiteaMirrorClient(
     account.baseUrl ?? '',
     account.accessToken ?? '',
   );
   const tools = await client.mcpTools();
   if (!tools?.length) return null;
-  const readOnly =
-    level === AppAccessLevel.READ || !userWroteThisTurn(context.source);
   const READS = new Set([
     'list_repositories',
     'get_repository',
     'list_failures',
     'list_organizations',
   ]);
+  const allowedTools = directAllowedTools(
+    GITEA_MIRROR_SERVER,
+    tools,
+    mode,
+    (tool) => tool.annotations?.readOnlyHint === true || READS.has(tool.name),
+  );
+  if (!allowedTools.length) return null;
   return {
     servers: {
       [GITEA_MIRROR_SERVER]: {
@@ -49,13 +60,6 @@ export async function giteaMirrorDirect(
         headers: { 'x-api-key': account.accessToken ?? '' },
       },
     },
-    allowedTools: readOnly
-      ? tools
-          .filter(
-            (tool) =>
-              tool.annotations?.readOnlyHint === true || READS.has(tool.name),
-          )
-          .map((tool) => `mcp__${GITEA_MIRROR_SERVER}__${tool.name}`)
-      : [`mcp__${GITEA_MIRROR_SERVER}__*`],
+    allowedTools,
   };
 }

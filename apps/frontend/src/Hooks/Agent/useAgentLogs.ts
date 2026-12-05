@@ -13,6 +13,9 @@ export interface AgentLog {
   text: string;
   requestedBy: string | null;
   durationMs: number | null;
+  tokensIn: number | null;
+  tokensOut: number | null;
+  costEur: number | null;
   createdAt: string;
 }
 

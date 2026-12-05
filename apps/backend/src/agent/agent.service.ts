@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaAgentSettingRepository } from './repositories/prisma/prisma-agent-setting-repository';
 import { PrismaAgentRepository } from './repositories/prisma/prisma-agent-repository';
 import { AgentActivityService } from 'src/agent-activity/agent-activity.service';
@@ -7,6 +7,7 @@ import { listTeam } from './helpers/listTeam';
 import { createTeamAgent } from './helpers/createTeamAgent';
 import { updateTeamAgent } from './helpers/updateTeamAgent';
 import { deleteTeamAgent } from './helpers/deleteTeamAgent';
+import { describeAgentReferences } from './helpers/describeAgentReferences';
 import { TOOL_CATALOG } from './tool-catalog';
 import { CreateAgentDto } from './dto/create-agent.dto';
 import { UpdateAgentDto } from './dto/update-agent.dto';
@@ -48,6 +49,19 @@ export class AgentService {
   async update(id: string, dto: UpdateAgentDto, userId: string) {
     await updateTeamAgent(id, dto, this.agentRepository, userId);
     return this.findAll(userId);
+  }
+
+  /** O que apagar o agente toca, cada coisa numa linha (a página pergunta antes de apagar). */
+  async findReferences(id: string, userId: string) {
+    const agent = await this.agentRepository.findById(userId, id);
+    if (!agent) throw new NotFoundException('Agente não encontrado');
+    const boss = agent.reportsToId
+      ? await this.agentRepository.findById(userId, agent.reportsToId)
+      : null;
+    return describeAgentReferences(
+      await this.agentRepository.findReferences(userId, agent.key),
+      boss?.name ?? 'o CEO',
+    );
   }
 
   async remove(id: string, userId: string) {

@@ -35,6 +35,11 @@ export const GENERAL_RULES: StarterDoc = {
       targetId: 'proxmox',
       label: 'Operador Proxmox',
     },
+    {
+      type: DocLinkType.AGENT,
+      targetId: 'network',
+      label: 'Engenheiro de Redes',
+    },
   ],
   content: `# Regras gerais do servidor
 

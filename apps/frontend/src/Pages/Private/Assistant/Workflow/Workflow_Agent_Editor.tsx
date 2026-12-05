@@ -6,6 +6,7 @@ import { useTeamAgent } from '../../../../Hooks/Agent/useTeamAgent';
 import Agent_Prompt_Styles from '../../../../Components/Agent_Prompts/Agent_Prompt_Styles';
 import Agent_Prompt_Preview from '../../../../Components/Agent_Prompts/Agent_Prompt_Preview';
 import Workflow_Tool_Picker from './Workflow_Tool_Picker';
+import Workflow_Delete_Impact from './Workflow_Delete_Impact';
 import { AGENT_COLORS, teamBelow } from './workflowTeam';
 
 const MODELS: AgentModel[] = ['OPUS', 'SONNET'];
@@ -248,6 +249,7 @@ const Workflow_Agent_Editor = ({ agent, agents, tools, onSaved, onDeleted }: Wor
           confirmingDelete ? (
             <div className='Workflow_Editor_confirm'>
               <span>{t('workflow.editor.deleteHint', { name: boss?.name ?? '' })}</span>
+              <Workflow_Delete_Impact agentId={agent.id} />
               <button type='button' onClick={() => setConfirmingDelete(false)} disabled={saving}>
                 {t('workflow.editor.cancel')}
               </button>

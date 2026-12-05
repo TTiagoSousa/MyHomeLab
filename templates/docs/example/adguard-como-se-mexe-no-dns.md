@@ -4,7 +4,7 @@ kind: RULES
 tags: [adguard, dns, regras]
 summary: O dia a dia no AdGuard: o que o agente vê sempre, o que muda só quando eu peço (listas, intervalo, reescritas, proteção com prazo) e o que nunca faz.
 apps: [ADGUARD]
-agents: [infra]
+agents: [network]
 ---
 # AdGuard – como se mexe no DNS
 

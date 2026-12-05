@@ -716,6 +716,61 @@
     font-size: 10.5px;
     color: var(--text-faint);
   }
+
+  .Workflow_Line_usage{
+    font-family: var(--font-data);
+    font-variant-numeric: tabular-nums;
+    font-size: 11px;
+    color: var(--text-faint);
+  }
+
+  .Workflow_Line_repeat{
+    font-family: var(--font-data);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-soft);
+  }
+
+  .Agents_Workflow_warning{
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 12px;
+    border: 1px solid var(--stat-attention);
+    border-radius: 8px;
+    background: var(--stat-attention-soft);
+    font-size: 13px;
+
+    strong{ color: var(--stat-attention); }
+
+    p{
+      margin: 0;
+      color: var(--text-soft);
+    }
+
+    ul{
+      margin: 0;
+      padding-left: 18px;
+    }
+  }
+
+  .Workflow_Agent_status.warn{ color: var(--stat-attention); }
+
+  .Workflow_Delete_Impact{
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 12px;
+    color: var(--text-soft);
+
+    &.error{ color: var(--danger-color); }
+
+    ul{
+      margin: 4px 0 0;
+      padding-left: 18px;
+    }
+
+    strong{ color: var(--text-main); }
+  }
 }
 
 @keyframes Workflow_Pulse{

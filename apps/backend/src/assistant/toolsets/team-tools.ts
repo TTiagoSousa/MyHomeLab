@@ -147,7 +147,7 @@ export function buildTeamTools(context: AgentContext): AgentTool[] {
     {
       name: 'approval_decide',
       description:
-        'Aprova ou recusa um cartão do chat (enviar um email, mudar a equipa, instalar uma atualização) quando ele o diz numa mensagem nova ("aprovo", "envia", "não"). Só no chat, para um cartão desta conversa feito numa resposta anterior; nunca por iniciativa tua.',
+        'Aprova ou recusa um cartão do chat (enviar um email, mudar a equipa, instalar uma atualização, apagar ou repor alguma coisa) quando ele o diz numa mensagem nova. Só vale quando a mensagem dele desta volta é um sim ou um não curto e explícito ("aprovo", "envia", "sim, apaga o snapshot", "não") e há um só cartão por decidir, ou a mensagem diz qual; senão recusa e ele decide no cartão. Só no chat, para um cartão desta conversa feito numa resposta anterior; nunca por iniciativa tua.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -259,7 +259,7 @@ async function proposeChange(
   if (context.source !== 'chat' || !context.conversationId) {
     return 'Recusado: mudar a equipa só se faz no chat, com o sim dele num cartão. Diz-lhe o que propões no aviso.';
   }
-  const plan = planAgentChange(action, input, context);
+  const plan = await planAgentChange(action, input, context);
   if (typeof plan === 'string') return plan;
   const approval = await context.approvals.create(
     context.userId,

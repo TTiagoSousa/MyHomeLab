@@ -83,7 +83,7 @@ describe('googleMcpPrompt', () => {
 });
 
 describe('googleMcpPrompt — Sheets e Docs', () => {
-  it('explica o update_spreadsheet e o update_doc às contas ligadas', () => {
+  it('o Sheets e o Docs só leem: mudar é pelas do MyHomeLab', () => {
     const text = googleMcpPrompt([
       {
         key: 'sheets',
@@ -94,9 +94,10 @@ describe('googleMcpPrompt — Sheets e Docs', () => {
       { key: 'docs', server: 'docs_a', email: 'a@example.com', readOnly: true },
     ]);
     expect(text).toContain(
-      '- a@example.com: mcp__sheets_a__<nome> (ex.: mcp__sheets_a__update_spreadsheet)',
+      '- a@example.com: mcp__sheets_a__<nome> (ex.: mcp__sheets_a__get_values)',
     );
-    expect(text).toContain('deleteSheet');
+    expect(text).toContain('drive_sheet_update');
+    expect(text).not.toContain('deleteSheet');
     expect(text).toContain('mcp__docs_a__read_doc) — só ler');
   });
 });
@@ -146,6 +147,16 @@ describe('mcpFirstTools', () => {
       { file: 'x' },
       { file: 'y', accountEmail: 'b@example.com' },
     ]);
+  });
+
+  it('uma escrita não recusa a conta cujo MCP só lê', async () => {
+    const [wrapped] = mcpFirstTools(
+      [tool],
+      [{ ...accounts[0], readOnly: true }],
+    );
+    expect(
+      await wrapped.handler({ file: 'z', accountEmail: 'a@example.com' }),
+    ).toBe('feito');
   });
 
   it('não mexe nas ferramentas sem MCP equivalente ligado', () => {

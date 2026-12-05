@@ -108,8 +108,19 @@ export function appAccessBlock(
       ? `Sem permissão: este agente não pode ${what} "${denied.names.find(Boolean) ?? denied.id}". Muda-se na página dessa app → Agentes.`
       : null;
   }
-  if (mine.every((target) => !allows(target.levels[agentKey], tool.access))) {
+  const allowed = mine.filter((target) =>
+    allows(target.levels[agentKey], tool.access),
+  );
+  if (!allowed.length) {
     return `Sem permissão: este agente não pode ${what} nenhuma destas apps. Muda-se na página da app → Agentes.`;
+  }
+  // Sem saber a conta, deixar passar quando uma deixa e outra não era deixar a
+  // ferramenta cair na que não deixa (a primeira, por omissão). Pede-se a conta.
+  if (allowed.length < mine.length) {
+    const names = allowed
+      .map((target) => target.names.find(Boolean) ?? target.id)
+      .join(', ');
+    return `Não sei em que conta: este agente só pode ${what} algumas destas apps (${names}). Diz qual, no campo da conta (accountEmail, account ou server), e volta a tentar.`;
   }
   return null;
 }

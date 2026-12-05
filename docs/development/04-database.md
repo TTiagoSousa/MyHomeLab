@@ -10,7 +10,7 @@ PostgreSQL, accessed through **Prisma 7**. The schema is the single source of tr
 |---|---|
 | Users and catalogue | `User`, `Category`, `Service` |
 | Connected apps and email | `ConnectedAccount`, `AppMcpConnection` (an app's official MCP connection, one per account: encrypted refresh token, scopes, tool count, last check and error, the servers that failed it; Gmail or Google Drive, whose consent also covers Sheets and Docs), `EmailRule`, `EmailRuleProposal` |
-| Assistant | `Agent`, `AgentLog`, `Conversation`, `ChatMessage`, `AiCredential`, `AiUsage`, `AssistantPermissionSetting`, `AgentAppAccess` |
+| Assistant | `Agent`, `AgentLog` (one line per request, start, action and end; the end lines, `DONE` and `FAILED`, carry `tokensIn`, `tokensOut` and the estimated `costEur` of the run — migration `20261215141000_network_agent_followup`, which also fixes the network agent's data), `Conversation`, `ChatMessage`, `AiCredential`, `AiUsage`, `AssistantPermissionSetting`, `AgentAppAccess` (per-app access by agent key; deleted with the agent) |
 | Documents | `Doc` (`kind`: `RULES` or `LOG`; `sectionId` and `parentId` place it in the tree, `position` orders siblings), `DocSection` (the user's folders, nested by `parentId` with no depth limit), `DocLink`, `DocVersion`, `DocProposal` |
 | Updates | `AppUpdate`, `UpdateAttempt`, `UpdateAttemptCheck`, `UpdateWorkflowSetting` |
 | Board and triggers | `Project`, `BoardState`, `BoardModule`, `BoardCycle`, `BoardTask` (+ comments, links, relations, attachments, activity), `AgentSchedule`, `AgentScheduleRun` |

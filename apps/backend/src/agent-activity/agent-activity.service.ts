@@ -5,6 +5,9 @@ import { AgentLog } from 'src/generated/prisma/client/client';
 import { PrismaAgentLogRepository } from './repositories/prisma/prisma-agent-log-repository';
 import { NewAgentLog } from './repositories/agent-log-repository';
 import { resultSummary } from './helpers/resultSummary';
+import { redactSecrets } from './helpers/redactSecrets';
+import { toolAction } from 'src/agent/tool-catalog';
+import { estimateCost } from 'src/ai-credential/helpers/estimateCost';
 import { PrismaAgentRepository } from 'src/agent/repositories/prisma/prisma-agent-repository';
 
 /** A chave do agente na equipa do utilizador ('ceo', 'admin', ou de um criado por ele). */
@@ -23,6 +26,16 @@ export interface AgentActivity {
   lastActiveAt: string | null;
 }
 
+/** Os tokens de uma resposta do modelo (como chegam ao onUsage do agente). */
+export interface RunUsage {
+  input: number;
+  output: number;
+  model?: string;
+  fresh?: number;
+  cacheRead?: number;
+  cacheWrite?: number;
+}
+
 /** Quem pediu um trabalho: o utilizador (site ou app) ou outro agente. */
 export interface AgentRequest {
   /** A chave de outro agente, ou 'user'. */
@@ -33,6 +46,18 @@ export interface AgentRequest {
 /** O registo guarda 30 dias. */
 const LOG_KEEP_DAYS = 30;
 const MAX_REQUEST_LENGTH = 500;
+
+/** As ferramentas que devolvem segredos: depois delas, o resumo do fim não se guarda. */
+const SECRET_TOOLS = [
+  'infisical_secret_get',
+  'coolify_envs',
+  'vaultwarden_config',
+];
+const SECRET_ACTIONS = new Set(
+  SECRET_TOOLS.map(toolAction).filter((action): action is string =>
+    Boolean(action),
+  ),
+);
 
 interface UserAgents {
   state: Map<AgentKey, AgentActivity>;
@@ -60,6 +85,18 @@ interface UserAgents {
 export class AgentActivityService {
   private readonly users = new Map<string, UserAgents>();
 
+  /** A última ação de cada agente e quantas vezes seguidas ("userId:agente"). */
+  private readonly repeats = new Map<
+    string,
+    { action: string; count: number }
+  >();
+
+  /** Os tokens e o custo do trabalho em curso de cada agente ("userId:agente"). */
+  private readonly usage = new Map<
+    string,
+    { tokensIn: number; tokensOut: number; costEur: number }
+  >();
+
   private readonly logger = new Logger(AgentActivityService.name);
 
   private readonly changes = new Subject<{
@@ -72,6 +109,10 @@ export class AgentActivityService {
   // As escritas no registo vão em fila: assim chegam à página pela ordem em que
   // aconteceram, sem o agente ter de esperar pela base de dados.
   private logQueue: Promise<unknown> = Promise.resolve();
+
+  // Os utilizadores com um agente que usou uma ferramenta de segredos no trabalho em
+  // curso: os resumos do fim (DONE) ficam vazios até todos pararem.
+  private readonly secretsSeen = new Set<string>();
 
   constructor(
     private readonly logs: PrismaAgentLogRepository,
@@ -115,13 +156,55 @@ export class AgentActivityService {
     });
   }
 
-  /** Muda a linha do que está a fazer sem mexer no estado de ativo. */
+  /**
+   * Muda a linha do que está a fazer sem mexer no estado de ativo. A mesma ação seguida
+   * (ler 5 emails) não se perde: a linha diz "×N" e o registo guarda cada uma (a página
+   * junta as iguais seguidas).
+   */
   update(userId: string, agent: AgentKey, action: string): void {
     const { running } = this.forUser(userId);
     if ((running.get(agent) ?? 0) === 0) return;
-    if (this.current(userId, agent).action === action) return;
-    this.write(userId, agent, { action });
+    const id = `${userId}:${agent}`;
+    const last = this.repeats.get(id);
+    const count = last?.action === action ? last.count + 1 : 1;
+    this.repeats.set(id, { action, count });
+    if (SECRET_ACTIONS.has(action)) this.secretsSeen.add(userId);
+    this.write(userId, agent, {
+      action: count > 1 ? `${action} ×${count}` : action,
+    });
     this.log({ userId, agent, kind: 'ACTION', text: action });
+  }
+
+  /**
+   * Os tokens de uma resposta do modelo para um agente a trabalhar: somam-se e vão na
+   * linha do fim (DONE). Dois trabalhos do mesmo agente ao mesmo tempo juntam-se no
+   * primeiro a acabar (raro; o total por agente fica certo em Uso da IA).
+   */
+  addUsage(userId: string, agent: AgentKey, usage: RunUsage): void {
+    const id = `${userId}:${agent}`;
+    const sum = this.usage.get(id) ?? { tokensIn: 0, tokensOut: 0, costEur: 0 };
+    this.usage.set(id, {
+      tokensIn: sum.tokensIn + usage.input,
+      tokensOut: sum.tokensOut + usage.output,
+      costEur:
+        sum.costEur +
+        estimateCost(usage.model ?? '', {
+          tokensIn: usage.fresh ?? usage.input,
+          tokensOut: usage.output,
+          cacheRead: usage.cacheRead ?? 0,
+          cacheWrite: usage.cacheWrite ?? 0,
+        }),
+    });
+  }
+
+  /** Os tokens somados desde a última vez (e esquece-os). */
+  private takeUsage(userId: string, agent: AgentKey) {
+    const id = `${userId}:${agent}`;
+    const sum = this.usage.get(id);
+    this.usage.delete(id);
+    return sum && sum.tokensIn + sum.tokensOut > 0
+      ? sum
+      : { tokensIn: null, tokensOut: null, costEur: null };
   }
 
   finish(userId: string, agent: AgentKey): void {
@@ -130,6 +213,10 @@ export class AgentActivityService {
     running.set(agent, left);
     if (left > 0) return;
 
+    this.repeats.delete(`${userId}:${agent}`);
+    if ([...running.values()].every((count) => count === 0)) {
+      this.secretsSeen.delete(userId);
+    }
     this.write(userId, agent, {
       status: 'IDLE',
       action: null,
@@ -173,8 +260,11 @@ export class AgentActivityService {
         userId,
         agent,
         kind: 'DONE',
-        text: resultSummary(result) ?? '',
+        text: this.secretsSeen.has(userId)
+          ? '(resumo não guardado: o trabalho leu segredos)'
+          : (resultSummary(result) ?? ''),
         durationMs: Date.now() - started,
+        ...this.takeUsage(userId, agent),
       });
       return result;
     } catch (error) {
@@ -184,6 +274,7 @@ export class AgentActivityService {
         kind: 'FAILED',
         text: error instanceof Error ? error.message : String(error),
         durationMs: Date.now() - started,
+        ...this.takeUsage(userId, agent),
       });
       throw error;
     } finally {
@@ -215,9 +306,11 @@ export class AgentActivityService {
     await this.logs.deleteOlderThan(limit);
   }
 
+  /** Grava uma linha do registo, já sem o que parece um segredo. */
   private log(entry: NewAgentLog): void {
+    const safe = { ...entry, text: redactSecrets(entry.text) };
     this.logQueue = this.logQueue
-      .then(async () => this.logChanges.next(await this.logs.create(entry)))
+      .then(async () => this.logChanges.next(await this.logs.create(safe)))
       .catch((error: unknown) =>
         this.logger.warn(
           `Não consegui guardar o registo do agente ${entry.agent}: ${String(error)}`,

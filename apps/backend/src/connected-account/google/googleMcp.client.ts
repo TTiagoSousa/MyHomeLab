@@ -22,6 +22,12 @@ export interface GoogleMcpServer {
   scope: string;
   /** As ferramentas que só leem (num disparo, ou com acesso só de leitura, só estas). */
   readTools: string[];
+  /**
+   * As que mudam e podem ir pelo MCP quando ele está a falar e pode escrever. Nunca
+   * enviar, reencaminhar, responder, lixo ou apagar (passam pelo MyHomeLab, com o
+   * cartão). Vazia: o MCP só lê, e mudar fica pelas ferramentas do MyHomeLab.
+   */
+  writeTools: string[];
 }
 
 /** Uma app Google com MCP oficial: um consentimento só, um ou mais MCP. */
@@ -62,6 +68,16 @@ export const GOOGLE_MCP_APPS: Partial<
           'list_labels',
           'list_filters',
         ],
+        // Os rascunhos ficam pelo draft_email: é ele que põe o cartão de enviar no chat.
+        writeTools: [
+          'create_label',
+          'update_label',
+          'label_message',
+          'label_thread',
+          'unlabel_message',
+          'unlabel_thread',
+          'update_message_labels',
+        ],
       },
     ],
   },
@@ -92,6 +108,9 @@ export const GOOGLE_MCP_APPS: Partial<
           'list_file_revisions',
           'get_shared_drive_metadata',
         ],
+        // Mudar ficheiros só nos ligados a um projeto: a regra vive nas drive_* do
+        // MyHomeLab e o MCP não a respeita, por isso aqui só se lê.
+        writeTools: [],
       },
       {
         key: 'sheets',
@@ -99,6 +118,7 @@ export const GOOGLE_MCP_APPS: Partial<
         url: 'https://sheetsmcp.googleapis.com/mcp/v1self',
         scope: SPREADSHEETS,
         readTools: ['get_values', 'get_spreadsheet'],
+        writeTools: [],
       },
       {
         key: 'docs',
@@ -106,6 +126,7 @@ export const GOOGLE_MCP_APPS: Partial<
         url: 'https://docsmcp.googleapis.com/mcp/v1self',
         scope: DOCUMENTS,
         readTools: ['read_doc'],
+        writeTools: [],
       },
     ],
   },

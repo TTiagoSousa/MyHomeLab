@@ -66,6 +66,7 @@ export const ASSISTANT_PERMISSION_AREAS: readonly AssistantPermissionArea[] = [
   { key: 'docs', group: 'assistant', access: ['read', 'write'] },
   { key: 'chatFiles', group: 'assistant', access: ['read'] },
   { key: 'schedules', group: 'assistant', access: ['read', 'write'] },
+  { key: 'workflows', group: 'assistant', access: ['read', 'write'] },
   { key: 'board', group: 'assistant', access: ['read', 'write'] },
 ];
 

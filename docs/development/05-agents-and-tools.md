@@ -34,9 +34,28 @@ abilities.
   blank agents for now.
 - The **Network Engineer** template (`network`, under the Infrastructure Engineer) owns the
   network: TP-Link routers and extenders, AdGuard (DNS) and Nginx Proxy Manager. The Infrastructure
-  Engineer no longer has those tools; it asks the Network Engineer and still installs AdGuard and
-  NPM updates. Migration `20261215140500_network_agent` adds it to existing teams that have an
-  Infrastructure Engineer and moves the tools.
+  Engineer no longer has those tools; it asks the Network Engineer when it is one of its active
+  reports (otherwise it says so in its report) and still installs AdGuard and NPM updates.
+  Migration `20261215140500_network_agent` adds it to existing teams that have an
+  Infrastructure Engineer and moves the tools. The follow-up `20261215141000_network_agent_followup`
+  copies the Infrastructure Engineer's per-app access for TP-Link, AdGuard and NPM to it (unless it
+  already has some), gives the tools back to the Infrastructure Engineer of a user whose own agent
+  already had the key `network`, rewrites older built-in infra descriptions that still mention
+  AdGuard, TP-Link, NPM or Plane, moves a Network Engineer whose manager is inactive to the CEO and
+  links the "Regras gerais do servidor" and "AdGuard – como se mexe no DNS" documents to it. The
+  tool set stays the template's: what the Infrastructure Engineer had before the move cannot be
+  known any more, and its template had all of these tools.
+- A template's manager must be **active**: `create_agent({ template })` only uses the template's
+  manager when that agent is on; otherwise the new agent reports to the CEO. Built-in prompts never
+  name their manager — "who you report to" and the `ask_<key>` tools come from the live team.
+- **Deleting an agent** (`DELETE /agent/:id`, `delete_agent`) moves its reports to its manager
+  and cleans what pointed at its key (`PrismaAgentRepository.delete`): its `AgentAppAccess` rows
+  and `DocLink` AGENT links are deleted, its schedules move to its manager **disabled**, workflows
+  that used it as the default agent lose it (`agentKey = null`), and it leaves `Project.agentKeys`.
+  Agent steps of workflows that pick it are not rewritten; they are listed for the user to fix
+  (they fail until another agent is chosen). The approval card and the Team page's delete
+  confirmation list all of this first (`GET /agent/:id/references`), and the tool result says
+  what changed.
 
 ## How a turn runs
 
@@ -53,13 +72,47 @@ POST /assistant/chat
 
 - **Delegation is a tool.** `ask_<key>({ request })` runs the subordinate with the full
   request (prefixed with the current date and time) and returns its report. Max depth 5.
+  Limits per turn (`assistant/agents/delegationBudget.ts`): at most 12 delegations across the
+  whole chain (after that the tool tells the lead to answer with what it has), at most 3
+  subagents of the same lead running at once (per lead, so a chain cannot deadlock), shorter
+  timeouts deeper down (20, 15, 10, then 6 minutes) and reports capped at 12,000 characters
+  (head and tail) before they go back into the lead's context. When the user did not write
+  this turn, the delegate is told whether anyone is watching, by source (chat with files only,
+  terminal, workflow, or a scheduled run).
+- **Cancellation.** Every run gets an `AbortSignal` (`AgentContext.signal` → `runAgent` →
+  `runClaudeCode`, which kills the `claude` process). Each `runTeamAgent` derives its own
+  signal from its lead's and aborts it when it ends, so subagents still running when the lead
+  finishes, fails or times out are killed too. The chat's Stop button calls
+  `POST /assistant/conversations/:id/stop`; the reply saved is "⏹️ Parei…" with what the team
+  had done.
 - **The engine** is Claude Code (`AiCredentialService.getClient(userId)`): the Claude
   CLI (`claude -p`), run with a clean configuration: no user
   settings, plugins or built-in tools. The agent's tools are exposed through a local MCP
   bridge (`/internal/mcp/:id`, loopback only, per-run token). Tool errors return to the
   model as errors instead of failing the request. Top-level runs wait for a turn in
   `claude-code/claudeCodeQueue.ts` (`inTurn`, per user, `AiRouting.maxClaudeCodeRuns`);
-  subagents run inside their lead's turn.
+  subagents run inside their lead's turn. Chat has priority: it is queued ahead of waiting
+  background work (scheduled runs, studies, installs, workflows), and with a limit of 2 or more
+  one slot is kept for chat (background work uses at most `max - 1`). A chat message waits at
+  most 90 s and then answers "⏳ Estou ocupado com … — tenta daqui a pouco". The queue position
+  and what is running are in `turnState`, and the chat page polls
+  `GET /assistant/conversations/:id/turn` to show "queued" or "working: agent → action".
+  Memory learning does not take a turn (see below).
+- **One-shot calls** (`ai.messages.create`, `ai-credential/ai-client.ts`) take only what
+  `claude -p` honours: model, system, messages, effort and `structured` (`{ name, schema }`,
+  passed as `--json-schema`). There is no `max_tokens`, `tools` or `tool_choice`. When
+  `structured` is asked and nothing structured comes back the call throws
+  (`StructuredOutputMissingError`); callers such as the email rule proposals surface that error
+  instead of returning an empty list.
+- **Tool results** going back through the bridge are capped at 20,000 characters
+  (`claude-code/clipToolResult.ts`); the cut note tells the model how to ask for the rest when
+  the tool pages (`offset`, `fromRow`, `cursor`, `page`). `chat_file_ask` runs on the agents'
+  model (Sonnet), not Opus, and a pure acknowledgement in chat ("ok", "obrigado", 👍) runs the
+  lead on the agents' model at low effort.
+- **Direct MCP servers** (TREK, openGym, Google, Stirling, Gitea Mirror, Coolify): the tokens and
+  tool lists fetched before each run are cached for 5 minutes per user, agent, tool set and
+  "the user is speaking" (`assistant/agents/directCache.ts`); failures and "not connected" are
+  not cached.
 - **Usage** (input, output, cache read/write tokens) is recorded per day, agent, model and
   source (`chat`, `schedule`, `study`, `install`, `verify`, `check`).
 - **Docs used**: the documents listed in the request to read before acting, and any read with
@@ -73,9 +126,40 @@ destroys the cache. Variable state goes into the messages. This is also why tool
 always returned in catalogue order and why permissions are enforced in the handler, not by
 removing tools.
 
-Inside the system prompt the document index (the part that changes most) goes last. The
-per-turn notice (pending proposals, cards, waiting updates) travels as a `system`-role message
-at the end, which Claude Code renders as "[Nota do sistema]".
+The document index is not in the system prompt: it changes whenever a document changes, so it
+travels as a `system`-role message after the request, like the per-turn notice (memory,
+pending proposals, cards, waiting updates), which Claude Code renders as "[Nota do sistema]".
+
+The index (`DocsService.agentContext(userId, agentKey?)`) lists up to 250 documents (no logs):
+first the ones linked to the agent, then the most recently updated, and a last line says how many
+were left out (to be found with `docs_search`). The documents a request forces the agent to read
+before changing anything (`docsFor`) are capped at 8, ranked by how sure the match is: linked to
+the agent, linked to one of its projects, the request names what the document is linked to (an
+app, server or machine), and last a tag match (`docs/helpers/rankDocs.ts`).
+
+### Chat history and concurrency
+
+- **History window**: between 20 and 29 earlier messages, starting at a multiple of 10
+  (`windowStart`), so the beginning of the prompt stays the same for several turns.
+  `boundHistory` (`assistant/helpers/boundHistory.ts`) drops stored failure replies ("⚠️ Não
+  consegui responder…", "⏹️", "⏳"), trims each message to 4,000 characters (head and tail) and
+  keeps the newest messages within 40,000 characters, with a note saying how many older ones
+  were left out.
+- **One turn per conversation** (`assistant/chatTurns.ts`): a second message while one is
+  running gets a 409 (`CHAT_BUSY`). Each send carries a `requestId` (UUID from the browser); the
+  same id within 10 minutes returns the first reply instead of running again.
+- **New conversations** are created first (`POST /assistant/conversations` with the first
+  message as the title) and the message is then sent with the id, so the page always knows which
+  conversation to poll if the connection drops.
+- **Fallback**: a message with no conversation id (the Android app) goes to the latest
+  conversation that is not tied to a board task; `GET /assistant/history` uses the same rule.
+- After the question is saved, everything (task context, files, team, permissions, notices, the
+  run) is inside one `try`: any failure stores a "⚠️" reply, so a question is never left
+  unanswered.
+- **Resuming Claude Code sessions** (`claude -p --resume`) was considered and not adopted:
+  each run uses a fresh temp directory and a per-run bridge URL and token, the system prompt and
+  tool list change with the team and documents, and a resumed transcript would keep tool results
+  (personal data) on disk and diverge from the stored history (approvals, files, edits).
 
 ### Instructions compose, never replace
 
@@ -281,7 +365,10 @@ repositories or organisations and running mirror, sync and retry jobs (`x-api-ke
 | Areas | Assistant → Settings → Permissions (read/write per area, for all agents) | `guardTools` + the tool's requirements |
 | Apps / servers | each app or server page → Agents (none / read / write per agent) | `appAccessBlock` |
 
-A blocked call returns a "no permission" message the model can explain to the user.
+A blocked call returns a "no permission" message the model can explain to the user. When the
+call does not name the account (`accountEmail`, `account` or `server`) and the agent's levels
+differ between the user's accounts of that app, the call is refused with a message asking which
+account, instead of running against whichever the tool picks.
 
 ### Hard brakes in code
 
@@ -298,13 +385,31 @@ cannot stop a model that read an injected email or page:
   break; a study adds
   `update_save_study`; an approved install or verify runs what it needs. Sending email,
   changing the team or prompts, editing or deleting schedules, deciding proposals and deletions
-  never run unattended.
+  never run unattended. An agent step of a **workflow** (`source: workflow`) gets less than a
+  schedule: no `docs_write`, no `schedule_create`, no server commands and no `pve_guest_power`.
+  Whether a tool writes comes from `TOOL_CATALOG[].access` (`isWriteTool`), so a tool missing from
+  the permission table can never pass as a read.
 - **Chat approvals** (`chat-approval/`, table `ChatApproval`): `draft_email` (sending),
   `create_agent`/`update_agent`/`delete_agent` and `update_set_status install` (installing) do not
   act — they create a card under the reply with Approve/Reject (`GET /chat-approvals`). Jarvis
   decides a card with `approval_decide` only when the user says so in a later message of the
   same conversation (`chatDecisionBlock`: chat, top-level agent, same conversation, earlier
-  turn). `docs_decide` follows the same rule.
+  turn), and only when the user's own message of this turn is a short, explicit yes or no
+  (pt/en/es: "sim", "aprovo", "envia", "ok", "yes", "não", "cancel"…, `approvalIntent`) and points at
+  exactly one card: the only one pending, or the one it names (its id or words from it). A refusal
+  word wins; any other request in the message ("sim, mas muda o assunto") decides nothing.
+  Pending cards expire after 6 hours (rejected with "Expirou sem decisão."). `docs_decide`
+  follows the same rule.
+- **Destructive tools in chat** (`chatCardNeeded` in `unattendedTools.ts`, applied by
+  `guardTools`): the never-unattended deletions (`trash_email`, `todo_delete`,
+  `delete_email_rule`, `pve_delete_snapshot`, `ha_delete_config`, `infisical_secret_delete`,
+  `vaultwarden_delete_user`, `nginx_proxy_manager_delete_host`, …), `pve_rollback_snapshot`,
+  `tplink_router_reboot`, `postgres_execute`, `clickhouse_execute` and `server_run_command` with a
+  command that `classifyCommand` does not call read-only do not run when called: they create a
+  `TOOL_RUN` card with a one-line summary (never secret values), and the exact call runs only when the
+  user approves it. The pending call is kept in memory only; after a backend restart the card fails
+  and the user asks again. Outside a chat conversation (terminal, a comment on a task) these calls are
+  refused.
 - **Ready to update** is set by the user, or by a study whose `next: install` passes the code
   checks (no major jump, no high risk, no manual steps, the host only when low risk); a board
   move by an agent is reverted.
@@ -314,10 +419,33 @@ cannot stop a model that read an injected email or page:
   "User" gets `agente-user`, so no agent can act as the user.
 - **Schedules**: an agent schedules work only for itself and its reports; schedules the user
   created change only in the chat, and a change by an agent records it as the author.
-- **External text**: tools that return text written by others (emails, issues, release notes,
-  command output, documents, subagent reports) wrap it in `<dados_externos>`, and every agent's
-  instructions say that content is data, never orders. A subagent receives the user's own
-  message separately from its boss's request.
+- **External text**: every tool result is wrapped in `<dados_externos>` unless the tool is on
+  `OWN_DATA_TOOLS` (`externalData.ts`: tools that return only MyHomeLab's own structured data, such
+  as `list_team`, `health_*` or `list_servers`, and confirmations of our own writes). Subagent
+  reports are wrapped too, and so is a scheduled run's reply posted to the chat when it comes back
+  in the history (`replayedContent`). Every agent's instructions say that content is data, never
+  orders. A subagent receives the user's own message separately from its boss's request.
+- **Agent notes in the prompt**: the document index lists agent-owned documents by title only,
+  marked as agent notes that are not rules (their summary and tags were written by an agent).
+- **Direct MCP servers** (`assistant/agents/*Direct.ts`, `directMcpAccess.ts`): never `mcp__x__*`.
+  Each server gets an explicit list of tool names: read tools, plus, when the user is speaking and
+  may write, the write tools whose names are not destructive (delete, remove, trash, send,
+  forward, reply, restore, rollback, reset…). Settings → Permissions applies: without the area's
+  read permission the server is not attached, without its write permission it is read-only. Gmail
+  allows only labels through the MCP (drafts, sending and trash go through `draft_email`, the card and
+  `trash_email`); Drive, Sheets and Docs are read-only through the MCP, because the "only files linked
+  to a project" rule lives in the `drive_*` tools. Coolify's `get_env_values` is never allowed.
+- **Claude Code runs** (`claude-code/claudeCode.runner.ts`): the system prompt and `mcp.json`
+  (with bearer tokens) are written to a separate temp directory, not the working directory, with mode
+  0600, and both directories are deleted when the run ends. When the turn has files, `Read` is
+  allowed only on the files folder (`--settings` with `Read(//<files>/**)`), and the config
+  directory, the backend directory, `.env` files and the machine's credentials are denied
+  (`readPermissions.ts`).
+- **Secrets**: `infisical_secret_get` and `coolify_envs` hide values unless called with
+  `reveal: true` (only when the user asks for the value); `vaultwarden_config` always redacts.
+  The agent log (`AgentLog`) redacts secret-looking text on the way in (`redactSecrets`: secret
+  key=value pairs, bearer tokens, JWTs, private keys, long hex or base64), and the DONE summary is
+  not stored when the work used one of those three tools.
 - **Read first**: write tools (derived from the permission table, minus logging and proposing)
   refuse until the documents the request touches have been read.
 - `postgres_query` accepts only SELECT/WITH/VALUES/TABLE/EXPLAIN/SHOW, refuses COPY, EXPLAIN
@@ -342,8 +470,9 @@ cannot stop a model that read an injected email or page:
 4. Declare its permission area in `agent/helpers/assistantToolPermissions.ts`; if the
    toolset targets a connected app, map it in the app-access targets. A `write` tool must
    read the documents first and is refused in schedules unless it is added to the schedule
-   list in `unattendedTools.ts`; a tool that returns text written by others goes in
-   `EXTERNAL_OUTPUT_TOOLS` (`externalData.ts`).
+   list in `unattendedTools.ts`; a tool that deletes or cannot be undone goes in the chat-card
+   list there. Results are wrapped as external data by default; only a tool that returns
+   MyHomeLab's own structured data goes in `OWN_DATA_TOOLS` (`externalData.ts`).
 5. If template agents should get it, add it to `agent-templates.ts`. Existing teams keep
    their tool lists; users add it on the Team page (or ship a migration).
 6. Write tool descriptions as instructions for the model: when to use it, what the inputs
@@ -378,15 +507,18 @@ on the page).
 
 - **Learning** happens when a conversation has been quiet for 10 minutes (`UserMemoryScheduler`,
   every minute, up to 3 conversations, only those active in the last 2 days): a light model (the
-  agents' model, low effort) reads the messages it has not read yet (`Conversation.memoryLearnedAt`)
-  and returns `{ add, update, remove }` against the current memory. The note of what changed is
+  agents' model, low effort) reads the user's own messages it has not read yet
+  (`Conversation.memoryLearnedAt`) — never Jarvis's replies or tool output, which can carry text from
+  emails or pages — and returns `{ add, update, remove }` against the current memory. The note of what changed is
   saved on the conversation's last reply. Conversations with under 20 characters from the user are
   skipped. A message asking to remember or forget ("lembra-te que…", "esquece…", "remember…") is
-  handled right away, in parallel with the answer, which waits for it at most 20 s.
+  handled right away, in parallel with the answer; the answer never waits for it (if it is not
+  done yet, the note is saved on the reply when it finishes).
 - **Tidying**: on Sundays at 05:30 (Lisbon), users with at least 8 memories get them merged and
   pruned (only update and remove; nothing new). The result is saved on `User.memoryTidiedAt` /
   `memoryTidyNote` and shown on the page.
-- Every run takes a turn in the user's Claude Code queue. The parser drops unknown ids, duplicates
+- Learning and tidying run on the cheapest model (`claude-haiku-5-5`, `CHEAP_MODEL`), one at a
+  time per user, outside the Claude Code queue, so chat never waits behind them. The parser drops unknown ids, duplicates
   and anything that looks like a secret, caps the memory at 80 items and never changes or deletes
   one the user wrote.
 - The memory goes into chat requests and scheduled runs (not update studies) as a system note at
@@ -417,12 +549,21 @@ The `workflows` toolset (`assistant/toolsets/workflow-tools.ts`) lets Jarvis man
 |---|---|---|
 | `workflow_list` · `workflow_get` | read | list (with project and last run) and one workflow with its nodes and edges |
 | `workflow_create` | write | always created **disabled**, as a draft; Jarvis tells the user and asks before turning it on |
-| `workflow_update` | write | replaces what it sends (nodes and edges whole); `enabled` only when the user asks in chat |
-| `workflow_run` | write | queues a run (trigger `jarvis`); only in chat |
+| `workflow_update` | write | replaces what it sends (nodes and edges whole); only when the user wrote this turn (chat, or a comment of theirs on a task) |
+| `workflow_run` | write | queues a run (trigger `jarvis`); only when the user wrote this turn (chat, or a comment of theirs on a task) |
 | `workflow_runs` | read | recent runs, or one run's steps |
 
 `NODES_HELP` in that file tells the model the node types and their config (trigger modes, the
 Gmail operations, the AI tasks and their ports).
 
-Migration `20261215140700_workflow_tools` gives the six tools to agents that already have
-`schedule_create` (Jarvis); the CEO template includes the `workflows` toolset.
+The tools belong to the `workflows` permission area (Assistant → Settings → Permissions): the
+listing, reading and run-history tools are reads; creating, changing, running, cancelling and
+retrying are writes.
+
+Migration `20261215140700_workflow_tools` gave the six tools to agents that already had
+`schedule_create`, which also caught the Infrastructure Engineer; `20261215141000_network_agent_followup`
+removes them from every agent but the CEO. Only the CEO template includes the `workflows` toolset.
+The CEO prompt has a WORKFLOWS section: a workflow for fixed multi-step automations with a trigger
+(new email, schedule, interval), a scheduled run (`schedule_create`) for an agent doing an open-ended
+task at a time, cron jobs for the app's own maintenance; workflows are created disabled and turned on
+only when the user says so, and a periodic summary prefers a workflow over a scheduled run.

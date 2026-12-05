@@ -2,10 +2,11 @@ import { classifyCommand } from 'src/server-connection/helpers/commandSafety';
 import { userIsSpeaking } from './userIsSpeaking';
 
 /**
- * Sem ele a ver (um disparo, um estudo, uma instalação), o prompt não chega para travar
- * uma escrita: um email ou uma página lida pode levar o agente a fazer outra coisa. Aqui
- * fica, em código, o que cada origem pode alterar. O chat e o terminal não têm limite
- * (é ele a pedir); as leituras passam sempre.
+ * Sem ele a ver (um disparo, um estudo, uma instalação, um workflow), o prompt não chega
+ * para travar uma escrita: um email ou uma página lida pode levar o agente a fazer outra
+ * coisa. Aqui fica, em código, o que cada origem pode alterar. No chat as escritas
+ * correm, menos as que apagam ou não se desfazem (chatCardNeeded: essas pedem um cartão);
+ * as leituras passam sempre.
  */
 
 /** O que nunca se faz sem ele: enviar, mexer na equipa, nos disparos dele, apagar. */
@@ -62,6 +63,23 @@ const SCHEDULE = new Set([
 const STUDY = new Set([...SCHEDULE, 'update_save_study', 'update_check']);
 
 /**
+ * Um passo de agente num workflow: corre sozinho, com dados de passos anteriores (um
+ * email, uma página). Menos do que um disparo: não escreve documentos dos agentes, não
+ * cria disparos e não liga nem reinicia nada.
+ */
+const WORKFLOW = new Set(
+  [...SCHEDULE].filter(
+    (tool) =>
+      ![
+        'docs_write',
+        'schedule_create',
+        'server_run_command',
+        'pve_guest_power',
+      ].includes(tool),
+  ),
+);
+
+/**
  * O que um disparo pode correr sem ele, para pôr de pé o que caiu: leituras, ligar ou
  * reiniciar um serviço ou um container, e ligar ou reiniciar um CT/VM. Tudo isto se
  * desfaz sozinho; o resto (apagar, mudar configurações, repor) espera pelo sim dele.
@@ -89,6 +107,10 @@ export function unattendedCommandAllowed(command: string): boolean {
   );
 }
 
+/** O conjunto de escritas de cada origem sem ele a ver. */
+const allowedFor = (source: string | undefined) =>
+  source === 'study' ? STUDY : source === 'workflow' ? WORKFLOW : SCHEDULE;
+
 /**
  * Porque é que esta escrita não corre aqui (o texto vai para o modelo), ou null.
  * `write`: a ferramenta altera alguma coisa (as leituras nunca chegam aqui).
@@ -107,8 +129,7 @@ export function unattendedBlock(
   // Uma instalação ou uma verificação já foram aprovadas por ele: corre o que for
   // preciso, menos o que nunca se faz sem ele.
   if (source === 'install' || source === 'verify') return null;
-  const allowed = source === 'study' ? STUDY : SCHEDULE;
-  if (!allowed.has(toolName)) return refuse;
+  if (!allowedFor(source).has(toolName)) return refuse;
   if (toolName === 'server_run_command') {
     const command = (input as { command?: string } | null)?.command ?? '';
     if (!unattendedCommandAllowed(command)) {
@@ -122,4 +143,80 @@ export function unattendedBlock(
     }
   }
   return null;
+}
+
+/**
+ * As do NEVER que já têm o seu próprio sim (o cartão do email e o da equipa, as
+ * propostas de instruções com o código e a volta seguinte): não levam outro cartão.
+ */
+const OWN_APPROVAL = new Set([
+  'send_email_draft',
+  'approval_decide',
+  'create_agent',
+  'update_agent',
+  'delete_agent',
+  'propose_agent_prompt',
+  'apply_agent_prompt',
+  'discard_agent_prompt',
+]);
+
+/** Apagam, repõem ou não se desfazem: no chat, só com o sim dele num cartão. */
+const CHAT_CARD = new Set([
+  ...[...NEVER].filter((tool) => !OWN_APPROVAL.has(tool)),
+  'pve_rollback_snapshot',
+  'tplink_router_reboot',
+  'postgres_execute',
+  'clickhouse_execute',
+]);
+
+/** Os campos que o cartão mostra (sem segredos: um valor novo de um segredo não aparece). */
+const SHOWN_FIELDS = [
+  'command',
+  'sql',
+  'node',
+  'vmid',
+  'snapshot',
+  'name',
+  'id',
+  'messageIds',
+  'accountEmail',
+  'domain',
+  'key',
+  'path',
+  'title',
+  'action',
+];
+
+/** O pedido numa linha, para o cartão. */
+export function toolCallSummary(toolName: string, input: unknown): string {
+  const fields = (input ?? {}) as Record<string, unknown>;
+  const shown = SHOWN_FIELDS.filter(
+    (field) => fields[field] !== undefined && fields[field] !== '',
+  ).map((field) => {
+    const value = fields[field];
+    const text = typeof value === 'string' ? value : JSON.stringify(value);
+    return `${field}: ${text.length > 300 ? `${text.slice(0, 300)}…` : text}`;
+  });
+  return shown.length ? `${toolName} (${shown.join('; ')})` : toolName;
+}
+
+/**
+ * Com ele a falar (chat, terminal, comentário), se esta chamada só corre com o sim dele
+ * num cartão: apagar, repor um snapshot, reiniciar o router, SQL que escreve, comandos
+ * que não são só de leitura. Devolve o resumo para o cartão, ou null. Sem ele a ver
+ * (disparos, workflows) quem trava é o unattendedBlock.
+ */
+export function chatCardNeeded(
+  toolName: string,
+  input: unknown,
+  source: string | undefined,
+): string | null {
+  if (!userIsSpeaking(source)) return null;
+  if (toolName === 'server_run_command') {
+    const command = (input as { command?: string } | null)?.command ?? '';
+    const oneLine = !/[\r\n]/.test(command.trim());
+    if (oneLine && classifyCommand(command.trim()) === 'read') return null;
+    return toolCallSummary(toolName, input);
+  }
+  return CHAT_CARD.has(toolName) ? toolCallSummary(toolName, input) : null;
 }

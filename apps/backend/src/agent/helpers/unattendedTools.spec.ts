@@ -1,4 +1,8 @@
-import { unattendedBlock, unattendedCommandAllowed } from './unattendedTools';
+import {
+  chatCardNeeded,
+  unattendedBlock,
+  unattendedCommandAllowed,
+} from './unattendedTools';
 
 describe('o que um disparo pode alterar', () => {
   it('no chat não há limite', () => {
@@ -103,5 +107,86 @@ describe('o que um disparo pode alterar', () => {
         true,
       ),
     ).toMatch(/Recusado/);
+  });
+});
+
+describe('um workflow corre com menos do que um disparo', () => {
+  it('não escreve documentos dos agentes, não cria disparos nem reinicia', () => {
+    for (const tool of ['docs_write', 'schedule_create', 'pve_guest_power']) {
+      expect(unattendedBlock(tool, {}, 'workflow', true)).toMatch(/Recusado/);
+    }
+    expect(
+      unattendedBlock(
+        'server_run_command',
+        { command: 'systemctl restart nginx' },
+        'workflow',
+        true,
+      ),
+    ).toMatch(/Recusado/);
+    expect(unattendedBlock('board_comment', {}, 'workflow', true)).toBeNull();
+    expect(unattendedBlock('docs_log', {}, 'workflow', true)).toBeNull();
+  });
+});
+
+describe('no chat, o que apaga ou não se desfaz pede um cartão', () => {
+  it('apagar, repor, reiniciar o router e SQL que escreve', () => {
+    for (const tool of [
+      'trash_email',
+      'pve_delete_snapshot',
+      'pve_rollback_snapshot',
+      'infisical_secret_delete',
+      'vaultwarden_delete_user',
+      'nginx_proxy_manager_delete_host',
+      'tplink_router_reboot',
+      'ha_delete_config',
+      'postgres_execute',
+    ]) {
+      expect(chatCardNeeded(tool, {}, 'chat')).toContain(tool);
+    }
+  });
+
+  it('comandos que alteram sim, leituras não', () => {
+    expect(
+      chatCardNeeded('server_run_command', { command: 'df -h' }, 'chat'),
+    ).toBeNull();
+    expect(
+      chatCardNeeded(
+        'server_run_command',
+        { command: 'systemctl restart nginx' },
+        'chat',
+      ),
+    ).toContain('systemctl restart nginx');
+    expect(
+      chatCardNeeded(
+        'server_run_command',
+        { command: 'df -h\nrm -rf /x' },
+        'chat',
+      ),
+    ).not.toBeNull();
+  });
+
+  it('o que já tem o seu sim e as escritas normais não levam cartão', () => {
+    for (const tool of [
+      'send_email_draft',
+      'create_agent',
+      'approval_decide',
+      'todo_create',
+    ]) {
+      expect(chatCardNeeded(tool, {}, 'chat')).toBeNull();
+    }
+  });
+
+  it('sem ele a ver quem trava é o unattendedBlock', () => {
+    expect(chatCardNeeded('trash_email', {}, 'schedule')).toBeNull();
+  });
+
+  it('o cartão não mostra o valor de um segredo', () => {
+    expect(
+      chatCardNeeded(
+        'infisical_secret_delete',
+        { key: 'DB_PASSWORD', value: 'hunter2' },
+        'chat',
+      ),
+    ).not.toContain('hunter2');
   });
 });

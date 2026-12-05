@@ -25,3 +25,13 @@ export const formatAgo = (date: string) => {
   if (Math.abs(seconds) < 86_400) return format.format(Math.round(seconds / 3600), 'hour');
   return format.format(Math.round(seconds / 86_400), 'day');
 };
+
+export const formatTokens = (tokens: number) => tokens.toLocaleString(dateLocale());
+
+export const formatCost = (euros: number) =>
+  euros.toLocaleString(dateLocale(), {
+    style: 'currency',
+    currency: 'EUR',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: euros < 0.1 ? 3 : 2,
+  });

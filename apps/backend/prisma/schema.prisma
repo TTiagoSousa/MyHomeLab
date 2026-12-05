@@ -561,6 +561,10 @@ model AgentLog {
   text        String       @db.Text
   requestedBy String?
   durationMs  Int?
+  /// Nas linhas do fim (DONE, FAILED): os tokens e o custo estimado, em euros, do trabalho.
+  tokensIn    Int?
+  tokensOut   Int?
+  costEur     Float?
   createdAt   DateTime     @default(now())
 
   @@index([userId, createdAt])

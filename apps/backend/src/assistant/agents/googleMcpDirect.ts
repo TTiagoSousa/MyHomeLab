@@ -11,6 +11,7 @@ import { appMcpAccessToken } from 'src/connected-account/helpers/appMcp';
 import { AgentContext } from './agent-context';
 import { DirectMcp } from './trekDirect';
 import { AgentTool } from '../claude-agent.client';
+import { directMcpMode, isDestructiveMcpTool } from './directMcpAccess';
 
 /**
  * As apps Google cujos MCP oficiais vão direto aos agentes: o agente recebe-os quando tem
@@ -40,6 +41,14 @@ const GOOGLE_DIRECT_APPS: {
     ],
   },
 ];
+
+/** A área das Permissões de cada MCP (Assistente → Definições → Permissões). */
+const AREA_OF: Record<string, string> = {
+  gmail: 'email',
+  drive: 'drive',
+  sheets: 'drive',
+  docs: 'drive',
+};
 
 /** Um MCP de uma conta ligado ao agente: a ligação, a conta e se é só para ler. */
 export interface GoogleDirectAccount {
@@ -78,8 +87,11 @@ export function googleServerName(
  * Gmail; o Drive, o Sheets e o Docs de cada conta Drive), só nas contas em que ele ligou o
  * MCP (as outras ficam só pela API) e a que o agente chega (acesso ≠ nenhum), e só os MCP
  * que o consentimento dessa conta deixa e que não falharam na última verificação. Cada um
- * com o seu nome (mcp__sheets_<conta>__…), para nunca misturar contas. Só ler quando o
- * acesso dele a essa conta é de leitura ou num disparo. Null quando nenhum serve.
+ * com o seu nome (mcp__sheets_<conta>__…), para nunca misturar contas. As ferramentas vão
+ * por nome (readTools e writeTools), nunca com *: enviar, reencaminhar, responder, lixo e
+ * apagar nunca passam pelo MCP. Só ler quando o acesso dele a essa conta é de leitura, a
+ * escrita da área está desligada nas Permissões ou num disparo; sem leitura na área, o MCP
+ * não liga. Null quando nenhum serve.
  */
 export async function googleMcpDirect(
   agentTools: string[],
@@ -133,20 +145,27 @@ export async function googleMcpDirect(
   for (const entry of connected) {
     if (!entry) continue;
     const { account, usable, token } = entry;
-    const readOnly =
-      levelOf(account.id) === AppAccessLevel.READ || !userSpeaking;
     for (const mcp of usable) {
+      const mode = directMcpMode(
+        AREA_OF[mcp.key] ?? mcp.key,
+        context.deniedPermissions,
+        levelOf(account.id),
+        userSpeaking,
+      );
+      if (mode === 'none') continue;
+      const writes = mode === 'write' ? mcp.writeTools : [];
+      const names = [...mcp.readTools, ...writes].filter(
+        (tool) => !isDestructiveMcpTool(tool),
+      );
+      if (!names.length) continue;
+      const readOnly = !writes.length;
       const server = googleServerName(mcp.key, account.emailAddress, taken);
       servers[server] = {
         type: 'http',
         url: mcp.url,
         headers: { Authorization: `Bearer ${token}` },
       };
-      allowedTools.push(
-        ...(readOnly
-          ? mcp.readTools.map((tool) => `mcp__${server}__${tool}`)
-          : [`mcp__${server}__*`]),
-      );
+      allowedTools.push(...names.map((tool) => `mcp__${server}__${tool}`));
       accounts.push({
         key: mcp.key,
         server,
@@ -181,28 +200,28 @@ const MCP_PROMPTS: {
     title: 'O Gmail',
     example: 'search_threads',
     rules:
-      'Usa-as primeiro para pesquisar (a pesquisa do Gmail — from:, subject:, has:attachment, newer_than:7d), ler conversas, rascunhos e etiquetas. Se esconderem resultados (política de proteção de dados, pede aprovação) ou falharem, usa as do MyHomeLab: search_emails, read_email, draft_email, modify_email. As contas sem MCP ligado só estão nessas. Para enviar usa send_email_draft (com o sim dele), para o lixo trash_email, para anexos read_email_attachment; as regras são as *_email_rule.',
+      'Usa-as primeiro para pesquisar (a pesquisa do Gmail — from:, subject:, has:attachment, newer_than:7d), ler conversas, rascunhos e etiquetas (e, sem "só ler", pôr ou tirar etiquetas). Se esconderem resultados (política de proteção de dados, pede aprovação) ou falharem, usa as do MyHomeLab: search_emails, read_email, draft_email, modify_email. As contas sem MCP ligado só estão nessas. Escrever rascunhos, enviar, responder, reencaminhar, lixo e apagar não estão no MCP: para escrever e enviar (ou responder, ou reencaminhar) usa draft_email, que põe o cartão de enviar no chat; para o lixo trash_email, para anexos read_email_attachment; as regras são as *_email_rule.',
   },
   {
     key: 'drive',
     title: 'O Google Drive (ficheiros)',
     example: 'search_files',
     rules:
-      'Usa-as primeiro para procurar e ler ficheiros (search_files, read_file_content) e para criar ou copiar ficheiros (create_file, copy_file). Se esconderem resultados ou falharem, usa as do MyHomeLab: drive_search, drive_read. As contas sem MCP ligado só estão nessas; as pastas (drive_create_folder) e as ligações aos projetos (drive_links) são sempre as do MyHomeLab.',
+      'Usa-as primeiro para procurar e ler ficheiros (search_files, read_file_content). Só leem: criar ficheiros e pastas é com as do MyHomeLab (drive_create, drive_create_folder), que só mexem no que está ligado a um projeto. Se esconderem resultados ou falharem, usa as do MyHomeLab: drive_search, drive_read. As contas sem MCP ligado só estão nessas; as ligações aos projetos (drive_links) são sempre as do MyHomeLab.',
   },
   {
     key: 'sheets',
     title: 'O Google Sheets (o conteúdo das folhas)',
-    example: 'update_spreadsheet',
+    example: 'get_values',
     rules:
-      'Para trabalhar dentro de uma folha usa estas primeiro: get_spreadsheet (separadores, tabelas, formatos) e get_values para ler; update_values, append_values, batch_clear_values e update_formulas para os dados; update_spreadsheet aceita qualquer pedido do spreadsheets.batchUpdate da API do Sheets (addTable com o nome de todas as colunas, setDataValidation, repeatCell, updateDimensionProperties para larguras exatas, addBanding, addConditionalFormatRule, updateSheetProperties, deleteSheet para apagar separadores, mergeCells, addChart…); copy_sheet_to_another_spreadsheet copia um separador para outra folha com tudo (é a forma de reaproveitar um modelo feito à mão). Uma tabela do Sheets já traz filtro e cores alternadas: não lhe ponhas outro filtro nem bordas. A cor dos chips dos menus não existe na API (só no Sheets, à mão). Só mexes nas folhas ligadas a um projeto ou que ele te indicou; antes de apagar um separador ou dados, pergunta. Se falharem, as do MyHomeLab: drive_sheet_query, drive_sheet_update, drive_sheet_append, drive_sheet_format.',
+      'Para ler uma folha usa estas primeiro: get_spreadsheet (separadores, tabelas, formatos) e get_values. Só leem: mudar dados, formatos ou separadores é com as do MyHomeLab (drive_sheet_update, drive_sheet_append, drive_sheet_format, drive_sheet_add_tab), que só mexem nas folhas ligadas a um projeto; antes de apagar dados, pergunta. Se falharem, drive_sheet_query para ler.',
   },
   {
     key: 'docs',
     title: 'O Google Docs (o conteúdo dos documentos)',
     example: 'read_doc',
     rules:
-      'read_doc lê o documento (em JSON, com a estrutura); update_doc aceita qualquer pedido do documents.batchUpdate da API do Docs (insertText, updateTextStyle, updateParagraphStyle, insertTable, createParagraphBullets, replaceAllText, deleteContentRange…). Só mexes nos documentos ligados a um projeto ou que ele te indicou; antes de apagar conteúdo, pergunta. Se falharem, drive_read para ler.',
+      'read_doc lê o documento (em JSON, com a estrutura). Só lê: o MCP do Docs não muda documentos aqui. Se falhar, drive_read para ler.',
   },
 ];
 
@@ -226,28 +245,40 @@ ${mcp.rules}`,
 
 /** A regra que vale para todos: o MCP sempre; a API só com o porquê. */
 const MCP_ALWAYS =
-  'Nas contas com o MCP ligado usa SEMPRE o MCP. As ferramentas do MyHomeLab que fazem o mesmo (search_emails, read_email, draft_email, modify_email, drive_search, drive_read, drive_create, drive_sheet_update, drive_sheet_append, drive_sheet_format, drive_sheet_add_tab) recusam essas contas: só correm com mcpError = o erro que o MCP deu, ou porque é que o MCP não serve para aquilo. Nas contas sem MCP, usa-as normalmente.';
+  'Nas contas com o MCP ligado usa SEMPRE o MCP para o que ele faz. As ferramentas do MyHomeLab que fazem o mesmo (ler: search_emails, read_email, drive_search, drive_read; e, nas ligações sem "só ler", modify_email) recusam essas contas: só correm com mcpError = o erro que o MCP deu, ou porque é que o MCP não serve para aquilo. Para mudar onde o MCP só lê, e nas contas sem MCP, usa as do MyHomeLab normalmente.';
 
 /**
  * As ferramentas do MyHomeLab que o MCP oficial faz: com o MCP dessa conta ligado, só
  * servem se o MCP falhar ou não servir (mcpError). O MCP é sempre o primeiro.
  */
-const MCP_FIRST: Record<string, { key: string; use: string }> = {
-  search_emails: { key: 'gmail', use: 'search_threads' },
-  read_email: { key: 'gmail', use: 'get_thread ou get_message' },
-  draft_email: { key: 'gmail', use: 'as ferramentas de rascunho' },
-  modify_email: { key: 'gmail', use: 'as ferramentas de etiquetas' },
-  drive_search: { key: 'drive', use: 'search_files' },
-  drive_read: {
-    key: 'drive',
-    use: 'read_file_content (numa folha, get_values do Sheets; num documento, read_doc do Docs)',
-  },
-  drive_create: { key: 'drive', use: 'create_file' },
-  drive_sheet_update: { key: 'sheets', use: 'update_values' },
-  drive_sheet_append: { key: 'sheets', use: 'append_values' },
-  drive_sheet_format: { key: 'sheets', use: 'update_spreadsheet' },
-  drive_sheet_add_tab: { key: 'sheets', use: 'update_spreadsheet (addSheet)' },
-};
+const MCP_FIRST: Record<string, { key: string; use: string; write?: boolean }> =
+  {
+    search_emails: { key: 'gmail', use: 'search_threads' },
+    read_email: { key: 'gmail', use: 'get_thread ou get_message' },
+    modify_email: {
+      key: 'gmail',
+      use: 'as ferramentas de etiquetas',
+      write: true,
+    },
+    drive_search: { key: 'drive', use: 'search_files' },
+    drive_read: {
+      key: 'drive',
+      use: 'read_file_content (numa folha, get_values do Sheets; num documento, read_doc do Docs)',
+    },
+    drive_create: { key: 'drive', use: 'create_file', write: true },
+    drive_sheet_update: { key: 'sheets', use: 'update_values', write: true },
+    drive_sheet_append: { key: 'sheets', use: 'append_values', write: true },
+    drive_sheet_format: {
+      key: 'sheets',
+      use: 'update_spreadsheet',
+      write: true,
+    },
+    drive_sheet_add_tab: {
+      key: 'sheets',
+      use: 'update_spreadsheet (addSheet)',
+      write: true,
+    },
+  };
 
 const MCP_ERROR = {
   type: 'string' as const,
@@ -258,8 +289,9 @@ const MCP_ERROR = {
 /**
  * MCP sempre: as ferramentas do MyHomeLab que repetem um MCP ligado recusam essa conta e
  * dizem qual a ferramenta do MCP; só correm com mcpError (o MCP falhou ou não serve).
- * As contas sem MCP ligado ficam como estavam. Sem accountEmail e com alguma conta com
- * MCP, recusa também (a ferramenta escolhia a conta sozinha).
+ * As de escrita só contam com os MCP que podem escrever (sem "só ler"). As contas sem MCP
+ * ligado ficam como estavam. Sem accountEmail e com alguma conta com MCP, recusa também
+ * (a ferramenta escolhia a conta sozinha).
  */
 export function mcpFirstTools(
   tools: AgentTool[],
@@ -268,7 +300,10 @@ export function mcpFirstTools(
   return tools.map((tool) => {
     const rule = MCP_FIRST[tool.name];
     const covered = rule
-      ? accounts.filter((account) => account.key === rule.key)
+      ? accounts.filter(
+          (account) =>
+            account.key === rule.key && (!rule.write || !account.readOnly),
+        )
       : [];
     if (!rule || !covered.length) return tool;
     const schema = tool.inputSchema as {

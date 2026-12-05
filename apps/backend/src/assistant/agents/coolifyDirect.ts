@@ -4,10 +4,11 @@ import { createCoolifyClient } from 'src/coolify/coolify.client';
 import { coolifyTarget } from '../toolsets/coolify-tools';
 import { AgentContext } from './agent-context';
 import { DirectMcp } from './trekDirect';
+import { directAllowedTools, directMcpMode } from './directMcpAccess';
 
 export const COOLIFY_SERVER = 'coolify';
 
-/** Leem, mas devolvem segredos: ficam de fora quando só pode ler. */
+/** Leem, mas devolvem segredos: ficam sempre de fora (os valores vêm pela coolify_envs, mascarados). */
 const SECRET_READS = new Set(['get_env_values']);
 
 /**
@@ -30,16 +31,27 @@ export async function coolifyDirect(
   const target = (await context.appAccess()).find(
     (entry) => entry.type === 'APP' && entry.id === account.id,
   );
-  const level = target?.levels[agentKey] ?? AppAccessLevel.WRITE;
-  if (level === AppAccessLevel.NONE) return null;
+  const mode = directMcpMode(
+    'coolify',
+    context.deniedPermissions,
+    target?.levels[agentKey] ?? AppAccessLevel.WRITE,
+    userWroteThisTurn(context.source),
+  );
+  if (mode === 'none') return null;
   const client = createCoolifyClient(
     account.baseUrl ?? '',
     account.accessToken ?? '',
   );
   const tools = await client.mcpTools();
   if (!tools?.length) return null;
-  const readOnly =
-    level === AppAccessLevel.READ || !userWroteThisTurn(context.source);
+  const allowedTools = directAllowedTools(
+    COOLIFY_SERVER,
+    tools,
+    mode,
+    (tool) => tool.annotations?.readOnlyHint === true,
+    SECRET_READS,
+  );
+  if (!allowedTools.length) return null;
   return {
     servers: {
       [COOLIFY_SERVER]: {
@@ -48,14 +60,6 @@ export async function coolifyDirect(
         headers: { Authorization: `Bearer ${account.accessToken ?? ''}` },
       },
     },
-    allowedTools: readOnly
-      ? tools
-          .filter(
-            (tool) =>
-              tool.annotations?.readOnlyHint === true &&
-              !SECRET_READS.has(tool.name),
-          )
-          .map((tool) => `mcp__${COOLIFY_SERVER}__${tool.name}`)
-      : [`mcp__${COOLIFY_SERVER}__*`],
+    allowedTools,
   };
 }

@@ -9,6 +9,7 @@ import {
 } from 'src/trek/trekMcp.client';
 import { trekTarget } from '../tools/trekTools';
 import { AgentContext } from './agent-context';
+import { directAllowedTools, directMcpMode } from './directMcpAccess';
 
 export const TREK_SERVER = 'trek';
 
@@ -49,15 +50,25 @@ export async function trekDirect(
   const target = (await context.appAccess()).find(
     (entry) => entry.type === 'APP' && entry.id === account.id,
   );
-  const level = target?.levels[agentKey] ?? AppAccessLevel.WRITE;
-  if (level === AppAccessLevel.NONE) return null;
+  const mode = directMcpMode(
+    'trek',
+    context.deniedPermissions,
+    target?.levels[agentKey] ?? AppAccessLevel.WRITE,
+    userWroteThisTurn(context.source),
+  );
+  if (mode === 'none') return null;
   try {
     const [token, tools] = await Promise.all([
       trekAccessToken(credentials),
       trekMcpTools(credentials),
     ]);
-    const readOnly =
-      level === AppAccessLevel.READ || !userWroteThisTurn(context.source);
+    const allowedTools = directAllowedTools(
+      TREK_SERVER,
+      tools,
+      mode,
+      isReadOnlyTool,
+    );
+    if (!allowedTools.length) return null;
     return {
       servers: {
         [TREK_SERVER]: {
@@ -66,11 +77,7 @@ export async function trekDirect(
           headers: { Authorization: `Bearer ${token}` },
         },
       },
-      allowedTools: readOnly
-        ? tools
-            .filter(isReadOnlyTool)
-            .map((tool) => `mcp__${TREK_SERVER}__${tool.name}`)
-        : [`mcp__${TREK_SERVER}__*`],
+      allowedTools,
     };
   } catch {
     return null;

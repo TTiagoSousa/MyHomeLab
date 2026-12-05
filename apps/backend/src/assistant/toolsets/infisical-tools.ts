@@ -263,13 +263,18 @@ export function buildInfisicalTools(context: AgentContext): AgentTool[] {
     {
       name: 'infisical_secret_get',
       description:
-        'Um segredo do Infisical pelo nome, com o valor, o comentário, a versão e quando mudou. Com expand, resolve as referências ${OUTRO} no valor. Usa só quando ele precisar do valor.',
+        'Um segredo do Infisical pelo nome: o comentário, a versão, quando mudou e o valor escondido (só o tamanho). O valor verdadeiro só vem com reveal: true — passa-o só quando ele pedir mesmo o valor, nesta mensagem. Com expand, resolve as referências ${OUTRO} no valor.',
       inputSchema: {
         type: 'object',
         properties: {
           name: { type: 'string' },
           ...PLACE,
           expand: { type: 'boolean' },
+          reveal: {
+            type: 'boolean',
+            description:
+              'true mostra o valor verdadeiro (só quando ele o pede). Sem isto, o valor vem escondido.',
+          },
           account: ACCOUNT,
         },
         required: ['name'],
@@ -277,14 +282,18 @@ export function buildInfisicalTools(context: AgentContext): AgentTool[] {
       handler: run(
         async (
           infisical,
-          input: PlaceInput & { name: string; expand?: boolean },
+          input: PlaceInput & {
+            name: string;
+            expand?: boolean;
+            reveal?: boolean;
+          },
         ) => {
           const { project, place } = await resolvePlace(infisical, input);
           const secret = await infisical.secret(input.name, place, {
             expand: input.expand,
           });
           return [
-            `${secret.secretKey} (${where(project, place)}) = ${secret.secretValue ?? ''}`,
+            `${secret.secretKey} (${where(project, place)}) = ${input.reveal === true ? (secret.secretValue ?? '') : `[escondido: ${(secret.secretValue ?? '').length} caracteres; reveal: true mostra-o]`}`,
             secret.secretComment ? `Comentário: ${secret.secretComment}` : '',
             `Versão ${secret.version ?? '?'}, mudou ${lisbonStamp(secret.updatedAt, '?')}.`,
           ]

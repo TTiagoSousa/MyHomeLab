@@ -7,6 +7,10 @@ export interface NewAgentLog {
   text: string;
   requestedBy?: string | null;
   durationMs?: number | null;
+  /** Nas linhas do fim: os tokens e o custo estimado (euros) do trabalho. */
+  tokensIn?: number | null;
+  tokensOut?: number | null;
+  costEur?: number | null;
 }
 
 export interface AgentLogRepository {

@@ -1,7 +1,21 @@
 import { AssistantAccess, assistantPermissionKey } from '@myhomelab/shared';
 import { AgentTool } from 'src/assistant/claude-agent.client';
+import { TOOL_CATALOG } from '../tool-catalog';
 import { AccessTarget, appAccessBlock } from './appAccess';
-import { unattendedBlock } from './unattendedTools';
+import type { ChatApprovalService } from 'src/chat-approval/chat-approval.service';
+import { chatCardNeeded, unattendedBlock } from './unattendedTools';
+
+/**
+ * Para pôr num cartão do chat o que apaga ou não se desfaz: quem pede, a conversa e a
+ * volta. Sem conversa (o terminal, um comentário), essas chamadas são recusadas.
+ */
+export interface ChatConfirm {
+  userId: string;
+  agentKey?: string;
+  conversationId?: string;
+  turnId: string;
+  approvals: Pick<ChatApprovalService, 'proposeToolRun'>;
+}
 
 type Requirement = [area: string, access: AssistantAccess];
 
@@ -16,6 +30,7 @@ const FIXED: Record<string, Requirement> = {
   analyze_inbox: read('email'),
   read_email: read('email'),
   read_email_attachment: read('email'),
+  share_email_attachment: read('email'),
   modify_email: write('email'),
   trash_email: write('email'),
   draft_email: write('emailSend'),
@@ -104,6 +119,19 @@ const FIXED: Record<string, Requirement> = {
   schedule_create: write('schedules'),
   schedule_update: write('schedules'),
   schedule_delete: write('schedules'),
+
+  workflow_list: read('workflows'),
+  workflow_get: read('workflows'),
+  workflow_runs: read('workflows'),
+  workflow_create: write('workflows'),
+  workflow_update: write('workflows'),
+  workflow_run: write('workflows'),
+  workflow_ids: read('workflows'),
+  workflow_templates: read('workflows'),
+  workflow_test: read('workflows'),
+  workflow_create_from_template: write('workflows'),
+  workflow_cancel: write('workflows'),
+  workflow_retry: write('workflows'),
 
   server_command_history: read('serverShell'),
   server_inventory: read('serverShell'),
@@ -400,7 +428,8 @@ export function toolRequirements(
 
 /**
  * Tira ao modelo o que o utilizador desligou em Assistente → Definições →
- * Permissões e, fora do chat (`source`), o que só se faz com ele a ver. As
+ * Permissões e, fora do chat (`source`), o que só se faz com ele a ver. No chat, o que
+ * apaga ou não se desfaz fica num cartão (`confirm`) e só corre com o sim dele. As
  * definições das ferramentas ficam iguais (a cache vive do prefixo); só o handler
  * passa a recusar, e o modelo explica-o.
  */
@@ -409,8 +438,9 @@ export function guardTools(
   denied: string[],
   access?: { agentKey: string; targets: () => Promise<AccessTarget[]> },
   source?: string,
+  confirm?: ChatConfirm,
 ): AgentTool[] {
-  if (!denied.length && !access && !source) return tools;
+  if (!denied.length && !access && !source && !confirm) return tools;
   return tools.map((tool) => ({
     ...tool,
     handler: async (input: unknown) => {
@@ -418,9 +448,10 @@ export function guardTools(
         tool.name,
         input,
         source,
-        toolRequirements(tool.name, input).some(
-          ([, needed]) => needed === 'write',
-        ),
+        isWriteTool(tool.name) ||
+          toolRequirements(tool.name, input).some(
+            ([, needed]) => needed === 'write',
+          ),
       );
       if (unattended) return unattended;
       if (access) {
@@ -443,13 +474,38 @@ export function guardTools(
           'Diz-lhe que pode ligar em Assistente → Definições → Permissões.'
         );
       }
+      const card = chatCardNeeded(tool.name, input, source);
+      if (card) {
+        if (source !== 'chat' || !confirm?.conversationId) {
+          return 'Recusado: isto apaga ou não se desfaz e só corre com o sim dele num cartão do chat do site. Diz-lhe para o pedir lá.';
+        }
+        return confirm.approvals.proposeToolRun(
+          confirm.userId,
+          confirm.agentKey ?? 'ceo',
+          tool.name,
+          input,
+          card,
+          { conversationId: confirm.conversationId, turnId: confirm.turnId },
+          () => tool.handler(input),
+        );
+      }
       return tool.handler(input);
     },
   }));
 }
 
+/**
+ * As que o catálogo marca como escrita: é a fonte de verdade, para uma entrada que
+ * falte no FIXED nunca passar por leitura (num disparo, uma escrita sem área corria).
+ */
+const CATALOG_WRITES = new Set(
+  TOOL_CATALOG.filter((entry) => entry.access === 'write').map(
+    (entry) => entry.name,
+  ),
+);
+
 /** A ferramenta altera alguma coisa (escrita numa área), com qualquer pedido. */
 export function isWriteTool(toolName: string): boolean {
   if (toolName === 'health_log' || toolName === 'health_change') return true;
-  return FIXED[toolName]?.[1] === 'write';
+  return CATALOG_WRITES.has(toolName) || FIXED[toolName]?.[1] === 'write';
 }

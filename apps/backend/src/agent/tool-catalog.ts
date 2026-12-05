@@ -1997,6 +1997,48 @@ export const TOOL_CATALOG: ToolDescriptor[] = [
     'read',
     'a ver as execuções dos workflows',
   ),
+  tool(
+    'workflow_ids',
+    'workflows',
+    'workflows',
+    'read',
+    'a ver as contas e os projetos para um workflow',
+  ),
+  tool(
+    'workflow_templates',
+    'workflows',
+    'workflows',
+    'read',
+    'a ver os modelos de workflows',
+  ),
+  tool(
+    'workflow_create_from_template',
+    'workflows',
+    'workflows',
+    'write',
+    'a criar um workflow a partir de um modelo',
+  ),
+  tool(
+    'workflow_test',
+    'workflows',
+    'workflows',
+    'read',
+    'a simular um workflow',
+  ),
+  tool(
+    'workflow_cancel',
+    'workflows',
+    'workflows',
+    'write',
+    'a cancelar uma execução de um workflow',
+  ),
+  tool(
+    'workflow_retry',
+    'workflows',
+    'workflows',
+    'write',
+    'a correr de novo uma execução de um workflow',
+  ),
 
   tool('list_team', 'team', 'team', 'read', 'a ver a equipa'),
   tool(
