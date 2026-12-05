@@ -180,16 +180,20 @@ export async function requestRuleProposals(
 
   const response = await client.messages.create({
     model: SUBAGENT_MODEL,
-    max_tokens: 8000,
     system: SYSTEM_PROMPT,
-    tools: [TOOL],
-    tool_choice: { type: 'tool', name: TOOL_NAME },
+    structured: { name: TOOL_NAME, schema: TOOL.input_schema },
     messages: [{ role: 'user', content }],
   });
 
   const call = response.content.find(
     (block): block is Anthropic.ToolUseBlock => block.type === 'tool_use',
   );
+  // Sem a resposta estruturada não há o que aplicar: falha à vista, em vez de "nada a propor".
+  if (!call || !Array.isArray((call.input as { changes?: unknown }).changes)) {
+    throw new Error(
+      'A IA não devolveu as propostas de regras no formato pedido. Tenta outra vez.',
+    );
+  }
   const submitted = call?.input as
     { changes?: ProposalChange[]; comment?: string } | undefined;
   return {

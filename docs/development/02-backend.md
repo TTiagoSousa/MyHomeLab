@@ -133,71 +133,201 @@ for (const account of dueAccounts) {
 The `finally` matters: a failing account must not retry in a tight loop. Filter by provider
 before the loop. Schedulers assume a single backend instance (no distributed lock).
 
-Exception: the Gmail rules run as the `gmail.rules_run` cron job (the cron job runner never runs
-the same job twice at once), and `runEmailRules` only records `lastRunAt` after a successful run
+Exception: the Gmail rules run from a workflow (a Gmail `rules.run` step) or "Run now", and
+`runEmailRules` only records `lastRunAt` after a successful run
 (so the page never says "ran 5 min ago" when it failed). A Google account whose access was revoked (`invalid_grant`) is set inactive
 with a "reconnect" notification, so it leaves the loop instead of failing forever. Every
 request to Google has a 30 s timeout.
+
+**Cron jobs** (`cron-job/`): every minute `CronJobScheduler.tick` calls `runDue`, which only
+claims and launches. For each due job (enabled, interval > 0, account active or a server) it
+moves `nextRunAt` forward *before* running, with a conditional `updateMany where { id, nextRunAt }`
+(a restart mid-run never repeats it). The next time is anchored on the previous `nextRunAt`
+(`anchoredNextRun`, skipping missed slots), not on when it started. Each job then runs in the
+background with a per-job in-flight guard and a timeout (10 min; 30 min for AI jobs); AI jobs
+(`gmail.summary`, `gmail.rule_proposals`, flagged `ai` in the registry) run in their own lane, one
+at a time, so they never delay the 1-minute disk alert, and they can't run more often than every
+6 hours. Each run leaves a `CronJobRun` (the last 10 are kept). Failures count in `failCount`:
+from the 3rd in a row the next run backs off exponentially (`cronBackoffNextRun`, 2, 4, 8…
+intervals, capped at a day or one interval), and at 10 the job pauses itself (`enabled: false`,
+`pausedReason: 'failures'`). The first failure opens a notification (`cron:<id>`), the auto-pause
+updates it, and the next success resolves it. Jobs of a disconnected or inactive account get
+`pausedReason: 'account'` and one notification per account (`cron-account:<accountId>`). "Run now"
+also runs in the background and returns at once. `EmailCronService.rulesRun` has a per-account
+in-process lock: two workflow steps for the same account at once join the same run.
+
+**Triggers** (`agent-schedule/`): `claim` is conditional too (`updateMany where { id, nextRunAt }`).
+On boot, `failInterrupted` fails what was running, notifies, and puts one-off triggers back in the
+queue once (`interruptRequeues`), except update studies and disk alerts. A one-off trigger that
+fires more than 6 hours late says so in its request and run result. `scheduleStudy` (the "Study …"
+trigger of an update) returns early when a run is running whatever `enabled` says, keeps one study
+per user at a time, and `pendingStudies` skips updates that already have a pending or running one.
+
+**AI budget**: with a monthly budget and "Stop at 100%" on (the default, `AiCredential.budgetHardStop`),
+automatic work is refused once the month's cost reaches it: `assertAutomaticBudget` (in
+`ai-credential/helpers`) throws `AutomaticBudgetError` and notifies once a month. Triggers (not a
+user's board comment), AI cron jobs, update studies and the workflow AI and agent steps call it;
+chat does not.
+
+**Disk alert**: the notification is opened when the alert opens and only updated again when the
+percentage climbs into a new 5% step (`DiskAlert.notifiedPercent`); one that was resolved stays
+resolved until the alert closes.
 
 **Workflows** are a separate mechanism (the cron jobs above are untouched). `WorkflowRunner`
 (`workflow/engine/workflow.runner.ts`) is an `@Interval('Workflows', 5000)` that launches due
 schedule, interval and Gmail triggers (skipping interval and Gmail ones inside the workflow's
 quiet hours, `helpers/inQuietHours.ts`; the Gmail poll runs outside the tick so a slow account
-does not hold the others), wakes runs whose **Wait** has ended, promotes queued runs up to each
-workflow's `maxParallel` (runs in a Wait do not take a slot) and hands running ones to
-`WorkflowEngine`. Once an hour it deletes finished runs older than `settings.retentionDays`
-(default 30). A run carries a snapshot
-of the graph and its pending node queue; the engine runs node by node and saves every step
-(`WorkflowRunStep`), so a restart resumes where it stopped (`recoverInterrupted` on boot: a
-read-only node runs again, a node that writes is marked interrupted and the run fails, so an
-email is never sent twice). A node can retry (`config.retries` / `retryMinutes`), has a time
-limit (`config.timeoutMinutes`, default 15 min for agents and 5 for the rest) and an `erro`
-port whose output keeps the error; an unhandled failure fails the run and sends a
-`workflow-failed:<id>` notification. A node with several parents waits until no pending branch
-can still reach it (`helpers/nextRunnable.ts`); graphs with cycles are refused
-(`helpers/parseGraph.ts`). Step outputs are capped at 200 000 characters
-(`helpers/capOutput.ts`). Cancelling is final: the engine only writes to runs still running.
-Node types (`workflow.types.ts`): `trigger`, `gmail`, `ai`, `agent`, `if`, `wait`, `notify`,
-`chat`, `todo`, `board`, `forEach`, `filter`, `switch`, `stop`. Text fields take
-`{{node.field}}` tokens (`helpers/renderTemplate.ts`).
+does not hold the others), wakes runs whose **Wait** has ended and parents whose child runs
+have all finished (`WorkflowEngine.wakeFinishedParents`), promotes queued runs and hands running
+ones to `WorkflowEngine` — at most 20 advancing at once. Top-level runs (also retries, reruns and
+runs called by another workflow) are promoted up to the workflow's `maxParallel` (runs in a Wait
+do not take a slot); the rounds of a **For each** (trigger `forEach`) up to the node's
+`concurrency`, counted per parent. Once an hour it deletes finished runs older than
+`settings.retentionDays` (default 30).
 
-- `trigger`: mode `manual`, `interval` (every `everyMinutes`, 5–1440; `workflowNextRun` adds it to the last time), `schedule` or `gmail` ("New email", `engine/pollGmailTrigger.ts`:
-  checks the search every `pollMinutes` through `nextRunAt`; the first look only marks the
-  existing emails, then at most 10 new ones per round, one run per email with
-  `triggerData.email`, or one run with all of them when `batch` is on, up to 50). It skips the
-  account's own emails unless `skipOwn` is `false`. The seen ids live in `Workflow.triggerState`,
-  saved after the runs are created and cleared when the trigger config changes or the workflow
-  is turned on again. A failed poll opens a `workflow-trigger:<id>` notification.
+A run carries a snapshot of the graph and its pending node queue; the engine runs node by node
+and saves every step (`WorkflowRunStep`) together with the new queue in one transaction, so a
+restart never skips the rest (and a node already done whose queue was not saved continues on its
+saved port). `recoverInterrupted` on boot: a read-only node runs again, a node that writes is
+marked interrupted and the run fails, so an email is never sent twice. A node can retry
+(`config.retries` / `retryMinutes`), has a time limit (`config.timeoutMinutes`, default 15 min for
+agents and 5 for the rest) and an `erro` port whose output keeps the error (`{{node.error}}`); an
+unhandled failure fails the run and, unless `settings.onError.notify` is `false`, sends a
+`workflow-failed:<id>` notification. With `settings.onError.workflowId` (a workflow of the same
+user, not itself) it also starts that workflow with trigger `error` and
+`data: { failedRun, workflow, error, node }` — never from a run that is itself an error run. A
+node with several parents waits until no pending branch can still reach it
+(`helpers/nextRunnable.ts`); graphs with cycles are refused (`helpers/parseGraph.ts`). Step
+outputs are capped at 200 000 characters (`helpers/capOutput.ts`): each field is cut without
+changing its shape (lists keep their first items, `cortado` and `listasCortadas` say so), and
+the engine keeps that same capped object in memory, so the data is identical after a Wait,
+restart or retry. Cancelling is final and cascades to the open child runs: the engine only writes
+to runs still running.
+
+Node types (`workflow.types.ts`): `trigger`, `gmail`, `ai`, `agent`, `if`, `wait`, `notify`,
+`chat`, `todo`, `board`, `forEach`, `filter`, `switch`, `stop`, `set`, `merge`, `subworkflow`.
+Text fields take `{{node.field}}` tokens with optional filters (`helpers/renderTemplate.ts`,
+`helpers/templateFilter.ts`): `{{x.emails | count}}`, `| join:", "`, `| default:"…"`, `| json`,
+`| date:"dd/MM HH:mm"` (Lisbon), `| first`, `| upper`, `| lower`.
+
+- `trigger`: mode `manual`, `interval` (every `everyMinutes`, 5–1440; `workflowNextRun` adds it
+  to the last time), `schedule`, `called` (only runs when another workflow calls it, or by hand)
+  or `gmail` ("New email", `engine/pollGmailTrigger.ts`: checks the search every `pollMinutes`
+  through `nextRunAt`; the first look only marks the existing emails, then at most 10 new ones
+  per round, one run per email with `triggerData.email`, or one run with all of them when
+  `batch` is on, up to 50). It skips the account's own emails unless `skipOwn` is `false`. The
+  seen ids live in `Workflow.triggerState`: each run is created in the same transaction as the
+  state up to that email (`WorkflowService.startGmailRun`), so an email starts one run, once.
+  `Workflow.triggerVersion` goes up when the trigger config changes or the workflow is turned on
+  again (the state is cleared); a poll still in flight then writes nothing. A failed poll opens a
+  `workflow-trigger:<id>` notification. Runs started with input data (`POST /workflows/:id/run`
+  with `{ data }`, `workflow_run`, a `subworkflow` node, the error workflow) get it in the
+  trigger's `data` and top-level fields.
 - `gmail`: one node with `config.operation`, as in n8n (`GMAIL_OPERATIONS`: read many / one,
   send, reply, add / remove label, mark read / unread, star, archive, trash, create draft, list /
-  create labels, run the rules) — `nodes/runGmail.ts`. `nodes/gmailAccess.ts` resolves the
+  create labels, run the rules, write the rules to their document) — `nodes/runGmail.ts`. `nodes/gmailAccess.ts` resolves the
   accounts (only the user's own Gmail accounts), caches tokens and parses the target emails
-  (`{{x.email}}`, `{{x.emails}}` or ids). Sends, replies and drafts count towards
-  `settings.maxSendsPerDay` (default 30 in 24 h).
+  (`{{x.email}}`, `{{x.emails}}` or ids; loose text that is not ids is refused). Sends, replies
+  and drafts reserve a slot in `WorkflowSendCount` (one row per workflow per Lisbon day,
+  `helpers/reserveSend.ts`: an `INSERT … ON CONFLICT DO UPDATE … WHERE sends < limit`, so two
+  steps at once never pass `settings.maxSendsPerDay`, default 30; a failed send gives it back).
+  `nodes/runGmailMore.ts` has the thread operations (read many / one, reply to the last message,
+  add / remove label, trash / untrash), the draft ones (list, read, delete), label info and
+  delete, and **send and wait for a reply**: it sends, then the step waits (`waitUntil`, checked
+  every 2 minutes); on each wake the engine calls `resumeNode` (`nodes/nodeRunners.ts`), which
+  looks in the thread for a message after the sent one without `SENT` or `DRAFT`, and goes on
+  through `respondeu` with it or, after `waitHours` (default 24, up to 720), through
+  `semResposta`. A Gmail error while waiting only tries again next time. Deleting emails or
+  threads for good is not offered (use trash).
+- `proxmox` (`nodes/runProxmox.ts`, no AI): `disks.list` reads the disk of the running CTs and
+  VMs (reusing `measureGuestDisks`) with the virtual disk, its storage and the storage's free
+  space (`disks`, `maxUsage`) and `grownHoursAgo` (hours since a workflow last grew that disk,
+  from the step history, `helpers/lastDiskGrowths.ts`); `serverIds`, a `serverId` token and
+  `vmids` narrow it.
+  `disk.grow` grows the disk of one item (`target`, e.g. `{{cada.item}}`) by `growGb`; the code
+  caps it at 50 GB, refuses when the storage would keep less than 5 GB and never grows the same
+  disk twice within an hour. In a VM the partition
+  still has to be grown inside (the agent does it).
+  `updates.list` reads what the Proxmox host itself has to update (system packages and a new
+  PVE version, not the apps) through `AppUpdateService.checkHostNow` (the same check as the
+  6-hourly one, which creates the available host update); it gives `count`, `pending` (servers
+  whose host update is not opened yet) and `servers` with the package list. `updates.open`
+  (`openHostForStudy`) opens each available host update (all packages in one task) in the
+  server project, in Waiting for study; it installs nothing.
+- `doc` (`nodes/runDoc.ts`): writes a LOG document into a Documents folder path (`folder`,
+  created as needed, e.g. `Servidores/<server>/Logs e registos/Disco cheio`); `mode: append` adds a timed
+  entry to the log with the same title in that folder. LOG documents with a folder show in it in
+  the Documents library.
+- `agent` steps can narrow the agent's tools (`config.tools`, never add; with tools picked the
+  agent does not delegate) and pick the model (`config.model`, `OPUS` / `SONNET`).
+- Templates can bring documents (`docs`, created once and linked by `@<ref>` in `docIds`,
+  `helpers/ensureTemplateDocs.ts` / `withTemplateDocs.ts`). **Disco cheio** (`disk-full`): every
+  10 minutes read disks → filter ≥ 80% → for each: grown in the last 24 h? (then only notify) →
+  storage has 25 GB? → grow +20 GB → agent checks
+  with the "Discos — cuidados ao aumentar" guide → measure again → below 80%? → log, else notify.
+  **Atualizações do Proxmox** (`proxmox-updates`): every 6 hours check updates → any to open?
+  → open for study.
+- `update` (`nodes/runUpdate.ts`, `app-update/update-workflow.service.ts`): the phases of an
+  update (`update.next` → ports estudar · decidir · validar · nada; `update.study`,
+  `update.ask` and `update.install` wait, polling every minute, and follow the outcome;
+  `update.checks` runs the fixed checks and waits for the install window). Templates
+  **Atualizar o Proxmox** (`proxmox-install`, brings the "Proxmox – atualizar pelo workflow"
+  rules linked to the servers) and **Atualizar uma app** (`app-install`). See
+  [App updates](06-app-updates.md#updates-driven-by-a-workflow).
+- `notify` takes an optional `dedupeKey` (e.g. `{{cada.item.serverId}}-{{cada.item.vmid}}`):
+  the same key updates the same notification instead of opening one per run.
 - `ai`: a quick model call without tools (`AssistantService.runWorkflowText`) — `text`,
   `classify` (one port per category plus `outro`; each category keeps a fixed `port`, so
-  renaming it keeps its edges — `entriesOf`) or
-  `extract` (JSON fields).
-- `agent`: always a team agent with its tools (`runWorkflowAgent`).
+  renaming it keeps its edges — `entriesOf`) or `extract` (JSON fields).
+- `agent`: always a team agent with its tools (`runWorkflowAgent`). The AI and agent steps check
+  the automatic budget first and send earlier step outputs and filled-in tokens inside the
+  external-data marker (`agent/helpers/externalData.ts`).
 - `board`: optional `assignee` (agent key or `user`). `chat`: `conversation` `new` or `same`
   (reuses the conversation named after the workflow and node).
-- `forEach` (`nodes/runFlow.ts`): for each item of a list (max 100) starts a child run
-  (`parentRunId`, `seed` with the outputs so far plus `{item, index}`) that runs the nodes on
-  the `item` port; `out` goes on at once.
+- `forEach` (`nodes/runFlow.ts`): for each item of a list (max 100) creates a queued child run
+  (trigger `forEach`, `parentRunId`, `seed` with the outputs so far without the list plus
+  `{item, index, count}`) that runs the nodes on the `item` port, `concurrency` (1–10, default 2)
+  at a time. The parent waits (status `WAITING` with no `waitUntil`, the step `WAITING`) and,
+  when every round has finished, the `out` port continues with
+  `{ results: [last output of each round], failed, count }`. A node cannot be reachable from both
+  `item` and `out`, and a For each inside another is refused (`parseGraph`). Rounds are hidden
+  from run lists and `lastRun` / `openRuns`; the parent's run detail lists them (`children`).
+- `subworkflow` (`nodes/runSubworkflow.ts`): runs another workflow of the user with
+  `{ workflowId, input, wait }` (trigger `subworkflow`, `triggerData.callChain`); never itself or
+  one already in the chain, at most 3 levels. With `wait` (default) the step waits and outputs
+  what the other run's last step gave (`result` and the fields); a failed call fails the step.
+- `set`: `{ fields: [{ name, value }] }`, each value rendered (a value that is a single token
+  keeps its raw value — `helpers/renderValue.ts`). `merge`: mode `all` (waits for every branch
+  that can still arrive) or `first`; outputs the parents' fields merged plus `inputs` by id.
 - `filter`: keeps the list items whose field matches (ports `out` / `vazio`). `switch`: the first
   case that matches (`cases` with fixed ports, plus `outro`). `stop`: ends the run, done or
-  failed, with a message.
+  failed, with a message. `if` `empty` means empty text, `[]` or `{}` (`0` is a value).
 
 Each workflow has `settings` (`maxSendsPerDay`, `quietFrom` / `quietTo` in Lisbon time,
-`retentionDays`). A run keeps a snapshot of the workflow's prompt, default agent and documents.
-**Retry** starts a new run from the failed node with the earlier outputs as `seed`; **rerun**
-starts again from the trigger with the same trigger data. **Duplicate** copies a workflow,
-turned off.
+`retentionDays`, `onError`); a save merges the settings sent with the current ones (`null`
+clears a field, `helpers/cleanSettings.ts`). A run keeps a snapshot of the workflow's prompt,
+default agent and documents. **Retry** starts a new run from the failed node with the earlier
+outputs (also the error-handled ones) as `seed` and the other branches that were still pending;
+a run stopped by a failed `stop` has no failed step and says so. **Rerun** starts again from the
+trigger with the same trigger data. Neither runs on a For each round. **Duplicate** copies a
+workflow, turned off. Every save that changes the nodes, edges or settings keeps a
+`WorkflowVersion` (the last 30; `GET /workflows/:id/versions`,
+`POST /workflows/:id/versions/:versionId/restore`). `POST /workflows/import` validates an
+exported JSON with `parseGraph` and creates it turned off (no project, documents or error
+workflow); `GET /workflows/templates` and `POST /workflows/templates/:key` create a workflow,
+turned off, from one of the starter templates (`workflow.templates.ts`). `graphWarnings` lists a
+For each with no `item` edge and `{{node.field}}` tokens of nodes that are not upstream (shown to
+Jarvis after create / update). The Agenda (`GET /workflows/agenda`) also lists the upcoming cron
+jobs (`CronJobService.upcoming`).
 
 **Test step** (`workflow-test.controller.ts`): `WorkflowEngine.samples` returns each node's
-latest output and `testNode` runs one node against the editor's graph, saving nothing. With
-`dryRun` (the default) a node that writes does not run: it returns its config with the tokens
-filled in (`helpers/dryRunResult.ts`).
+latest output (top-level runs, plus the latest For each round for the nodes inside it) and
+`testNode` runs one node against the editor's graph, saving nothing. With `dryRun` (the default) a
+node that writes does not run: it returns its config with the tokens filled in
+(`helpers/dryRunResult.ts`). A For each test returns `item: items[0], index: 0`; a stop returns
+port `stop`. **Simulate all** (`POST /workflows/:id/simulate`, Jarvis `workflow_test`) runs the
+whole graph the same way, saving nothing: write nodes (including agents and `subworkflow`) dry-run,
+AI nodes really run, a Wait does not wait and a For each runs its round only with the first item.
 
 ## External app clients
 

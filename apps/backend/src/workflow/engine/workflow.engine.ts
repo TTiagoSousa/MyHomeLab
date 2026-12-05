@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AssistantService } from 'src/assistant/assistant.service';
 import { NotificationService } from 'src/notification/notification.service';
@@ -12,6 +12,7 @@ import {
   Workflow,
   WorkflowRun,
   WorkflowRunStatus,
+  WorkflowRunStep,
   WorkflowStepStatus,
 } from 'src/generated/prisma/client/client';
 import {
@@ -20,20 +21,34 @@ import {
 } from 'src/email-rule/google/gmail-api.client';
 import { RunOutputs } from '../helpers/renderTemplate';
 import { nextRunnable } from '../helpers/nextRunnable';
-import { capOutput } from '../helpers/capOutput';
+import { capOutput, MAX_OUTPUT } from '../helpers/capOutput';
+import { capValue } from '../helpers/capValue';
 import { dryRunResult } from '../helpers/dryRunResult';
-import { NODE_RUNNERS } from '../nodes/nodeRunners';
+import { NODE_RUNNERS, resumeNode } from '../nodes/nodeRunners';
+import { ServerConnectionService } from 'src/server-connection/server-connection.service';
+import { AppUpdateService } from 'src/app-update/app-update.service';
+import { UpdateWorkflowService } from 'src/app-update/update-workflow.service';
 import { NodeContext } from '../nodes/nodeContext';
 import { gmailAccounts, tokenCache } from '../nodes/gmailAccess';
+import { callChainOf } from '../nodes/runSubworkflow';
 import {
+  CHILD_TRIGGERS,
   ERROR_PORT,
+  ERROR_TRIGGER,
+  FOR_EACH_TRIGGER,
   ITEM_PORT,
   NodeResult,
+  SUBWORKFLOW_TRIGGER,
   WorkflowGraph,
   WorkflowNode,
   WorkflowSettings,
   isWriteNode,
 } from '../workflow.types';
+import { WorkflowService } from '../workflow.service';
+import type {
+  SimulationResult,
+  SimulationStep,
+} from '../helpers/simulationTypes';
 
 /** Um nó que estava a correr quando o backend parou fica assim (repete-se uma vez). */
 export const INTERRUPTED = 'Interrompido por um reinício do MyHomeLab.';
@@ -41,13 +56,38 @@ export const INTERRUPTED = 'Interrompido por um reinício do MyHomeLab.';
 const INTERRUPTED_WRITE =
   'Interrompido a meio por um reinício. Este passo muda coisas (envia, apaga, cria…) e pode já ter feito a ação, por isso não o repito sozinho: vê e corre de novo se for preciso.';
 const MAX_INTERRUPTIONS = 1;
-/** "Para cada": no máximo tantas voltas. */
-const MAX_ITEMS = 100;
+/** Uma simulação nunca corre mais passos do que isto (um desenho tem no máximo 60). */
+const MAX_SIMULATED_STEPS = 200;
+const OPEN_STATUSES: WorkflowRunStatus[] = [
+  WorkflowRunStatus.QUEUED,
+  WorkflowRunStatus.RUNNING,
+  WorkflowRunStatus.WAITING,
+];
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
 type RunWithWorkflow = WorkflowRun & { workflow: Workflow };
+
+/** O que uma volta do motor leva de passo para passo. */
+interface RunState {
+  run: RunWithWorkflow;
+  graph: WorkflowGraph;
+  steps: WorkflowRunStep[];
+  outputs: RunOutputs;
+  names: Record<string, string>;
+  done: Set<string>;
+  /** A saída por onde seguiu cada passo que já correu. */
+  ports: Map<string, string>;
+  pending: string[];
+}
+
+/** Como acabou um ramo de uma simulação e o que o último passo deu. */
+interface BranchResult {
+  status: 'done' | 'failed';
+  error: string | null;
+  last: Record<string, unknown> | null;
+}
 
 /** O tempo máximo de um passo (min): o da config, ou 15 num agente e 5 nos outros. */
 const timeoutMs = (node: WorkflowNode) => {
@@ -76,17 +116,47 @@ function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
   return Promise.race([work, limit]).finally(() => clearTimeout(timer));
 }
 
+/** Uma linha que diz qual é o item (o assunto de um email, o nome, o próprio texto). */
+const itemPreview = (item: unknown): string => {
+  if (item === null || item === undefined) return '';
+  if (typeof item !== 'object')
+    return typeof item === 'string' ? item.slice(0, 120) : JSON.stringify(item);
+  const record = item as Record<string, unknown>;
+  const label = ['subject', 'name', 'title', 'from', 'id']
+    .map((key) => record[key])
+    .find((value) => typeof value === 'string' && value.trim());
+  return (typeof label === 'string' ? label : JSON.stringify(item)).slice(
+    0,
+    120,
+  );
+};
+
+const triggerDataOf = (run: Pick<WorkflowRun, 'triggerData'>) =>
+  (run.triggerData ?? {}) as Record<string, unknown>;
+
+/** O que um passo deu da última vez numa execução (o resultado de uma volta ou de um "Correr workflow"). */
+const lastOutputOf = (
+  steps: Pick<WorkflowRunStep, 'status' | 'output'>[],
+): Record<string, unknown> | null => {
+  const last = [...steps]
+    .reverse()
+    .find((step) => step.status === WorkflowStepStatus.DONE);
+  return last ? ((last.output ?? {}) as Record<string, unknown>) : null;
+};
+
 /**
  * O motor: corre uma execução nó a nó e guarda cada passo (o que deu, por onde seguiu)
- * antes de passar ao seguinte. A fila (`pending`) fica na execução, por isso um reinício
- * continua do último passo guardado. Um passo com vários "pais" espera pelos ramos que
- * ainda podem chegar (junção). Um "Esperar" pára a execução até à hora; um "Parar" acaba-a;
- * um "Para cada" cria uma execução-filha por item. Uma falha repete se o nó o pedir, segue
- * pela saída "erro" se houver, ou acaba a execução como falhada e avisa. Uma execução
- * cancelada nunca volta: todas as mudanças de estado só valem se ela ainda estiver a correr.
+ * junto com a fila (`pending`), na mesma transação — um reinício continua do último
+ * passo guardado sem saltar nada. Um passo com vários "pais" espera pelos ramos que
+ * ainda podem chegar (junção). Um "Esperar" pára a execução até à hora; um "Parar"
+ * acaba-a; um "Para cada" cria uma execução-filha por item e espera que acabem todas; um
+ * "Correr workflow" cria a execução do outro e (se pedido) espera por ela. Uma falha
+ * repete se o nó o pedir, segue pela saída "erro" se houver, ou acaba a execução como
+ * falhada (avisa e corre o workflow de erro, se houver). Uma execução cancelada nunca
+ * volta: todas as mudanças de estado só valem se ela ainda estiver a correr.
  */
 @Injectable()
-export class WorkflowEngine {
+export class WorkflowEngine implements OnModuleInit {
   private readonly logger = new Logger(WorkflowEngine.name);
 
   constructor(
@@ -97,7 +167,18 @@ export class WorkflowEngine {
     private readonly todos: TodoService,
     private readonly board: BoardService,
     private readonly accounts: PrismaConnectedAccountRepository,
+    private readonly workflows: WorkflowService,
+    private readonly servers: ServerConnectionService,
+    private readonly updates: AppUpdateService,
+    private readonly updateFlow: UpdateWorkflowService,
   ) {}
+
+  /** O serviço dos workflows (e as ferramentas do Jarvis) simulam pelo motor. */
+  onModuleInit() {
+    this.workflows.useSimulator((userId, workflow, graph, data) =>
+      this.simulate(userId, workflow, graph, data),
+    );
+  }
 
   async advance(runId: string): Promise<void> {
     const run = await this.prisma.workflowRun.findUnique({
@@ -110,33 +191,60 @@ export class WorkflowEngine {
       where: { runId },
       orderBy: { startedAt: 'asc' },
     });
-    const outputs: RunOutputs = {
-      ...((run.seed ?? {}) as RunOutputs),
+    const state: RunState = {
+      run,
+      graph,
+      steps,
+      outputs: { ...((run.seed ?? {}) as RunOutputs) },
+      names: {},
+      done: new Set<string>(),
+      ports: new Map<string, string>(),
+      pending: [...run.pending],
     };
-    const names: Record<string, string> = {};
-    const done = new Set<string>(Object.keys(outputs));
+    for (const id of Object.keys(state.outputs)) {
+      state.done.add(id);
+      state.names[id] = graph.nodes.find((node) => node.id === id)?.name ?? id;
+    }
     for (const step of steps) {
       const errorPath =
         step.status === WorkflowStepStatus.FAILED && step.port === ERROR_PORT;
       if (step.status !== WorkflowStepStatus.DONE && !errorPath) continue;
-      outputs[step.nodeId] = (step.output ?? {}) as Record<string, unknown>;
-      names[step.nodeId] = step.nodeName;
-      done.add(step.nodeId);
+      state.outputs[step.nodeId] = (step.output ?? {}) as Record<
+        string,
+        unknown
+      >;
+      state.names[step.nodeId] = step.nodeName;
+      state.done.add(step.nodeId);
+      state.ports.set(step.nodeId, step.port ?? 'out');
     }
-    let pending = [...run.pending];
 
-    while (pending.length) {
+    while (state.pending.length) {
       if (await this.cancelled(runId)) return;
-      const nodeId = nextRunnable(graph, pending, done);
-      const rest = pending.filter((id) => id !== nodeId);
+      const nodeId = nextRunnable(graph, state.pending, state.done);
+      const rest = state.pending.filter((id) => id !== nodeId);
       const node = graph.nodes.find((item) => item.id === nodeId);
-      if (!node || done.has(nodeId)) {
-        pending = rest;
-        await this.savePending(runId, pending);
+      if (!node) {
+        state.pending = rest;
+        await this.savePending(runId, state.pending);
+        continue;
+      }
+      if (state.done.has(nodeId)) {
+        // Já correu mas a fila não chegou a ser guardada: segue pela saída que deu.
+        const port = state.ports.get(nodeId);
+        state.pending = port
+          ? [...rest, ...this.next(graph, nodeId, port, state.done, rest)]
+          : rest;
+        await this.savePending(runId, state.pending);
         continue;
       }
 
-      // Um "Esperar" (ou uma nova tentativa) que já chegou à hora acaba e segue.
+      const failures = steps.filter(
+        (step) =>
+          step.nodeId === nodeId &&
+          step.status === WorkflowStepStatus.FAILED &&
+          step.error !== INTERRUPTED,
+      );
+      // Um "Esperar", uma espera pelas voltas ou pelo workflow chamado, que já acabou.
       const waiting = await this.prisma.workflowRunStep.findFirst({
         where: { runId, nodeId, status: WorkflowStepStatus.WAITING },
       });
@@ -148,28 +256,45 @@ export class WorkflowEngine {
           });
           return;
         }
-        await this.prisma.workflowRunStep.update({
-          where: { id: waiting.id },
-          data: {
-            status: WorkflowStepStatus.DONE,
-            port: 'out',
-            finishedAt: new Date(),
-          },
-        });
-        outputs[nodeId] = (waiting.output ?? {}) as Record<string, unknown>;
-        names[nodeId] = waiting.nodeName;
-        done.add(nodeId);
-        pending = [...rest, ...this.next(graph, nodeId, 'out', done, rest)];
-        await this.savePending(runId, pending);
+        if (!waiting.waitUntil && (await this.openChildren(runId, nodeId))) {
+          await this.setRun(runId, {
+            status: WorkflowRunStatus.WAITING,
+            waitUntil: null,
+          });
+          return;
+        }
+        let resumed: NodeResult;
+        try {
+          if (waiting.waitUntil) {
+            const saved = (waiting.output ?? {}) as Record<string, unknown>;
+            const summary = waiting.summary ?? '';
+            resumed = (await resumeNode(
+              this.contextFor(run, graph, node, state),
+              saved,
+              summary,
+            )) ?? { output: saved, summary };
+          } else {
+            resumed = await this.childrenResult(run, node, waiting);
+          }
+        } catch (error) {
+          if (
+            !(await this.onFailure(
+              state,
+              node,
+              waiting,
+              errorText(error),
+              failures.length + 1,
+              rest,
+            ))
+          )
+            return;
+          continue;
+        }
+        if (!(await this.onSuccess(state, node, waiting.id, resumed, rest)))
+          return;
         continue;
       }
 
-      const failures = steps.filter(
-        (step) =>
-          step.nodeId === nodeId &&
-          step.status === WorkflowStepStatus.FAILED &&
-          step.error !== INTERRUPTED,
-      );
       const step = await this.prisma.workflowRunStep.create({
         data: {
           runId,
@@ -179,7 +304,7 @@ export class WorkflowEngine {
           attempt: failures.length + 1,
         },
       });
-      const context = this.contextFor(run, graph, node, outputs, names);
+      const context = this.contextFor(run, graph, node, state);
 
       let result: NodeResult;
       try {
@@ -187,125 +312,454 @@ export class WorkflowEngine {
           NODE_RUNNERS[node.type](context),
           timeoutMs(node),
         );
+        if (result.children && run.trigger === FOR_EACH_TRIGGER) {
+          throw new Error(
+            'Um "Para cada" dentro de outro não dá: usa um "Correr workflow" na volta.',
+          );
+        }
       } catch (error) {
-        const message = errorText(error);
-        const retries = Math.min(
-          5,
-          Math.max(0, Number(node.config.retries) || 0),
-        );
-        const errorTargets = this.next(graph, nodeId, ERROR_PORT, done, rest);
-        const retrying = failures.length + 1 <= retries;
-        const minutes = Math.min(
-          1440,
-          Math.max(1, Number(node.config.retryMinutes) || 5),
-        );
-        const until = new Date(Date.now() + minutes * 60_000);
-        await this.prisma.workflowRunStep.update({
-          where: { id: step.id },
-          data: {
-            status: WorkflowStepStatus.FAILED,
-            error: message.slice(0, 4000),
-            summary: (retrying
-              ? `${message} · nova tentativa daqui a ${minutes} min`
-              : message
-            ).slice(0, 300),
-            finishedAt: new Date(),
-            ...(retrying ? { waitUntil: until } : {}),
-            ...(!retrying && errorTargets.length
-              ? { port: ERROR_PORT, output: { error: message } }
-              : {}),
-          },
-        });
-        steps.push({
-          ...step,
-          status: WorkflowStepStatus.FAILED,
-          error: message,
-        });
-        if (await this.cancelled(runId)) return;
-        if (retrying) {
-          await this.setRun(runId, {
-            status: WorkflowRunStatus.WAITING,
-            waitUntil: until,
-          });
+        if (
+          !(await this.onFailure(
+            state,
+            node,
+            step,
+            errorText(error),
+            failures.length + 1,
+            rest,
+          ))
+        )
           return;
-        }
-        if (errorTargets.length) {
-          outputs[nodeId] = { error: message };
-          names[nodeId] = node.name;
-          done.add(nodeId);
-          pending = [...rest, ...errorTargets];
-          await this.savePending(runId, pending);
-          continue;
-        }
-        await this.fail(run, node, message);
-        return;
+        continue;
       }
+      if (!(await this.onSuccess(state, node, step.id, result, rest))) return;
+    }
 
-      const output = capOutput(result.output);
-      const tokens = {
-        tokensIn: result.tokensIn ?? 0,
-        tokensOut: result.tokensOut ?? 0,
-      };
-      if (result.waitUntil) {
-        await this.prisma.workflowRunStep.update({
-          where: { id: step.id },
+    await this.finish(run, null, '');
+  }
+
+  /**
+   * Um passo que correu bem: guarda-o (com a fila, na mesma transação) e segue. Um
+   * "Esperar", um "Para cada" com voltas ou um "Correr workflow" que espera param a
+   * execução. Devolve false quando a execução não continua agora.
+   */
+  private async onSuccess(
+    state: RunState,
+    node: WorkflowNode,
+    stepId: string,
+    result: NodeResult,
+    rest: string[],
+  ): Promise<boolean> {
+    const { run, graph } = state;
+    let output = capOutput(result.output);
+    const tokens = {
+      tokensIn: result.tokensIn ?? 0,
+      tokensOut: result.tokensOut ?? 0,
+    };
+    const runTokens = {
+      tokensIn: { increment: tokens.tokensIn },
+      tokensOut: { increment: tokens.tokensOut },
+    };
+    const summary = result.summary.slice(0, 2000);
+
+    if (result.waitUntil) {
+      await this.prisma.$transaction([
+        this.prisma.workflowRunStep.update({
+          where: { id: stepId },
           data: {
             status: WorkflowStepStatus.WAITING,
             output: output as Prisma.InputJsonValue,
-            summary: result.summary.slice(0, 2000),
+            summary,
             waitUntil: result.waitUntil,
+            ...tokens,
           },
-        });
-        await this.setRun(runId, {
-          status: WorkflowRunStatus.WAITING,
-          waitUntil: result.waitUntil,
-        });
-        return;
+        }),
+        this.prisma.workflowRun.updateMany({
+          where: { id: run.id, status: WorkflowRunStatus.RUNNING },
+          data: {
+            status: WorkflowRunStatus.WAITING,
+            waitUntil: result.waitUntil,
+            ...runTokens,
+          },
+        }),
+      ]);
+      return false;
+    }
+
+    const items = result.children?.items ?? [];
+    const starts = [
+      ...new Set(
+        graph.edges
+          .filter((edge) => edge.from === node.id && edge.port === ITEM_PORT)
+          .map((edge) => edge.to),
+      ),
+    ];
+    if (result.children && items.length && starts.length) {
+      const children = this.childRuns(
+        run,
+        node,
+        state.outputs,
+        items,
+        starts,
+        result.children.concurrency,
+      );
+      await this.waitForChildren(
+        run,
+        stepId,
+        { count: output.count, total: output.total },
+        summary,
+        tokens,
+        children,
+      );
+      return false;
+    }
+    if (result.children) {
+      output = { count: 0, total: output.total ?? 0, failed: 0, results: [] };
+    }
+
+    let subRun: Prisma.WorkflowRunUncheckedCreateInput | null = null;
+    if (result.subworkflow) {
+      const target = await this.prisma.workflow.findFirst({
+        where: { id: result.subworkflow.workflowId, userId: run.userId },
+      });
+      if (!target) {
+        return this.onFailure(
+          state,
+          node,
+          { id: stepId },
+          'O workflow a correr já não existe.',
+          1,
+          rest,
+        );
       }
-      const port = result.port ?? 'out';
-      await this.prisma.workflowRunStep.update({
-        where: { id: step.id },
+      subRun = {
+        ...this.workflows.runData(target, SUBWORKFLOW_TRIGGER, {
+          data: result.subworkflow.data,
+          callChain: [...callChainOf(triggerDataOf(run)), run.workflowId],
+          parentNodeId: node.id,
+        }),
+        parentRunId: run.id,
+      };
+      if (result.subworkflow.wait) {
+        await this.waitForChildren(run, stepId, output, summary, tokens, [
+          subRun,
+        ]);
+        return false;
+      }
+    }
+
+    const port = result.port ?? 'out';
+    const created = subRun
+      ? await this.prisma.workflowRun.create({ data: subRun })
+      : null;
+    if (created) output = { ...output, runId: created.id };
+    const next = result.stop
+      ? []
+      : this.next(graph, node.id, port, state.done, rest);
+    const pending = [...rest, ...next];
+    const [, saved] = await this.prisma.$transaction([
+      this.prisma.workflowRunStep.update({
+        where: { id: stepId },
         data: {
           status: WorkflowStepStatus.DONE,
           port,
           output: output as Prisma.InputJsonValue,
-          summary: result.summary.slice(0, 2000),
+          summary,
           finishedAt: new Date(),
+          waitUntil: null,
+          ...tokens,
+        },
+      }),
+      this.prisma.workflowRun.updateMany({
+        where: { id: run.id, status: WorkflowRunStatus.RUNNING },
+        data: { pending, ...runTokens },
+      }),
+    ]);
+    state.outputs[node.id] = output;
+    state.names[node.id] = node.name;
+    state.done.add(node.id);
+    state.ports.set(node.id, port);
+    state.pending = pending;
+    // Cancelada enquanto o passo corria: o passo fica (fez o que fez), a execução não segue.
+    if (!saved.count) return false;
+
+    if (result.stop) {
+      await this.finish(
+        run,
+        result.stop.status === 'failed' ? node : null,
+        result.stop.message,
+      );
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * Um passo que falhou: repete mais tarde (se o nó o pedir), segue pela saída "erro" (se
+   * houver) ou acaba a execução como falhada. Devolve false quando não continua agora.
+   */
+  private async onFailure(
+    state: RunState,
+    node: WorkflowNode,
+    step: Pick<WorkflowRunStep, 'id'>,
+    message: string,
+    attempt: number,
+    rest: string[],
+  ): Promise<boolean> {
+    const { run, graph } = state;
+    const retries = Math.min(5, Math.max(0, Number(node.config.retries) || 0));
+    const errorTargets = this.next(
+      graph,
+      node.id,
+      ERROR_PORT,
+      state.done,
+      rest,
+    );
+    const retrying = attempt <= retries;
+    const minutes = Math.min(
+      1440,
+      Math.max(1, Number(node.config.retryMinutes) || 5),
+    );
+    const until = new Date(Date.now() + minutes * 60_000);
+    const handled = !retrying && errorTargets.length > 0;
+    const pending = [...rest, ...errorTargets];
+    const stepUpdate = this.prisma.workflowRunStep.update({
+      where: { id: step.id },
+      data: {
+        status: WorkflowStepStatus.FAILED,
+        error: message.slice(0, 4000),
+        summary: (retrying
+          ? `${message} · nova tentativa daqui a ${minutes} min`
+          : message
+        ).slice(0, 300),
+        finishedAt: new Date(),
+        waitUntil: retrying ? until : null,
+        ...(handled ? { port: ERROR_PORT, output: { error: message } } : {}),
+      },
+    });
+    const [updated] = await this.prisma.$transaction([
+      stepUpdate,
+      this.prisma.workflowRun.updateMany({
+        where: { id: run.id, status: WorkflowRunStatus.RUNNING },
+        data: retrying
+          ? { status: WorkflowRunStatus.WAITING, waitUntil: until }
+          : handled
+            ? { pending }
+            : {},
+      }),
+    ]);
+    state.steps.push(updated);
+    if (retrying) return false;
+    if (handled) {
+      state.outputs[node.id] = { error: message };
+      state.names[node.id] = node.name;
+      state.done.add(node.id);
+      state.ports.set(node.id, ERROR_PORT);
+      state.pending = pending;
+      return !(await this.cancelled(run.id));
+    }
+    if (await this.cancelled(run.id)) return false;
+    await this.fail(run, node, message);
+    return false;
+  }
+
+  /**
+   * O passo fica à espera (sem hora) e a execução também, e as filhas ficam criadas — tudo
+   * na mesma transação: um reinício nunca deixa um "Para cada" sem as voltas.
+   */
+  private async waitForChildren(
+    run: RunWithWorkflow,
+    stepId: string,
+    output: Record<string, unknown>,
+    summary: string,
+    tokens: { tokensIn: number; tokensOut: number },
+    children: Prisma.WorkflowRunUncheckedCreateInput[],
+  ) {
+    await this.prisma.$transaction(async (tx) => {
+      const changed = await tx.workflowRun.updateMany({
+        where: { id: run.id, status: WorkflowRunStatus.RUNNING },
+        data: {
+          status: WorkflowRunStatus.WAITING,
+          waitUntil: null,
+          tokensIn: { increment: tokens.tokensIn },
+          tokensOut: { increment: tokens.tokensOut },
+        },
+      });
+      await tx.workflowRunStep.update({
+        where: { id: stepId },
+        data: {
+          status: changed.count
+            ? WorkflowStepStatus.WAITING
+            : WorkflowStepStatus.SKIPPED,
+          output: output as Prisma.InputJsonValue,
+          summary,
+          waitUntil: null,
           ...tokens,
         },
       });
-      outputs[nodeId] = result.output;
-      names[nodeId] = node.name;
-      done.add(nodeId);
-      // Cancelada enquanto o passo corria: o passo fica (fez o que fez), a execução não segue.
-      if (await this.cancelled(runId)) return;
+      if (!changed.count) return;
+      for (const data of children) await tx.workflowRun.create({ data });
+    });
+  }
 
-      if (result.stop) {
-        await this.finish(
-          run,
-          result.stop.status === 'failed' ? node : null,
-          result.stop.message,
-        );
-        return;
-      }
-      if (result.children) {
-        await this.spawnChildren(
-          run,
-          graph,
-          node,
-          outputs,
-          result.children.items,
-        );
-      }
-      pending = [...rest, ...this.next(graph, nodeId, port, done, rest)];
-      await this.setRun(runId, {
-        pending,
-        tokensIn: { increment: tokens.tokensIn },
-        tokensOut: { increment: tokens.tokensOut },
+  /**
+   * "Para cada": uma execução-filha por item (na fila; o runner dá a vez a `concurrency`
+   * de cada vez), que começa nos passos ligados à saída "item" com o que a mãe já tinha —
+   * sem a lista inteira — e `{{<nó>.item}}`, `{{<nó>.index}}` e `{{<nó>.count}}`.
+   */
+  private childRuns(
+    run: RunWithWorkflow,
+    node: WorkflowNode,
+    outputs: RunOutputs,
+    items: unknown[],
+    starts: string[],
+    concurrency: number,
+  ): Prisma.WorkflowRunUncheckedCreateInput[] {
+    const others = Object.fromEntries(
+      Object.entries(outputs).filter(([id]) => id !== node.id),
+    );
+    const base = capValue(others, MAX_OUTPUT) as RunOutputs;
+    return items.map((item, index) => ({
+      workflowId: run.workflowId,
+      userId: run.userId,
+      status: WorkflowRunStatus.QUEUED,
+      trigger: FOR_EACH_TRIGGER,
+      triggerData: {
+        ...triggerDataOf(run),
+        parentNodeId: node.id,
+        index,
+        concurrency,
+        itemPreview: itemPreview(item),
+      },
+      graph: run.graph as Prisma.InputJsonValue,
+      pending: starts,
+      seed: {
+        ...base,
+        [node.id]: {
+          item: capValue(item, MAX_OUTPUT / 2),
+          index,
+          count: items.length,
+        },
+      } as Prisma.InputJsonValue,
+      parentRunId: run.id,
+    }));
+  }
+
+  /** As filhas deste passo (voltas ou o workflow chamado), com os passos que deram. */
+  private async childrenOf(runId: string, nodeId: string) {
+    const children = await this.prisma.workflowRun.findMany({
+      where: { parentRunId: runId, trigger: { in: CHILD_TRIGGERS } },
+      orderBy: { startedAt: 'asc' },
+      select: {
+        id: true,
+        status: true,
+        error: true,
+        trigger: true,
+        triggerData: true,
+        startedAt: true,
+        steps: {
+          orderBy: { startedAt: 'asc' },
+          select: { status: true, output: true },
+        },
+      },
+    });
+    return children.filter(
+      (child) => triggerDataOf(child).parentNodeId === nodeId,
+    );
+  }
+
+  private async openChildren(runId: string, nodeId: string) {
+    const children = await this.prisma.workflowRun.findMany({
+      where: {
+        parentRunId: runId,
+        trigger: { in: CHILD_TRIGGERS },
+        status: { in: OPEN_STATUSES },
+      },
+      select: { triggerData: true },
+    });
+    return children.filter(
+      (child) => triggerDataOf(child).parentNodeId === nodeId,
+    ).length;
+  }
+
+  /**
+   * O que o passo dá quando as filhas acabaram: no "Para cada", o que cada volta deu
+   * (`results`, pela ordem dos itens) e quantas falharam; no "Correr workflow", o que o
+   * outro deu (ou falha, se ele falhou).
+   */
+  private async childrenResult(
+    run: RunWithWorkflow,
+    node: WorkflowNode,
+    waiting: WorkflowRunStep,
+  ): Promise<NodeResult> {
+    const children = await this.childrenOf(run.id, node.id);
+    const before = (waiting.output ?? {}) as Record<string, unknown>;
+    if (node.type === 'subworkflow') {
+      const child = children[children.length - 1];
+      if (!child) throw new Error('A execução chamada desapareceu.');
+      if (child.status === WorkflowRunStatus.FAILED)
+        throw new Error(`O workflow chamado falhou: ${child.error ?? ''}`);
+      if (child.status === WorkflowRunStatus.CANCELLED)
+        throw new Error('A execução do workflow chamado foi cancelada.');
+      const last = lastOutputOf(child.steps) ?? {};
+      return {
+        output: { ...last, result: last, runId: child.id, name: before.name },
+        summary: `«${typeof before.name === 'string' ? before.name : ''}» acabou`,
+      };
+    }
+    const ordered = [...children].sort(
+      (a, b) =>
+        Number(triggerDataOf(a).index ?? 0) -
+        Number(triggerDataOf(b).index ?? 0),
+    );
+    const failed = ordered.filter(
+      (child) => child.status !== WorkflowRunStatus.DONE,
+    ).length;
+    return {
+      output: {
+        count: ordered.length,
+        total: before.total ?? ordered.length,
+        failed,
+        results: ordered.map(
+          (child) =>
+            lastOutputOf(child.steps) ??
+            (child.error ? { error: child.error } : {}),
+        ),
+      },
+      summary: `${ordered.length} voltas${failed ? ` · ${failed} falharam` : ''}`,
+    };
+  }
+
+  /**
+   * As execuções paradas à espera das filhas (sem hora) cujas filhas já acabaram todas
+   * voltam a correr. O runner chama isto em cada volta.
+   */
+  async wakeFinishedParents(): Promise<void> {
+    const parents = await this.prisma.workflowRun.findMany({
+      where: { status: WorkflowRunStatus.WAITING, waitUntil: null },
+      take: 200,
+      select: {
+        id: true,
+        steps: {
+          where: { status: WorkflowStepStatus.WAITING, waitUntil: null },
+          select: { nodeId: true },
+        },
+      },
+    });
+    for (const parent of parents) {
+      const nodes = parent.steps.map((step) => step.nodeId);
+      let open = 0;
+      for (const nodeId of nodes)
+        open += await this.openChildren(parent.id, nodeId);
+      if (open) continue;
+      await this.prisma.workflowRun.updateMany({
+        where: {
+          id: parent.id,
+          status: WorkflowRunStatus.WAITING,
+          waitUntil: null,
+        },
+        data: { status: WorkflowRunStatus.RUNNING },
       });
     }
-
-    await this.finish(run, null, '');
   }
 
   /** O que o nó recebe: o workflow como estava quando a execução começou (a fotografia). */
@@ -313,8 +767,7 @@ export class WorkflowEngine {
     run: RunWithWorkflow,
     graph: WorkflowGraph,
     node: WorkflowNode,
-    outputs: RunOutputs,
-    names: Record<string, string>,
+    state: Pick<RunState, 'outputs' | 'names'>,
   ): NodeContext {
     const snapshot = graph.workflow;
     return {
@@ -329,60 +782,22 @@ export class WorkflowEngine {
         settings: (run.workflow.settings ?? {}) as WorkflowSettings,
       },
       node,
-      outputs,
-      names,
-      triggerData: {
-        ...((run.triggerData ?? {}) as Record<string, unknown>),
-        trigger: run.trigger,
-      },
+      graph,
+      outputs: state.outputs,
+      names: state.names,
+      triggerData: { ...triggerDataOf(run), trigger: run.trigger },
       deps: this.deps(),
     };
   }
 
   /**
-   * "Para cada": uma execução-filha por item, que começa nos passos ligados à saída "item"
-   * com o que a mãe já tinha mais `{{<nó>.item}}` e `{{<nó>.index}}`. Correm logo (não
-   * esperam pela vez do workflow: são parte desta execução).
+   * O que cada nó deu da última vez que correu (para a coluna "Entrada" e os testes): das
+   * execuções de topo e, para os passos de dentro de um "Para cada", da última volta (com
+   * o item dela).
    */
-  private async spawnChildren(
-    run: RunWithWorkflow,
-    graph: WorkflowGraph,
-    node: WorkflowNode,
-    outputs: RunOutputs,
-    items: unknown[],
-  ) {
-    const starts = [
-      ...new Set(
-        graph.edges
-          .filter((edge) => edge.from === node.id && edge.port === ITEM_PORT)
-          .map((edge) => edge.to),
-      ),
-    ];
-    if (!starts.length) return;
-    for (const [index, item] of items.slice(0, MAX_ITEMS).entries()) {
-      await this.prisma.workflowRun.create({
-        data: {
-          workflowId: run.workflowId,
-          userId: run.userId,
-          status: WorkflowRunStatus.RUNNING,
-          trigger: 'forEach',
-          triggerData: run.triggerData ?? {},
-          graph: run.graph as Prisma.InputJsonValue,
-          pending: starts,
-          seed: capOutput({
-            ...outputs,
-            [node.id]: { ...(outputs[node.id] ?? {}), item, index },
-          }) as Prisma.InputJsonValue,
-          parentRunId: run.id,
-        },
-      });
-    }
-  }
-
-  /** O que cada nó deu da última vez que correu (para a coluna "Entrada" e os testes). */
   async samples(workflowId: string): Promise<RunOutputs> {
     const runs = await this.prisma.workflowRun.findMany({
-      where: { workflowId },
+      where: { workflowId, trigger: { not: FOR_EACH_TRIGGER } },
       orderBy: { startedAt: 'desc' },
       take: 20,
       select: { id: true },
@@ -399,6 +814,32 @@ export class WorkflowEngine {
     const samples: RunOutputs = {};
     for (const step of steps) {
       samples[step.nodeId] ??= (step.output ?? {}) as Record<string, unknown>;
+    }
+    const child = await this.prisma.workflowRun.findFirst({
+      where: { workflowId, trigger: FOR_EACH_TRIGGER },
+      orderBy: { startedAt: 'desc' },
+      select: {
+        triggerData: true,
+        seed: true,
+        steps: {
+          where: { status: WorkflowStepStatus.DONE },
+          orderBy: { startedAt: 'desc' },
+          select: { nodeId: true, output: true },
+        },
+      },
+    });
+    if (child) {
+      const forEachId = triggerDataOf(child).parentNodeId;
+      const seed = (child.seed ?? {}) as RunOutputs;
+      if (typeof forEachId === 'string' && seed[forEachId]) {
+        samples[forEachId] = {
+          ...(samples[forEachId] ?? {}),
+          ...seed[forEachId],
+        };
+      }
+      for (const step of child.steps) {
+        samples[step.nodeId] ??= (step.output ?? {}) as Record<string, unknown>;
+      }
     }
     return samples;
   }
@@ -423,16 +864,64 @@ export class WorkflowEngine {
       ...inputs,
     };
     delete outputs[nodeId];
-    const triggerData: Record<string, unknown> = { trigger: 'manual' };
-    if (node.type === 'trigger' && node.config.mode === 'gmail') {
-      triggerData.trigger = 'gmail';
-      triggerData.email = await this.latestEmail(userId, node);
-    }
+    const triggerData = await this.testTriggerData(userId, graph, node, {});
     const simulated = dryRun && isWriteNode(node);
-    const names = Object.fromEntries(
-      graph.nodes.map((item) => [item.id, item.name]),
+    const context = this.testContext(
+      userId,
+      workflow,
+      graph,
+      node,
+      outputs,
+      triggerData,
     );
-    const context: NodeContext = {
+    const result = simulated
+      ? dryRunResult(node, outputs)
+      : await withTimeout(NODE_RUNNERS[node.type](context), timeoutMs(node));
+    const output = capOutput(result.output);
+    const items = result.children?.items ?? [];
+    return {
+      output: result.children
+        ? { ...output, item: items[0] ?? null, index: 0 }
+        : output,
+      port: result.stop ? 'stop' : (result.port ?? 'out'),
+      summary: result.summary,
+      tokens: (result.tokensIn ?? 0) + (result.tokensOut ?? 0),
+      dryRun: simulated,
+    };
+  }
+
+  /** Os dados do gatilho num teste: à mão (com os dados dados) ou o último email da pesquisa. */
+  private async testTriggerData(
+    userId: string,
+    graph: WorkflowGraph,
+    node: WorkflowNode,
+    data: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    const trigger = graph.nodes.find((item) => item.type === 'trigger');
+    const triggerData: Record<string, unknown> = {
+      trigger: 'manual',
+      ...(Object.keys(data).length ? { data } : {}),
+    };
+    if (
+      node.type === 'trigger' &&
+      trigger?.config.mode === 'gmail' &&
+      !Object.keys(data).length
+    ) {
+      triggerData.trigger = 'gmail';
+      triggerData.email = await this.latestEmail(userId, trigger);
+    }
+    return triggerData;
+  }
+
+  private testContext(
+    userId: string,
+    workflow: Workflow,
+    graph: WorkflowGraph,
+    node: WorkflowNode,
+    outputs: RunOutputs,
+    triggerData: Record<string, unknown>,
+  ): NodeContext {
+    return {
       userId,
       runId: 'teste',
       workflow: {
@@ -444,21 +933,166 @@ export class WorkflowEngine {
         settings: (workflow.settings ?? {}) as WorkflowSettings,
       },
       node,
+      graph,
       outputs,
-      names,
+      names: Object.fromEntries(
+        graph.nodes.map((item) => [item.id, item.name]),
+      ),
       triggerData,
       deps: this.deps(),
     };
-    const result = simulated
-      ? dryRunResult(node, outputs)
-      : await withTimeout(NODE_RUNNERS[node.type](context), timeoutMs(node));
-    return {
-      output: capOutput(result.output),
-      port: result.port ?? 'out',
-      summary: result.summary,
-      tokens: (result.tokensIn ?? 0) + (result.tokensOut ?? 0),
-      dryRun: simulated,
-    };
+  }
+
+  /**
+   * "Simular tudo": corre o desenho inteiro sem guardar execução. Os passos que mudam
+   * coisas (Gmail que escreve, tarefas, avisos, agentes, "Correr workflow") não correm:
+   * devolvem o que fariam. Os de IA correm a sério (gastam tokens) e os que leem também.
+   * O "Esperar" não espera e o "Para cada" corre a volta só com o primeiro item.
+   */
+  async simulate(
+    userId: string,
+    workflow: Workflow,
+    graph: WorkflowGraph,
+    data: Record<string, unknown> = {},
+  ): Promise<SimulationResult> {
+    const trigger = graph.nodes.find((node) => node.type === 'trigger');
+    if (!trigger) throw new Error('O workflow não tem o nó "Quando".');
+    const steps: SimulationStep[] = [];
+    const triggerData = await this.testTriggerData(
+      userId,
+      graph,
+      trigger,
+      data,
+    );
+    const branch = await this.simulateBranch(
+      userId,
+      workflow,
+      graph,
+      [trigger.id],
+      {},
+      triggerData,
+      steps,
+    );
+    return { status: branch.status, error: branch.error, steps };
+  }
+
+  private async simulateBranch(
+    userId: string,
+    workflow: Workflow,
+    graph: WorkflowGraph,
+    starts: string[],
+    seed: RunOutputs,
+    triggerData: Record<string, unknown>,
+    steps: SimulationStep[],
+  ): Promise<BranchResult> {
+    const outputs: RunOutputs = { ...seed };
+    const done = new Set(Object.keys(seed));
+    let pending = [...starts];
+    let last: Record<string, unknown> | null = null;
+    while (pending.length && steps.length < MAX_SIMULATED_STEPS) {
+      const nodeId = nextRunnable(graph, pending, done);
+      const rest = pending.filter((id) => id !== nodeId);
+      const node = graph.nodes.find((item) => item.id === nodeId);
+      pending = rest;
+      if (!node || done.has(nodeId)) continue;
+      const simulated = isWriteNode(node);
+      const context = this.testContext(
+        userId,
+        workflow,
+        graph,
+        node,
+        outputs,
+        triggerData,
+      );
+      let result: NodeResult;
+      try {
+        result = simulated
+          ? dryRunResult(node, outputs)
+          : await withTimeout(
+              NODE_RUNNERS[node.type](context),
+              timeoutMs(node),
+            );
+      } catch (error) {
+        const message = errorText(error);
+        const targets = this.next(graph, nodeId, ERROR_PORT, done, rest);
+        steps.push({
+          nodeId,
+          nodeName: node.name,
+          status: 'FAILED',
+          port: targets.length ? ERROR_PORT : null,
+          output: { error: message },
+          summary: message.slice(0, 300),
+          error: message,
+          dryRun: false,
+          tokens: 0,
+        });
+        if (!targets.length) return { status: 'failed', error: message, last };
+        outputs[nodeId] = { error: message };
+        done.add(nodeId);
+        pending = [...rest, ...targets];
+        continue;
+      }
+      let output = capOutput(result.output);
+      let summary = result.summary;
+      if (result.children) {
+        const items = result.children.items;
+        const itemStarts = graph.edges
+          .filter((edge) => edge.from === nodeId && edge.port === ITEM_PORT)
+          .map((edge) => edge.to);
+        let first: BranchResult | null = null;
+        if (items.length && itemStarts.length) {
+          first = await this.simulateBranch(
+            userId,
+            workflow,
+            graph,
+            itemStarts,
+            {
+              ...outputs,
+              [nodeId]: { item: items[0], index: 0, count: items.length },
+            },
+            triggerData,
+            steps,
+          );
+        }
+        output = {
+          count: items.length,
+          total: output.total ?? items.length,
+          failed: first?.status === 'failed' ? 1 : 0,
+          results: first ? [first.last ?? {}] : [],
+        };
+        summary = `${items.length} voltas (simulada só a primeira)`;
+      }
+      if (result.waitUntil) summary = `${summary} · simulação: não esperou`;
+      const port = result.stop ? null : (result.port ?? 'out');
+      steps.push({
+        nodeId,
+        nodeName: node.name,
+        status: 'DONE',
+        port,
+        output,
+        summary,
+        error: null,
+        dryRun: simulated,
+        tokens: (result.tokensIn ?? 0) + (result.tokensOut ?? 0),
+      });
+      outputs[nodeId] = output;
+      done.add(nodeId);
+      last = output;
+      if (result.stop) {
+        return result.stop.status === 'failed'
+          ? {
+              status: 'failed',
+              error: result.stop.message || 'Parou aqui.',
+              last,
+            }
+          : { status: 'done', error: null, last };
+      }
+      pending = [
+        ...rest,
+        ...this.next(graph, nodeId, port ?? 'out', done, rest),
+      ];
+    }
+    return { status: 'done', error: null, last };
   }
 
   /** O email mais recente da pesquisa do "Email novo" (o exemplo do teste). */
@@ -495,6 +1129,9 @@ export class WorkflowEngine {
       todos: this.todos,
       board: this.board,
       accounts: this.accounts,
+      servers: this.servers,
+      updates: this.updates,
+      updateFlow: this.updateFlow,
     };
   }
 
@@ -540,7 +1177,11 @@ export class WorkflowEngine {
     return current?.status !== WorkflowRunStatus.RUNNING;
   }
 
-  /** Acaba a execução: bem (fecha o aviso de falha) ou mal (um "Parar" com falha). */
+  /**
+   * Acaba a execução: bem (fecha o aviso de falha — também quando é uma repetição que
+   * correu bem) ou mal (um "Parar" com falha). As voltas de um "Para cada" não avisam: a
+   * mãe, no fim, avisa se alguma falhou.
+   */
   private async finish(
     run: RunWithWorkflow,
     failedAt: WorkflowNode | null,
@@ -557,7 +1198,26 @@ export class WorkflowEngine {
       waitUntil: null,
       ...(message ? { error: null } : {}),
     });
-    if (!finished || run.parentRunId) return;
+    if (!finished || run.trigger === FOR_EACH_TRIGGER) return;
+    const failedLoops = await this.prisma.workflowRun.count({
+      where: {
+        parentRunId: run.id,
+        trigger: FOR_EACH_TRIGGER,
+        status: WorkflowRunStatus.FAILED,
+      },
+    });
+    if (failedLoops) {
+      await this.notifications
+        .openUserSubject({
+          userId: run.userId,
+          subject: `workflow-failed:${run.workflowId}`,
+          kind: NotificationKind.AGENT_NOTICE,
+          title: `Workflow «${run.workflow.name}»: ${failedLoops} voltas falharam`,
+          message: `A execução acabou, mas ${failedLoops} voltas do «Para cada» falharam. Vê-as na execução (Workflows → Execuções).`,
+        })
+        .catch(() => undefined);
+      return;
+    }
     await this.notifications
       .resolveUserSubject(
         run.userId,
@@ -567,6 +1227,11 @@ export class WorkflowEngine {
       .catch(() => undefined);
   }
 
+  /**
+   * Acaba a execução como falhada. Avisa (salvo se o workflow o desligou) e corre o
+   * workflow de erro, se houver — nunca a partir de outro workflow de erro (sem ciclos).
+   * Uma volta de um "Para cada" não avisa: conta na mãe.
+   */
   private async fail(
     run: RunWithWorkflow,
     node: WorkflowNode,
@@ -584,19 +1249,40 @@ export class WorkflowEngine {
         waitUntil: null,
       },
     });
-    if (!changed.count) return;
-    // Uma execução que falha avisa sempre; a seguinte que correr bem fecha o aviso.
-    await this.notifications
-      .openUserSubject({
-        userId: run.userId,
-        subject: `workflow-failed:${run.workflowId}`,
-        kind: NotificationKind.AGENT_NOTICE,
-        title: `Workflow «${run.workflow.name}» falhou`,
-        message: `Parou em «${node.name}»: ${message}`.slice(0, 4000),
-      })
-      .catch((error: unknown) =>
-        this.logger.warn(`Aviso do workflow: ${errorText(error)}`),
-      );
+    if (!changed.count || run.trigger === FOR_EACH_TRIGGER) return;
+    const onError = ((run.workflow.settings ?? {}) as WorkflowSettings).onError;
+    if (onError?.notify !== false) {
+      // Uma execução que falha avisa; a seguinte que correr bem fecha o aviso.
+      await this.notifications
+        .openUserSubject({
+          userId: run.userId,
+          subject: `workflow-failed:${run.workflowId}`,
+          kind: NotificationKind.AGENT_NOTICE,
+          title: `Workflow «${run.workflow.name}» falhou`,
+          message: `Parou em «${node.name}»: ${message}`.slice(0, 4000),
+        })
+        .catch((error: unknown) =>
+          this.logger.warn(`Aviso do workflow: ${errorText(error)}`),
+        );
+    }
+    if (
+      onError?.workflowId &&
+      onError.workflowId !== run.workflowId &&
+      run.trigger !== ERROR_TRIGGER
+    ) {
+      await this.workflows
+        .startRun(run.userId, onError.workflowId, ERROR_TRIGGER, {
+          data: {
+            failedRun: { id: run.id, startedAt: run.startedAt.toISOString() },
+            workflow: { id: run.workflowId, name: run.workflow.name },
+            error: message,
+            node: { id: node.id, name: node.name, type: node.type },
+          },
+        })
+        .catch((error: unknown) =>
+          this.logger.warn(`Workflow de erro: ${errorText(error)}`),
+        );
+    }
   }
 
   /**

@@ -316,5 +316,11 @@
     "nothing": "does nothing",
     "line": "{{when}} → {{does}}.",
     "stop": "The rules below do not run."
+  },
+  "schedule": {
+    "runsBy_one": "They run on their own through the workflow",
+    "runsBy_other": "They run on their own through the workflows",
+    "none": "They don't run on their own: no enabled workflow has the \"Run the rules\" step.",
+    "create": "Create a workflow"
   }
 }

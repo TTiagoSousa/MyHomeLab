@@ -4,6 +4,7 @@ import {
   Controller,
   Get,
   HttpCode,
+  HttpException,
   Param,
   Post,
   Req,
@@ -49,7 +50,22 @@ export class TestNodeDto {
   dryRun?: boolean;
 }
 
-/** O "Testar passo" e os dados de exemplo (o que cada nó deu da última vez). */
+export class SimulateWorkflowDto {
+  @IsOptional()
+  @IsArray()
+  nodes?: unknown[];
+
+  @IsOptional()
+  @IsArray()
+  edges?: unknown[];
+
+  /** Os dados com que o "Quando" começa (como no "Correr com dados"). */
+  @IsOptional()
+  @IsObject()
+  data?: Record<string, unknown>;
+}
+
+/** O "Testar passo", o "Simular tudo" e os dados de exemplo (o que cada nó deu da última vez). */
 @Controller('workflows')
 @UseGuards(JwtAuthGuard)
 export class WorkflowTestController {
@@ -83,6 +99,24 @@ export class WorkflowTestController {
         dto.dryRun !== false,
       );
     } catch (error) {
+      throw new BadRequestException(
+        error instanceof Error ? error.message : String(error),
+      );
+    }
+  }
+
+  /** "Simular tudo": o desenho do editor corre todo em simulação; nada fica guardado. */
+  @Post(':id/simulate')
+  @HttpCode(200)
+  async simulate(
+    @Param('id') id: string,
+    @Body() dto: SimulateWorkflowDto,
+    @Req() req: AuthedRequest,
+  ) {
+    try {
+      return await this.workflows.simulate(req.user.id, id, dto);
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
       throw new BadRequestException(
         error instanceof Error ? error.message : String(error),
       );

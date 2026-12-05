@@ -1,4 +1,8 @@
-import { buildGmailQuery } from './gmail-api.client';
+import {
+  buildGmailQuery,
+  loadLabelCache,
+  resolveLabelIds,
+} from './gmail-api.client';
 
 const rule = (overrides: Record<string, unknown>) =>
   ({
@@ -47,5 +51,62 @@ describe('buildGmailQuery', () => {
         'INBOX',
       ),
     ).toBe('fatura has:attachment in:inbox');
+  });
+});
+
+describe('resolveLabelIds e as maiúsculas', () => {
+  const realFetch = global.fetch;
+  afterEach(() => {
+    global.fetch = realFetch;
+  });
+
+  const response = (body: unknown) =>
+    ({ ok: true, status: 200, json: () => Promise.resolve(body) }) as Response;
+
+  it('muda o nome da label que só difere nas maiúsculas e usa a mesma', async () => {
+    const calls: { url: string; method: string; body?: string }[] = [];
+    global.fetch = jest.fn((url: string, init?: RequestInit) => {
+      calls.push({
+        url,
+        method: init?.method ?? 'GET',
+        body: init?.body as string | undefined,
+      });
+      if (url.endsWith('/labels') && !init?.method) {
+        return Promise.resolve(
+          response({
+            labels: [
+              { id: 'L1', name: 'Bancos' },
+              { id: 'L2', name: 'Bancos/Klarna' },
+              { id: 'L3', name: 'Bancos/klarna/Reembolso' },
+            ],
+          }),
+        );
+      }
+      return Promise.resolve(response({}));
+    });
+
+    const cache = await loadLabelCache('token');
+    const ids = await resolveLabelIds(
+      'token',
+      'Bancos/Klarna/Reembolso',
+      'ALL_LEVELS',
+      cache,
+    );
+
+    expect(ids).toEqual(['L1', 'L2', 'L3']);
+    const renames = calls.filter((call) => call.method === 'PATCH');
+    expect(renames).toHaveLength(1);
+    expect(renames[0].url).toContain('/labels/L3');
+    expect(JSON.parse(renames[0].body!)).toEqual({
+      name: 'Bancos/Klarna/Reembolso',
+    });
+
+    await resolveLabelIds(
+      'token',
+      'Bancos/Klarna/Reembolso',
+      'ALL_LEVELS',
+      cache,
+    );
+    expect(calls.filter((call) => call.method === 'PATCH')).toHaveLength(1);
   });
 });

@@ -16,6 +16,12 @@ import { RuleProposalsOptions } from './emailCronOptions';
 /** O que os cron jobs do Gmail fazem, um por conta (Apps ligadas → Gmail → Cron jobs). */
 @Injectable()
 export class EmailCronService {
+  /**
+   * As regras a correr agora, por conta: o cron job, o passo do workflow e o gatilho não
+   * correm por cima uns dos outros (quem chega a meio espera pelo mesmo resultado).
+   */
+  private readonly rulesRunning = new Map<string, Promise<number>>();
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly accounts: PrismaConnectedAccountRepository,
@@ -29,8 +35,19 @@ export class EmailCronService {
   /**
    * Corre as regras na caixa de entrada; devolve quantos emails mudaram. Conta como
    * trabalho de quem trata do email na equipa (a página Equipa mostra-o ao longo do dia).
+   * Uma de cada vez por conta: se já estão a correr, junta-se a essa volta.
    */
-  async rulesRun(userId: string, accountId: string) {
+  rulesRun(userId: string, accountId: string): Promise<number> {
+    const current = this.rulesRunning.get(accountId);
+    if (current) return current;
+    const run = this.runRules(userId, accountId).finally(() =>
+      this.rulesRunning.delete(accountId),
+    );
+    this.rulesRunning.set(accountId, run);
+    return run;
+  }
+
+  private async runRules(userId: string, accountId: string) {
     const account = await this.prisma.connectedAccount.findFirst({
       where: { id: accountId, userId },
       select: { emailAddress: true },

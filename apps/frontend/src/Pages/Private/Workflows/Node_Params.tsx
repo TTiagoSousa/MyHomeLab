@@ -8,6 +8,10 @@ import {
   CONDITION_OPS,
   GMAIL_GROUPS,
   GMAIL_OPERATIONS,
+  PROXMOX_OPERATIONS,
+  UPDATE_OPERATIONS,
+  proxmoxOperation,
+  updateOperation,
   NO_COMPARE_OPS,
   caseEntries,
   configList,
@@ -15,12 +19,14 @@ import {
   defaultTimeout,
   gmailOperation,
   namedEntries,
+  namedValues,
   newEntryPort,
   withEntryPorts,
   type Case_Entry,
   type Named_Entry,
+  type Value_Entry,
 } from './nodeCatalog';
-import { Check_Field, Docs_Picker, Field, Segmented, Template_Field, Toggle_Chips, type Data_Source } from './Workflow_Fields';
+import { Account_Picker, Check_Field, Docs_Picker, Field, Segmented, Template_Field, type Data_Source } from './Workflow_Fields';
 
 interface Node_Params_Props {
   node: WorkflowNode;
@@ -72,6 +78,34 @@ const Entries_Editor = ({ id, entries, nameLabel, descriptionLabel, addLabel, on
       <button type='button' className='Workflow_Ghost small' onClick={() => commit([...stable, { port: newEntryPort(stable.map((entry) => entry.port)), name: '', description: '' }])}>
         <Icon.Plus />
         {addLabel}
+      </button>
+    </div>
+  );
+};
+
+interface Values_Editor_Props {
+  id: string;
+  values: Value_Entry[];
+  onChange: (values: Value_Entry[]) => void;
+}
+
+const Values_Editor = ({ id, values, onChange }: Values_Editor_Props) => {
+  const { t } = useTranslation('workflows');
+  const update = (index: number, patch: Partial<Value_Entry>) => onChange(values.map((entry, position) => (position === index ? { ...entry, ...patch } : entry)));
+  return (
+    <div className='Workflow_Entries'>
+      {values.map((entry, index) => (
+        <div key={index} className='Workflow_Entry'>
+          <Global_Input id={`${id}-name-${index}`} value={entry.name} onChange={(event) => update(index, { name: event.target.value })} placeholder={t('panel.set.name')} ariaLabel={t('panel.set.name')} />
+          <Global_Input id={`${id}-value-${index}`} value={entry.value} onChange={(event) => update(index, { value: event.target.value })} placeholder={t('panel.set.valuePlaceholder', { example: '{{quando.date}}' })} ariaLabel={t('panel.set.value')} />
+          <button type='button' className='Workflow_Icon_Button' aria-label={t('panel.removeEntry')} onClick={() => onChange(values.filter((_, position) => position !== index))}>
+            <Icon.Close />
+          </button>
+        </div>
+      ))}
+      <button type='button' className='Workflow_Ghost small' onClick={() => onChange([...values, { name: '', value: '' }])}>
+        <Icon.Plus />
+        {t('panel.set.add')}
       </button>
     </div>
   );
@@ -158,7 +192,7 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
     <>
       <Field label={t('panel.trigger.mode')}>
         <Segmented
-          options={['manual', 'interval', 'schedule', 'gmail'].map((value) => ({ value, label: t(`panel.trigger.${value}`) }))}
+          options={['manual', 'interval', 'schedule', 'gmail', 'called'].map((value) => ({ value, label: t(`panel.trigger.${value}`) }))}
           value={text('mode') || 'manual'}
           onChange={(mode) =>
             set({
@@ -173,6 +207,7 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
           }
         />
       </Field>
+      {config.mode === 'called' && <p className='Workflow_Panel_Hint'>{t('panel.trigger.calledHint')}</p>}
       {config.mode === 'interval' && (
         <Field label={t('panel.trigger.every')} hint={t('panel.trigger.everyHint')}>
           <Global_Dropdown value={String(config.everyMinutes ?? 30)} onChange={(value) => set({ everyMinutes: Number(value) })} options={EVERY.map((value) => ({ value: String(value), label: everyLabel(value) }))} />
@@ -207,7 +242,7 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
       {config.mode === 'gmail' && (
         <>
           <Field label={t('panel.gmail.accounts')} hint={t('panel.gmail.accountsHint')}>
-            <Toggle_Chips options={accountOptions} selected={configList(config, 'accountIds')} onChange={(accountIds) => set({ accountIds })} />
+            <Account_Picker key={field('accountIds')} accounts={accountOptions} selected={configList(config, 'accountIds')} onChange={(accountIds) => set({ accountIds })} />
           </Field>
           <Field label={t('panel.trigger.gmailQuery')} hint={t('panel.trigger.gmailQueryHint')} id={field('query')}>
             <Global_Input id={field('query')} value={text('query')} onChange={(event) => set({ query: event.target.value })} placeholder={t('panel.trigger.gmailQueryPlaceholder')} />
@@ -238,8 +273,8 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
           />
         </Field>
         {fields.includes('accounts') && (
-          <Field label={t('panel.gmail.accounts')} hint={t(operation.op === 'rules.run' ? 'panel.gmail.rulesHint' : 'panel.gmail.accountsHint')}>
-            <Toggle_Chips options={accountOptions} selected={configList(config, 'accountIds')} onChange={(accountIds) => set({ accountIds })} />
+          <Field label={t('panel.gmail.accounts')} hint={t(operation.op === 'rules.run' ? 'panel.gmail.rulesHint' : operation.op === 'rules.doc' ? 'panel.gmail.rulesDocHint' : 'panel.gmail.accountsHint')}>
+            <Account_Picker key={field('accountIds')} accounts={accountOptions} selected={configList(config, 'accountIds')} onChange={(accountIds) => set({ accountIds })} />
           </Field>
         )}
         {fields.includes('account') && (
@@ -248,7 +283,7 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
           </Field>
         )}
         {fields.includes('messages') && (
-          <Field label={t('panel.gmail.messages')} hint={t('panel.gmail.messagesHint')} id={field('messages')}>
+          <Field label={t(operation.group === 'threads' ? 'panel.gmail.threads' : 'panel.gmail.messages')} hint={t(operation.group === 'threads' ? 'panel.gmail.threadsHint' : 'panel.gmail.messagesHint')} id={field('messages')}>
             {emailSources.length > 0 && (
               <div className='Workflow_Chips'>
                 {emailSources.map((source) => (
@@ -272,16 +307,24 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
             <Field label={t('panel.gmail.max')} id={field('max')}>
               {numberInput('max', 40, 1, 100)}
             </Field>
-            <Field label={t('panel.gmail.full')}>
-              <Segmented options={[{ value: 'no', label: t('panel.gmail.preview') }, { value: 'yes', label: t('panel.gmail.fullText') }]} value={config.full === true ? 'yes' : 'no'} onChange={(value) => set({ full: value === 'yes' })} />
-            </Field>
+            {fields.includes('full') && (
+              <Field label={t('panel.gmail.full')}>
+                <Segmented options={[{ value: 'no', label: t('panel.gmail.preview') }, { value: 'yes', label: t('panel.gmail.fullText') }]} value={config.full === true ? 'yes' : 'no'} onChange={(value) => set({ full: value === 'yes' })} />
+              </Field>
+            )}
           </div>
         )}
+        {fields.includes('drafts') && template('drafts', t('panel.gmail.drafts'), 1, t('panel.gmail.draftsHint'), '{{rascunho.draftId}}')}
         {fields.includes('label') && template('label', t('panel.gmail.label'), 1, t('panel.gmail.labelHint'), t('panel.gmail.labelPlaceholder'))}
         {fields.includes('to') && template('to', t('panel.gmail.to'), 1)}
         {fields.includes('cc') && template('cc', t('panel.gmail.cc'), 1)}
         {fields.includes('subject') && template('subject', t('panel.gmail.subject'), 1)}
-        {fields.includes('text') && template('text', t('panel.gmail.text'), 6, operation.op === 'message.reply' ? t('panel.gmail.replyHint') : undefined)}
+        {fields.includes('text') && template('text', t('panel.gmail.text'), 6, operation.op === 'message.reply' || operation.op === 'thread.reply' ? t('panel.gmail.replyHint') : undefined)}
+        {fields.includes('waitHours') && (
+          <Field label={t('panel.gmail.waitHours')} hint={t('panel.gmail.waitHoursHint')} id={field('waitHours')}>
+            {numberInput('waitHours', 24, 1, 720)}
+          </Field>
+        )}
         {operation.write && <p className='Workflow_Warning'>{t('panel.gmail.writeWarning')}</p>}
       </>
     );
@@ -327,6 +370,100 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
     );
   };
 
+  const renderAgentTools = () => {
+    const agent = options.agents.find((item) => item.key === (text('agentKey') || workflowAgent));
+    const available = agent?.tools ?? [];
+    return (
+      <Field label={t('panel.agent.tools')} hint={t(configList(config, 'tools').length ? 'panel.agent.toolsHintSome' : 'panel.agent.toolsHintAll', { count: available.length })}>
+        <Docs_Picker docs={[...available.map((tool) => ({ id: tool, title: tool })), ...configList(config, 'tools').filter((tool) => !available.includes(tool)).map((tool) => ({ id: tool, title: t('panel.agent.missingTool', { tool }) }))]} selected={configList(config, 'tools')} onChange={(tools) => set({ tools })} addLabel={t('panel.agent.addTool')} />
+      </Field>
+    );
+  };
+
+  const renderProxmox = () => {
+    const operation = proxmoxOperation(config.operation);
+    return (
+      <>
+        <Field label={t('panel.gmail.operation')}>
+          <Global_Dropdown value={operation.op} onChange={(value) => set({ operation: value })} options={PROXMOX_OPERATIONS.map((item) => ({ value: item.op, label: t(`proxmoxOps.${item.op}`) }))} />
+        </Field>
+        {operation.op.startsWith('updates.') ? (
+          <Field label={t('panel.proxmox.servers')} hint={t(`panel.proxmox.${operation.op === 'updates.list' ? 'updatesHint' : 'openHint'}`)}>
+            <Account_Picker key={field('serverIds')} accounts={options.servers.map((server) => ({ value: server.id, label: server.name }))} selected={configList(config, 'serverIds')} onChange={(serverIds) => set({ serverIds })} textKeys='panel.proxmox' />
+          </Field>
+        ) : operation.op === 'disks.list' ? (
+          <>
+            <Field label={t('panel.proxmox.servers')}>
+              <Account_Picker key={field('serverIds')} accounts={options.servers.map((server) => ({ value: server.id, label: server.name }))} selected={configList(config, 'serverIds')} onChange={(serverIds) => set({ serverIds })} textKeys='panel.proxmox' />
+            </Field>
+            {template('vmids', t('panel.proxmox.vmids'), 1, t('panel.proxmox.vmidsHint'), '101, 102')}
+            {template('serverId', t('panel.proxmox.serverId'), 1, t('panel.proxmox.serverIdHint'), '{{cada.item.serverId}}')}
+          </>
+        ) : (
+          <>
+            {template('target', t('panel.proxmox.target'), 1, t('panel.proxmox.targetHint'), '{{cada.item}}')}
+            <Field label={t('panel.proxmox.growGb')} hint={t('panel.proxmox.growGbHint')} id={field('growGb')}>
+              {numberInput('growGb', 20, 1, 50)}
+            </Field>
+          </>
+        )}
+        {operation.write && <p className='Workflow_Warning'>{t('panel.proxmox.writeWarning')}</p>}
+      </>
+    );
+  };
+
+  const renderUpdate = () => {
+    const operation = updateOperation(config.operation);
+    const target = text('target') === 'apps' ? 'apps' : 'host';
+    return (
+      <>
+        <Field label={t('panel.update.phase')} hint={t(`panel.update.hints.${operation.op.split('.')[1]}`)}>
+          <Global_Dropdown value={operation.op} onChange={(value) => set({ operation: value })} options={UPDATE_OPERATIONS.map((item) => ({ value: item.op, label: t(`updateOps.${item.op}`) }))} />
+        </Field>
+        {operation.op === 'update.next' ? (
+          <>
+            <Field label={t('panel.update.target')}>
+              <Segmented options={['host', 'apps'].map((value) => ({ value, label: t(`panel.update.targets.${value}`) }))} value={target} onChange={(value) => set({ target: value })} />
+            </Field>
+            {target === 'host' ? (
+              <Field label={t('panel.proxmox.servers')}>
+                <Account_Picker key={field('serverIds')} accounts={options.servers.map((server) => ({ value: server.id, label: server.name }))} selected={configList(config, 'serverIds')} onChange={(serverIds) => set({ serverIds })} textKeys='panel.proxmox' />
+              </Field>
+            ) : (
+              <Field label={t('panel.update.apps')}>
+                <Account_Picker key={field('accountIds')} accounts={options.apps.map((app) => ({ value: app.id, label: app.label }))} selected={configList(config, 'accountIds')} onChange={(accountIds) => set({ accountIds })} textKeys='panel.update.appsPicker' />
+              </Field>
+            )}
+          </>
+        ) : (
+          template('updateId', t('panel.update.updateId'), 1, t('panel.update.updateIdHint'), '{{pegar.updateId}}')
+        )}
+        {operation.op === 'update.ask' && template('question', t('panel.update.question'), 3, t('panel.update.questionHint'))}
+        {operation.op === 'update.checks' && (
+          <>
+            <div className='Workflow_Row'>
+              <Field label={t('panel.update.window')} hint={t('panel.update.windowHint')} id={field('window')}>
+                <Global_Input id={field('window')} value={text('window')} onChange={(event) => set({ window: event.target.value })} placeholder='02:00-06:00' ariaLabel={t('panel.update.window')} />
+              </Field>
+              <Field label={t('panel.update.minFreeGb')} hint={t('panel.update.minFreeGbHint')} id={field('minFreeGb')}>
+                {numberInput('minFreeGb', 5, 1, 500)}
+              </Field>
+            </div>
+            <Check_Field id={field('kernelApproval')} label={t('panel.update.kernelApproval')} hint={t('panel.update.kernelApprovalHint')} checked={config.kernelApproval !== false} onChange={(kernelApproval) => set({ kernelApproval })} />
+            <Check_Field id={field('pveApproval')} label={t('panel.update.pveApproval')} checked={config.pveApproval !== false} onChange={(pveApproval) => set({ pveApproval })} />
+            <Check_Field id={field('majorApproval')} label={t('panel.update.majorApproval')} checked={config.majorApproval !== false} onChange={(majorApproval) => set({ majorApproval })} />
+          </>
+        )}
+        {['update.study', 'update.ask', 'update.install'].includes(operation.op) && (
+          <Field label={t('panel.update.waitHours')} hint={t('panel.update.waitHoursHint')} id={field('waitHours')}>
+            {numberInput('waitHours', operation.op === 'update.ask' ? 72 : operation.op === 'update.install' ? 12 : 24, 1, 720)}
+          </Field>
+        )}
+        <p className='Workflow_Note'>{t('panel.update.note')}</p>
+      </>
+    );
+  };
+
   const renderType = () => {
     switch (node.type) {
       case 'trigger':
@@ -350,6 +487,26 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
               <Global_Input id={field('question')} value={text('question')} onChange={(event) => set({ question: event.target.value })} placeholder={t('panel.agent.questionPlaceholder')} />
             </Field>
             {docs(t('panel.agent.docsHint'))}
+            {renderAgentTools()}
+            <Field label={t('panel.agent.model')} hint={t('panel.agent.modelHint')}>
+              <Segmented options={['', 'SONNET', 'OPUS'].map((value) => ({ value, label: t(`panel.agent.models.${value || 'agent'}`) }))} value={text('model')} onChange={(model) => set({ model })} />
+            </Field>
+          </>
+        );
+      case 'update':
+        return renderUpdate();
+      case 'proxmox':
+        return renderProxmox();
+      case 'doc':
+        return (
+          <>
+            <p className='Workflow_Panel_Hint'>{t('panel.doc.hint')}</p>
+            {template('folder', t('panel.doc.folder'), 1, t('panel.doc.folderHint'), 'Servidores/{{cada.item.server}}/Logs/Disco cheio')}
+            {template('title', t('panel.doc.title'), 1)}
+            {template('content', t('panel.doc.content'), 6)}
+            <Field label={t('panel.doc.mode')} hint={t('panel.doc.modeHint')}>
+              <Segmented options={['append', 'new'].map((value) => ({ value, label: t(`panel.doc.modes.${value}`) }))} value={text('mode') || 'append'} onChange={(mode) => set({ mode })} />
+            </Field>
           </>
         );
       case 'if':
@@ -364,9 +521,15 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
           <>
             <p className='Workflow_Panel_Hint'>{t('panel.forEach.hint', { item: `{{${node.id}.item}}`, index: `{{${node.id}.index}}` })}</p>
             {template('items', t('panel.forEach.items'), 1, t('panel.forEach.itemsHint'), '{{gmail.emails}}')}
-            <Field label={t('panel.forEach.max')} hint={t('panel.forEach.maxHint')} id={field('max')}>
-              {numberInput('max', 50, 1, 100)}
-            </Field>
+            <div className='Workflow_Row'>
+              <Field label={t('panel.forEach.max')} hint={t('panel.forEach.maxHint')} id={field('max')}>
+                {numberInput('max', 50, 1, 100)}
+              </Field>
+              <Field label={t('panel.forEach.concurrency')} hint={t('panel.forEach.concurrencyHint')} id={field('concurrency')}>
+                {numberInput('concurrency', 2, 1, 10)}
+              </Field>
+            </div>
+            <p className='Workflow_Panel_Hint'>{t('panel.forEach.resultsHint', { results: `{{${node.id}.results}}` })}</p>
           </>
         );
       case 'filter':
@@ -390,6 +553,35 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
             </Field>
           </>
         );
+      case 'set':
+        return (
+          <>
+            <p className='Workflow_Panel_Hint'>{t('panel.set.hint', { example: '{{gmail.emails | count}}' })}</p>
+            <Field label={t('panel.set.fields')} hint={t('panel.set.fieldsHint')}>
+              <Values_Editor id={field('fields')} values={namedValues(config)} onChange={(fields) => set({ fields })} />
+            </Field>
+          </>
+        );
+      case 'merge':
+        return (
+          <>
+            <p className='Workflow_Panel_Hint'>{t('panel.merge.hint')}</p>
+            <Field label={t('panel.merge.mode')}>
+              <Segmented options={['all', 'first'].map((value) => ({ value, label: t(`panel.merge.${value}`) }))} value={text('mode') || 'all'} onChange={(mode) => set({ mode })} />
+            </Field>
+          </>
+        );
+      case 'subworkflow':
+        return (
+          <>
+            <p className='Workflow_Panel_Hint'>{t('panel.subworkflow.hint')}</p>
+            <Field label={t('panel.subworkflow.workflow')}>
+              <Global_Dropdown value={text('workflowId')} onChange={(workflowId) => set({ workflowId })} options={options.workflows.map((item) => ({ value: item.id, label: item.name }))} placeholder={t('panel.subworkflow.choose')} />
+            </Field>
+            {template('input', t('panel.subworkflow.input'), 3, t('panel.subworkflow.inputHint'), '{"nome": "{{quando.subject}}"}')}
+            <Check_Field id={field('wait')} label={t('panel.subworkflow.wait')} hint={t('panel.subworkflow.waitHint')} checked={config.wait !== false} onChange={(wait) => set({ wait })} />
+          </>
+        );
       case 'stop':
         return (
           <>
@@ -405,6 +597,7 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
           <>
             {template('title', t('panel.message.title'), 1)}
             {template('message', t('panel.message.message'), 6)}
+            {template('dedupeKey', t('panel.message.dedupeKey'), 1, t('panel.message.dedupeKeyHint'))}
           </>
         );
       case 'chat':

@@ -4,6 +4,8 @@ import { useAgentNames } from '../Agent/useAgentNames';
 import { useTodoLists } from '../Todos/useTodoLists';
 import { useBoardProjects } from '../Board/useBoardProjects';
 import { useDocs } from '../Docs/useDocs';
+import { useWorkflows } from './useWorkflows';
+import { useServers } from '../Servers/useServers';
 import type { BoardProject } from '../Board/boardTypes';
 import type { ScheduleAgent } from '../Schedules/scheduleTypes';
 
@@ -13,6 +15,9 @@ export interface Workflow_Options {
   todoLists: { id: string; name: string }[];
   projects: BoardProject[];
   docs: { id: string; title: string }[];
+  workflows: { id: string; name: string }[];
+  servers: { id: string; name: string }[];
+  apps: { id: string; label: string }[];
 }
 
 const NO_DOC_FILTERS = { search: '', kind: '' as const, linkType: '' as const, sort: 'title' as const };
@@ -23,6 +28,9 @@ export const useWorkflowOptions = (): Workflow_Options => {
   const { lists } = useTodoLists();
   const { projects } = useBoardProjects();
   const { docs } = useDocs(NO_DOC_FILTERS);
+  const { workflows } = useWorkflows();
+  const { servers } = useServers();
+  const { connectedAccounts: allAccounts } = useConnectedAccounts();
 
   return {
     gmailAccounts: connectedAccounts.map((account) => ({ id: account.id, label: accountLabel(account) })),
@@ -30,5 +38,8 @@ export const useWorkflowOptions = (): Workflow_Options => {
     todoLists: lists.map((list) => ({ id: list.id, name: list.name })),
     projects,
     docs: docs.map((doc) => ({ id: doc.id, title: doc.title })),
+    workflows: workflows.map((workflow) => ({ id: workflow.id, name: workflow.name })),
+    servers: servers.map((server) => ({ id: server.id, name: server.name })),
+    apps: allAccounts.filter((account) => account.provider !== 'GMAIL').map((account) => ({ id: account.id, label: accountLabel(account) })),
   };
 };

@@ -76,11 +76,13 @@ export function tokenCache(
 /**
  * Os emails em que o nó mexe, a partir do texto do campo (já com as fichas trocadas):
  * uma lista de emails (ex.: "{{ler.emails}}"), um email (ex.: "{{quando.email}}") ou
- * ids soltos separados por vírgulas (da conta escolhida no nó).
+ * ids soltos separados por vírgulas (da conta escolhida no nó). Com `key` "threadId" dá as
+ * conversas desses emails; com "draftId", os rascunhos.
  */
 export function messageTargets(
   rendered: string,
   defaultAccountId: string | null,
+  key: 'id' | 'threadId' | 'draftId' = 'id',
 ): { id: string; accountId: string }[] {
   const text = rendered.trim();
   if (!text) return [];
@@ -97,18 +99,33 @@ export function messageTargets(
       const item = value as Record<string, unknown>;
       const accountId =
         typeof item.accountId === 'string' ? item.accountId : defaultAccountId;
+      const raw = item[key] ?? (key === 'draftId' ? undefined : item.id);
       const id =
-        typeof item.id === 'string' || typeof item.id === 'number'
-          ? String(item.id)
-          : '';
+        typeof raw === 'string' || typeof raw === 'number' ? String(raw) : '';
       if (id && accountId) return [{ id, accountId }];
       if (item.email) return fromValue(item.email);
     }
     return [];
   };
+  let parsed: unknown;
   try {
-    return fromValue(JSON.parse(text));
+    parsed = JSON.parse(text);
   } catch {
-    return fromValue(text.split(',').map((id) => id.trim()));
+    const ids = text
+      .split(',')
+      .map((id) => id.trim())
+      .filter(Boolean);
+    // Texto solto que não é uma lista de ids (ex.: o assunto de um email) não vira lixo.
+    const bad = ids.find((id) => !LOOSE_ID.test(id));
+    if (bad) {
+      throw new Error(
+        `O campo "Emails" tem "${bad.slice(0, 40)}", que não é um email nem um id do Gmail: usa uma ficha com os emails (ex.: {{quando.email}} ou {{ler.emails}}).`,
+      );
+    }
+    return fromValue(ids);
   }
+  return fromValue(parsed);
 }
+
+/** Um id do Gmail escrito à mão: letras, números, "_" e "-", sem espaços. */
+const LOOSE_ID = /^[\w-]{1,64}$/;

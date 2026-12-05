@@ -5,6 +5,8 @@ import { EmailRuleProposalModule } from 'src/email-rule-proposal/email-rule-prop
 import { TodoModule } from 'src/todo/todo.module';
 import { BoardModule } from 'src/board/board.module';
 import { ConnectedAccountModule } from 'src/connected-account/connected-account.module';
+import { ServerConnectionModule } from 'src/server-connection/server-connection.module';
+import { AppUpdateModule } from 'src/app-update/app-update.module';
 import { WorkflowModule } from './workflow.module';
 import { WorkflowEngine } from './engine/workflow.engine';
 import { WorkflowRunner } from './engine/workflow.runner';
@@ -23,6 +25,8 @@ import { WorkflowTestController } from './workflow-test.controller';
     TodoModule,
     BoardModule,
     ConnectedAccountModule,
+    ServerConnectionModule,
+    AppUpdateModule,
   ],
   controllers: [WorkflowTestController],
   providers: [WorkflowEngine, WorkflowRunner],

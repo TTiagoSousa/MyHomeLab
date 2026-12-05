@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import {
   ERROR_PORT,
+  ITEM_PORT,
   NODE_LABELS,
   nodePorts,
   NODE_TYPES,
@@ -93,10 +94,58 @@ export function parseGraph(
       'O desenho tem um ciclo (um passo volta a um anterior): para repetir passos usa o "Para cada".',
     );
   }
+  checkForEach(nodes, [...unique.values()]);
   return {
     nodes: placeNodes(nodes, [...unique.values()], triggers[0].id),
     edges: [...unique.values()],
   };
+}
+
+/** Os passos a que se chega a partir destes (eles incluídos). */
+function reachable(edges: WorkflowEdge[], starts: string[]) {
+  const seen = new Set(starts);
+  const queue = [...starts];
+  while (queue.length) {
+    const current = queue.shift()!;
+    for (const edge of edges) {
+      if (edge.from !== current || seen.has(edge.to)) continue;
+      seen.add(edge.to);
+      queue.push(edge.to);
+    }
+  }
+  return seen;
+}
+
+/**
+ * O "Para cada": os passos da saída "item" correm nas voltas (execuções-filhas) e os da
+ * saída "segue" na execução-mãe, depois de as voltas acabarem — um passo não pode estar
+ * nos dois lados. E não há "Para cada" dentro de outro (as voltas não têm voltas).
+ */
+function checkForEach(nodes: WorkflowNode[], edges: WorkflowEdge[]) {
+  for (const node of nodes.filter((item) => item.type === 'forEach')) {
+    const targets = (port: string) =>
+      edges
+        .filter((edge) => edge.from === node.id && edge.port === port)
+        .map((edge) => edge.to);
+    const inside = reachable(edges, targets(ITEM_PORT));
+    const after = reachable(edges, targets('out'));
+    const both = nodes.find(
+      (item) => inside.has(item.id) && after.has(item.id),
+    );
+    if (both) {
+      throw new BadRequestException(
+        `«${both.name}» está ligado às duas saídas do «${node.name}» ("para cada" e "segue"): os passos de cada volta e os de depois têm de ser separados.`,
+      );
+    }
+    const nested = nodes.find(
+      (item) => item.type === 'forEach' && inside.has(item.id),
+    );
+    if (nested) {
+      throw new BadRequestException(
+        `«${nested.name}» está dentro das voltas do «${node.name}»: um "Para cada" dentro de outro não dá (usa um "Correr workflow" na volta).`,
+      );
+    }
+  }
 }
 
 /** Só letras, números, "_" e "-" (sem acentos): é o que as fichas "{{passo.campo}}" aceitam. */

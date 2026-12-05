@@ -4,10 +4,16 @@ import {
   evaluateCondition,
 } from '../helpers/evaluateCondition';
 import { renderTemplate } from '../helpers/renderTemplate';
-import { EMPTY_PORT, OTHER_PORT, asText, entriesOf } from '../workflow.types';
+import { renderValue } from '../helpers/renderValue';
+import {
+  EMPTY_PORT,
+  MAX_FOR_EACH_ITEMS,
+  OTHER_PORT,
+  asText,
+  entriesOf,
+  forEachConcurrency,
+} from '../workflow.types';
 import { NodeContext, NodeRunner, configText } from './nodeContext';
-
-const MAX_ITEMS = 100;
 
 const opOf = (value: string): ConditionOp =>
   (CONDITION_OPS as readonly string[]).includes(value)
@@ -16,6 +22,8 @@ const opOf = (value: string): ConditionOp =>
 
 /** A lista que uma ficha deu ("{{ler.emails}}"): o JSON da lista, ou vazia. */
 function listFrom(context: NodeContext, key: string): unknown[] {
+  const direct = renderValue(configText(context, key), context.outputs);
+  if (Array.isArray(direct)) return direct;
   const rendered = renderTemplate(
     configText(context, key),
     context.outputs,
@@ -49,17 +57,24 @@ function fieldOf(item: unknown, path: string): string {
     : asText(value);
 }
 
-/** "Para cada": corre os passos da saída "item" uma vez por item (cada volta numa execução-filha). */
+/**
+ * "Para cada": corre os passos da saída "item" uma vez por item, cada volta numa
+ * execução-filha (no máximo `concurrency` ao mesmo tempo). A saída "segue" só continua
+ * quando todas as voltas acabarem, com o que cada uma deu (`results`).
+ */
 export const runForEach: NodeRunner = (context) => {
   const max = Math.min(
-    MAX_ITEMS,
+    MAX_FOR_EACH_ITEMS,
     Math.max(1, Number(context.node.config.max) || 50),
   );
   const all = listFrom(context, 'items');
   const items = all.slice(0, max);
   return Promise.resolve({
     output: { count: items.length, total: all.length, items },
-    children: { items },
+    children: {
+      items,
+      concurrency: forEachConcurrency(context.node.config),
+    },
     summary: `${items.length} voltas${all.length > items.length ? ` (de ${all.length}; o máximo é ${max})` : ''}`,
   });
 };

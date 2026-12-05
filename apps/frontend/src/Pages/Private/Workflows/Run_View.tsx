@@ -15,8 +15,10 @@ interface Run_View_Props {
   onRetry: () => void;
   onRerun: () => void;
   onUseData: () => void;
-  onOpenRun: (runId: string) => void;
+  onOpenRun: (runId: string, workflowId?: string) => void;
 }
+
+type Node_Status = WorkflowStepStatus | 'PENDING' | 'PARENT';
 
 const OPEN = ['QUEUED', 'RUNNING', 'WAITING'];
 
@@ -36,17 +38,27 @@ const Run_View = ({ run, subtitle, agentOf, onCancel, onResume, onRetry, onRerun
   const active = [...run.steps].reverse().find((step) => step.status === 'RUNNING' || step.status === 'WAITING');
   const selected = picked ?? active?.nodeId ?? run.steps[run.steps.length - 1]?.nodeId ?? null;
 
-  const statuses: Record<string, WorkflowStepStatus | 'PENDING'> = {};
+  const seeded = new Set(Object.keys(run.seed ?? {}));
+  const children = run.children ?? [];
+  const isLoop = run.trigger === 'forEach';
+  const statuses: Record<string, Node_Status> = {};
   for (const node of run.graph.nodes) {
     const step = latest.get(node.id);
-    statuses[node.id] = step ? step.status : open ? 'PENDING' : 'SKIPPED';
+    statuses[node.id] = step ? step.status : seeded.has(node.id) ? 'PARENT' : open ? 'PENDING' : 'SKIPPED';
   }
+
+  const loopStarted = (nodeId: string) => {
+    const step = latest.get(nodeId);
+    return Boolean(step && (step.status === 'DONE' || step.status === 'WAITING') && Number(step.output?.count) > 0);
+  };
 
   const edgeStates: Record<string, Edge_State> = {};
   for (const edge of run.graph.edges) {
     const from = latest.get(edge.from);
     const to = latest.get(edge.to);
-    if (from?.status === 'DONE' && (from.port ?? 'out') === edge.port && to) edgeStates[edge.id] = to.status === 'RUNNING' ? 'live' : 'done';
+    if (seeded.has(edge.from)) edgeStates[edge.id] = to || seeded.has(edge.to) ? 'done' : 'skip';
+    else if (edge.port === 'item' && from) edgeStates[edge.id] = loopStarted(edge.from) ? (from.status === 'WAITING' ? 'live' : 'done') : 'skip';
+    else if (from?.status === 'DONE' && (from.port ?? 'out') === edge.port && to) edgeStates[edge.id] = to.status === 'RUNNING' ? 'live' : 'done';
     else if (from?.status === 'FAILED' && edge.port === 'erro' && to) edgeStates[edge.id] = 'done';
     else if (from && from.status !== 'RUNNING' && from.status !== 'WAITING') edgeStates[edge.id] = 'skip';
   }
@@ -72,20 +84,21 @@ const Run_View = ({ run, subtitle, agentOf, onCancel, onResume, onRetry, onRerun
           </button>
         )}
         <span className='Workflow_Grow' />
-        {run.steps.some((item) => item.status === 'DONE') && (
+        {(run.steps.some((item) => item.status === 'DONE') || seeded.size > 0) && (
           <button type='button' className='Workflow_Ghost' onClick={onUseData} title={t('run.useDataHint')}>
             {t('run.useData')}
           </button>
         )}
-        {run.status === 'FAILED' && (
+        {run.status === 'FAILED' && !isLoop && (
           <button type='button' className='Workflow_Ghost' onClick={onRetry}>{t('run.retry')}</button>
         )}
-        {!open && (
+        {!open && !isLoop && (
           <button type='button' className='Workflow_Ghost' onClick={onRerun}>{t('run.rerun')}</button>
         )}
-        {run.status === 'WAITING' && (
+        {run.status === 'WAITING' && run.waitUntil && (
           <button type='button' className='Workflow_Ghost' onClick={onResume}>{t('run.resume')}</button>
         )}
+        {run.status === 'WAITING' && !run.waitUntil && <span className='Workflow_Muted'>{t('run.waitingChildren')}</span>}
         {open && (
           <button type='button' className='Workflow_Ghost danger' onClick={onCancel}>{t('run.cancel')}</button>
         )}
@@ -125,9 +138,38 @@ const Run_View = ({ run, subtitle, agentOf, onCancel, onResume, onRetry, onRerun
             ))}
             {run.status === 'QUEUED' && <li className='queued'><span className='Workflow_Muted'>{t('run.queued')}</span></li>}
           </ol>
+          {children.length > 0 && (
+            <div className='Workflow_Run_Children'>
+              <span className='Workflow_Field_label'>{t('run.children', { count: children.length })}</span>
+              <ul className='Workflow_Runs_List'>
+                {children.map((child) => (
+                  <li key={child.id}>
+                    <button type='button' onClick={() => onOpenRun(child.id, child.workflowId)}>
+                      <span className={`Workflow_Status ${child.status.toLowerCase()}`}>{t(`runStatus.${child.status}`)}</span>
+                      <span className='Workflow_Runs_Text'>
+                        <span className='Workflow_Muted'>
+                          {child.trigger === 'forEach' ? t('run.loop', { index: (child.index ?? 0) + 1, item: child.itemPreview ?? '' }) : t('run.called', { name: child.workflow.name })}
+                          {child.status === 'FAILED' && child.error ? ` · ${child.error}` : ''}
+                        </span>
+                      </span>
+                      <span className='Workflow_Mono Workflow_Runs_When'>{formatDuration(child.startedAt, child.finishedAt)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
         <div className='Workflow_Run_Pane Workflow_Inspector'>
-          {step && node ? (
+          {!step && node && seeded.has(node.id) ? (
+            <>
+              <span className='Workflow_Field_label'>{t('run.inspector', { name: node.name })}</span>
+              <span className='Workflow_Muted'>
+                <span className='Workflow_Status parent'>{t('stepStatus.PARENT')}</span> {t('run.fromParent')}
+              </span>
+              <pre>{JSON.stringify(run.seed?.[node.id] ?? {}, null, 2)}</pre>
+            </>
+          ) : step && node ? (
             <>
               <span className='Workflow_Field_label'>{t('run.inspector', { name: node.name })}</span>
               <span className='Workflow_Muted'>

@@ -6,23 +6,38 @@ import {
   listMessageRefs,
   loadLabelCache,
   modifyMessage,
+  modifyThread,
   resolveLabelIds,
 } from 'src/email-rule/google/gmail-api.client';
 import {
   buildRawEmail,
   createDraft,
   getFullMessage,
+  getThreadOverview,
   sendDraft,
   trashMessage,
+  trashThread,
+  untrashThread,
 } from 'src/email-rule/google/gmail-message.client';
 import { mapWithLimit } from 'src/utils/concurrency/mapWithLimit';
 import { lisbonToday } from 'src/utils/lisbonTime';
 import { renderTemplate } from '../helpers/renderTemplate';
+import { reserveSend } from '../helpers/reserveSend';
 import {
   GMAIL_OPERATIONS,
   GmailOperation,
   NodeResult,
 } from '../workflow.types';
+import {
+  deleteDrafts,
+  labelDetails,
+  readDraft,
+  readDrafts,
+  readThread,
+  readThreads,
+  removeLabel,
+  sendAndWait,
+} from './runGmailMore';
 import { NodeContext, NodeRunner, configList, configText } from './nodeContext';
 import {
   EmailItem,
@@ -56,6 +71,15 @@ const emailsText = (emails: EmailItem[]) =>
         )
         .join('\n\n')
     : 'Sem emails.';
+
+export const gmailScopeQuery = (context: NodeContext) =>
+  gmailQuery(
+    configText(context, 'scope'),
+    renderTemplate(configText(context, 'query'), context.outputs),
+  );
+
+export const gmailMax = (context: NodeContext, fallback = 40) =>
+  Math.min(MAX_LIMIT, Math.max(1, Number(context.node.config.max) || fallback));
 
 async function readMany(context: NodeContext): Promise<NodeResult> {
   const { accounts } = context.deps;
@@ -112,10 +136,14 @@ async function readMany(context: NodeContext): Promise<NodeResult> {
   };
 }
 
-/** Os emails escolhidos no campo "Emails", com a conta de cada um. */
-function targets(context: NodeContext) {
+/** Os emails (ou as conversas deles) escolhidos no campo "Emails", com a conta de cada um. */
+export function targets(context: NodeContext, key: 'id' | 'threadId' = 'id') {
   const chosen = configList(context, 'accountIds');
-  const list = messageTargets(render(context, 'messages'), chosen[0] ?? null);
+  const list = messageTargets(
+    render(context, 'messages'),
+    chosen[0] ?? null,
+    key,
+  );
   if (!list.length) {
     throw new Error(
       'Não há emails para isto: escolhe no campo "Emails" um dado de um passo anterior (ex.: o email do gatilho).',
@@ -131,9 +159,10 @@ async function modifyMany(
     add?: (accountId: string) => Promise<string[]>;
     remove?: (accountId: string) => Promise<string[]>;
   }>,
+  thread = false,
 ): Promise<NodeResult> {
   const token = tokenCache(context.deps.accounts, context.userId);
-  const list = targets(context);
+  const list = targets(context, thread ? 'threadId' : 'id');
   const labelCaches = new Map<string, Promise<Map<string, string>>>();
   const labelIds = async (accountId: string) => {
     const path = render(context, 'label');
@@ -150,16 +179,20 @@ async function modifyMany(
   };
   const plan = await changes(labelIds);
   await mapWithLimit(list, CONCURRENCY, async (target) => {
-    await modifyMessage(await token(target.accountId), target.id, {
+    const change = {
       addLabelIds: plan.add ? await plan.add(target.accountId) : undefined,
       removeLabelIds: plan.remove
         ? await plan.remove(target.accountId)
         : undefined,
-    });
+    };
+    const access = await token(target.accountId);
+    await (thread
+      ? modifyThread(access, target.id, change)
+      : modifyMessage(access, target.id, change));
   });
   return {
     output: { changed: list.length, ids: list.map((target) => target.id) },
-    summary: `${label}: ${list.length} emails`,
+    summary: `${label}: ${list.length} ${thread ? 'conversas' : 'emails'}`,
   };
 }
 
@@ -178,40 +211,49 @@ async function sendingAccount(context: NodeContext) {
 const DEFAULT_SENDS_PER_DAY = 30;
 
 /**
- * O travão dos envios: conta os emails que este workflow mandou (ou deixou em rascunho)
- * nas últimas 24 h — um ciclo de respostas automáticas pára aqui.
+ * O travão dos envios: reserva um envio no contador do dia deste workflow (de forma
+ * atómica, dois passos ao mesmo tempo não passam o limite) — um ciclo de respostas
+ * automáticas pára aqui. Devolve a função que devolve a vaga se o envio falhar.
  */
-async function checkSendLimit(context: NodeContext) {
-  if (context.runId === 'teste') return;
+async function reserveDailySend(context: NodeContext) {
+  if (context.runId === 'teste') return async () => {};
   const raw = Number(context.workflow.settings.maxSendsPerDay);
   const limit = Number.isFinite(raw) && raw >= 0 ? raw : DEFAULT_SENDS_PER_DAY;
-  if (!limit) return;
-  const sent = await context.deps.prisma.workflowRunStep.count({
-    where: {
-      run: { workflowId: context.workflow.id },
-      nodeType: 'gmail',
-      status: 'DONE',
-      finishedAt: { gte: new Date(Date.now() - 24 * 60 * 60_000) },
-      OR: [
-        { summary: { startsWith: 'enviado para' } },
-        { summary: { startsWith: 'rascunho para' } },
-      ],
-    },
-  });
-  if (sent >= limit) {
+  if (!limit) return async () => {};
+  const release = await reserveSend(
+    context.deps.prisma,
+    context.workflow.id,
+    limit,
+  );
+  if (!release) {
     throw new Error(
-      `Este workflow já mandou ${sent} emails nas últimas 24 h (o limite é ${limit}). Muda o limite nas definições do workflow se for preciso.`,
+      `Este workflow já mandou ${limit} emails hoje (o limite por dia). Muda o limite nas definições do workflow se for preciso.`,
     );
   }
+  return release;
 }
 
-async function compose(
+export async function compose(
   context: NodeContext,
   send: boolean,
 ): Promise<NodeResult> {
-  await checkSendLimit(context);
+  const release = await reserveDailySend(context);
+  try {
+    return await composeReserved(context, send);
+  } catch (error) {
+    await release().catch(() => undefined);
+    throw error;
+  }
+}
+
+async function composeReserved(
+  context: NodeContext,
+  send: boolean,
+): Promise<NodeResult> {
   const token = tokenCache(context.deps.accounts, context.userId);
-  const replying = configText(context, 'operation') === 'message.reply';
+  const operation = configText(context, 'operation');
+  const replying =
+    operation === 'message.reply' || operation === 'thread.reply';
   let account = await sendingAccount(context);
   let threadId: string | undefined;
   let to = render(context, 'to');
@@ -219,7 +261,10 @@ async function compose(
   let inReplyTo: string | undefined;
   let references: string | undefined;
   if (replying) {
-    const target = targets(context)[0];
+    const target =
+      operation === 'thread.reply'
+        ? await lastOfThread(context, token)
+        : targets(context)[0];
     const original = await getFullMessage(
       await token(target.accountId),
       target.id,
@@ -262,6 +307,7 @@ async function compose(
         to,
         subject,
         account: account.email,
+        accountId: account.id,
       },
       summary: `rascunho para ${to} em ${account.email}`,
     };
@@ -274,9 +320,25 @@ async function compose(
       to,
       subject,
       account: account.email,
+      accountId: account.id,
     },
     summary: `enviado para ${to} de ${account.email}`,
   };
+}
+
+/** "Responder a uma conversa": responde à última mensagem da conversa. */
+async function lastOfThread(
+  context: NodeContext,
+  token: (accountId: string) => Promise<string>,
+) {
+  const thread = targets(context, 'threadId')[0];
+  const overview = await getThreadOverview(
+    await token(thread.accountId),
+    thread.id,
+  );
+  const last = overview.messageIds.at(-1);
+  if (!last) throw new Error('Essa conversa não tem mensagens.');
+  return { id: last, accountId: thread.accountId };
 }
 
 async function labels(
@@ -352,8 +414,52 @@ export const runGmail: NodeRunner = async (context) => {
     }
     case 'message.send':
       return compose(context, true);
+    case 'message.sendAndWait':
+      return sendAndWait(context);
     case 'message.reply':
+    case 'thread.reply':
       return compose(context, true);
+    case 'thread.getMany':
+      return readThreads(context);
+    case 'thread.get':
+      return readThread(context);
+    case 'thread.addLabel':
+      return modifyMany(
+        context,
+        label,
+        (ids) => Promise.resolve({ add: ids }),
+        true,
+      );
+    case 'thread.removeLabel':
+      return modifyMany(
+        context,
+        label,
+        (ids) => Promise.resolve({ remove: ids }),
+        true,
+      );
+    case 'thread.trash':
+    case 'thread.untrash': {
+      const token = tokenCache(context.deps.accounts, context.userId);
+      const list = targets(context, 'threadId');
+      const change = operation === 'thread.trash' ? trashThread : untrashThread;
+      await mapWithLimit(list, CONCURRENCY, async (target) =>
+        change(await token(target.accountId), target.id),
+      );
+      return {
+        output: { changed: list.length, ids: list.map((target) => target.id) },
+        summary: `${label}: ${list.length} conversas`,
+      };
+    }
+    case 'draft.getMany':
+      return readDrafts(context);
+    case 'draft.get':
+      return readDraft(context);
+    case 'draft.delete':
+      return deleteDrafts(context);
+    case 'label.get':
+      return labelDetails(context);
+    case 'label.delete':
+      return removeLabel(context);
     case 'draft.create':
       return compose(context, false);
     case 'message.addLabel':
@@ -412,6 +518,27 @@ export const runGmail: NodeRunner = async (context) => {
       return {
         output: { changed, accounts: perAccount },
         summary: `${changed} emails alterados (${perAccount.map((entry) => `${entry.account} ${entry.changed}`).join(', ')})`,
+      };
+    }
+    case 'rules.doc': {
+      const all = await gmailAccounts(
+        context.deps.accounts,
+        context.userId,
+        configList(context, 'accountIds'),
+      );
+      let written = 0;
+      const perAccount: { account: string; written: number }[] = [];
+      for (const account of all) {
+        const count = await context.deps.emailCron.rulesToDoc(
+          context.userId,
+          account.id,
+        );
+        written += count;
+        perAccount.push({ account: account.email, written: count });
+      }
+      return {
+        output: { written, accounts: perAccount },
+        summary: `${written} regras escritas (${perAccount.map((entry) => `${entry.account} ${entry.written}`).join(', ')})`,
       };
     }
   }

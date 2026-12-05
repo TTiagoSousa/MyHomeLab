@@ -1,5 +1,6 @@
-/** Os dados de cada nó que já correu, por id do nó. */
-export type RunOutputs = Record<string, Record<string, unknown>>;
+import { RunOutputs, TOKEN_SOURCE, resolveToken } from './templateToken';
+
+export type { RunOutputs } from './templateToken';
 
 const valueText = (value: unknown): string => {
   if (value === undefined || value === null) return '';
@@ -10,22 +11,30 @@ const valueText = (value: unknown): string => {
 };
 
 /**
- * Troca as fichas "{{no.campo}}" pelo que esse nó deu (ex.: "{{ler.count}}"). Um nó ou
- * campo que não existe (o ramo não correu) fica vazio.
+ * Troca as fichas "{{no.campo}}" pelo que esse nó deu (ex.: "{{ler.count}}"), com os
+ * filtros que tiverem ("{{ler.emails | count}}"). Um nó ou campo que não existe (o ramo
+ * não correu) fica vazio. Com `wrap`, cada texto trocado passa por ele (ex.: a marca dos
+ * dados de fora, quando o resultado vai para a IA); números e sim/não ficam como estão.
  */
-export function renderTemplate(template: unknown, outputs: RunOutputs): string {
+export function renderTemplate(
+  template: unknown,
+  outputs: RunOutputs,
+  wrap?: (text: string, node: string) => string,
+): string {
   if (typeof template !== 'string') return '';
   return template.replace(
-    /\{\{\s*([\w-]+)\.([\w.]+)\s*\}\}/g,
-    (_, node: string, path: string) => {
-      let value: unknown = outputs[node];
-      for (const key of path.split('.')) {
-        value =
-          value && typeof value === 'object'
-            ? (value as Record<string, unknown>)[key]
-            : undefined;
-      }
-      return valueText(value);
+    new RegExp(TOKEN_SOURCE, 'g'),
+    (_, node: string, path: string, filters: string) => {
+      const value = resolveToken(outputs, node, path, filters ?? '');
+      const text = valueText(value);
+      if (
+        !wrap ||
+        !text ||
+        typeof value === 'number' ||
+        typeof value === 'boolean'
+      )
+        return text;
+      return wrap(text, node);
     },
   );
 }

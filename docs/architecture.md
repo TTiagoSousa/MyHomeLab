@@ -84,7 +84,8 @@ Other cross-cutting decisions:
 - **Live state over SSE**: what each agent is doing is kept in memory and streamed to the
   browser (`GET /agent/stream`). SSE was chosen over WebSockets because the traffic is
   one-way and it reuses the session cookie.
-- **Single instance**: in-memory activity, schedulers without a distributed lock and
+- **Single instance**: in-memory activity, the Claude Code queue, the per-conversation chat lock
+  (`assistant/chatTurns.ts`), schedulers without a distributed lock and
   short-lived proposals assume one backend process. Scaling out would need that state moved
   to the database or Redis.
 
@@ -117,7 +118,8 @@ and tools.
 - **One generic executor** (`runTeamAgent`) runs any agent from its configuration: it
   composes the instructions, picks the model and effort, builds the toolbox, and adds one
   `ask_<key>` tool per active subordinate. A delegation is just a tool call; the
-  subordinate returns a short report to its manager. Maximum depth is 5.
+  subordinate returns a short report to its manager (capped at 12,000 characters). Maximum
+  depth is 5.
 - **Tools** live in toolsets under `apps/backend/src/assistant/toolsets/` (email, servers,
   server control/shell, health, docs, updates, schedules, board, todos, Forgejo, Home
   Assistant, AdGuard, Nextcloud, team management…). The catalogue in
@@ -138,10 +140,12 @@ and tools.
   every 6 or 12 hours, daily, weekly; daily can also take a Lisbon time to run at). A scheduler checks every minute and runs the due ones one at
   a time, recording the result. AdGuard has two: refresh the blocklists and refresh the allowlists;
   turning one on sets AdGuard's own refresh interval to "never" so lists are not fetched twice.
-  Each Gmail account has four (Gmail account page → Cron jobs): **Run the rules**
-  (`gmail.rules_run`, runs the account's rules on the inbox, from every 15 minutes to weekly;
-  "Run now" runs them at once), **Rules to a document**
-  (`gmail.rules_doc`, no options: writes that account's rules, alphabetically and each with its
+  Each Gmail account has two (Gmail account page → Cron jobs). Running the rules and writing
+  them to a document are not cron jobs: a workflow decides when (Gmail steps **Run the rules**
+  and **Write the rules to a document**; the rules page says which workflow runs them, and
+  migrations `20261215141500_rules_cron_to_workflow` and `20261215141600_rules_doc_cron_to_workflow`
+  turned each enabled `gmail.rules_run` / `gmail.rules_doc` cron job into such a workflow, the
+  second one daily at midnight). Writing the rules (`rules.doc`: writes each account's rules, alphabetically and each with its
   run position, into the "Regras do Gmail" document in the Documents folder Apps/Gmail/<email> (a regular document, not a log),
   created on its own the first time and kept wherever the user moves it; only rewritten when the
   rules change, keeping the previous version), **Email summary** (`gmail.summary`, an AI
@@ -175,7 +179,10 @@ and tools.
   so each user runs at most N jobs at once in Claude Code (Settings → AI, 1–6, default 2) and
   the rest wait their turn. Only the top of a chain takes a turn (or the first Claude Code run
   under an API lead); its subagents run inside it, so a lead waiting for a subagent never
-  blocks the queue.
+  blocks the queue. Chat goes ahead of queued background work and, with 2 or more slots, one
+  is kept for it; a chat message that cannot get a slot within 90 s answers that the assistant
+  is busy (and with what). Subagents are capped per turn (12 delegations, 3 at a time per lead)
+  and are killed when their lead ends or the user presses Stop in the chat.
 
 See [Agents and tools](./development/05-agents-and-tools.md) for the details.
 

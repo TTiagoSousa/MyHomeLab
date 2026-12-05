@@ -4,7 +4,9 @@ export type NodeKind = 'trigger' | 'app' | 'ai' | 'agent' | 'flow' | 'homelab';
 
 export const ERROR_PORT = 'erro';
 export const OTHER_PORT = 'outro';
-export const RESERVED_PORTS = ['out', ERROR_PORT, OTHER_PORT, 'item', 'vazio', 'sim', 'nao'];
+export const REPLIED_PORT = 'respondeu';
+export const NO_REPLY_PORT = 'semResposta';
+export const RESERVED_PORTS = ['out', ERROR_PORT, OTHER_PORT, 'item', 'vazio', 'sim', 'nao', REPLIED_PORT, NO_REPLY_PORT];
 
 export const NODE_KIND: Record<string, NodeKind> = {
   trigger: 'trigger',
@@ -17,19 +19,25 @@ export const NODE_KIND: Record<string, NodeKind> = {
   filter: 'flow',
   switch: 'flow',
   stop: 'flow',
+  set: 'flow',
+  merge: 'flow',
+  subworkflow: 'flow',
   notify: 'homelab',
   chat: 'homelab',
   todo: 'homelab',
   board: 'homelab',
+  proxmox: 'app',
+  doc: 'homelab',
+  update: 'homelab',
 };
 
 export const nodeKind = (type: string): NodeKind => NODE_KIND[type] ?? 'flow';
 
-export type Gmail_Field = 'accounts' | 'account' | 'scope' | 'query' | 'max' | 'full' | 'messages' | 'label' | 'to' | 'cc' | 'subject' | 'text';
+export type Gmail_Field = 'accounts' | 'account' | 'scope' | 'query' | 'max' | 'full' | 'messages' | 'label' | 'to' | 'cc' | 'subject' | 'text' | 'drafts' | 'waitHours';
 
 interface Gmail_Operation {
   op: string;
-  group: 'messages' | 'drafts' | 'labels' | 'rules';
+  group: 'messages' | 'threads' | 'drafts' | 'labels' | 'rules';
   write: boolean;
   fields: Gmail_Field[];
   outputs: string[];
@@ -39,6 +47,7 @@ export const GMAIL_OPERATIONS: Gmail_Operation[] = [
   { op: 'message.getMany', group: 'messages', write: false, fields: ['accounts', 'scope', 'query', 'max', 'full'], outputs: ['count', 'emails', 'text'] },
   { op: 'message.get', group: 'messages', write: false, fields: ['messages'], outputs: ['from', 'subject', 'text', 'date'] },
   { op: 'message.send', group: 'messages', write: true, fields: ['account', 'to', 'cc', 'subject', 'text'], outputs: ['id', 'to'] },
+  { op: 'message.sendAndWait', group: 'messages', write: true, fields: ['account', 'to', 'cc', 'subject', 'text', 'waitHours'], outputs: ['replied', 'reply', 'email', 'id', 'to'] },
   { op: 'message.reply', group: 'messages', write: true, fields: ['messages', 'text'], outputs: ['id', 'to'] },
   { op: 'message.addLabel', group: 'messages', write: true, fields: ['messages', 'label'], outputs: ['changed'] },
   { op: 'message.removeLabel', group: 'messages', write: true, fields: ['messages', 'label'], outputs: ['changed'] },
@@ -47,13 +56,45 @@ export const GMAIL_OPERATIONS: Gmail_Operation[] = [
   { op: 'message.star', group: 'messages', write: true, fields: ['messages'], outputs: ['changed'] },
   { op: 'message.archive', group: 'messages', write: true, fields: ['messages'], outputs: ['changed'] },
   { op: 'message.trash', group: 'messages', write: true, fields: ['messages'], outputs: ['changed'] },
+  { op: 'thread.getMany', group: 'threads', write: false, fields: ['accounts', 'scope', 'query', 'max'], outputs: ['count', 'threads', 'text'] },
+  { op: 'thread.get', group: 'threads', write: false, fields: ['messages'], outputs: ['subject', 'from', 'count', 'messages', 'text'] },
+  { op: 'thread.reply', group: 'threads', write: true, fields: ['messages', 'text'], outputs: ['id', 'to'] },
+  { op: 'thread.addLabel', group: 'threads', write: true, fields: ['messages', 'label'], outputs: ['changed'] },
+  { op: 'thread.removeLabel', group: 'threads', write: true, fields: ['messages', 'label'], outputs: ['changed'] },
+  { op: 'thread.trash', group: 'threads', write: true, fields: ['messages'], outputs: ['changed'] },
+  { op: 'thread.untrash', group: 'threads', write: true, fields: ['messages'], outputs: ['changed'] },
   { op: 'draft.create', group: 'drafts', write: true, fields: ['account', 'to', 'cc', 'subject', 'text'], outputs: ['draftId', 'to'] },
+  { op: 'draft.getMany', group: 'drafts', write: false, fields: ['accounts', 'max'], outputs: ['count', 'drafts', 'text'] },
+  { op: 'draft.get', group: 'drafts', write: false, fields: ['account', 'drafts'], outputs: ['to', 'subject', 'text'] },
+  { op: 'draft.delete', group: 'drafts', write: true, fields: ['account', 'drafts'], outputs: ['changed'] },
   { op: 'label.getMany', group: 'labels', write: false, fields: ['accounts'], outputs: ['count', 'labels', 'text'] },
+  { op: 'label.get', group: 'labels', write: false, fields: ['accounts', 'label'], outputs: ['messagesTotal', 'messagesUnread', 'labels'] },
   { op: 'label.create', group: 'labels', write: true, fields: ['accounts', 'label'], outputs: ['label'] },
+  { op: 'label.delete', group: 'labels', write: true, fields: ['accounts', 'label'], outputs: ['deleted'] },
   { op: 'rules.run', group: 'rules', write: true, fields: ['accounts'], outputs: ['changed'] },
+  { op: 'rules.doc', group: 'rules', write: true, fields: ['accounts'], outputs: ['written'] },
 ];
 
-export const GMAIL_GROUPS: Gmail_Operation['group'][] = ['messages', 'drafts', 'labels', 'rules'];
+export const PROXMOX_OPERATIONS = [
+  { op: 'disks.list', write: false, outputs: ['disks', 'maxUsage', 'count', 'text'] },
+  { op: 'disk.grow', write: true, outputs: ['grown', 'disk', 'storage', 'storageFreeGb'] },
+  { op: 'updates.list', write: false, outputs: ['count', 'pending', 'servers', 'text'] },
+  { op: 'updates.open', write: true, outputs: ['opened', 'tasks', 'updates'] },
+] as const;
+
+export const UPDATE_OPERATIONS = [
+  { op: 'update.next', ports: ['estudar', 'decidir', 'validar', 'nada'], outputs: ['updateId', 'label', 'task', 'status', 'phase', 'approved', 'question', 'recommendation'] },
+  { op: 'update.study', ports: ['pronto', 'precisaDeTi', 'maisTarde', 'cancelada', 'falhou'], outputs: ['status', 'risk', 'recommendation', 'question'] },
+  { op: 'update.ask', ports: ['aprovou', 'recusou', 'maisTarde', 'semResposta', 'outro'], outputs: ['status', 'approved'] },
+  { op: 'update.checks', ports: ['passou', 'falhou'], outputs: ['checks', 'failed', 'text'] },
+  { op: 'update.install', ports: ['feito', 'falhou', 'precisaDeTi'], outputs: ['status'] },
+] as const;
+
+export const updateOperation = (op: unknown) => UPDATE_OPERATIONS.find((item) => item.op === op) ?? UPDATE_OPERATIONS[0];
+
+export const proxmoxOperation = (op: unknown) => PROXMOX_OPERATIONS.find((item) => item.op === op) ?? PROXMOX_OPERATIONS[0];
+
+export const GMAIL_GROUPS: Gmail_Operation['group'][] = ['messages', 'threads', 'drafts', 'labels', 'rules'];
 
 export const gmailOperation = (op: unknown) => GMAIL_OPERATIONS.find((item) => item.op === op) ?? GMAIL_OPERATIONS[0];
 
@@ -63,7 +104,7 @@ export const CONDITION_OPS = ['equals', 'not_equals', 'contains', 'not_contains'
 
 export const NO_COMPARE_OPS = ['empty', 'not_empty'];
 
-export const categoryPort = (name: string) =>
+const slugPort = (name: string) =>
   name
     .normalize('NFD')
     .replace(/[^\w\s-]/g, '')
@@ -71,6 +112,11 @@ export const categoryPort = (name: string) =>
     .toLowerCase()
     .replace(/\s+/g, '-')
     .slice(0, 30) || 'categoria';
+
+export const categoryPort = (name: string) => {
+  const port = slugPort(name);
+  return RESERVED_PORTS.includes(port) ? `c-${port}` : port;
+};
 
 export const newEntryPort = (taken: string[]) => {
   let port = '';
@@ -99,6 +145,14 @@ const entryRecords = (config: WorkflowNodeConfig, key: string): Record<string, u
 
 const recordText = (record: Record<string, unknown>, key: string) => (typeof record[key] === 'string' ? (record[key] as string) : '');
 
+export interface Value_Entry {
+  name: string;
+  value: string;
+}
+
+export const namedValues = (config: WorkflowNodeConfig): Value_Entry[] =>
+  entryRecords(config, 'fields').map((entry) => ({ name: recordText(entry, 'name'), value: recordText(entry, 'value') }));
+
 export const namedEntries = (config: WorkflowNodeConfig, key: string): Named_Entry[] =>
   entryRecords(config, key).map((entry) => ({ port: recordText(entry, 'port'), name: recordText(entry, 'name'), description: recordText(entry, 'description') }));
 
@@ -116,15 +170,15 @@ export const withEntryPorts = <T extends { port: string; name: string }>(entries
   });
 };
 
-export const withConfigPorts = (config: WorkflowNodeConfig): WorkflowNodeConfig => {
+export const withConfigPorts = (config: WorkflowNodeConfig, type?: WorkflowNodeType): WorkflowNodeConfig => {
   const next = { ...config };
   if (Array.isArray(config.categories)) next.categories = withEntryPorts(namedEntries(config, 'categories'));
-  if (Array.isArray(config.fields)) next.fields = withEntryPorts(namedEntries(config, 'fields'));
+  if (Array.isArray(config.fields) && type !== 'set') next.fields = withEntryPorts(namedEntries(config, 'fields'));
   if (Array.isArray(config.cases)) next.cases = withEntryPorts(caseEntries(config));
   return next;
 };
 
-export const withNodePorts = (nodes: WorkflowNode[]) => nodes.map((node) => ({ ...node, config: withConfigPorts(node.config) }));
+export const withNodePorts = (nodes: WorkflowNode[]) => nodes.map((node) => ({ ...node, config: withConfigPorts(node.config, node.type) }));
 
 const entryPort = (entry: { port: string; name: string }) => entry.port || categoryPort(entry.name);
 
@@ -144,6 +198,10 @@ export const nodePorts = (node: Pick<WorkflowNode, 'type' | 'config'>): string[]
       return ['out', 'vazio'];
     case 'stop':
       return [];
+    case 'gmail':
+      return node.config.operation === 'message.sendAndWait' ? [REPLIED_PORT, NO_REPLY_PORT] : ['out'];
+    case 'update':
+      return [...updateOperation(node.config.operation).ports];
     case 'switch':
       return [...routedEntries(node).filter((entry) => entry.port || entry.name.trim()).map(entryPort), OTHER_PORT];
     case 'ai':
@@ -178,7 +236,13 @@ export const nodeOutputs = (node: Pick<WorkflowNode, 'type' | 'config'>): string
     case 'wait':
       return ['until'];
     case 'forEach':
-      return ['item', 'index', 'count', 'items'];
+      return ['item', 'index', 'count', 'results', 'failed'];
+    case 'set':
+      return namedValues(node.config).map((entry) => entry.name).filter(Boolean);
+    case 'merge':
+      return ['inputs', 'arrived'];
+    case 'subworkflow':
+      return ['result', 'runId'];
     case 'filter':
       return ['items', 'count', 'text'];
     case 'switch':
@@ -187,13 +251,21 @@ export const nodeOutputs = (node: Pick<WorkflowNode, 'type' | 'config'>): string
       return [];
     case 'board':
       return ['title', 'number'];
+    case 'proxmox':
+      return [...proxmoxOperation(node.config.operation).outputs];
+    case 'doc':
+      return ['docId', 'title'];
+    case 'update':
+      return [...updateOperation(node.config.operation).outputs];
     default:
       return ['title'];
   }
 };
 
 export const isWriteNode = (node: Pick<WorkflowNode, 'type' | 'config'>) =>
-  (node.type === 'gmail' && gmailOperation(node.config.operation).write) || ['notify', 'chat', 'todo', 'board', 'agent'].includes(node.type);
+  (node.type === 'gmail' && gmailOperation(node.config.operation).write) ||
+  (node.type === 'proxmox' && proxmoxOperation(node.config.operation).write) ||
+  ['notify', 'chat', 'todo', 'board', 'agent', 'subworkflow', 'doc', 'update'].includes(node.type);
 
 export const defaultTimeout = (type: WorkflowNodeType) => (type === 'agent' ? 15 : 5);
 
@@ -208,10 +280,14 @@ const ID_BASE: Record<string, string> = {
   filter: 'filtrar',
   switch: 'escolher',
   stop: 'parar',
+  set: 'definir',
+  merge: 'juntar',
+  subworkflow: 'correr',
   notify: 'aviso',
   chat: 'chat',
   todo: 'tarefa',
   board: 'quadro',
+  update: 'atualizacao',
 };
 
 export const nextNodeId = (type: WorkflowNodeType, nodes: WorkflowNode[], reserved: string[] = []) => {
@@ -252,12 +328,67 @@ export const reachableFrom = (startId: string | undefined, edges: WorkflowEdge[]
 export interface Problems_Context {
   reachable: Set<string>;
   workflowAgent: string | null;
+  edges: WorkflowEdge[];
+  ids: Set<string>;
+  inBothBranches: Set<string>;
 }
+
+export const WARNING_PREFIX = 'warnings.';
+
+export const TOKEN_PATTERN = /\{\{\s*([\w-]+)\.([\w.]+)[^}]*\}\}/g;
+
+const portTargets = (edges: WorkflowEdge[], from: string, port: string) => edges.filter((edge) => edge.from === from && edge.port === port).map((edge) => edge.to);
+
+const reachableFromMany = (starts: string[], edges: WorkflowEdge[]) => {
+  const found = new Set<string>();
+  for (const start of starts) reachableFrom(start, edges).forEach((id) => found.add(id));
+  return found;
+};
+
+const bothBranches = (nodes: WorkflowNode[], edges: WorkflowEdge[]) => {
+  const found = new Set<string>();
+  for (const node of nodes.filter((item) => item.type === 'forEach')) {
+    const inside = reachableFromMany(portTargets(edges, node.id, 'item'), edges);
+    const after = reachableFromMany(portTargets(edges, node.id, 'out'), edges);
+    inside.forEach((id) => {
+      if (after.has(id)) found.add(id);
+    });
+  }
+  return found;
+};
+
+export const ancestorIds = (nodeId: string, edges: WorkflowEdge[]) => {
+  const found = new Set<string>();
+  const queue = [nodeId];
+  while (queue.length) {
+    const current = queue.shift()!;
+    for (const edge of edges) {
+      if (edge.to !== current || found.has(edge.from)) continue;
+      found.add(edge.from);
+      queue.push(edge.from);
+    }
+  }
+  return found;
+};
+
+const configTexts = (value: unknown): string[] => {
+  if (typeof value === 'string') return [value];
+  if (Array.isArray(value)) return value.flatMap(configTexts);
+  if (typeof value === 'object' && value !== null) return Object.values(value).flatMap(configTexts);
+  return [];
+};
 
 export const problemsContext = (nodes: WorkflowNode[], edges: WorkflowEdge[], workflowAgent: string | null): Problems_Context => ({
   reachable: reachableFrom(nodes.find((node) => node.type === 'trigger')?.id, edges),
   workflowAgent,
+  edges,
+  ids: new Set(nodes.map((node) => node.id)),
+  inBothBranches: bothBranches(nodes, edges),
 });
+
+export const isWarning = (key: string) => key.startsWith(WARNING_PREFIX);
+
+const LABEL_OPERATIONS = ['message.addLabel', 'message.removeLabel', 'thread.addLabel', 'thread.removeLabel', 'label.get', 'label.create', 'label.delete'];
 
 export const nodeProblems = (node: WorkflowNode, context: Problems_Context): string[] => {
   const config = node.config;
@@ -271,15 +402,33 @@ export const nodeProblems = (node: WorkflowNode, context: Problems_Context): str
     case 'gmail': {
       const fields = gmailOperation(config.operation).fields;
       if (fields.includes('messages') && blank('messages')) problems.push('problems.messages');
+      if (fields.includes('drafts') && blank('drafts')) problems.push('problems.drafts');
       if (fields.includes('to') && blank('to')) problems.push('problems.to');
       if (fields.includes('text') && blank('text')) problems.push('problems.text');
+      if (LABEL_OPERATIONS.includes(gmailOperation(config.operation).op) && blank('label')) problems.push('problems.label');
       break;
     }
+    case 'set':
+      if (!namedValues(config).some((entry) => entry.name.trim())) problems.push('problems.setFields');
+      break;
+    case 'subworkflow':
+      if (blank('workflowId')) problems.push('problems.workflowId');
+      break;
     case 'todo':
       if (blank('listId')) problems.push('problems.listId');
       break;
     case 'board':
       if (blank('projectId')) problems.push('problems.projectId');
+      break;
+    case 'proxmox':
+      if (config.operation === 'disk.grow' && blank('target')) problems.push('problems.diskTarget');
+      break;
+    case 'update':
+      if (config.operation !== 'update.next' && blank('updateId')) problems.push('problems.updateId');
+      break;
+    case 'doc':
+      if (blank('title')) problems.push('problems.docTitle');
+      if (blank('content')) problems.push('problems.docContent');
       break;
     case 'agent':
       if (blank('agentKey') && !context.workflowAgent) problems.push('problems.agent');
@@ -293,11 +442,24 @@ export const nodeProblems = (node: WorkflowNode, context: Problems_Context): str
       if (blank('value')) problems.push('problems.value');
       break;
     case 'filter':
+      if (blank('items')) problems.push('problems.items');
+      break;
     case 'forEach':
       if (blank('items')) problems.push('problems.items');
+      if (!portTargets(context.edges, node.id, 'item').length) problems.push('problems.noItemBranch');
       break;
   }
   if (node.type !== 'trigger' && !context.reachable.has(node.id)) problems.push('problems.unreachable');
+  if (context.inBothBranches.has(node.id)) problems.push('problems.bothBranches');
+  const upstream = ancestorIds(node.id, context.edges);
+  const references = new Set<string>();
+  for (const text of configTexts(config)) {
+    for (const match of text.matchAll(TOKEN_PATTERN)) {
+      if (!upstream.has(match[1])) references.add(match[1]);
+    }
+  }
+  if ([...references].some((id) => context.ids.has(id))) problems.push(`${WARNING_PREFIX}notUpstream`);
+  if ([...references].some((id) => !context.ids.has(id))) problems.push(`${WARNING_PREFIX}unknownStep`);
   return problems;
 };
 

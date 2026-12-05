@@ -92,3 +92,29 @@ export class ListWorkflowRunsQueryDto {
   @MaxLength(120)
   q?: string;
 }
+
+/** "Correr agora" (ou "Correr com dados"): os dados que o "Quando" dá em `data`. */
+export class RunWorkflowDto {
+  @IsOptional()
+  @IsObject()
+  data?: Record<string, unknown>;
+}
+
+/** Um workflow exportado (o JSON do "Exportar"). */
+export class ImportWorkflowDto {
+  @IsObject()
+  workflow!: Record<string, unknown>;
+}
+
+/** Começar de um modelo: o nome (traduzido no ecrã) e o projeto. */
+export class TemplateWorkflowDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  name?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  projectId?: string | null;
+}

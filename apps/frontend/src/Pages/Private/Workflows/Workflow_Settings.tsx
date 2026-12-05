@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Global_Input from '../../../Components/Inputs/Global_Input/Global_Input';
 import Global_Dropdown from '../../../Components/Inputs/Global_Dropdown/Global_Dropdown';
-import { Docs_Picker, Field } from './Workflow_Fields';
-import type { Workflow_Draft } from './workflowDraft';
+import { Check_Field, Docs_Picker, Field } from './Workflow_Fields';
+import { quietIncomplete, type Workflow_Draft } from './workflowDraft';
 import type { Workflow_Options } from '../../../Hooks/Workflows/useWorkflowOptions';
 
 interface Workflow_Settings_Props {
@@ -64,10 +64,22 @@ const Workflow_Settings = ({ draft, options, onChange, onDelete, onDuplicate }: 
           </Field>
         </div>
         <span className='Workflow_Field_hint'>{t('settings.quietHint')}</span>
+        {quietIncomplete(draft) && <span className='Workflow_Field_hint error' role='alert'>{t('settings.quietIncomplete')}</span>}
       </div>
       <Field label={t('settings.retentionDays')} hint={t('settings.retentionDaysHint')} id='workflow-retention'>
         <Global_Input id='workflow-retention' type='number' min='1' max='365' value={draft.retentionDays} placeholder='30' onChange={(event) => onChange({ retentionDays: event.target.value })} />
       </Field>
+      <div className='Workflow_Field'>
+        <span className='Workflow_Field_label'>{t('settings.onError')}</span>
+        <Check_Field id='workflow-on-error-notify' label={t('settings.onErrorNotify')} checked={draft.onErrorNotify} onChange={(onErrorNotify) => onChange({ onErrorNotify })} />
+        <Field label={t('settings.onErrorWorkflow')} hint={t('settings.onErrorWorkflowHint')}>
+          <Global_Dropdown
+            value={draft.onErrorWorkflowId}
+            onChange={(onErrorWorkflowId) => onChange({ onErrorWorkflowId })}
+            options={[{ value: '', label: t('settings.onErrorNone') }, ...options.workflows.map((item) => ({ value: item.id, label: item.name }))]}
+          />
+        </Field>
+      </div>
       <button type='button' className='Workflow_Ghost' onClick={onDuplicate}>{t('settings.duplicate')}</button>
       {confirming ? (
         <div className='Workflow_Confirm'>

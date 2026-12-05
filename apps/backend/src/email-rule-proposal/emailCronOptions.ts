@@ -1,9 +1,10 @@
-/** As chaves dos cron jobs do Gmail (um de cada por conta). */
+/**
+ * As chaves dos cron jobs do Gmail (um de cada por conta). Correr as regras e escrevê-las
+ * num documento já não são cron jobs: é um workflow (nó Gmail "rules.run" / "rules.doc").
+ */
 export const EMAIL_CRON_JOBS = {
-  rulesDoc: 'gmail.rules_doc',
   summary: 'gmail.summary',
   ruleProposals: 'gmail.rule_proposals',
-  rulesRun: 'gmail.rules_run',
 } as const;
 
 /** "Propostas de regras": implantar sozinho (`auto`) ou esperar que ele aceite (`approve`). */

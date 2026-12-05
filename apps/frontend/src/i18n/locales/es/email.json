@@ -316,5 +316,11 @@
     "nothing": "no hace nada",
     "line": "{{when}} → {{does}}.",
     "stop": "Las reglas de abajo no se ejecutan."
+  },
+  "schedule": {
+    "runsBy_one": "Se ejecutan solas con el workflow",
+    "runsBy_other": "Se ejecutan solas con los workflows",
+    "none": "No se ejecutan solas: ningún workflow activo tiene el paso \"Ejecutar las reglas\".",
+    "create": "Crear un workflow"
   }
 }

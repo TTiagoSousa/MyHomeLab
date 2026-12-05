@@ -316,5 +316,11 @@
     "nothing": "não faz nada",
     "line": "{{when}} → {{does}}.",
     "stop": "As regras de baixo não correm."
+  },
+  "schedule": {
+    "runsBy_one": "Correm sozinhas pelo workflow",
+    "runsBy_other": "Correm sozinhas pelos workflows",
+    "none": "Não correm sozinhas: nenhum workflow ligado tem o passo \"Correr as regras\".",
+    "create": "Criar um workflow"
   }
 }

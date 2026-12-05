@@ -30,6 +30,8 @@ export const useWorkflow = (id?: string) => {
     fetchWorkflow();
   }, [id]);
 
+  const replaceWorkflow = (next: Workflow) => setWorkflow(next);
+
   const saveWorkflow = async (payload: WorkflowPayload): Promise<string | null> => {
     if (!id) return null;
     setSaving(true);
@@ -45,10 +47,10 @@ export const useWorkflow = (id?: string) => {
     }
   };
 
-  const runWorkflow = async (): Promise<string | null> => {
+  const runWorkflow = async (data?: Record<string, unknown>): Promise<string | null> => {
     if (!id) return null;
     try {
-      const response = await http.post(End_Points.Workflow_Run_Now_Endpoint(id), {}, { withCredentials: true });
+      const response = await http.post(End_Points.Workflow_Run_Now_Endpoint(id), data ? { data } : {}, { withCredentials: true });
       setAlert({ open: true, message: i18n.t('workflows:alerts.running'), type: 'success' });
       return response.data.id;
     } catch (error: any) {
@@ -81,5 +83,5 @@ export const useWorkflow = (id?: string) => {
     }
   };
 
-  return { workflow, loading, saving, error, saveWorkflow, runWorkflow, deleteWorkflow, duplicateWorkflow };
+  return { workflow, loading, saving, error, saveWorkflow, runWorkflow, deleteWorkflow, duplicateWorkflow, replaceWorkflow };
 };

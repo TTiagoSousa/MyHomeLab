@@ -32,9 +32,20 @@ const Node_Icon = ({ node, agentColor, agentName }: Node_Icon_Props) => {
         if (node.config.mode === 'gmail') return <Icon.Gmail />;
         if (node.config.mode === 'schedule') return <Icon.Clock />;
         if (node.config.mode === 'interval') return <Icon.Refresh />;
+        if (node.config.mode === 'called') return <Icon.Flow />;
         return <Icon.Send />;
       case 'gmail':
         return <Icon.Gmail />;
+      case 'proxmox':
+        return <Icon.Proxmox />;
+      case 'doc':
+        return <Icon.Doc />;
+      case 'update':
+        if (node.config.operation === 'update.study') return <Icon.Search />;
+        if (node.config.operation === 'update.ask') return <Icon.Chat />;
+        if (node.config.operation === 'update.checks') return <Icon.Shield />;
+        if (node.config.operation === 'update.install') return <Icon.Server />;
+        return <Icon.Refresh />;
       case 'ai':
         return <Icon.Spark />;
       case 'if':
@@ -49,6 +60,12 @@ const Node_Icon = ({ node, agentColor, agentName }: Node_Icon_Props) => {
         return <Icon.Flow />;
       case 'stop':
         return <Icon.Close />;
+      case 'set':
+        return <Icon.Pencil />;
+      case 'merge':
+        return <Icon.Grid />;
+      case 'subworkflow':
+        return <Icon.Send />;
       case 'notify':
         return <Icon.Bell />;
       case 'chat':

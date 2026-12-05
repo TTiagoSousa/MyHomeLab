@@ -24,6 +24,7 @@ export const triggerLabel = (nodes: WorkflowNode[] | null | undefined) => {
     const minutes = Number(config.everyMinutes) || 30;
     return minutes < 60 ? i18n.t('workflows:trigger.everyMinutes', { count: minutes }) : i18n.t('workflows:trigger.everyHours', { count: minutes / 60 });
   }
+  if (config.mode === 'called') return i18n.t('workflows:trigger.called');
   if (config.mode !== 'schedule') return i18n.t('workflows:trigger.manualOnly');
   const time = configString(config, 'time') || '—';
   switch (config.repeat) {

@@ -18,7 +18,8 @@ function reachableFrom(graph: WorkflowGraph, starts: string[]) {
 /**
  * O próximo passo da fila que pode correr. Um passo com vários "pais" espera enquanto
  * algum deles ainda pode correr (está na fila ou chega-se a ele a partir da fila): é a
- * junção — corre uma vez, com o que todos os ramos que correram deram. Se todos os da fila
+ * junção — corre uma vez, com o que todos os ramos que correram deram (um "Juntar" em
+ * modo "o primeiro" não espera). Se todos os da fila
  * estiverem à espera uns dos outros, corre o primeiro (nunca fica preso).
  */
 export function nextRunnable(
@@ -27,6 +28,9 @@ export function nextRunnable(
   done: Set<string>,
 ): string {
   for (const nodeId of pending) {
+    const node = graph.nodes.find((item) => item.id === nodeId);
+    // O "Juntar" em modo "o primeiro" segue com o primeiro ramo que chegar.
+    if (node?.type === 'merge' && node.config.mode === 'first') return nodeId;
     const parents = [
       ...new Set(
         graph.edges

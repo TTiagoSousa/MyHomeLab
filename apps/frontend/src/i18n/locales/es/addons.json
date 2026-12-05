@@ -2561,18 +2561,6 @@
         "result_one": "{{count}} actualización puesta en el tablero",
         "result_other": "{{count}} actualizaciones puestas en el tablero"
       },
-      "gmail_rules_run": {
-        "title": "Ejecutar las reglas",
-        "description": "Ejecuta las reglas de esta cuenta en la bandeja de entrada: etiquetas, leer, archivar, estrella. \"Ejecutar ahora\" las ejecuta ya.",
-        "result_one": "{{count}} correo cambiado",
-        "result_other": "{{count}} correos cambiados"
-      },
-      "gmail_rules_doc": {
-        "title": "Reglas a un documento",
-        "description": "Escribe las reglas de esta cuenta por orden alfabético, con el lugar en que se ejecuta cada una, en el documento \"Regras do Gmail\" de la carpeta Apps/Gmail/<email> de Documentos — creado solo la primera vez (la versión anterior se guarda).",
-        "result_one": "{{count}} regla escrita",
-        "result_other": "{{count}} reglas escritas"
-      },
       "gmail_summary": {
         "title": "Resumen del email",
         "description": "Resume los emails de hoy de esta cuenta con la IA y deja el resumen en Notificaciones.",
@@ -2617,7 +2605,19 @@
       "approveHint": "Las propuestas aparecen en Notificaciones, en Te necesita, donde las aceptas o rechazas una a una.",
       "auto": "Aplicar solo",
       "autoHint": "Las propuestas nuevas pasan a ser reglas enseguida y recibes un aviso con lo que se creó. Las que no sean válidas te esperan."
-    }
+    },
+    "lastFailedShort_one": "Última vez: {{date}} · falló",
+    "lastFailedShort_other": "Última vez: {{date}} · falló ({{count}} seguidas)",
+    "stoppedAccount": "Parado: cuenta desconectada",
+    "stoppedFailures": "En pausa: falló demasiadas veces seguidas",
+    "paused": "En pausa",
+    "pause": "Pausar",
+    "resume": "Reanudar",
+    "history_one": "Última vez",
+    "history_other": "Últimas {{count}} veces",
+    "runOk": "Se ejecutó",
+    "runFailed": "Falló",
+    "manual": "a mano"
   },
   "stirlingModal": {
     "title": "Conectar Stirling-PDF",

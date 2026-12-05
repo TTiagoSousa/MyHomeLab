@@ -187,6 +187,10 @@ export interface ProxmoxClient {
   guestFsInfo(ref: ProxmoxGuestRef): Promise<ProxmoxGuestFs[]>;
   clusterResources(): Promise<ProxmoxResource[]>;
   nodeStatus(node: string): Promise<ProxmoxNodeStatus>;
+  /** As tarefas a correr agora no nó (ex.: um backup, vzdump). */
+  runningTasks(
+    node: string,
+  ): Promise<{ type: string; id?: string; upid: string }[]>;
   nodeHistory(
     node: string,
     timeframe: RrdTimeframe,
@@ -433,6 +437,10 @@ export function createProxmoxClient(conn: ProxmoxConnection): ProxmoxClient {
         `/nodes/${ref.node}/${ref.kind}/${ref.guest.vmid}/status/current`,
       ),
     clusterResources: () => get<ProxmoxResource[]>('/cluster/resources'),
+    runningTasks: (node) =>
+      get<{ type: string; id?: string; upid: string }[]>(
+        `/nodes/${encodeURIComponent(node)}/tasks?source=active`,
+      ),
     nodeStatus: (node) =>
       get<ProxmoxNodeStatus>(`/nodes/${encodeURIComponent(node)}/status`),
     nodeHistory: (node, timeframe) =>

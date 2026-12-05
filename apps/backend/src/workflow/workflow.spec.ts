@@ -7,6 +7,11 @@ import { WorkflowNode, nodePorts } from './workflow.types';
 import { messageTargets } from './nodes/gmailAccess';
 import { nextRunnable } from './helpers/nextRunnable';
 import { inQuietHours } from './helpers/inQuietHours';
+import { graphWarnings } from './helpers/graphWarnings';
+import { capOutput } from './helpers/capOutput';
+import { reserveSend } from './helpers/reserveSend';
+import { runSet } from './nodes/runSet';
+import { runMerge } from './nodes/runMerge';
 
 const trigger = { id: 'quando', type: 'trigger', config: { mode: 'manual' } };
 
@@ -80,7 +85,8 @@ describe('evaluateCondition', () => {
   it('compara sem acentos nem maiúsculas, e números como números', () => {
     expect(evaluateCondition('Não', 'equals', 'nao')).toBe(true);
     expect(evaluateCondition('10', 'gt', '9')).toBe(true);
-    expect(evaluateCondition('0', 'empty', '')).toBe(true);
+    expect(evaluateCondition('0', 'empty', '')).toBe(false);
+    expect(evaluateCondition('[]', 'empty', '')).toBe(true);
     expect(evaluateCondition('pagamento falhou', 'contains', 'falhou')).toBe(
       true,
     );
@@ -167,6 +173,9 @@ describe('nodePorts e messageTargets', () => {
     expect(messageTargets('{"id":"m3","accountId":"a1"}', null)).toEqual([
       { id: 'm3', accountId: 'a1' },
     ]);
+    expect(() => messageTargets('Olá, tudo bem?', 'conta')).toThrow(
+      /não é um email/,
+    );
     expect(messageTargets('m4, m5', 'conta')).toEqual([
       { id: 'm4', accountId: 'conta' },
       { id: 'm5', accountId: 'conta' },
@@ -244,5 +253,208 @@ describe('v3: junções, silêncio, ciclos e saídas', () => {
         config: { cases: [{ port: 'k1', name: 'Alta' }] },
       }),
     ).toEqual(['k1', 'outro']);
+  });
+});
+
+describe('fichas com filtros, "Definir valores" e "Juntar"', () => {
+  const edge = (from: string, to: string) => ({
+    id: `${from}-${to}`,
+    from,
+    port: 'out',
+    to,
+  });
+  const outputs = {
+    ler: {
+      emails: [
+        { subject: 'Fatura', from: 'a@example.com' },
+        { subject: 'Olá', from: 'b@example.com' },
+      ],
+      count: 2,
+      vazio: '',
+    },
+    quando: { at: '2026-12-04T15:30:00.000Z' },
+  };
+
+  it('aplica count, join, default, json, date, first, upper e lower', () => {
+    expect(renderTemplate('{{ler.emails | count}}', outputs)).toBe('2');
+    expect(
+      renderTemplate('{{ler.emails | first | json}}', outputs).replace(
+        /\s/g,
+        '',
+      ),
+    ).toBe('{"subject":"Fatura","from":"a@example.com"}');
+    expect(renderTemplate('{{ler.vazio | default:"nada"}}', outputs)).toBe(
+      'nada',
+    );
+    expect(renderTemplate('{{quando.at | date:"dd/MM HH:mm"}}', outputs)).toBe(
+      '04/12 15:30',
+    );
+    expect(renderTemplate('{{ler.emails.0.subject | upper}}', outputs)).toBe(
+      'FATURA',
+    );
+    expect(renderTemplate('{{ler.emails.1.subject | lower}}', outputs)).toBe(
+      'olá',
+    );
+    expect(
+      renderTemplate('{{ler.emails | join:" / "}}', {
+        ler: { emails: ['a', 'b'] },
+      }),
+    ).toBe('a / b');
+    expect(renderTemplate('sem filtro: {{ler.count}}', outputs)).toBe(
+      'sem filtro: 2',
+    );
+  });
+
+  it('o "Definir valores" guarda uma ficha sozinha tal e qual (uma lista continua lista)', async () => {
+    const result = await runSet({
+      node: {
+        config: {
+          fields: [
+            { name: 'lista', value: '{{ler.emails}}' },
+            { name: 'quantos', value: '{{ler.emails | count}}' },
+            { name: 'frase', value: 'Há {{ler.count}} emails' },
+            { name: '', value: 'ignorado' },
+          ],
+        },
+      },
+      outputs,
+    } as never);
+    expect(Array.isArray(result.output.lista)).toBe(true);
+    expect(result.output.quantos).toBe(2);
+    expect(result.output.frase).toBe('Há 2 emails');
+    expect(Object.keys(result.output)).toEqual(['lista', 'quantos', 'frase']);
+  });
+
+  it('o "Juntar" dá os campos dos ramos que chegaram e cada um em inputs', async () => {
+    const result = await runMerge({
+      node: { id: 'juntar', config: {} },
+      graph: {
+        nodes: [],
+        edges: [
+          { id: '1', from: 'a', port: 'out', to: 'juntar' },
+          { id: '2', from: 'b', port: 'out', to: 'juntar' },
+          { id: '3', from: 'c', port: 'out', to: 'juntar' },
+        ],
+      },
+      outputs: { a: { x: 1 }, b: { y: 2 } },
+    } as never);
+    expect(result.output).toMatchObject({
+      x: 1,
+      y: 2,
+      inputs: { a: { x: 1 }, b: { y: 2 } },
+      arrived: ['a', 'b'],
+    });
+    expect(result.summary).toBe('2 de 3 ramos');
+  });
+
+  it('o "Juntar" em modo "first" não espera pelos outros ramos', () => {
+    const graph = {
+      nodes: [
+        { id: 'j', type: 'merge', config: { mode: 'first' } },
+      ] as unknown as WorkflowNode[],
+      edges: [edge('a', 'j'), edge('b', 'j'), edge('x', 'b')],
+    };
+    expect(nextRunnable(graph, ['j', 'x'], new Set(['a']))).toBe('j');
+    graph.nodes[0].config.mode = 'all';
+    expect(nextRunnable(graph, ['j', 'x'], new Set(['a']))).toBe('x');
+  });
+});
+
+describe('capOutput sem estragar listas', () => {
+  it('corta uma lista grande ficando com os primeiros itens (continua lista)', () => {
+    const emails = Array.from({ length: 300 }, (_, index) => ({
+      id: `m${index}`,
+      text: 'x'.repeat(2000),
+    }));
+    const capped = capOutput({ count: 300, emails });
+    expect(Array.isArray(capped.emails)).toBe(true);
+    const kept = capped.emails as { id: string }[];
+    expect(kept.length).toBeGreaterThan(0);
+    expect(kept.length).toBeLessThan(300);
+    expect(kept[0].id).toBe('m0');
+    expect(capped.cortado).toBe(true);
+    expect(capped.listasCortadas).toEqual({
+      emails: { kept: kept.length, total: 300 },
+    });
+    expect(JSON.stringify(capped).length).toBeLessThan(260_000);
+    expect(capped.count).toBe(300);
+  });
+
+  it('deixa como está o que é pequeno', () => {
+    const small = { a: [1, 2, 3], b: 'olá' };
+    expect(capOutput(small)).toBe(small);
+  });
+});
+
+describe('o travão dos envios (reserva atómica)', () => {
+  it('reserva com um UPDATE condicional e devolve null quando já não há vaga', async () => {
+    const queryRaw = jest
+      .fn()
+      .mockResolvedValueOnce([{ sends: 1 }])
+      .mockResolvedValueOnce([]);
+    const executeRaw = jest.fn().mockResolvedValue(1);
+    const prisma = { $queryRaw: queryRaw, $executeRaw: executeRaw } as never;
+    const release = await reserveSend(prisma, 'wf1', 2);
+    expect(release).not.toBeNull();
+    const call = queryRaw.mock.calls[0] as unknown[];
+    const sql = (call[0] as string[]).join('?');
+    expect(sql).toContain('ON CONFLICT');
+    expect(sql).toContain('"sends" < ?');
+    expect(call).toContain(2);
+    await release!();
+    expect(executeRaw).toHaveBeenCalled();
+    expect(await reserveSend(prisma, 'wf1', 2)).toBeNull();
+  });
+});
+
+describe('parseGraph e avisos do "Para cada"', () => {
+  const nodes = [
+    { id: 'quando', type: 'trigger', config: { mode: 'manual' } },
+    { id: 'cada', type: 'forEach', config: { items: '{{quando.list}}' } },
+    { id: 'a', type: 'notify' },
+    { id: 'b', type: 'notify' },
+  ];
+
+  it('recusa um passo ligado às duas saídas e um "Para cada" dentro de outro', () => {
+    expect(() =>
+      parseGraph(nodes, [
+        { from: 'quando', to: 'cada' },
+        { from: 'cada', port: 'item', to: 'a' },
+        { from: 'cada', port: 'out', to: 'b' },
+        { from: 'b', to: 'a' },
+      ]),
+    ).toThrow(/duas saídas/);
+    expect(() =>
+      parseGraph(
+        [...nodes, { id: 'outro', type: 'forEach', config: {} }],
+        [
+          { from: 'quando', to: 'cada' },
+          { from: 'cada', port: 'item', to: 'outro' },
+        ],
+      ),
+    ).toThrow(/dentro de outro/);
+  });
+
+  it('avisa de um "Para cada" sem voltas e de fichas de passos que não vêm antes', () => {
+    const graph = parseGraph(
+      [
+        ...nodes.slice(0, 3),
+        {
+          id: 'b',
+          type: 'notify',
+          config: { message: '{{a.title}} {{nada.x}} {{quando.date}}' },
+        },
+      ],
+      [
+        { from: 'quando', to: 'cada' },
+        { from: 'cada', port: 'out', to: 'a' },
+        { from: 'quando', to: 'b' },
+      ],
+    );
+    const warnings = graphWarnings(graph);
+    expect(warnings).toHaveLength(3);
+    expect(warnings[0]).toMatch(/para cada/);
+    expect(warnings.join(' ')).toMatch(/\{\{a\.title\}\}/);
+    expect(warnings.join(' ')).toMatch(/nenhum passo "nada"/);
   });
 });

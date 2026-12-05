@@ -1,4 +1,4 @@
-import type { Workflow, WorkflowPayload, WorkflowSettings } from '../../../Hooks/Workflows/workflowTypes';
+import type { Workflow, WorkflowPayload, WorkflowSettingsPayload } from '../../../Hooks/Workflows/workflowTypes';
 
 export interface Workflow_Draft {
   name: string;
@@ -12,6 +12,8 @@ export interface Workflow_Draft {
   quietFrom: string;
   quietTo: string;
   retentionDays: string;
+  onErrorNotify: boolean;
+  onErrorWorkflowId: string;
 }
 
 export const emptyDraft: Workflow_Draft = {
@@ -26,6 +28,8 @@ export const emptyDraft: Workflow_Draft = {
   quietFrom: '',
   quietTo: '',
   retentionDays: '',
+  onErrorNotify: true,
+  onErrorWorkflowId: '',
 };
 
 const numberText = (value: number | undefined) => (typeof value === 'number' ? String(value) : '');
@@ -44,18 +48,22 @@ export const draftFrom = (workflow: Workflow): Workflow_Draft => {
     quietFrom: settings.quietFrom ?? '',
     quietTo: settings.quietTo ?? '',
     retentionDays: numberText(settings.retentionDays),
+    onErrorNotify: settings.onError?.notify !== false,
+    onErrorWorkflowId: settings.onError?.workflowId ?? '',
   };
 };
 
-const draftSettings = (draft: Workflow_Draft): WorkflowSettings => {
-  const settings: WorkflowSettings = {};
-  if (draft.maxSendsPerDay.trim() !== '') settings.maxSendsPerDay = Number(draft.maxSendsPerDay);
-  if (draft.quietFrom && draft.quietTo) {
-    settings.quietFrom = draft.quietFrom;
-    settings.quietTo = draft.quietTo;
-  }
-  if (draft.retentionDays.trim() !== '') settings.retentionDays = Number(draft.retentionDays);
-  return settings;
+export const quietIncomplete = (draft: Workflow_Draft) => Boolean(draft.quietFrom) !== Boolean(draft.quietTo);
+
+const draftSettings = (draft: Workflow_Draft): WorkflowSettingsPayload => {
+  const quiet = Boolean(draft.quietFrom && draft.quietTo);
+  return {
+    maxSendsPerDay: draft.maxSendsPerDay.trim() !== '' ? Number(draft.maxSendsPerDay) : null,
+    quietFrom: quiet ? draft.quietFrom : null,
+    quietTo: quiet ? draft.quietTo : null,
+    retentionDays: draft.retentionDays.trim() !== '' ? Number(draft.retentionDays) : null,
+    onError: { notify: draft.onErrorNotify, ...(draft.onErrorWorkflowId ? { workflowId: draft.onErrorWorkflowId } : {}) },
+  };
 };
 
 export const draftPayload = (draft: Workflow_Draft): WorkflowPayload => ({

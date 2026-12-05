@@ -29,7 +29,8 @@
   "kind": {
     "workflow": "Workflow",
     "schedule": "Trigger",
-    "wait": "Resumes"
+    "wait": "Resumes",
+    "cron": "Cron job"
   },
   "modes": {
     "label": "Mode",
@@ -47,14 +48,18 @@
     "cancel": "Cancel",
     "close": "Close",
     "settings": "Settings",
-    "back": "Back to workflows"
+    "back": "Back to workflows",
+    "runWithData": "Run with data"
   },
   "alerts": {
     "saved": "Workflow saved.",
     "running": "Running. Follow it in Runs.",
     "deleted": "Workflow deleted.",
     "duplicated": "Workflow duplicated.",
-    "dataLoaded": "This run’s data is now the input for the tests."
+    "dataLoaded": "This run’s data is now the input for the tests.",
+    "restored": "Version restored.",
+    "imported": "Workflow imported (off).",
+    "importInvalid": "That file is not an exported workflow."
   },
   "empty": {
     "title": "No workflows yet",
@@ -71,7 +76,23 @@
     "outro": "other",
     "item": "for each",
     "vazio": "empty",
-    "unnamed": "unnamed"
+    "unnamed": "unnamed",
+    "stop": "stops here",
+    "respondeu": "replied",
+    "semResposta": "no reply",
+    "estudar": "study",
+    "decidir": "decide",
+    "validar": "check",
+    "nada": "none",
+    "pronto": "ready",
+    "precisaDeTi": "needs you",
+    "maisTarde": "later",
+    "cancelada": "cancelled",
+    "falhou": "failed",
+    "aprovou": "approved",
+    "recusou": "declined",
+    "passou": "passed",
+    "feito": "done"
   },
   "outputs": {
     "date": "date",
@@ -100,7 +121,42 @@
     "index": "position",
     "items": "items",
     "case": "path",
-    "value": "value"
+    "value": "value",
+    "results": "results",
+    "failed": "failed",
+    "inputs": "inputs",
+    "arrived": "arrived",
+    "runId": "run",
+    "replied": "replied",
+    "reply": "reply",
+    "threads": "threads",
+    "messages": "messages",
+    "drafts": "drafts",
+    "messagesTotal": "total emails",
+    "messagesUnread": "unread",
+    "deleted": "deleted",
+    "written": "rules written",
+    "disks": "disks",
+    "maxUsage": "highest usage (%)",
+    "grown": "GB grown",
+    "disk": "disk",
+    "storage": "storage",
+    "storageFreeGb": "free in storage (GB)",
+    "docId": "document",
+    "pending": "to open",
+    "servers": "servers",
+    "opened": "opened",
+    "tasks": "tasks",
+    "updates": "updates",
+    "updateId": "update",
+    "task": "task",
+    "status": "status",
+    "phase": "phase",
+    "approved": "approved",
+    "question": "question",
+    "recommendation": "recommendation",
+    "risk": "risk",
+    "checks": "checks"
   },
   "stepStatus": {
     "PENDING": "Not run yet",
@@ -108,7 +164,8 @@
     "DONE": "Done",
     "FAILED": "Failed",
     "SKIPPED": "Didn't run",
-    "WAITING": "Waiting"
+    "WAITING": "Waiting",
+    "PARENT": "From the parent run"
   },
   "runStatus": {
     "QUEUED": "Queued",
@@ -149,7 +206,13 @@
     "rerun": "Run again",
     "useData": "Use this run’s data",
     "useDataHint": "The editor tests will use what each step gave in this run.",
-    "parent": "See the original run"
+    "parent": "See the original run",
+    "waitingChildren": "Waiting for the rounds or the called workflow",
+    "children_one": "{{count}} child run",
+    "children_other": "{{count}} child runs",
+    "loop": "Round {{index}} · {{item}}",
+    "called": "Workflow «{{name}}»",
+    "fromParent": "came from the parent run (did not run here)."
   },
   "triggerKind": {
     "schedule": "On schedule",
@@ -159,7 +222,9 @@
     "interval": "Every X time",
     "retry": "Retried from the failure",
     "rerun": "Run again",
-    "forEach": "From a \"For each\""
+    "forEach": "From a \"For each\"",
+    "subworkflow": "Called by another workflow",
+    "error": "A workflow failed"
   },
   "trigger": {
     "manualOnly": "By hand only",
@@ -167,7 +232,8 @@
     "everyMinutes_one": "Every {{count}} minute",
     "everyMinutes_other": "Every {{count}} minutes",
     "everyHours_one": "Every hour",
-    "everyHours_other": "Every {{count}} hours"
+    "everyHours_other": "Every {{count}} hours",
+    "called": "Called by another workflow"
   },
   "duration": {
     "seconds_one": "{{count}} s",
@@ -187,12 +253,19 @@
     "docs_one": "{{count}} doc",
     "docs_other": "{{count}} docs",
     "cases_one": "{{count}} case",
-    "cases_other": "{{count}} cases"
+    "cases_other": "{{count}} cases",
+    "grow_one": "+{{count}} GB",
+    "grow_other": "+{{count}} GB",
+    "window": "window {{window}}",
+    "anyTime": "any time",
+    "waitUpTo_one": "waits up to {{count}} h",
+    "waitUpTo_other": "waits up to {{count}} h"
   },
   "agenda": {
     "intro": "Everything that runs at a set time: workflows, agent triggers and runs paused on a Wait.",
     "empty": "Nothing scheduled with this filter.",
-    "waiting": "Resumes after «{{node}}»"
+    "waiting": "Resumes after «{{node}}»",
+    "cron": "Cron job · {{target}}"
   },
   "settings": {
     "title": "The workflow",
@@ -219,7 +292,13 @@
     "quietTo": "To",
     "quietHint": "Lisbon time. During these hours the email and every-X-time triggers do not start runs.",
     "retentionDays": "Keep runs for (days)",
-    "retentionDaysHint": "From 1 to 365. Empty = 30. Older ones are deleted."
+    "retentionDaysHint": "From 1 to 365. Empty = 30. Older ones are deleted.",
+    "quietIncomplete": "Choose both times (from and to): quiet hours only apply with both.",
+    "onError": "When it fails",
+    "onErrorNotify": "Notify in Notifications",
+    "onErrorWorkflow": "Run an error workflow",
+    "onErrorWorkflowHint": "Its \"When\" gets the failed run, the workflow, the step and the error.",
+    "onErrorNone": "None"
   },
   "panel": {
     "name": "Step name",
@@ -256,12 +335,14 @@
       "batch": "In batch",
       "batchHint": "One run per check, with all the new emails (instead of one per email).",
       "skipOwn": "Ignore my own emails",
-      "skipOwnHint": "Does not start for emails sent by the account itself."
+      "skipOwnHint": "Does not start for emails sent by the account itself.",
+      "called": "Called",
+      "calledHint": "Only runs when another workflow calls it (\"Run workflow\" step) or by hand. The data arrives in \"data\"."
     },
     "gmail": {
       "accounts": "Accounts",
-      "accountsHint": "With none picked, it reads every Gmail account.",
-      "rulesHint": "With none picked, it runs the rules of every Gmail account. Same as the rules' \"Run now\"; the cron jobs stay as they are.",
+      "accountsHint": "\"All\" also includes accounts you connect later.",
+      "rulesHint": "Same as the rules' \"Run now\"; the cron jobs stay as they are.",
       "scope": "What to read",
       "scopes": {
         "today": "Today's",
@@ -292,7 +373,18 @@
       "writeWarning": "This action really changes your Gmail (or sends). \"Simulate\" changes nothing.",
       "queryPlaceholder": "in:inbox newer_than:2d",
       "labelPlaceholder": "Invoices/2026",
-      "itemOf": "The item of \"{{name}}\""
+      "itemOf": "The item of \"{{name}}\"",
+      "threads": "Threads",
+      "threadsHint": "Pick emails (the trigger one, or those from \"Read emails\"/\"Read threads\"): it acts on each one's whole thread.",
+      "drafts": "Drafts",
+      "draftsHint": "A draft from an earlier step (the \"draft\" of \"Create a draft\") or the ones from \"List drafts\".",
+      "waitHours": "Wait at most (hours)",
+      "waitHoursHint": "Checks every 2 minutes for a reply. If nobody replies by then, it goes on through \"no reply\".",
+      "allAccounts": "All ({{count}})",
+      "onlyThese": "Only these",
+      "chosenCount": "{{count}} of {{total}} accounts",
+      "noneChosen": "None ticked: it will run on all of them.",
+      "rulesDocHint": "Writes each account's rules, alphabetically and with the order each one runs in, to the \"Regras do Gmail\" document in the Apps/Gmail/<email> folder (the previous version is kept)."
     },
     "agent": {
       "agent": "Agent",
@@ -305,7 +397,19 @@
       "questionHint": "Optional. The answer goes in \"decision\", for an If afterwards.",
       "questionPlaceholder": "E.g. Is any email urgent?",
       "docsHint": "On top of the workflow's general documents.",
-      "agentHint": "The agent does this step with its own tools, docs and memory."
+      "agentHint": "The agent does this step with its own tools, docs and memory.",
+      "tools": "Tools",
+      "toolsHintAll": "With none picked, the agent uses all of its own ({{count}}).",
+      "toolsHintSome": "Only these. With tools picked, the agent does not hand the work to another.",
+      "addTool": "Add a tool",
+      "model": "Model",
+      "modelHint": "The model for this step; by default the agent's.",
+      "models": {
+        "agent": "The agent's",
+        "SONNET": "Sonnet",
+        "OPUS": "Opus"
+      },
+      "missingTool": "{{tool}} (the agent doesn't have it)"
     },
     "if": {
       "value": "Value",
@@ -327,7 +431,9 @@
     },
     "message": {
       "title": "Title",
-      "message": "Message"
+      "message": "Message",
+      "dedupeKey": "One notice per (optional)",
+      "dedupeKeyHint": "With a token (e.g. the server and machine number), each run updates the same notice instead of creating another. Empty: a new notice every time."
     },
     "todo": {
       "list": "List",
@@ -386,11 +492,14 @@
       "same": "Always the same"
     },
     "forEach": {
-      "hint": "The steps connected to \"for each\" run once per item, each in its own run. Inside, use {{item}} and {{index}}. The \"next\" output continues right away.",
+      "hint": "The steps connected to \"for each\" run once per item, each in its own run. Inside, use {{item}} and {{index}}. The \"next\" output only continues when every round has finished.",
       "items": "List",
       "itemsHint": "A list from an earlier step (e.g. the emails of a \"Read emails\").",
       "max": "At most",
-      "maxHint": "From 1 to 100 items."
+      "maxHint": "From 1 to 100 items.",
+      "concurrency": "At the same time",
+      "concurrencyHint": "1 to 10 rounds in parallel.",
+      "resultsHint": "After the rounds, {{results}} has what the last step of each round gave, in item order."
     },
     "filter": {
       "hint": "Keeps the list items that match the rule. If none are left, it goes through \"empty\".",
@@ -413,6 +522,98 @@
       "done": "Done",
       "failed": "Failed",
       "message": "Message"
+    },
+    "set": {
+      "hint": "Outputs the fields you write, with tokens and filters filled in (e.g. {{example}}). A value that is just one token keeps its value as is (a list stays a list). No AI.",
+      "fields": "Fields",
+      "fieldsHint": "A short name (letters, numbers, \"_\" and \"-\") and the value.",
+      "name": "Name",
+      "value": "Value",
+      "valuePlaceholder": "Text or {{example}}",
+      "add": "Add field"
+    },
+    "merge": {
+      "hint": "Joins the branches that connect to this step: outputs the fields of all of them and, in \"inputs\", each branch by id.",
+      "mode": "Waits",
+      "all": "For every branch",
+      "first": "For the first to arrive"
+    },
+    "subworkflow": {
+      "hint": "Runs another workflow with the data you write. It gets it in its \"When\" (in \"data\" and the fields above). It never calls itself or one already in the chain; at most 3 levels.",
+      "workflow": "Workflow",
+      "choose": "Choose the workflow",
+      "input": "Input data",
+      "inputHint": "A JSON object or a token (e.g. the item of a \"For each\"). Empty = no data.",
+      "wait": "Wait until it ends",
+      "waitHint": "This step waits and outputs what the other one gave (in \"result\" and the fields above). Without it, it continues right away with the run id."
+    },
+    "proxmox": {
+      "servers": "Servers",
+      "allAccounts": "All ({{count}})",
+      "onlyThese": "Only these",
+      "chosenCount": "{{count}} of {{total}} servers",
+      "noneChosen": "None ticked: it reads all of them.",
+      "vmids": "Only these machines (optional)",
+      "vmidsHint": "The CT or VM numbers, comma separated. Empty: every running one.",
+      "serverId": "Only this server (token, optional)",
+      "serverIdHint": "To measure the machine of a \"For each\" again: the item's serverId token.",
+      "target": "Disk",
+      "targetHint": "A disk from \"Read disks\": usually the item of a \"For each\".",
+      "growGb": "Grow (GB)",
+      "growGbHint": "1 to 50 GB. Only grows if the storage keeps at least 5 GB free; in a VM the partition still has to be grown inside.",
+      "writeWarning": "This step really changes things (in Proxmox or in the project). \"Simulate\" changes nothing.",
+      "updatesHint": "Only Proxmox itself (the host), not the apps. None ticked: checks all of them.",
+      "openHint": "All the packages of each server go in a single task, in the server project, in Waiting for study. Installs nothing."
+    },
+    "doc": {
+      "hint": "Creates a log in Documents, in the folder you write (missing folders are created).",
+      "folder": "Folder",
+      "folderHint": "The path with \"/\", e.g. Servidores/<server>/Logs e registos/Disco cheio.",
+      "title": "Title",
+      "content": "What gets written",
+      "mode": "If there is already one with this title in the folder",
+      "modeHint": "\"Append\" adds a timed entry to the same log.",
+      "modes": {
+        "append": "Append",
+        "new": "Create another"
+      }
+    },
+    "update": {
+      "phase": "Phase",
+      "hints": {
+        "next": "Takes an update that is in the server project (being studied, waiting for you or ready) and follows the phase it is in. One at a time: one another run is handling is left out.",
+        "study": "The updates agent studies it as usual; this step waits and follows its decision.",
+        "ask": "Moves the task to Waiting for reply (the question goes to Notifications) and waits. You answer in the notification, the task or the chat; a question of yours gets an answer and the step keeps waiting.",
+        "checks": "Fixed steps that cannot be skipped: if one fails, the update comes back to you with the reason. Your approval covers the kernel, a new PVE version and major jumps.",
+        "install": "Releases the update: MyHomeLab installs it (with a snapshot for apps) and verifies, as usual. The step waits for the result."
+      },
+      "target": "What",
+      "targets": {
+        "host": "Proxmox (the host)",
+        "apps": "The apps"
+      },
+      "apps": "Apps",
+      "appsPicker": {
+        "allAccounts": "All ({{count}})",
+        "onlyThese": "Only these",
+        "chosenCount": "{{count}} of {{total}} apps",
+        "noneChosen": "None ticked: it handles all of them."
+      },
+      "updateId": "Update",
+      "updateIdHint": "The one from \"Take the next one\" (the updateId token).",
+      "question": "Question (optional)",
+      "questionHint": "Empty: uses the study question (or a simple one, with Ready to update, Later or Cancel).",
+      "window": "Install window",
+      "windowHint": "Lisbon time, HH:MM-HH:MM. Outside it the step waits. Empty: any time.",
+      "minFreeGb": "Minimum free space (GB)",
+      "minFreeGbHint": "On the Proxmox system disk.",
+      "kernelApproval": "New kernel only with your approval",
+      "kernelApprovalHint": "Rebooting the node turns every machine off.",
+      "pveApproval": "New Proxmox VE version only with your approval",
+      "majorApproval": "Major app jump only with your approval",
+      "waitHours": "Wait at most (hours)",
+      "waitHoursHint": "1 to 720. After that it follows the failure (or \"no reply\") output.",
+      "note": "The study, the question and the install are the usual ones (task in the server project, log in Documents); this step only waits for them and picks the path."
     }
   },
   "picker": {
@@ -444,11 +645,26 @@
       "forEach": "Runs the next steps once for each item of a list",
       "filter": "Keeps only the items that match a rule. No AI",
       "switch": "Follows the first case that matches. No AI",
-      "stop": "Ends the run here, as done or failed"
-    }
+      "stop": "Ends the run here, as done or failed",
+      "set": "Outputs fields from earlier steps, with filters. No AI",
+      "merge": "Joins branches and continues only once",
+      "subworkflow": "Runs another workflow with input data",
+      "doc": "A log in a Documents folder",
+      "proxmox-list": "Disk usage of the CTs and VMs. No AI",
+      "proxmox-grow": "Grows the disk of a CT or VM in Proxmox",
+      "proxmox-updates": "System packages and a new Proxmox version. No AI",
+      "proxmox-open": "Puts the host updates in the project, in Waiting for study",
+      "update-next": "The next update in the server project (Proxmox or apps)",
+      "update-study": "Waits for the agent to study it and follows its decision",
+      "update-ask": "Asks you and waits: notification, task or chat",
+      "update-checks": "Fixed rules before installing: window, backups, space, approvals",
+      "update-install": "Installs, verifies and waits for the result"
+    },
+    "proxmoxHint": "{{count}} actions: disks and updates"
   },
   "gmailGroups": {
     "messages": "Messages",
+    "threads": "Threads",
     "drafts": "Drafts",
     "labels": "Labels",
     "rules": "Rules"
@@ -458,6 +674,7 @@
       "getMany": "Read emails",
       "get": "Read an email",
       "send": "Send an email",
+      "sendAndWait": "Send and wait for a reply",
       "reply": "Reply to an email",
       "addLabel": "Add a label",
       "removeLabel": "Remove a label",
@@ -467,15 +684,30 @@
       "archive": "Archive",
       "trash": "Move to trash"
     },
+    "thread": {
+      "getMany": "Read threads",
+      "get": "Read a thread",
+      "reply": "Reply to a thread",
+      "addLabel": "Add a label to the thread",
+      "removeLabel": "Remove a label from the thread",
+      "trash": "Move the thread to trash",
+      "untrash": "Restore the thread from trash"
+    },
     "draft": {
-      "create": "Create a draft"
+      "create": "Create a draft",
+      "getMany": "List drafts",
+      "get": "Read a draft",
+      "delete": "Delete a draft"
     },
     "label": {
       "getMany": "List labels",
-      "create": "Create a label"
+      "create": "Create a label",
+      "get": "View a label",
+      "delete": "Delete a label"
     },
     "rules": {
-      "run": "Run the rules"
+      "run": "Run the rules",
+      "doc": "Write the rules to a document"
     }
   },
   "aiTasks": {
@@ -497,7 +729,13 @@
     "forEach": "For each",
     "filter": "Filter",
     "switch": "Choose path",
-    "stop": "Stop"
+    "stop": "Stop",
+    "set": "Set values",
+    "merge": "Merge",
+    "subworkflow": "Run workflow",
+    "proxmox": "Proxmox",
+    "doc": "Write a log",
+    "update": "Update"
   },
   "ndv": {
     "input": "Input",
@@ -537,7 +775,8 @@
     "redo": "Redo",
     "layout": "Tidy up",
     "layoutHint": "Puts the steps in columns, in the order they run",
-    "minimap": "Workflow map"
+    "minimap": "Workflow map",
+    "more": "Test and versions"
   },
   "shortcuts": {
     "save": "Save (Ctrl+S)",
@@ -564,6 +803,110 @@
     "fields": "Add at least one named field.",
     "value": "The value to compare is missing.",
     "items": "The list is missing.",
-    "unreachable": "Nothing connects to this step: it will never run."
+    "unreachable": "Nothing connects to this step: it will never run.",
+    "label": "The label is missing.",
+    "setFields": "At least one named field is missing.",
+    "workflowId": "Choose the workflow.",
+    "noItemBranch": "Nothing is connected to the \"for each\" output: the rounds do nothing.",
+    "bothBranches": "It is connected to both outputs of a \"For each\" (\"for each\" and \"next\"): keep the steps apart.",
+    "drafts": "The drafts are missing.",
+    "diskTarget": "The disk is missing.",
+    "docTitle": "The log title is missing.",
+    "docContent": "What gets written is missing.",
+    "updateId": "Pick the update (the one from \"Take the next one\")."
+  },
+  "warnings": {
+    "notUpstream": "Uses data from a step that does not come before this one: it stays empty.",
+    "unknownStep": "Uses data from a step that does not exist: it stays empty."
+  },
+  "runData": {
+    "title": "Input data (JSON)",
+    "hint": "It goes to the \"When\": {{data}} and the fields above ({{field}}).",
+    "invalid": "It must be a JSON object (e.g. {\"name\": \"Ana\"})."
+  },
+  "simulate": {
+    "all": "Simulate all",
+    "hint": "Runs the whole workflow without doing anything for real: steps that change things only say what they would do; AI steps run (they spend tokens).",
+    "withData": "Simulate with data",
+    "withDataHint": "Simulate all, with input data in the \"When\".",
+    "run": "Simulate",
+    "running": "Simulating…",
+    "done": "Simulation: {{count}} steps ran ({{tokens}} tokens). Nothing was done for real; click a step to see what it gave.",
+    "failed": "Simulation stopped: {{error}}",
+    "clear": "Clear"
+  },
+  "versions": {
+    "title": "Versions",
+    "hint": "Every save keeps a version of the design and the rules (the last 30).",
+    "dirty": "You have unsaved changes: restoring a version throws them away.",
+    "empty": "No versions yet.",
+    "byYou": "by you",
+    "by": "by {{name}}",
+    "current": "Current",
+    "restore": "Restore",
+    "confirm": "Yes, restore"
+  },
+  "transfer": {
+    "export": "Export",
+    "exportHint": "Downloads the design as JSON (without project, documents or accounts).",
+    "import": "Import",
+    "importHint": "Creates a new workflow, off, from an exported JSON."
+  },
+  "templates": {
+    "title": "Start from a template",
+    "blank": "Blank",
+    "hint": "The workflow stays off: review it (accounts, search, project) before turning it on.",
+    "items": {
+      "daily-digest": {
+        "name": "Daily email digest",
+        "description": "Every day at 8 pm it reads today's emails, summarises them with the fast AI and notifies you."
+      },
+      "invoice-labels": {
+        "name": "Label invoices",
+        "description": "Each new email with an attachment that looks like an invoice is confirmed by the AI and gets the \"Faturas\" label."
+      },
+      "draft-replies": {
+        "name": "Drafted replies",
+        "description": "For each new email, the AI checks whether it needs a reply and, if so, leaves a draft for you to review."
+      },
+      "email-to-task": {
+        "name": "New email → board task",
+        "description": "Each email matching the search becomes a task in a board project."
+      },
+      "weekly-cleanup": {
+        "name": "Weekly unread cleanup",
+        "description": "On Monday mornings it archives unread emails older than 30 days and tells you how many."
+      }
+    }
+  },
+  "proxmoxOps": {
+    "disks": {
+      "list": "Read disks"
+    },
+    "disk": {
+      "grow": "Grow disk"
+    },
+    "updates": {
+      "list": "Check updates",
+      "open": "Open for study"
+    }
+  },
+  "attachments": {
+    "docs": "Docs",
+    "tools": "Tools",
+    "model": "Model",
+    "noDocs": "none",
+    "allTools": "all ({{count}})",
+    "someTools_one": "{{count}} tool",
+    "someTools_other": "{{count}} tools"
+  },
+  "updateOps": {
+    "update": {
+      "next": "Take the next one",
+      "study": "Wait for the study",
+      "ask": "Ask for your decision",
+      "checks": "Checks",
+      "install": "Install and verify"
+    }
   }
 }

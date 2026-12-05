@@ -23,6 +23,9 @@ const ACCENTS = new RegExp(
 const plain = (value: string) =>
   value.normalize('NFD').replace(ACCENTS, '').trim().toLowerCase();
 
+/** Vazio: sem texto, lista vazia ou objeto vazio (um "0" é um valor, não vazio). */
+const EMPTY_VALUES = ['', '[]', '{}'];
+
 /** O nó "Se": compara o valor (já com as fichas trocadas) com o que ele escreveu. */
 export function evaluateCondition(
   value: string,
@@ -53,8 +56,8 @@ export function evaluateCondition(
     case 'lte':
       return numbers && a <= b;
     case 'empty':
-      return left === '' || left === '0' || left === '[]';
+      return EMPTY_VALUES.includes(left);
     case 'not_empty':
-      return !(left === '' || left === '0' || left === '[]');
+      return !EMPTY_VALUES.includes(left);
   }
 }

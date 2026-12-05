@@ -122,7 +122,7 @@ const Docs = () => {
   const { sections, fetchSections, createSection, updateSection, deleteSection } = useDocSections();
   const { deletingAll, moveDoc, moveSection, deleteAll } = useDocMoves();
   const [confirmingDeleteAll, setConfirmingDeleteAll] = useState(false);
-  const libraryAll = allDocs.filter((doc) => doc.kind !== 'LOG');
+  const libraryAll = allDocs.filter((doc) => doc.kind !== 'LOG' || doc.sectionId);
 
   const refreshLists = async () => {
     await Promise.all([fetchDocs(), fetchAllDocs()]);
@@ -143,7 +143,7 @@ const Docs = () => {
   const docState = useDoc(docId);
   const { proposals, busyId, approveProposal, rejectProposal } = useDocProposals();
 
-  const libraryDocs = docs.filter((doc) => doc.kind !== 'LOG');
+  const libraryDocs = docs.filter((doc) => doc.kind !== 'LOG' || doc.sectionId);
   const showDocs = history && kind !== ATTEMPT_KIND;
   const showAttempts = history && (!kind || kind === ATTEMPT_KIND) && (!linkType || linkType === 'APP') && author !== 'USER';
   const shownDocs = showDocs ? docs : [];

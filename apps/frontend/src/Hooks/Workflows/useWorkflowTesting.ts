@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { End_Points } from '../../Service/endPoints';
 import http from '../../Service/httpService';
 import { workflowErrorMessage } from './workflowErrorMessage';
-import type { WorkflowEdge, WorkflowNode, WorkflowRunDetail, WorkflowTestResult } from './workflowTypes';
+import type { WorkflowEdge, WorkflowNode, WorkflowRunDetail, WorkflowSimulation, WorkflowTestResult } from './workflowTypes';
 
 type Outputs = Record<string, Record<string, unknown>>;
 
@@ -13,6 +13,9 @@ export const useWorkflowTesting = (id?: string) => {
   const [tests, setTests] = useState<Record<string, WorkflowTestResult>>({});
   const [testing, setTesting] = useState<Record<string, boolean>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [simulation, setSimulation] = useState<WorkflowSimulation | null>(null);
+  const [simulating, setSimulating] = useState(false);
+  const [simulationError, setSimulationError] = useState('');
 
   const fetchSamples = async () => {
     if (!id) return;
@@ -50,8 +53,39 @@ export const useWorkflowTesting = (id?: string) => {
     setErrors((current) => (current[nodeId] ? without(current, nodeId) : current));
   };
 
+  const simulate = async (nodes: WorkflowNode[], edges: WorkflowEdge[], data?: Record<string, unknown>) => {
+    if (!id) return;
+    setSimulating(true);
+    setSimulationError('');
+    try {
+      const response = await http.post(End_Points.Workflow_Simulate_Endpoint(id), { nodes, edges, ...(data ? { data } : {}) }, { withCredentials: true });
+      const result: WorkflowSimulation = response.data;
+      const loaded: Record<string, WorkflowTestResult> = {};
+      const failed: Record<string, string> = {};
+      for (const step of result.steps) {
+        if (step.status === 'FAILED') failed[step.nodeId] = step.error ?? step.summary;
+        loaded[step.nodeId] = { output: step.output, port: step.port ?? 'out', summary: step.summary, tokens: step.tokens, dryRun: step.dryRun };
+      }
+      setTests(loaded);
+      setErrors(failed);
+      setSimulation(result);
+    } catch (error: any) {
+      setSimulationError(workflowErrorMessage(error));
+    } finally {
+      setSimulating(false);
+    }
+  };
+
+  const clearSimulation = () => {
+    setSimulation(null);
+    setSimulationError('');
+  };
+
   const useRun = (run: WorkflowRunDetail) => {
     const loaded: Record<string, WorkflowTestResult> = {};
+    for (const [nodeId, output] of Object.entries(run.seed ?? {})) {
+      loaded[nodeId] = { output, port: 'out', summary: '', tokens: 0 };
+    }
     for (const step of run.steps) {
       if (step.status !== 'DONE') continue;
       loaded[step.nodeId] = { output: step.output ?? {}, port: step.port ?? 'out', summary: step.summary ?? '', tokens: step.tokensIn + step.tokensOut };
@@ -60,5 +94,5 @@ export const useWorkflowTesting = (id?: string) => {
     setErrors({});
   };
 
-  return { outputs, tests, testing, errors, testNode, forgetTest, useRun, fetchSamples };
+  return { outputs, tests, testing, errors, testNode, forgetTest, useRun, fetchSamples, simulate, simulation, simulating, simulationError, clearSimulation };
 };

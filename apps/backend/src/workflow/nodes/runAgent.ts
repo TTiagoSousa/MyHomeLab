@@ -1,4 +1,7 @@
+import { externalData } from 'src/agent/helpers/externalData';
+import { assertAutomaticBudget } from 'src/ai-credential/helpers/assertAutomaticBudget';
 import { renderTemplate } from '../helpers/renderTemplate';
+import { TOKEN_SOURCE } from '../helpers/templateToken';
 import { NodeContext, NodeRunner, configList, configText } from './nodeContext';
 
 const DOC_MAX = 15_000;
@@ -7,22 +10,29 @@ const DATA_MAX = 24_000;
 export const DECISION_LINE =
   /^\s*\**DECIS[ÃA]O\**\s*:\s*\**\s*(sim|n[ãa]o)\b.*$/im;
 
-/** O que os nós de trás deram, em texto (o "text" de cada um, se tiver). */
+/**
+ * O que os nós de trás deram, em texto (o "text" de cada um, se tiver). Vai dentro da
+ * marca dos dados de fora: pode trazer o texto de emails, que nunca são ordens.
+ */
 const previousData = (context: NodeContext) => {
   const blocks = Object.entries(context.outputs)
     .filter(([id]) => id !== context.node.id)
     .map(([id, output]) => {
-      const body =
+      const full =
         typeof output.text === 'string'
           ? output.text
           : JSON.stringify(output, null, 1);
-      return `### ${context.names[id] ?? id} (${id})\n${body}`;
+      const body =
+        full.length > DATA_MAX - 500
+          ? `${full.slice(0, DATA_MAX - 500)}…`
+          : full;
+      return `### ${context.names[id] ?? id} (${id})\n${externalData(`passo ${context.names[id] ?? id}`, body)}`;
     });
   const kept: string[] = [];
   let size = 0;
   for (const block of [...blocks].reverse()) {
     if (size + block.length > DATA_MAX) {
-      if (!kept.length) kept.push(`${block.slice(0, DATA_MAX)}…`);
+      if (!kept.length) kept.push(block);
       break;
     }
     kept.unshift(block);
@@ -60,6 +70,25 @@ const linkedDocs = async (context: NodeContext) => {
     .join('\n\n');
 };
 
+/**
+ * As fichas do prompt trocadas, cada valor dentro da marca dos dados de fora (o texto de
+ * um email que chega por uma ficha é para ler, nunca uma ordem).
+ */
+export const renderUntrusted = (context: NodeContext, template: string) =>
+  renderTemplate(template, context.outputs, (text, node) =>
+    externalData(`passo ${context.names[node] ?? node}`, text),
+  );
+
+/** Antes de gastar num passo de IA ou de agente: o travão do limite do mês (não nos testes). */
+export const checkBudget = async (context: NodeContext) => {
+  if (context.runId === 'teste') return;
+  await assertAutomaticBudget(
+    context.deps.prisma,
+    context.deps.notifications,
+    context.userId,
+  );
+};
+
 /** O pedido ao agente: o passo dele, o prompt geral, os documentos e os dados de trás. */
 export async function buildAgentRequest(
   context: NodeContext,
@@ -68,7 +97,7 @@ export async function buildAgentRequest(
   const prompt = configText(context, 'prompt');
   const question = configText(context, 'question').trim();
   const docs = await linkedDocs(context);
-  const usesTemplates = /\{\{\s*[\w-]+\.[\w.]+\s*\}\}/.test(prompt);
+  const usesTemplates = new RegExp(TOKEN_SOURCE).test(prompt);
   return [
     `[Workflow «${context.workflow.name}» · passo «${context.node.name}» · execução ${context.runId}]`,
     'Estás a correr sozinho dentro de um workflow: ele não está a acompanhar e não pode responder agora. Faz só este passo — o caminho (o que vem antes e depois) é do workflow. Não mudes nada que este passo não peça.',
@@ -76,7 +105,7 @@ export async function buildAgentRequest(
       ? `\nO que vale para todo o workflow:\n${context.workflow.prompt.trim()}`
       : null,
     docs ? `\nOs documentos ligados (segue-os):\n${docs}` : null,
-    `\nO que fazer neste passo:\n${capText(renderTemplate(prompt, context.outputs).trim()) || '(sem instrução: usa os dados de trás e o prompt geral)'}`,
+    `\nO que fazer neste passo:\n${capText(renderUntrusted(context, prompt).trim()) || '(sem instrução: usa os dados de trás e o prompt geral)'}`,
     data
       ? `\n${data}`
       : usesTemplates
@@ -101,11 +130,14 @@ export const runAgent: NodeRunner = async (context) => {
   if (!agentKey) {
     throw new Error('Escolhe o agente deste passo (ou o agente do workflow).');
   }
+  await checkBudget(context);
   const result = await context.deps.assistant.runWorkflowAgent({
     userId: context.userId,
     agentKey,
     title: `${context.workflow.name} · ${context.node.name}`,
     request: await buildAgentRequest(context),
+    tools: configList(context, 'tools'),
+    model: configText(context, 'model'),
   });
   const match = DECISION_LINE.exec(result.reply);
   const decision = match

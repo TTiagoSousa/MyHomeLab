@@ -1,4 +1,4 @@
-export type WorkflowNodeType = 'trigger' | 'gmail' | 'ai' | 'agent' | 'if' | 'wait' | 'notify' | 'chat' | 'todo' | 'board' | 'forEach' | 'filter' | 'switch' | 'stop';
+export type WorkflowNodeType = 'trigger' | 'gmail' | 'ai' | 'agent' | 'if' | 'wait' | 'notify' | 'chat' | 'todo' | 'board' | 'forEach' | 'filter' | 'switch' | 'stop' | 'set' | 'merge' | 'subworkflow' | 'proxmox' | 'doc' | 'update';
 
 export type WorkflowRunStatus = 'QUEUED' | 'RUNNING' | 'WAITING' | 'DONE' | 'FAILED' | 'CANCELLED';
 export type WorkflowStepStatus = 'RUNNING' | 'DONE' | 'FAILED' | 'SKIPPED' | 'WAITING';
@@ -37,11 +37,25 @@ export interface WorkflowRunRef {
   error: string | null;
 }
 
+export interface WorkflowOnError {
+  notify?: boolean;
+  workflowId?: string;
+}
+
 export interface WorkflowSettings {
   maxSendsPerDay?: number;
   quietFrom?: string;
   quietTo?: string;
   retentionDays?: number;
+  onError?: WorkflowOnError;
+}
+
+export interface WorkflowSettingsPayload {
+  maxSendsPerDay?: number | null;
+  quietFrom?: string | null;
+  quietTo?: string | null;
+  retentionDays?: number | null;
+  onError?: WorkflowOnError | null;
 }
 
 export interface Workflow {
@@ -80,7 +94,7 @@ export interface WorkflowPayload {
   edges?: WorkflowEdge[];
   enabled?: boolean;
   maxParallel?: number;
-  settings?: WorkflowSettings;
+  settings?: WorkflowSettingsPayload;
 }
 
 export interface WorkflowRunListItem {
@@ -94,6 +108,7 @@ export interface WorkflowRunListItem {
   tokensOut: number;
   startedAt: string;
   finishedAt: string | null;
+  parentRunId: string | null;
   workflow: { name: string; project: WorkflowProjectRef | null };
   steps: { nodeId: string; nodeName: string; nodeType: string; status: WorkflowStepStatus; summary: string | null }[];
   _count: { steps: number };
@@ -134,10 +149,60 @@ export interface WorkflowRunDetail {
   steps: WorkflowRunStep[];
   workflow: { id: string; name: string; project: WorkflowProjectRef | null };
   parentRunId?: string | null;
+  seed?: Record<string, Record<string, unknown>> | null;
+  children?: WorkflowRunChild[];
+}
+
+export interface WorkflowRunChild {
+  id: string;
+  workflowId: string;
+  status: WorkflowRunStatus;
+  trigger: string;
+  error: string | null;
+  startedAt: string;
+  finishedAt: string | null;
+  nodeId: string | null;
+  index: number | null;
+  itemPreview: string | null;
+  workflow: { name: string };
+}
+
+export interface WorkflowVersion {
+  id: string;
+  createdAt: string;
+  createdBy: string;
+  nodeCount: number;
+  nodes: WorkflowNode[];
+  edges: WorkflowEdge[];
+}
+
+export interface WorkflowTemplate {
+  key: string;
+  name: string;
+  description: string;
+  nodes: Pick<WorkflowNode, 'id' | 'type' | 'config'>[];
+}
+
+export interface WorkflowSimulationStep {
+  nodeId: string;
+  nodeName: string;
+  status: 'DONE' | 'FAILED';
+  port: string | null;
+  output: Record<string, unknown>;
+  summary: string;
+  error: string | null;
+  dryRun: boolean;
+  tokens: number;
+}
+
+export interface WorkflowSimulation {
+  status: 'done' | 'failed';
+  error: string | null;
+  steps: WorkflowSimulationStep[];
 }
 
 export interface WorkflowAgendaItem {
-  kind: 'workflow' | 'schedule' | 'wait';
+  kind: 'workflow' | 'schedule' | 'wait' | 'cron';
   id: string;
   workflowId: string | null;
   name: string;

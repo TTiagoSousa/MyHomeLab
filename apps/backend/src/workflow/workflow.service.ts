@@ -5,19 +5,29 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { NotificationService } from 'src/notification/notification.service';
+import { CronJobService, UpcomingCronJob } from 'src/cron-job/cron-job.service';
 import {
+  ConnectionProvider,
   NotificationKind,
   Prisma,
   Workflow,
   WorkflowRunStatus,
 } from 'src/generated/prisma/client/client';
 import { parseGraph } from './helpers/parseGraph';
+import { graphWarnings } from './helpers/graphWarnings';
+import { cleanSettings } from './helpers/cleanSettings';
 import { workflowNextRun } from './helpers/workflowNextRun';
+import type { SimulationResult } from './helpers/simulationTypes';
 import {
+  CHILD_TRIGGERS,
+  FOR_EACH_TRIGGER,
   WorkflowGraph,
   WorkflowNode,
   WorkflowSettings,
 } from './workflow.types';
+import { WORKFLOW_TEMPLATES } from './workflow.templates';
+import { ensureTemplateDocs } from './helpers/ensureTemplateDocs';
+import { withTemplateDocs } from './helpers/withTemplateDocs';
 
 export interface WorkflowInput {
   name?: string;
@@ -40,6 +50,22 @@ export interface RunsQuery {
   q?: string;
 }
 
+export type RunTrigger =
+  | 'schedule'
+  | 'interval'
+  | 'manual'
+  | 'jarvis'
+  | 'gmail'
+  | 'error'
+  | 'subworkflow';
+
+type Simulator = (
+  userId: string,
+  workflow: Workflow,
+  graph: WorkflowGraph,
+  data: Record<string, unknown>,
+) => Promise<SimulationResult>;
+
 /** As execuções que ainda contam como "em curso" (ocupam a vez do workflow). */
 export const ACTIVE_RUNS: WorkflowRunStatus[] = [
   WorkflowRunStatus.RUNNING,
@@ -51,6 +77,9 @@ const OPEN_RUNS: WorkflowRunStatus[] = [
 ];
 const RUNS_LIMIT = 200;
 const STEP_LOGS = 80;
+const VERSIONS_KEPT = 30;
+/** As voltas de um "Para cada" ficam dentro da execução-mãe: nunca nas listas. */
+const TOP_LEVEL = { NOT: { trigger: FOR_EACH_TRIGGER } };
 
 const runSelect = {
   id: true,
@@ -63,6 +92,7 @@ const runSelect = {
   tokensOut: true,
   startedAt: true,
   finishedAt: true,
+  parentRunId: true,
   workflow: {
     select: { name: true, project: { select: { id: true, name: true } } },
   },
@@ -80,16 +110,29 @@ const runSelect = {
   _count: { select: { steps: true } },
 } satisfies Prisma.WorkflowRunSelect;
 
+const asRecord = (value: unknown) =>
+  (typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? value
+    : {}) as Record<string, unknown>;
+
 /**
- * Os workflows (o desenho, guardado inteiro de cada vez) e as execuções. Correr é do
- * WorkflowEngine (no WorkflowRunnerModule); aqui só se põe uma execução na fila.
+ * Os workflows (o desenho, guardado inteiro de cada vez, com as versões), as execuções,
+ * os modelos e a Agenda. Correr é do WorkflowEngine (no WorkflowRunnerModule); aqui só se
+ * põe uma execução na fila. A simulação é do motor, que se regista aqui no arranque.
  */
 @Injectable()
 export class WorkflowService {
+  private simulator: Simulator | null = null;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationService,
+    private readonly cronJobs: CronJobService,
   ) {}
+
+  useSimulator(simulator: Simulator) {
+    this.simulator = simulator;
+  }
 
   async list(userId: string, projectId?: string) {
     const workflows = await this.prisma.workflow.findMany({
@@ -105,6 +148,7 @@ export class WorkflowService {
       include: {
         project: { select: { id: true, name: true } },
         runs: {
+          where: TOP_LEVEL,
           orderBy: { startedAt: 'desc' },
           take: 1,
           select: {
@@ -119,7 +163,7 @@ export class WorkflowService {
     });
     const active = await this.prisma.workflowRun.groupBy({
       by: ['workflowId'],
-      where: { userId, status: { in: OPEN_RUNS } },
+      where: { userId, status: { in: OPEN_RUNS }, ...TOP_LEVEL },
       _count: { _all: true },
     });
     return workflows.map(({ runs, ...workflow }) => ({
@@ -164,7 +208,12 @@ export class WorkflowService {
     if (!name) throw new BadRequestException('Dá um nome ao workflow.');
     const graph = parseGraph(input.nodes ?? defaultNodes(), input.edges ?? []);
     const enabled = input.enabled ?? false;
-    return this.prisma.workflow.create({
+    const settings = await this.ownedSettings(
+      userId,
+      null,
+      cleanSettings(input.settings),
+    );
+    const workflow = await this.prisma.workflow.create({
       data: {
         userId,
         name: name.slice(0, 120),
@@ -177,15 +226,26 @@ export class WorkflowService {
         edges: graph.edges as unknown as Prisma.InputJsonValue,
         enabled,
         maxParallel: parallel(input.maxParallel),
-        settings: cleanSettings(input.settings) as Prisma.InputJsonValue,
+        settings: settings as Prisma.InputJsonValue,
         nextRunAt: workflowNextRun(graph.nodes, enabled, new Date()),
         createdBy,
       },
       include: { project: { select: { id: true, name: true } } },
     });
+    await this.saveVersion(workflow, createdBy);
+    return workflow;
   }
 
-  async update(userId: string, id: string, input: WorkflowInput) {
+  /**
+   * Guarda o que vier (as regras juntam-se às que havia: um campo a null apaga-se). Se o
+   * desenho ou as regras mudaram, fica uma versão nova.
+   */
+  async update(
+    userId: string,
+    id: string,
+    input: WorkflowInput,
+    changedBy = 'user',
+  ) {
     const current = await this.get(userId, id);
     const graph =
       input.nodes !== undefined || input.edges !== undefined
@@ -206,8 +266,16 @@ export class WorkflowService {
       : triggerChanged || switchedOn || !current.nextRunAt
         ? workflowNextRun(graph.nodes, enabled, new Date())
         : current.nextRunAt;
+    const settings =
+      input.settings !== undefined
+        ? await this.ownedSettings(
+            userId,
+            id,
+            cleanSettings(input.settings, current.settings),
+          )
+        : undefined;
     if (!enabled && current.enabled) await this.resolveNotices(userId, id);
-    return this.prisma.workflow.update({
+    const workflow = await this.prisma.workflow.update({
       where: { id },
       data: {
         ...(input.name !== undefined
@@ -231,20 +299,21 @@ export class WorkflowService {
         ...(input.maxParallel !== undefined
           ? { maxParallel: parallel(input.maxParallel) }
           : {}),
-        ...(input.settings !== undefined
-          ? { settings: cleanSettings(input.settings) as Prisma.InputJsonValue }
-          : {}),
+        ...(settings ? { settings: settings as Prisma.InputJsonValue } : {}),
         nodes: graph.nodes as unknown as Prisma.InputJsonValue,
         edges: graph.edges as unknown as Prisma.InputJsonValue,
         enabled,
         nextRunAt,
-        // Mudou o "Email novo" ou voltou a ligar: começa de novo, sem disparar pelo passado.
+        // Mudou o "Email novo" ou voltou a ligar: começa de novo, sem disparar pelo passado
+        // (e uma volta do Gmail que ainda corria já não escreve por cima).
         ...(triggerChanged || switchedOn
-          ? { triggerState: Prisma.DbNull }
+          ? { triggerState: Prisma.DbNull, triggerVersion: { increment: 1 } }
           : {}),
       },
       include: { project: { select: { id: true, name: true } } },
     });
+    await this.saveVersion(workflow, changedBy);
+    return workflow;
   }
 
   async remove(userId: string, id: string): Promise<void> {
@@ -284,12 +353,178 @@ export class WorkflowService {
     );
   }
 
+  /** As versões guardadas do desenho (as 30 últimas), da mais recente para a mais antiga. */
+  async versions(userId: string, id: string) {
+    await this.get(userId, id);
+    const versions = await this.prisma.workflowVersion.findMany({
+      where: { workflowId: id },
+      orderBy: { createdAt: 'desc' },
+      take: VERSIONS_KEPT,
+    });
+    return versions.map((version) => ({
+      ...version,
+      nodeCount: Array.isArray(version.nodes) ? version.nodes.length : 0,
+    }));
+  }
+
+  /** Volta a uma versão: o desenho e as regras dessa altura (fica como uma versão nova). */
+  async restoreVersion(userId: string, id: string, versionId: string) {
+    await this.get(userId, id);
+    const version = await this.prisma.workflowVersion.findFirst({
+      where: { id: versionId, workflowId: id },
+    });
+    if (!version) throw new NotFoundException('Essa versão não existe.');
+    return this.update(userId, id, {
+      nodes: version.nodes,
+      edges: version.edges,
+      settings: { ...nullSettings(), ...asRecord(version.settings) },
+    });
+  }
+
+  /** Uma versão nova se o desenho ou as regras mudaram desde a última; ficam as 30 últimas. */
+  private async saveVersion(workflow: Workflow, createdBy: string) {
+    const latest = await this.prisma.workflowVersion.findFirst({
+      where: { workflowId: workflow.id },
+      orderBy: { createdAt: 'desc' },
+    });
+    const same =
+      latest &&
+      JSON.stringify([latest.nodes, latest.edges, latest.settings]) ===
+        JSON.stringify([workflow.nodes, workflow.edges, workflow.settings]);
+    if (same) return;
+    await this.prisma.workflowVersion.create({
+      data: {
+        workflowId: workflow.id,
+        nodes: workflow.nodes as Prisma.InputJsonValue,
+        edges: workflow.edges as Prisma.InputJsonValue,
+        settings: workflow.settings as Prisma.InputJsonValue,
+        createdBy: createdBy.slice(0, 60),
+      },
+    });
+    const old = await this.prisma.workflowVersion.findMany({
+      where: { workflowId: workflow.id },
+      orderBy: { createdAt: 'desc' },
+      skip: VERSIONS_KEPT,
+      select: { id: true },
+    });
+    if (old.length) {
+      await this.prisma.workflowVersion.deleteMany({
+        where: { id: { in: old.map((version) => version.id) } },
+      });
+    }
+  }
+
+  /**
+   * Um workflow exportado (o JSON do "Exportar"): valida o desenho e cria-o desligado. O
+   * projeto, os documentos e o workflow de erro não vêm (são de quem exportou).
+   */
+  async importWorkflow(userId: string, raw: unknown) {
+    const data = asRecord(raw);
+    const settings = { ...asRecord(data.settings) };
+    delete settings.onError;
+    const graph = parseGraph(data.nodes, data.edges);
+    const workflow = await this.create(userId, {
+      name:
+        typeof data.name === 'string' && data.name.trim()
+          ? data.name
+          : 'Workflow importado',
+      description: typeof data.description === 'string' ? data.description : '',
+      prompt: typeof data.prompt === 'string' ? data.prompt : '',
+      agentKey: typeof data.agentKey === 'string' ? data.agentKey : null,
+      nodes: graph.nodes,
+      edges: graph.edges,
+      maxParallel: Number(data.maxParallel) || 1,
+      settings,
+      enabled: false,
+    });
+    return { ...workflow, warnings: graphWarnings(graph) };
+  }
+
+  /** Os modelos para começar (sem o desenho inteiro: só o que se mostra na galeria). */
+  templates() {
+    return WORKFLOW_TEMPLATES.map((template) => ({
+      key: template.key,
+      name: template.name,
+      description: template.description,
+      nodes: template.nodes.map((node) => ({
+        id: node.id,
+        type: node.type,
+        config: node.config,
+      })),
+    }));
+  }
+
+  /** Um workflow novo, desligado, a partir de um modelo. */
+  async createFromTemplate(
+    userId: string,
+    key: string,
+    options: { name?: string; projectId?: string | null } = {},
+    createdBy = 'user',
+  ) {
+    const template = WORKFLOW_TEMPLATES.find((item) => item.key === key);
+    if (!template) throw new NotFoundException('Esse modelo não existe.');
+    const docIds = await ensureTemplateDocs(
+      this.prisma,
+      userId,
+      template.docs ?? [],
+    );
+    return this.create(
+      userId,
+      {
+        name: options.name?.trim() || template.name,
+        description: template.description,
+        projectId: options.projectId ?? null,
+        nodes: withTemplateDocs(structuredClone(template.nodes), docIds),
+        edges: structuredClone(template.edges),
+        settings: template.settings ?? {},
+        enabled: false,
+      },
+      createdBy,
+    );
+  }
+
+  /**
+   * "Simular tudo": o desenho (o que vem do editor, ou o guardado) corre em simulação no
+   * motor. Nada fica guardado.
+   */
+  async simulate(
+    userId: string,
+    id: string,
+    input: { nodes?: unknown; edges?: unknown; data?: unknown } = {},
+  ): Promise<SimulationResult> {
+    const workflow = await this.get(userId, id);
+    const graph = parseGraph(
+      input.nodes ?? workflow.nodes,
+      input.edges ?? workflow.edges,
+    );
+    if (!this.simulator)
+      throw new BadRequestException(
+        'O motor dos workflows ainda não arrancou.',
+      );
+    return this.simulator(userId, workflow, graph, asRecord(input.data));
+  }
+
+  /** Os avisos de um desenho (fichas de passos que não vêm antes, "Para cada" sem voltas). */
+  warnings(workflow: Pick<Workflow, 'nodes' | 'edges'>) {
+    return graphWarnings({
+      nodes: workflow.nodes as unknown as WorkflowNode[],
+      edges: workflow.edges as unknown as WorkflowGraph['edges'],
+    });
+  }
+
   /**
    * Voltar a correr: "retry" continua do passo que falhou, com o que os outros já tinham
-   * dado; "rerun" começa do início com os mesmos dados do gatilho.
+   * dado (também os que seguiram pela saída "erro") e os outros ramos que faltavam; "rerun"
+   * começa do início com os mesmos dados do gatilho. Uma volta de um "Para cada" não se
+   * corre sozinha: corre-se a execução de origem.
    */
   async restartRun(userId: string, runId: string, mode: 'retry' | 'rerun') {
     const old = await this.run(userId, runId);
+    if (old.trigger === FOR_EACH_TRIGGER) {
+      throw new BadRequestException(
+        'Esta é uma volta de um «Para cada»: corre de novo a execução de origem.',
+      );
+    }
     const graph = old.graph as unknown as WorkflowGraph;
     const start = graph.nodes.find((node) => node.type === 'trigger');
     if (!start)
@@ -304,14 +539,21 @@ export class WorkflowService {
       }
       const failed = [...old.steps]
         .reverse()
-        .find((step) => step.status === 'FAILED');
-      if (!failed)
-        throw new BadRequestException('Não encontrei o passo que falhou.');
-      seed = { ...((old.seed ?? {}) as Record<string, unknown>) };
-      for (const step of old.steps) {
-        if (step.status === 'DONE') seed[step.nodeId] = step.output ?? {};
+        .find((step) => step.status === 'FAILED' && step.port !== 'erro');
+      if (!failed) {
+        throw new BadRequestException(
+          'Nenhum passo falhou nesta execução (parou num «Parar» com falha ou antes de começar): usa «Correr de novo».',
+        );
       }
-      pending = [failed.nodeId];
+      seed = { ...asRecord(old.seed) };
+      for (const step of old.steps) {
+        const errorPath = step.status === 'FAILED' && step.port === 'erro';
+        if (step.status === 'DONE' || errorPath)
+          seed[step.nodeId] = step.output ?? {};
+      }
+      pending = [...new Set([failed.nodeId, ...old.pending])].filter(
+        (id) => id === failed.nodeId || !(id in seed!),
+      );
     }
     return this.prisma.workflowRun.create({
       data: {
@@ -327,36 +569,81 @@ export class WorkflowService {
     });
   }
 
-  /** Põe uma execução na fila; o runner pega nela em segundos (ou quando houver vez). */
-  async startRun(
-    userId: string,
-    id: string,
-    trigger: 'schedule' | 'interval' | 'manual' | 'jarvis' | 'gmail',
+  /** O que se grava para começar uma execução: a fotografia do desenho e o "Quando" na fila. */
+  runData(
+    workflow: Workflow,
+    trigger: string,
     triggerData: Record<string, unknown> = {},
-  ) {
-    const workflow = await this.get(userId, id);
+  ): Prisma.WorkflowRunUncheckedCreateInput {
     const nodes = workflow.nodes as unknown as WorkflowNode[];
     const start = nodes.find((node) => node.type === 'trigger');
     if (!start)
       throw new BadRequestException('O workflow não tem o nó "Quando".');
-    return this.prisma.workflowRun.create({
-      data: {
-        workflowId: workflow.id,
-        userId,
-        trigger,
-        triggerData: triggerData as Prisma.InputJsonValue,
-        graph: {
-          nodes: workflow.nodes,
-          edges: workflow.edges,
-          workflow: {
-            prompt: workflow.prompt,
-            agentKey: workflow.agentKey,
-            docIds: workflow.docIds,
-          },
+    return {
+      workflowId: workflow.id,
+      userId: workflow.userId,
+      trigger,
+      triggerData: triggerData as Prisma.InputJsonValue,
+      graph: {
+        nodes: workflow.nodes,
+        edges: workflow.edges,
+        workflow: {
+          prompt: workflow.prompt,
+          agentKey: workflow.agentKey,
+          docIds: workflow.docIds,
         },
-        pending: [start.id],
       },
+      pending: [start.id],
+    };
+  }
+
+  /** Põe uma execução na fila; o runner pega nela em segundos (ou quando houver vez). */
+  async startRun(
+    userId: string,
+    id: string,
+    trigger: RunTrigger,
+    triggerData: Record<string, unknown> = {},
+  ) {
+    const workflow = await this.get(userId, id);
+    return this.prisma.workflowRun.create({
+      data: this.runData(workflow, trigger, triggerData),
     });
+  }
+
+  /**
+   * Uma execução do "Email novo" e o estado do gatilho (os ids já vistos) na mesma
+   * transação: cada email começa uma execução, uma só vez. Se o gatilho recomeçou entretanto
+   * (ligar de novo, mudar a pesquisa), não cria nada e devolve false.
+   */
+  async startGmailRun(
+    workflow: Workflow,
+    triggerData: Record<string, unknown>,
+    state: Record<string, string[]>,
+    version: number,
+  ): Promise<boolean> {
+    const data = this.runData(workflow, 'gmail', triggerData);
+    return this.prisma.$transaction(async (tx) => {
+      const saved = await tx.workflow.updateMany({
+        where: { id: workflow.id, triggerVersion: version },
+        data: { triggerState: state },
+      });
+      if (!saved.count) return false;
+      await tx.workflowRun.create({ data });
+      return true;
+    });
+  }
+
+  /** O estado do "Email novo" (só se o gatilho não recomeçou entretanto). */
+  async saveTriggerState(
+    workflowId: string,
+    state: Record<string, string[]>,
+    version: number,
+  ) {
+    const saved = await this.prisma.workflow.updateMany({
+      where: { id: workflowId, triggerVersion: version },
+      data: { triggerState: state },
+    });
+    return saved.count > 0;
   }
 
   async runs(userId: string, query: RunsQuery = {}) {
@@ -369,6 +656,7 @@ export class WorkflowService {
     return this.prisma.workflowRun.findMany({
       where: {
         userId,
+        ...TOP_LEVEL,
         ...(query.workflowId ? { workflowId: query.workflowId } : {}),
         ...(query.projectId
           ? {
@@ -419,8 +707,9 @@ export class WorkflowService {
   }
 
   /**
-   * A execução com os registos dos agentes: num passo "Agente", o que esse agente fez
-   * (o registo da Equipa) entre o início e o fim do passo — o "log" que se vê ao vivo.
+   * A execução com os registos dos agentes (num passo "Agente", o que esse agente fez entre
+   * o início e o fim do passo — o "log" que se vê ao vivo) e as filhas: as voltas de um
+   * "Para cada" e as execuções de um "Correr workflow", com o estado e o item de cada uma.
    */
   async runWithLogs(userId: string, runId: string) {
     const run = await this.run(userId, runId);
@@ -453,33 +742,76 @@ export class WorkflowService {
         return { ...step, logs };
       }),
     );
-    return { ...run, steps };
+    const children = await this.prisma.workflowRun.findMany({
+      where: { parentRunId: run.id, trigger: { in: CHILD_TRIGGERS } },
+      orderBy: { startedAt: 'asc' },
+      take: 200,
+      select: {
+        id: true,
+        workflowId: true,
+        status: true,
+        trigger: true,
+        triggerData: true,
+        error: true,
+        startedAt: true,
+        finishedAt: true,
+        workflow: { select: { name: true } },
+      },
+    });
+    return {
+      ...run,
+      steps,
+      children: children.map(({ triggerData, ...child }) => {
+        const data = asRecord(triggerData);
+        return {
+          ...child,
+          nodeId:
+            typeof data.parentNodeId === 'string' ? data.parentNodeId : null,
+          index: typeof data.index === 'number' ? data.index : null,
+          itemPreview:
+            typeof data.itemPreview === 'string' ? data.itemPreview : null,
+        };
+      }),
+    };
   }
 
+  /** Cancela a execução e as filhas que ainda corriam (as voltas e os workflows chamados). */
   async cancelRun(userId: string, runId: string) {
     const run = await this.run(userId, runId);
     if (!OPEN_RUNS.includes(run.status)) {
       throw new BadRequestException('Esta execução já acabou.');
     }
-    await this.prisma.workflowRunStep.updateMany({
-      where: { runId, status: { in: ['RUNNING', 'WAITING'] } },
-      data: {
-        status: 'SKIPPED',
-        finishedAt: new Date(),
-        summary: 'Cancelada.',
-      },
-    });
-    return this.prisma.workflowRun.update({
-      where: { id: runId },
-      data: {
-        status: WorkflowRunStatus.CANCELLED,
-        finishedAt: new Date(),
-        pending: [],
-      },
-    });
+    const ids = [run.id];
+    for (let index = 0; index < ids.length; index += 1) {
+      const children = await this.prisma.workflowRun.findMany({
+        where: {
+          parentRunId: ids[index],
+          trigger: { in: CHILD_TRIGGERS },
+          status: { in: OPEN_RUNS },
+        },
+        select: { id: true },
+      });
+      ids.push(...children.map((child) => child.id));
+    }
+    const now = new Date();
+    await this.prisma.$transaction([
+      this.prisma.workflowRunStep.updateMany({
+        where: { runId: { in: ids }, status: { in: ['RUNNING', 'WAITING'] } },
+        data: { status: 'SKIPPED', finishedAt: now, summary: 'Cancelada.' },
+      }),
+      this.prisma.workflowRun.updateMany({
+        where: { id: { in: ids }, status: { in: OPEN_RUNS } },
+        data: {
+          status: WorkflowRunStatus.CANCELLED,
+          finishedAt: now,
+          pending: [],
+        },
+      }),
+    ]);
+    return this.run(userId, runId);
   }
 
-  /** "Retomar agora": uma execução parada num Esperar continua já. */
+  /** "Retomar agora": uma execução parada num Esperar continua já (não a que espera por filhas). */
   async resumeRun(userId: string, runId: string) {
     const run = await this.run(userId, runId);
     if (run.status !== WorkflowRunStatus.WAITING) {
@@ -487,9 +819,14 @@ export class WorkflowService {
         'Só uma execução à espera se pode retomar.',
       );
     }
+    if (!run.waitUntil) {
+      throw new BadRequestException(
+        'Esta execução está à espera das voltas do «Para cada» ou do workflow que chamou: continua sozinha quando acabarem.',
+      );
+    }
     const now = new Date();
     await this.prisma.workflowRunStep.updateMany({
-      where: { runId, status: 'WAITING' },
+      where: { runId, status: 'WAITING', waitUntil: { not: null } },
       data: { waitUntil: now },
     });
     return this.prisma.workflowRun.update({
@@ -500,10 +837,10 @@ export class WorkflowService {
 
   /**
    * A Agenda: o que corre a uma hora — os gatilhos de hora dos workflows, os disparos dos
-   * agentes e as execuções paradas num Esperar —, por ordem.
+   * agentes, os cron jobs das apps e as execuções paradas num Esperar —, por ordem.
    */
   async agenda(userId: string) {
-    const [workflows, schedules, waiting] = await Promise.all([
+    const [workflows, schedules, waiting, cronJobs] = await Promise.all([
       this.prisma.workflow.findMany({
         where: { userId, enabled: true, nextRunAt: { not: null } },
         include: { project: { select: { id: true, name: true } } },
@@ -527,6 +864,7 @@ export class WorkflowService {
           },
         },
       }),
+      this.cronJobs.upcoming(userId).catch((): UpcomingCronJob[] => []),
     ]);
     const projects = await this.prisma.project.findMany({
       where: { userId },
@@ -572,7 +910,68 @@ export class WorkflowService {
           detail: run.steps[0]?.nodeName ?? null,
           nodes: null,
         })),
+      ...cronJobs.map((job) => ({
+        kind: 'cron' as const,
+        id: job.id,
+        workflowId: null,
+        name: job.label,
+        project: null,
+        at: job.nextRunAt,
+        detail: job.account,
+        nodes: null,
+      })),
     ].sort((a, b) => a.at.getTime() - b.at.getTime());
+  }
+
+  /** As contas Gmail ligadas (id e email), para o Jarvis escolher `accountIds`. */
+  async gmailAccounts(userId: string) {
+    return this.prisma.connectedAccount.findMany({
+      where: {
+        userId,
+        provider: ConnectionProvider.GMAIL,
+        isActive: true,
+        disconnectedAt: null,
+      },
+      select: { id: true, emailAddress: true },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
+  /** Os projetos do quadro com as colunas (ids), para o passo "Criar tarefa (quadro)". */
+  async boardTargets(userId: string) {
+    return this.prisma.project.findMany({
+      where: { userId },
+      orderBy: { name: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        states: {
+          orderBy: { position: 'asc' },
+          select: { id: true, name: true },
+        },
+      },
+    });
+  }
+
+  /** O workflow de erro tem de ser deste utilizador e não o próprio workflow. */
+  private async ownedSettings(
+    userId: string,
+    id: string | null,
+    settings: WorkflowSettings,
+  ): Promise<WorkflowSettings> {
+    const target = settings.onError?.workflowId;
+    if (!target) return settings;
+    if (target === id) {
+      throw new BadRequestException(
+        'O workflow de erro não pode ser o próprio workflow.',
+      );
+    }
+    const owned = await this.prisma.workflow.findFirst({
+      where: { id: target, userId },
+      select: { id: true },
+    });
+    if (!owned) throw new BadRequestException('O workflow de erro não existe.');
+    return settings;
   }
 
   private async ownedProject(
@@ -604,6 +1003,15 @@ export class WorkflowService {
 const parallel = (value: number | undefined) =>
   Math.min(10, Math.max(1, Math.round(Number(value) || 1)));
 
+/** Restaurar uma versão substitui as regras todas (as que a versão não tinha apagam-se). */
+const nullSettings = () => ({
+  maxSendsPerDay: null,
+  quietFrom: null,
+  quietTo: null,
+  retentionDays: null,
+  onError: null,
+});
+
 /** Um workflow novo começa só com o "Quando", à mão. */
 const defaultNodes = () => [
   {
@@ -618,37 +1026,3 @@ const defaultNodes = () => [
 
 const triggerConfig = (nodes: WorkflowNode[]) =>
   JSON.stringify(nodes.find((node) => node.type === 'trigger')?.config ?? {});
-
-/** As regras do workflow, só com os campos conhecidos e dentro dos limites. */
-const cleanSettings = (raw: unknown): WorkflowSettings => {
-  const input = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<
-    string,
-    unknown
-  >;
-  const settings: WorkflowSettings = {};
-  const sends = Number(input.maxSendsPerDay);
-  if (
-    input.maxSendsPerDay !== undefined &&
-    input.maxSendsPerDay !== '' &&
-    Number.isFinite(sends)
-  ) {
-    settings.maxSendsPerDay = Math.min(1000, Math.max(0, Math.round(sends)));
-  }
-  const days = Number(input.retentionDays);
-  if (
-    input.retentionDays !== undefined &&
-    input.retentionDays !== '' &&
-    Number.isFinite(days)
-  ) {
-    settings.retentionDays = Math.min(365, Math.max(1, Math.round(days)));
-  }
-  const time = (value: unknown) =>
-    typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value)
-      ? value
-      : undefined;
-  if (time(input.quietFrom) && time(input.quietTo)) {
-    settings.quietFrom = time(input.quietFrom);
-    settings.quietTo = time(input.quietTo);
-  }
-  return settings;
-};

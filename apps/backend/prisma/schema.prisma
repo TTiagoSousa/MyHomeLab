@@ -2949,10 +2949,15 @@ model Workflow {
   nextRunAt    DateTime?
   /// O que o gatilho já viu ("Email novo": os ids por conta), para não disparar duas vezes.
   triggerState Json?
-  /// As regras do workflow: { maxSendsPerDay, quietFrom, quietTo, retentionDays }.
+  /// Sobe quando o gatilho recomeça (ligar, mudar o "Email novo"): uma volta do Gmail que
+  /// ainda estava a correr deixa de poder escrever o estado por cima.
+  triggerVersion Int         @default(0)
+  /// As regras do workflow: { maxSendsPerDay, quietFrom, quietTo, retentionDays, onError }.
   settings     Json          @default("{}")
   createdBy    String        @default("user") // "user" ou a chave do agente
   runs         WorkflowRun[]
+  versions     WorkflowVersion[]
+  sendCounts   WorkflowSendCount[]
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
@@ -2970,7 +2975,8 @@ model WorkflowRun {
   userId      String
   user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   status      WorkflowRunStatus @default(QUEUED)
-  /// "schedule", "manual" ou "jarvis".
+  /// "schedule", "interval", "manual", "jarvis", "gmail", "retry", "rerun", "forEach",
+  /// "subworkflow" ou "error". "forEach" é uma volta de um "Para cada" (fica dentro da mãe).
   trigger     String
   triggerData Json?
   graph       Json
@@ -2978,7 +2984,7 @@ model WorkflowRun {
   /// Os dados de partida: o que os passos já tinham dado (voltar a correr a partir do passo
   /// que falhou, ou uma volta de um "Para cada").
   seed        Json?
-  /// A execução que a criou (um "Para cada" ou um "correr de novo").
+  /// A execução que a criou: um "Para cada", um "Correr workflow" ou um "correr de novo".
   parentRunId String?
   waitUntil   DateTime?
   error       String?           @db.Text
@@ -2991,6 +2997,33 @@ model WorkflowRun {
   @@index([workflowId, startedAt])
   @@index([status, waitUntil])
   @@index([userId, startedAt])
+  @@index([parentRunId])
+}
+
+/// Uma versão do desenho de um workflow (cada vez que se guarda): ficam as 30 últimas.
+model WorkflowVersion {
+  id         String   @id @default(uuid())
+  workflowId String
+  workflow   Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  nodes      Json
+  edges      Json
+  settings   Json     @default("{}")
+  createdBy  String   @default("user")
+  createdAt  DateTime @default(now())
+
+  @@index([workflowId, createdAt])
+}
+
+/// Os emails que um workflow mandou num dia (Lisboa): o travão dos envios, reservado de
+/// forma atómica antes de cada envio.
+model WorkflowSendCount {
+  workflowId String
+  workflow   Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  /// "AAAA-MM-DD", em Lisboa.
+  day        String
+  sends      Int      @default(0)
+
+  @@id([workflowId, day])
 }
 
 /// O que um nó fez numa execução: o que entrou, o que saiu, o resumo da linha do tempo.

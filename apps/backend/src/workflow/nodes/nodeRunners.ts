@@ -1,5 +1,6 @@
-import { NodeType } from '../workflow.types';
-import { NodeRunner } from './nodeContext';
+import { NodeResult, NodeType } from '../workflow.types';
+import { NodeContext, NodeRunner } from './nodeContext';
+import { resumeSendAndWait } from './runGmailMore';
 import { runTrigger } from './runTrigger';
 import { runGmail } from './runGmail';
 import { runAi } from './runAi';
@@ -7,6 +8,12 @@ import { runAgent } from './runAgent';
 import { runIf } from './runIf';
 import { runFilter, runForEach, runStop, runSwitch } from './runFlow';
 import { runBoard, runChat, runNotify, runTodo, runWait } from './runActions';
+import { runSet } from './runSet';
+import { runMerge } from './runMerge';
+import { runSubworkflow } from './runSubworkflow';
+import { runProxmox } from './runProxmox';
+import { runDoc } from './runDoc';
+import { resumeUpdate, runUpdate } from './runUpdate';
 
 /** O que o motor corre para cada tipo de nó. */
 export const NODE_RUNNERS: Record<NodeType, NodeRunner> = {
@@ -24,4 +31,30 @@ export const NODE_RUNNERS: Record<NodeType, NodeRunner> = {
   filter: runFilter,
   switch: runSwitch,
   stop: runStop,
+  set: runSet,
+  merge: runMerge,
+  subworkflow: runSubworkflow,
+  proxmox: runProxmox,
+  doc: runDoc,
+  update: runUpdate,
 };
+
+/**
+ * Os nós que, ao acabar uma espera, voltam a correr para ver se já podem seguir (o
+ * "Enviar e esperar pela resposta" e as fases de uma atualização). Devolvem null quando
+ * o passo só esperava a hora.
+ */
+export async function resumeNode(
+  context: NodeContext,
+  saved: Record<string, unknown>,
+  summary: string,
+): Promise<NodeResult | null> {
+  if (
+    context.node.type === 'gmail' &&
+    context.node.config.operation === 'message.sendAndWait'
+  ) {
+    return resumeSendAndWait(context, saved, summary);
+  }
+  if (context.node.type === 'update') return resumeUpdate(context, saved);
+  return null;
+}

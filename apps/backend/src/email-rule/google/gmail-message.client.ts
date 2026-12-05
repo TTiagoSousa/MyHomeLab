@@ -331,3 +331,186 @@ export async function untrashMessage(
   );
   if (!response.ok) await failed(response, 'Falha ao tirar do lixo');
 }
+
+export interface DraftRef {
+  id: string;
+  messageId: string;
+}
+
+/** Os rascunhos da conta (os mais recentes primeiro). */
+export async function listDrafts(
+  accessToken: string,
+  max: number,
+): Promise<DraftRef[]> {
+  const response = await gmailFetch(
+    `${GMAIL_API_BASE}/drafts?maxResults=${Math.min(100, Math.max(1, max))}`,
+    { headers: auth(accessToken) },
+  );
+  if (!response.ok) await failed(response, 'Falha ao ler os rascunhos');
+  const data = (await response.json()) as {
+    drafts?: { id: string; message: { id: string } }[];
+  };
+  return (data.drafts ?? []).map((draft) => ({
+    id: draft.id,
+    messageId: draft.message.id,
+  }));
+}
+
+/** Apaga um rascunho (de vez: os rascunhos não vão para o lixo). */
+export async function deleteDraft(
+  accessToken: string,
+  draftId: string,
+): Promise<void> {
+  const response = await gmailFetch(
+    `${GMAIL_API_BASE}/drafts/${encodeURIComponent(draftId)}`,
+    { method: 'DELETE', headers: auth(accessToken) },
+  );
+  if (response.status === 404) return;
+  if (!response.ok) await failed(response, 'Falha ao apagar o rascunho');
+}
+
+export interface ThreadRef {
+  id: string;
+  snippet: string;
+}
+
+/** As conversas de uma pesquisa do Gmail. */
+export async function listThreadRefs(
+  accessToken: string,
+  query: string,
+  max: number,
+): Promise<ThreadRef[]> {
+  const params = new URLSearchParams({
+    q: query,
+    maxResults: String(Math.min(100, Math.max(1, max))),
+  });
+  const response = await gmailFetch(`${GMAIL_API_BASE}/threads?${params}`, {
+    headers: auth(accessToken),
+  });
+  if (!response.ok) await failed(response, 'Falha ao ler as conversas');
+  const data = (await response.json()) as { threads?: ThreadRef[] };
+  return (data.threads ?? []).map((thread) => ({
+    id: thread.id,
+    snippet: thread.snippet ?? '',
+  }));
+}
+
+export interface ThreadOverview {
+  id: string;
+  subject: string;
+  from: string;
+  date: string;
+  count: number;
+  messageIds: string[];
+  labelIds: string[];
+}
+
+/** Uma conversa só com os cabeçalhos: o assunto, quem escreveu por último e as mensagens. */
+export async function getThreadOverview(
+  accessToken: string,
+  threadId: string,
+): Promise<ThreadOverview> {
+  const params = new URLSearchParams({ format: 'metadata' });
+  for (const header of ['From', 'Subject', 'Date']) {
+    params.append('metadataHeaders', header);
+  }
+  const response = await gmailFetch(
+    `${GMAIL_API_BASE}/threads/${encodeURIComponent(threadId)}?${params}`,
+    { headers: auth(accessToken) },
+  );
+  if (!response.ok) await failed(response, 'Falha ao ler a conversa');
+  const data = (await response.json()) as {
+    id: string;
+    messages?: {
+      id: string;
+      labelIds?: string[];
+      payload?: { headers?: GmailHeader[] };
+    }[];
+  };
+  const messages = data.messages ?? [];
+  const header = (index: number, name: string) =>
+    messages[index]?.payload?.headers?.find(
+      (item) => item.name.toLowerCase() === name.toLowerCase(),
+    )?.value ?? '';
+  const last = messages.length - 1;
+  return {
+    id: data.id,
+    subject: header(0, 'Subject'),
+    from: header(last, 'From'),
+    date: header(last, 'Date'),
+    count: messages.length,
+    messageIds: messages.map((message) => message.id),
+    labelIds: [
+      ...new Set(messages.flatMap((message) => message.labelIds ?? [])),
+    ],
+  };
+}
+
+/** A conversa toda para o lixo (o Gmail guarda-a 30 dias). */
+export async function trashThread(
+  accessToken: string,
+  threadId: string,
+): Promise<void> {
+  const response = await gmailFetch(
+    `${GMAIL_API_BASE}/threads/${encodeURIComponent(threadId)}/trash`,
+    { method: 'POST', headers: auth(accessToken) },
+  );
+  if (!response.ok)
+    await failed(response, 'Falha ao mandar a conversa para o lixo');
+}
+
+export async function untrashThread(
+  accessToken: string,
+  threadId: string,
+): Promise<void> {
+  const response = await gmailFetch(
+    `${GMAIL_API_BASE}/threads/${encodeURIComponent(threadId)}/untrash`,
+    { method: 'POST', headers: auth(accessToken) },
+  );
+  if (!response.ok) await failed(response, 'Falha ao tirar a conversa do lixo');
+}
+
+export interface LabelDetail {
+  id: string;
+  name: string;
+  messagesTotal: number;
+  messagesUnread: number;
+  threadsTotal: number;
+  threadsUnread: number;
+}
+
+export async function getLabel(
+  accessToken: string,
+  labelId: string,
+): Promise<LabelDetail> {
+  const response = await gmailFetch(
+    `${GMAIL_API_BASE}/labels/${encodeURIComponent(labelId)}`,
+    { headers: auth(accessToken) },
+  );
+  if (!response.ok) await failed(response, 'Falha ao ler a etiqueta');
+  const data = (await response.json()) as Partial<LabelDetail> & {
+    id: string;
+    name: string;
+  };
+  return {
+    id: data.id,
+    name: data.name,
+    messagesTotal: data.messagesTotal ?? 0,
+    messagesUnread: data.messagesUnread ?? 0,
+    threadsTotal: data.threadsTotal ?? 0,
+    threadsUnread: data.threadsUnread ?? 0,
+  };
+}
+
+/** Apaga a etiqueta (os emails ficam, só perdem a etiqueta). */
+export async function deleteLabel(
+  accessToken: string,
+  labelId: string,
+): Promise<void> {
+  const response = await gmailFetch(
+    `${GMAIL_API_BASE}/labels/${encodeURIComponent(labelId)}`,
+    { method: 'DELETE', headers: auth(accessToken) },
+  );
+  if (response.status === 404) return;
+  if (!response.ok) await failed(response, 'Falha ao apagar a etiqueta');
+}

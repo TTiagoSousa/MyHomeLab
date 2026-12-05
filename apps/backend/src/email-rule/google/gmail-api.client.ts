@@ -413,9 +413,65 @@ function labelKey(name: string): string {
   return name.trim().toLowerCase();
 }
 
+/** O nome de cada label tal como está no Gmail, por cache (para acertar as maiúsculas). */
+const labelNames = new WeakMap<LabelCache, Map<string, string>>();
+
 export async function loadLabelCache(accessToken: string): Promise<LabelCache> {
   const labels = await listLabels(accessToken);
-  return new Map(labels.map((label) => [labelKey(label.name), label.id]));
+  const cache: LabelCache = new Map(
+    labels.map((label) => [labelKey(label.name), label.id]),
+  );
+  labelNames.set(
+    cache,
+    new Map(labels.map((label) => [labelKey(label.name), label.name])),
+  );
+  return cache;
+}
+
+/** Muda o nome de uma label (ex.: só as maiúsculas). */
+export async function renameLabel(
+  accessToken: string,
+  labelId: string,
+  name: string,
+): Promise<void> {
+  const response = await gmailFetch(
+    `${GMAIL_API_BASE}/labels/${encodeURIComponent(labelId)}`,
+    {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ name }),
+    },
+  );
+  if (!response.ok) {
+    throw new Error(
+      `Falha ao mudar o nome da label Gmail "${name}": ${response.status}`,
+    );
+  }
+}
+
+/**
+ * A label existe com outras maiúsculas (ex.: "Bancos/klarna/X" quando a regra diz
+ * "Bancos/Klarna/X"): o Gmail trata-as como a mesma, mas mostra-a fora da pasta certa.
+ * Fica com o nome da regra. Se o Gmail recusar, a regra continua com a que lá está.
+ */
+async function fixLabelCase(
+  accessToken: string,
+  id: string,
+  name: string,
+  cache: LabelCache,
+): Promise<void> {
+  const names = labelNames.get(cache);
+  const current = names?.get(labelKey(name));
+  if (!names || current === undefined || current === name.trim()) return;
+  try {
+    await renameLabel(accessToken, id, name.trim());
+    names.set(labelKey(name), name.trim());
+  } catch {
+    names.set(labelKey(name), name.trim());
+  }
 }
 
 export async function resolveLabelIds(
@@ -438,7 +494,9 @@ export async function resolveLabelIds(
   const ids: string[] = [];
   for (const name of namesToResolve) {
     let id = cache.get(labelKey(name));
-    if (!id) {
+    if (id) {
+      await fixLabelCase(accessToken, id, name, cache);
+    } else {
       id = await createOrAdoptLabel(accessToken, name, cache);
       cache.set(labelKey(name), id);
     }
@@ -527,7 +585,7 @@ export async function getThreadMessages(
 export async function modifyThread(
   accessToken: string,
   threadId: string,
-  changes: { removeLabelIds: string[] },
+  changes: { addLabelIds?: string[]; removeLabelIds?: string[] },
 ): Promise<void> {
   const response = await gmailFetch(
     `${GMAIL_API_BASE}/threads/${threadId}/modify`,

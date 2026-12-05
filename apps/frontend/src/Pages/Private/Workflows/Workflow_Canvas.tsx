@@ -15,7 +15,7 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/base.css';
 import type { WorkflowEdge, WorkflowNode, WorkflowStepStatus } from '../../../Hooks/Workflows/workflowTypes';
-import Workflow_Node, { type Workflow_Flow_Node } from './Workflow_Node';
+import Workflow_Node, { type Agent_Attachments, type Workflow_Flow_Node } from './Workflow_Node';
 import { nodeKind, portLabel } from './nodeCatalog';
 import './Workflow_Canvas.scss';
 
@@ -43,9 +43,9 @@ interface Workflow_Canvas_Props {
   onSelect: (id: string | null) => void;
   subtitle: (node: WorkflowNode) => string;
   onChange?: (nodes: WorkflowNode[], edges: WorkflowEdge[]) => void;
-  statuses?: Record<string, WorkflowStepStatus | 'PENDING'>;
+  statuses?: Record<string, WorkflowStepStatus | 'PENDING' | 'PARENT'>;
   edgeStates?: Record<string, Edge_State>;
-  agentOf?: (node: WorkflowNode) => { color?: number; name?: string };
+  agentOf?: (node: WorkflowNode) => { color?: number; name?: string; attachments?: Agent_Attachments };
   problemsOf?: (node: WorkflowNode) => string[];
   fitKey?: number;
   showMiniMap?: boolean;
@@ -73,6 +73,7 @@ const toFlowNodes = (
         readOnly: Boolean(props.readOnly),
         agentColor: props.agentOf?.(node).color,
         agentName: props.agentOf?.(node).name,
+        attachments: props.agentOf?.(node).attachments,
         problems: props.problemsOf?.(node) ?? [],
       },
     };

@@ -6,14 +6,18 @@ import { useWorkflowRuns } from '../../../Hooks/Workflows/useWorkflowRuns';
 import { useWorkflowRun } from '../../../Hooks/Workflows/useWorkflowRun';
 import { useWorkflowTesting } from '../../../Hooks/Workflows/useWorkflowTesting';
 import { useWorkflowOptions } from '../../../Hooks/Workflows/useWorkflowOptions';
+import { useWorkflows } from '../../../Hooks/Workflows/useWorkflows';
 import { useAlert } from '../../../Contexts/Alert_Context';
-import type { WorkflowEdge, WorkflowNode } from '../../../Hooks/Workflows/workflowTypes';
+import type { Workflow as Workflow_Data, WorkflowEdge, WorkflowNode, WorkflowStepStatus } from '../../../Hooks/Workflows/workflowTypes';
 import Workflow_Canvas from './Workflow_Canvas';
 import Workflow_Settings from './Workflow_Settings';
 import Node_Picker from './Node_Picker';
 import Node_Editor from './Node_Editor';
 import Run_View from './Run_View';
 import Runs_List, { Runs_Filter_Bar } from './Runs_List';
+import Workflow_Versions from './Workflow_Versions';
+import Run_With_Data from './Run_With_Data';
+import { exportWorkflow, readWorkflowFile } from './workflowTransfer';
 import { draftFrom, draftPayload, emptyDraft, type Workflow_Draft } from './workflowDraft';
 import {
   ERROR_PORT,
@@ -21,6 +25,8 @@ import {
   configList,
   configString,
   gmailOperation,
+  isWarning,
+  namedValues,
   nextNodeId,
   nodePorts,
   nodeProblems,
@@ -99,8 +105,10 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
   const navigate = useNavigate();
   const { setAlert } = useAlert();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { workflow, loading, saving, error, saveWorkflow, runWorkflow, deleteWorkflow, duplicateWorkflow } = useWorkflow(workflowId);
-  const options = useWorkflowOptions();
+  const { workflow, loading, saving, error, saveWorkflow, runWorkflow, deleteWorkflow, duplicateWorkflow, replaceWorkflow } = useWorkflow(workflowId);
+  const allOptions = useWorkflowOptions();
+  const options = { ...allOptions, workflows: allOptions.workflows.filter((item) => item.id !== workflowId) };
+  const { importWorkflow } = useWorkflows();
   const testing = useWorkflowTesting(workflowId);
   const [draft, setDraft] = useState<Workflow_Draft>(emptyDraft);
   const [nodes, setNodes] = useState<WorkflowNode[]>([]);
@@ -108,7 +116,9 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
   const [dirty, setDirty] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pickerFrom, setPickerFrom] = useState<string | null>(null);
-  const [drawer, setDrawer] = useState<'picker' | 'settings' | null>(null);
+  const [drawer, setDrawer] = useState<'picker' | 'settings' | 'versions' | null>(null);
+  const [dataPanel, setDataPanel] = useState<'run' | 'simulate' | null>(null);
+  const importInput = useRef<HTMLInputElement>(null);
   const [saveError, setSaveError] = useState('');
   const [runsRefresh, setRunsRefresh] = useState(0);
   const [searchText, setSearchText] = useState('');
@@ -157,7 +167,11 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
     setSearchParams(next, { replace: true });
   };
 
-  const openRun = (id: string) => {
+  const openRun = (id: string, otherWorkflowId?: string) => {
+    if (otherWorkflowId && otherWorkflowId !== workflowId) {
+      navigate(`${WORKFLOWS_PATH}/${otherWorkflowId}?mode=runs&run=${id}`);
+      return;
+    }
     const next = new URLSearchParams(searchParams);
     next.set('mode', 'runs');
     next.set('run', id);
@@ -165,6 +179,13 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
   };
 
   const agentFor = (key: string | null | undefined) => options.agents.find((agent) => agent.key === key);
+
+  const updateSubtitle = (config: WorkflowNode['config']) => {
+    const operation = configString(config, 'operation') || 'update.next';
+    if (operation === 'update.next') return t(`panel.update.targets.${configString(config, 'target') === 'apps' ? 'apps' : 'host'}`);
+    if (operation === 'update.checks') return configString(config, 'window') ? t('subtitle.window', { window: configString(config, 'window') }) : t('subtitle.anyTime');
+    return t('subtitle.waitUpTo', { count: Number(configString(config, 'waitHours')) || (operation === 'update.ask' ? 72 : operation === 'update.install' ? 12 : 24) });
+  };
 
   const subtitle = (node: WorkflowNode) => {
     const config = node.config;
@@ -198,6 +219,21 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
         return options.projects.find((project) => project.id === configString(config, 'projectId'))?.name ?? t('panel.board.chooseProject');
       case 'wait':
         return `${configString(config, 'amount') || '10'} ${t(`panel.wait.units.${configString(config, 'unit') || 'minutes'}`)}`;
+      case 'set':
+        return namedValues(config)
+          .map((entry) => entry.name)
+          .filter(Boolean)
+          .join(', ');
+      case 'merge':
+        return t(`panel.merge.${configString(config, 'mode') || 'all'}`);
+      case 'update':
+        return updateSubtitle(config);
+      case 'proxmox':
+        return configString(config, 'operation') === 'disk.grow' ? t('subtitle.grow', { count: Number(config.growGb) || 20 }) : t(`proxmoxOps.${configString(config, 'operation') || 'disks.list'}`);
+      case 'doc':
+        return configString(config, 'folder') || configString(config, 'title');
+      case 'subworkflow':
+        return allOptions.workflows.find((item) => item.id === configString(config, 'workflowId'))?.name ?? t('panel.subworkflow.choose');
       default:
         return '';
     }
@@ -206,7 +242,18 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
   const agentOf = (node: WorkflowNode) => {
     if (node.type !== 'agent') return {};
     const agent = agentFor(configString(node.config, 'agentKey') || draft.agentKey);
-    return { color: agent?.color, name: agent?.name };
+    const docIds = [...draft.docIds, ...configList(node.config, 'docIds')];
+    const tools = configList(node.config, 'tools');
+    return {
+      color: agent?.color,
+      name: agent?.name,
+      attachments: {
+        docs: options.docs.filter((doc) => docIds.includes(doc.id)).map((doc) => doc.title),
+        tools: tools.length ? tools.length : null,
+        totalTools: agent?.tools?.length ?? 0,
+        model: configString(node.config, 'model'),
+      },
+    };
   };
 
   const problemsInfo = problemsContext(nodes, edges, draft.agentKey || null);
@@ -228,6 +275,7 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
     }
     setNodes(nextNodes);
     setEdges(nextEdges);
+    if (testing.simulation) testing.clearSimulation();
     markDirty();
   };
 
@@ -260,7 +308,7 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
     if (id) setDrawer(null);
   };
 
-  const toggleDrawer = (kind: 'picker' | 'settings') => {
+  const toggleDrawer = (kind: 'picker' | 'settings' | 'versions') => {
     setPickerFrom(selectedId);
     setSelectedId(null);
     setDrawer(drawer === kind ? null : kind);
@@ -283,7 +331,7 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
     ...source,
     id: nextNodeId(source.type, nodes, reservedIds),
     name,
-    config: withConfigPorts(structuredClone(source.config)),
+    config: withConfigPorts(structuredClone(source.config), source.type),
     ...freeSpot(source.x + PASTE_OFFSET, source.y + PASTE_OFFSET, nodes),
   });
 
@@ -308,7 +356,7 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
       name: t(entry.nameKey, entry.nameValues),
       note: '',
       ...freeSpot((from?.x ?? 0) + NEW_NODE_GAP, from?.y ?? 0, nodes),
-      config: withConfigPorts(structuredClone(entry.config)),
+      config: withConfigPorts(structuredClone(entry.config), entry.type),
     };
     const fromPorts = from ? nodePorts(from) : [];
     const port = fromPorts.find((item) => !edges.some((edge) => edge.from === from?.id && edge.port === item));
@@ -324,7 +372,7 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
   };
 
   const blockedBy = () => {
-    const names = nodes.filter((node) => nodeProblems(node, problemsInfo).length > 0).map((node) => node.name);
+    const names = nodes.filter((node) => nodeProblems(node, problemsInfo).some((key) => !isWarning(key))).map((node) => node.name);
     if (!names.length) return false;
     setSaveError(t('problems.blocked', { steps: names.join(', ') }));
     return true;
@@ -352,13 +400,56 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
     else if (changeCount.current === count) setDirty(false);
   };
 
-  const runNow = async () => {
+  const runNow = async (data?: Record<string, unknown>) => {
     if (blockedBy()) return;
     if (dirty && !(await save())) return;
-    const id = await runWorkflow();
+    const id = await runWorkflow(data);
     if (!id) return;
+    setDataPanel(null);
     setRunsRefresh((value) => value + 1);
     openRun(id);
+  };
+
+  const simulateAll = async (data?: Record<string, unknown>) => {
+    setDataPanel(null);
+    setSelectedId(null);
+    await testing.simulate(nodes, edges, data);
+  };
+
+  const applyWorkflow = (next: Workflow_Data) => {
+    replaceWorkflow(next);
+    setDraft(draftFrom(next));
+    setNodes(withNodePorts(next.nodes));
+    setEdges(next.edges);
+    setPast([]);
+    setFuture([]);
+    setDirty(false);
+  };
+
+  const restored = (next: Workflow_Data) => {
+    applyWorkflow(next);
+    setDrawer(null);
+    setAlert({ open: true, message: t('alerts.restored'), type: 'success' });
+  };
+
+  const exportCurrent = () => {
+    if (workflow) exportWorkflow(workflow, draft, nodes, edges);
+  };
+
+  const importFile = async (file: File | undefined) => {
+    if (!file) return;
+    const parsed = await readWorkflowFile(file);
+    if (!parsed) {
+      setAlert({ open: true, message: t('alerts.importInvalid'), type: 'error' });
+      return;
+    }
+    const result = await importWorkflow(parsed);
+    if (typeof result === 'string') {
+      setAlert({ open: true, message: result, type: 'error' });
+      return;
+    }
+    setAlert({ open: true, message: t('alerts.imported'), type: 'success' });
+    navigate(`${WORKFLOWS_PATH}/${result.id}`);
   };
 
   const startAgain = async (action: 'retry' | 'rerun') => {
@@ -435,6 +526,10 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
 
   const selected = nodes.find((node) => node.id === selectedId) ?? null;
   const liveRun = liveRuns[0];
+  const simulation = testing.simulation;
+  const simulatedStatuses: Record<string, WorkflowStepStatus> | undefined = simulation
+    ? Object.fromEntries(nodes.map((node) => [node.id, simulation.steps.find((step) => step.nodeId === node.id)?.status ?? 'SKIPPED']))
+    : undefined;
 
   return (
     <div className='Workflows_Page Workflow_Editor_Page'>
@@ -469,9 +564,12 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
             {t('actions.settings')}
           </button>
           <button type='button' className='Workflow_Ghost' onClick={toggleEnabled} disabled={saving}>{t(workflow.enabled ? 'actions.disable' : 'actions.enable')}</button>
-          <button type='button' className='Workflow_Ghost' onClick={runNow} disabled={saving}>
+          <button type='button' className='Workflow_Ghost' onClick={() => runNow()} disabled={saving}>
             <Icon.Send />
             {t('actions.runNow')}
+          </button>
+          <button type='button' className='Workflow_Ghost' onClick={() => setDataPanel(dataPanel === 'run' ? null : 'run')} disabled={saving} aria-pressed={dataPanel === 'run'}>
+            {t('actions.runWithData')}
           </button>
           <button type='button' className='Workflow_Solid' onClick={save} disabled={!dirty || saving} title={t('shortcuts.save')}>
             {saving ? t('actions.saving') : t('actions.save')}
@@ -486,6 +584,31 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
         </div>
       )}
       {saveError && <p className='Workflow_Note error'>{saveError}</p>}
+      {dataPanel && (
+        <Run_With_Data
+          busy={saving || testing.simulating}
+          submitLabel={dataPanel === 'run' ? t('actions.runNow') : t('simulate.run')}
+          onSubmit={(data) => (dataPanel === 'run' ? runNow(data) : simulateAll(data))}
+          onCancel={() => setDataPanel(null)}
+        />
+      )}
+      {mode === 'edit' && (testing.simulating || simulation || testing.simulationError) && (
+        <div className={`Workflow_Sim_Bar${simulation?.status === 'failed' || testing.simulationError ? ' failed' : ''}`} role='status'>
+          <span>
+            {testing.simulating
+              ? t('simulate.running')
+              : testing.simulationError ||
+                (simulation?.status === 'failed'
+                  ? t('simulate.failed', { error: simulation.error ?? '' })
+                  : t('simulate.done', { count: simulation?.steps.length ?? 0, tokens: simulation?.steps.reduce((total, step) => total + step.tokens, 0) ?? 0 }))}
+          </span>
+          {!testing.simulating && (
+            <button type='button' className='Workflow_Ghost small' onClick={testing.clearSimulation}>
+              {t('simulate.clear')}
+            </button>
+          )}
+        </div>
+      )}
 
       {mode === 'edit' ? (
         <section className='Workflow_Stage'>
@@ -497,6 +620,7 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
             subtitle={subtitle}
             agentOf={agentOf}
             problemsOf={problemsOf}
+            statuses={simulatedStatuses}
             onChange={changeGraph}
             deleteEnabled={!selected && !drawer && !confirmLeave}
             fitKey={fitKey}
@@ -512,9 +636,40 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
               <button type='button' onClick={redo} disabled={!future.length} title={t('shortcuts.redo')}>{t('toolbar.redo')}</button>
               <button type='button' onClick={arrange} title={t('toolbar.layoutHint')}>{t('toolbar.layout')}</button>
             </div>
+            <div className='Workflow_Tool_Group' role='group' aria-label={t('toolbar.more')}>
+              <button type='button' onClick={() => simulateAll()} disabled={testing.simulating} title={t('simulate.hint')}>
+                {testing.simulating ? t('simulate.running') : t('simulate.all')}
+              </button>
+              <button type='button' onClick={() => setDataPanel(dataPanel === 'simulate' ? null : 'simulate')} disabled={testing.simulating} title={t('simulate.withDataHint')}>
+                {t('simulate.withData')}
+              </button>
+              <button type='button' onClick={() => toggleDrawer('versions')} aria-pressed={drawer === 'versions'}>{t('versions.title')}</button>
+              <button type='button' onClick={exportCurrent} title={t('transfer.exportHint')}>{t('transfer.export')}</button>
+              <button type='button' onClick={() => importInput.current?.click()} title={t('transfer.importHint')}>{t('transfer.import')}</button>
+            </div>
+            <input
+              ref={importInput}
+              className='Workflow_File_Input'
+              type='file'
+              accept='application/json,.json'
+              aria-label={t('transfer.import')}
+              onChange={(event) => {
+                importFile(event.target.files?.[0]);
+                event.target.value = '';
+              }}
+            />
           </div>
           <p className='Workflow_Stage_Hint'>{t('editorHint')}</p>
           {drawer === 'picker' && <Node_Picker agents={options.agents} onPick={addNode} onClose={() => setDrawer(null)} />}
+          {drawer === 'versions' && workflowId && (
+            <Workflow_Versions
+              workflowId={workflowId}
+              dirty={dirty}
+              onRestored={restored}
+              onError={(message) => setAlert({ open: true, message, type: 'error' })}
+              onClose={() => setDrawer(null)}
+            />
+          )}
           {drawer === 'settings' && (
             <div className='Workflow_Drawer' role='dialog' aria-label={t('settings.title')}>
               <header>

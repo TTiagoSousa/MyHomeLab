@@ -168,6 +168,31 @@
     }
   }
 
+  .EmailRules_schedule{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    padding: 10px 14px;
+    border: 1px solid var(--hud-line);
+    border-radius: var(--ctrl-radius);
+    font-size: 13px;
+    color: var(--text-soft);
+
+    &.none{
+      border-color: var(--stat-attention);
+    }
+
+    button{
+      @include Mixin.Ghost_Button;
+      height: 28px;
+      padding: 0 10px;
+      font-size: 12px;
+      color: var(--accent);
+    }
+  }
+
   .EmailRules_chips{
     display: flex;
     flex-wrap: wrap;

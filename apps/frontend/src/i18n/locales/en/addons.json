@@ -2561,18 +2561,6 @@
         "result_one": "{{count}} update put on the board",
         "result_other": "{{count}} updates put on the board"
       },
-      "gmail_rules_run": {
-        "title": "Run the rules",
-        "description": "Runs this account's rules on the inbox: labels, read, archive, star. \"Run now\" runs them right away.",
-        "result_one": "{{count}} email changed",
-        "result_other": "{{count}} emails changed"
-      },
-      "gmail_rules_doc": {
-        "title": "Rules to a document",
-        "description": "Writes this account's rules in alphabetical order, with the place each one runs in, to the \"Regras do Gmail\" document in the Apps/Gmail/<email> folder of Documents — created on its own the first time (the previous version is kept).",
-        "result_one": "{{count}} rule written",
-        "result_other": "{{count}} rules written"
-      },
       "gmail_summary": {
         "title": "Email summary",
         "description": "Summarises today's emails of this account with AI and leaves the summary in Notifications.",
@@ -2617,7 +2605,19 @@
       "approveHint": "Proposals show up in Notifications, under Needs you, where you accept or reject each one.",
       "auto": "Apply on its own",
       "autoHint": "New proposals become rules straight away and you get a notice with what was created. Invalid ones wait for you."
-    }
+    },
+    "lastFailedShort_one": "Last run: {{date}} · failed",
+    "lastFailedShort_other": "Last run: {{date}} · failed ({{count}} in a row)",
+    "stoppedAccount": "Stopped: account disconnected",
+    "stoppedFailures": "Paused: failed too many times in a row",
+    "paused": "Paused",
+    "pause": "Pause",
+    "resume": "Resume",
+    "history_one": "Last run",
+    "history_other": "Last {{count}} runs",
+    "runOk": "Ran",
+    "runFailed": "Failed",
+    "manual": "by hand"
   },
   "stirlingModal": {
     "title": "Connect Stirling-PDF",

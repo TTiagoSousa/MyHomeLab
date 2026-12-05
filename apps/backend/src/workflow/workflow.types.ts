@@ -18,6 +18,12 @@ export const NODE_TYPES = [
   'filter',
   'switch',
   'stop',
+  'set',
+  'merge',
+  'subworkflow',
+  'proxmox',
+  'doc',
+  'update',
 ] as const;
 
 export type NodeType = (typeof NODE_TYPES)[number];
@@ -27,6 +33,10 @@ export const GMAIL_OPERATIONS = {
   'message.getMany': { label: 'Ler emails', write: false },
   'message.get': { label: 'Ler um email', write: false },
   'message.send': { label: 'Enviar um email', write: true },
+  'message.sendAndWait': {
+    label: 'Enviar e esperar pela resposta',
+    write: true,
+  },
   'message.reply': { label: 'Responder a um email', write: true },
   'message.addLabel': { label: 'Pôr uma etiqueta', write: true },
   'message.removeLabel': { label: 'Tirar uma etiqueta', write: true },
@@ -35,10 +45,26 @@ export const GMAIL_OPERATIONS = {
   'message.archive': { label: 'Arquivar', write: true },
   'message.trash': { label: 'Mandar para o lixo', write: true },
   'message.star': { label: 'Pôr estrela', write: true },
+  'thread.getMany': { label: 'Ler conversas', write: false },
+  'thread.get': { label: 'Ler uma conversa', write: false },
+  'thread.reply': { label: 'Responder a uma conversa', write: true },
+  'thread.addLabel': { label: 'Pôr uma etiqueta na conversa', write: true },
+  'thread.removeLabel': {
+    label: 'Tirar uma etiqueta da conversa',
+    write: true,
+  },
+  'thread.trash': { label: 'Mandar a conversa para o lixo', write: true },
+  'thread.untrash': { label: 'Tirar a conversa do lixo', write: true },
   'draft.create': { label: 'Criar um rascunho', write: true },
+  'draft.getMany': { label: 'Ver os rascunhos', write: false },
+  'draft.get': { label: 'Ler um rascunho', write: false },
+  'draft.delete': { label: 'Apagar um rascunho', write: true },
   'label.getMany': { label: 'Ver as etiquetas', write: false },
+  'label.get': { label: 'Ver uma etiqueta', write: false },
   'label.create': { label: 'Criar uma etiqueta', write: true },
+  'label.delete': { label: 'Apagar uma etiqueta', write: true },
   'rules.run': { label: 'Correr as regras', write: true },
+  'rules.doc': { label: 'Escrever as regras num documento', write: true },
 } as const;
 
 export type GmailOperation = keyof typeof GMAIL_OPERATIONS;
@@ -46,9 +72,45 @@ export type GmailOperation = keyof typeof GMAIL_OPERATIONS;
 /** As operações do Gmail que mandam um email (contam para o limite diário). */
 export const GMAIL_SENDS: string[] = [
   'message.send',
+  'message.sendAndWait',
   'message.reply',
+  'thread.reply',
   'draft.create',
 ];
+
+/** "Enviar e esperar pela resposta": as duas saídas. */
+export const REPLIED_PORT = 'respondeu';
+export const NO_REPLY_PORT = 'semResposta';
+
+/**
+ * O nó "Atualização": as fases de uma atualização (o estudo, a decisão dele, as validações
+ * e a instalação), cada uma com as suas saídas. Todas mudam ou esperam: num teste simulam-se.
+ */
+export const UPDATE_OPERATIONS = {
+  'update.next': {
+    label: 'Pegar a próxima',
+    ports: ['estudar', 'decidir', 'validar', 'nada'],
+  },
+  'update.study': {
+    label: 'Esperar pelo estudo',
+    ports: ['pronto', 'precisaDeTi', 'maisTarde', 'cancelada', 'falhou'],
+  },
+  'update.ask': {
+    label: 'Pedir a tua decisão',
+    ports: ['aprovou', 'recusou', 'maisTarde', 'semResposta', 'outro'],
+  },
+  'update.checks': { label: 'Validações', ports: ['passou', 'falhou'] },
+  'update.install': {
+    label: 'Instalar e verificar',
+    ports: ['feito', 'falhou', 'precisaDeTi'],
+  },
+} as const;
+
+export type UpdateOperation = keyof typeof UPDATE_OPERATIONS;
+
+export const updateOperation = (operation: unknown) =>
+  UPDATE_OPERATIONS[operation as UpdateOperation] ??
+  UPDATE_OPERATIONS['update.next'];
 
 /** As tarefas do nó de IA rápida (sem ferramentas). */
 export const AI_TASKS = ['text', 'classify', 'extract'] as const;
@@ -68,6 +130,8 @@ const RESERVED_PORTS = [
   EMPTY_PORT,
   'sim',
   'nao',
+  'respondeu',
+  'semResposta',
 ];
 
 export type NodeConfig = Record<string, unknown>;
@@ -102,20 +166,35 @@ export interface WorkflowGraph {
   workflow?: WorkflowSnapshot;
 }
 
+/** O que acontece quando uma execução falha: avisar e/ou correr outro workflow. */
+export interface WorkflowOnError {
+  notify?: boolean;
+  workflowId?: string;
+}
+
 /** As regras do workflow (coluna `settings`). */
 export interface WorkflowSettings {
   maxSendsPerDay?: number;
   quietFrom?: string;
   quietTo?: string;
   retentionDays?: number;
+  onError?: WorkflowOnError;
 }
 
-/** Uma volta de um "Para cada": a execução-filha a começar, com o item. */
-export interface ForEachChild {
-  item: unknown;
-  index: number;
-  pending: string[];
-}
+/** Uma volta de um "Para cada" (fica dentro da execução-mãe e não aparece nas listas). */
+export const FOR_EACH_TRIGGER = 'forEach';
+/** Uma execução começada por um passo "Correr workflow" de outro workflow. */
+export const SUBWORKFLOW_TRIGGER = 'subworkflow';
+/** Uma execução do workflow de erro de outro (não volta a chamar o de erro). */
+export const ERROR_TRIGGER = 'error';
+/** As execuções-filhas por que um passo espera (a mãe fica parada até acabarem). */
+export const CHILD_TRIGGERS = [FOR_EACH_TRIGGER, SUBWORKFLOW_TRIGGER];
+/** Quantos "Correr workflow" dentro de outros, no máximo. */
+export const MAX_CALL_DEPTH = 3;
+/** "Para cada": no máximo tantas voltas, e tantas ao mesmo tempo (por omissão 2). */
+export const MAX_FOR_EACH_ITEMS = 100;
+export const forEachConcurrency = (config: NodeConfig) =>
+  Math.min(10, Math.max(1, Math.round(Number(config.concurrency) || 2)));
 
 /** O que um nó devolve ao motor. */
 export interface NodeResult {
@@ -128,8 +207,14 @@ export interface NodeResult {
   waitUntil?: Date;
   /** Um "Parar": acaba a execução assim. */
   stop?: { status: 'done' | 'failed'; message: string };
-  /** Um "Para cada": as execuções-filhas a criar. */
-  children?: { items: unknown[] };
+  /** Um "Para cada": as execuções-filhas a criar (no máximo `concurrency` ao mesmo tempo). */
+  children?: { items: unknown[]; concurrency: number };
+  /** Um "Correr workflow": a execução a criar e se espera pelo resultado. */
+  subworkflow?: {
+    workflowId: string;
+    data: Record<string, unknown>;
+    wait: boolean;
+  };
   tokensIn?: number;
   tokensOut?: number;
 }
@@ -226,6 +311,12 @@ export function nodePorts(
       return ['out', EMPTY_PORT];
     case 'stop':
       return [];
+    case 'gmail':
+      return node.config.operation === 'message.sendAndWait'
+        ? [REPLIED_PORT, NO_REPLY_PORT]
+        : ['out'];
+    case 'update':
+      return [...updateOperation(node.config.operation).ports];
     default:
       return ['out'];
   }
@@ -237,7 +328,15 @@ export function isWriteNode(node: Pick<WorkflowNode, 'type' | 'config'>) {
     const operation = GMAIL_OPERATIONS[node.config.operation as GmailOperation];
     return !operation || operation.write;
   }
-  return ['notify', 'chat', 'todo', 'board', 'agent'].includes(node.type);
+  if (node.type === 'proxmox')
+    return (
+      node.config.operation === 'disk.grow' ||
+      node.config.operation === 'updates.open'
+    );
+  if (node.type === 'doc' || node.type === 'update') return true;
+  return ['notify', 'chat', 'todo', 'board', 'agent', 'subworkflow'].includes(
+    node.type,
+  );
 }
 
 /** Os nomes dos tipos, para as mensagens dos agentes e dos erros. */
@@ -256,4 +355,10 @@ export const NODE_LABELS: Record<NodeType, string> = {
   filter: 'Filtrar',
   switch: 'Escolher caminho',
   stop: 'Parar',
+  set: 'Definir valores',
+  merge: 'Juntar',
+  subworkflow: 'Correr workflow',
+  proxmox: 'Proxmox',
+  doc: 'Escrever registo',
+  update: 'Atualização',
 };

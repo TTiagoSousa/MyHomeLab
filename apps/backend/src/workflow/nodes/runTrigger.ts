@@ -3,14 +3,30 @@ import { asText } from '../workflow.types';
 
 const TRIGGER_LABEL: Record<string, string> = {
   schedule: 'à hora marcada',
+  interval: 'de X em X tempo',
   manual: 'correu à mão',
   jarvis: 'pedido ao Jarvis',
   gmail: 'email novo',
+  retry: 'repetida a partir da falha',
+  rerun: 'corrida de novo',
+  forEach: 'uma volta de um «Para cada»',
+  subworkflow: 'chamada por outro workflow',
+  error: 'um workflow falhou',
 };
+
+/** Os dados com que a execução começou (à mão "com dados", outro workflow, um erro). */
+const inputOf = (triggerData: Record<string, unknown>) =>
+  typeof triggerData.data === 'object' &&
+  triggerData.data !== null &&
+  !Array.isArray(triggerData.data)
+    ? (triggerData.data as Record<string, unknown>)
+    : null;
 
 /**
  * O "Quando": dá a data e a hora de Lisboa a que a execução começou e, num "Email novo",
  * o email que a disparou (em "email" e nos campos de cima: from, subject, snippet…).
+ * Com dados de entrada (correr com dados, "Correr workflow", workflow de erro), dá-os em
+ * "data" e nos campos de cima.
  */
 export const runTrigger: NodeRunner = (context) => {
   const now = new Date();
@@ -55,6 +71,7 @@ export const runTrigger: NodeRunner = (context) => {
       summary: `${batch.length} emails novos (em lote)`,
     });
   }
+  const input = inputOf(context.triggerData);
   const emailText = email
     ? `De: ${asText(email.from)}\nAssunto: ${asText(email.subject)}\n${asText(email.text) || asText(email.snippet)}`
     : undefined;
@@ -73,10 +90,11 @@ export const runTrigger: NodeRunner = (context) => {
       }),
       at: now.toISOString(),
       trigger,
+      ...(input ? { ...input, data: input } : {}),
       ...(email ? { ...email, email, text: emailText } : {}),
     },
     summary: email
       ? `email de ${asText(email.from)}: "${asText(email.subject).slice(0, 80)}"`
-      : (TRIGGER_LABEL[trigger] ?? trigger),
+      : `${TRIGGER_LABEL[trigger] ?? trigger}${input ? ` · com dados (${Object.keys(input).slice(0, 5).join(', ')})` : ''}`,
   });
 };

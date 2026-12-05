@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { ScheduleAgent } from '../../../Hooks/Schedules/scheduleTypes';
 import type { WorkflowNodeType } from '../../../Hooks/Workflows/workflowTypes';
 import * as Icon from '../../../Imports/icons';
-import { GMAIL_GROUPS, GMAIL_OPERATIONS, type Picker_Entry } from './nodeCatalog';
+import { GMAIL_GROUPS, GMAIL_OPERATIONS, PROXMOX_OPERATIONS, type Picker_Entry } from './nodeCatalog';
 import Node_Icon from './Node_Icon';
 
 interface Node_Picker_Props {
@@ -23,10 +23,21 @@ const GMAIL_ENTRIES: Picker_Entry[] = GMAIL_OPERATIONS.map((operation) =>
   entry(`gmail-${operation.op}`, 'gmail', { operation: operation.op, accountIds: [], ...(operation.op === 'message.getMany' ? { scope: 'today', max: 40 } : {}) }, `gmailOps.${operation.op}`),
 );
 
+const PROXMOX_ENTRY_CONFIG: Record<string, { key: string; config: Record<string, unknown> }> = {
+  'disks.list': { key: 'proxmox-list', config: { serverIds: [], vmids: '' } },
+  'disk.grow': { key: 'proxmox-grow', config: { target: '', growGb: 20 } },
+  'updates.list': { key: 'proxmox-updates', config: { serverIds: [] } },
+  'updates.open': { key: 'proxmox-open', config: { serverIds: [] } },
+};
+
+const PROXMOX_ENTRIES: Picker_Entry[] = PROXMOX_OPERATIONS.map((operation) =>
+  entry(PROXMOX_ENTRY_CONFIG[operation.op].key, 'proxmox', { operation: operation.op, ...PROXMOX_ENTRY_CONFIG[operation.op].config }, `proxmoxOps.${operation.op}`),
+);
+
 const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
   const { t } = useTranslation('workflows');
   const [query, setQuery] = useState('');
-  const [view, setView] = useState<'root' | 'gmail'>('root');
+  const [view, setView] = useState<'root' | 'gmail' | 'proxmox'>('root');
 
   const sections: Section[] = [
     {
@@ -36,6 +47,12 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
         entry('board', 'board', { projectId: '', stateId: '', assignee: '', title: '', description: '' }, 'types.board'),
         entry('notify', 'notify', { title: '', message: '' }, 'types.notify'),
         entry('chat', 'chat', { title: '', message: '', conversation: 'new' }, 'types.chat'),
+        entry('doc', 'doc', { folder: '', title: '', content: '', mode: 'append' }, 'types.doc'),
+        entry('update-next', 'update', { operation: 'update.next', target: 'host', serverIds: [], accountIds: [] }, 'updateOps.update.next'),
+        entry('update-study', 'update', { operation: 'update.study', updateId: '', waitHours: 24 }, 'updateOps.update.study'),
+        entry('update-ask', 'update', { operation: 'update.ask', updateId: '', waitHours: 72, question: '' }, 'updateOps.update.ask'),
+        entry('update-checks', 'update', { operation: 'update.checks', updateId: '', window: '02:00-06:00', minFreeGb: 5, kernelApproval: true, pveApproval: true, majorApproval: true }, 'updateOps.update.checks'),
+        entry('update-install', 'update', { operation: 'update.install', updateId: '', waitHours: 12 }, 'updateOps.update.install'),
       ],
     },
     {
@@ -59,7 +76,10 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
       entries: [
         entry('if', 'if', { value: '', op: 'equals', compare: '' }, 'types.if'),
         entry('wait', 'wait', { amount: 10, unit: 'minutes' }, 'types.wait'),
-        entry('forEach', 'forEach', { items: '', max: 50 }, 'types.forEach'),
+        entry('forEach', 'forEach', { items: '', max: 50, concurrency: 2 }, 'types.forEach'),
+        entry('set', 'set', { fields: [{ name: '', value: '' }] }, 'types.set'),
+        entry('merge', 'merge', { mode: 'all' }, 'types.merge'),
+        entry('subworkflow', 'subworkflow', { workflowId: '', input: '', wait: true }, 'types.subworkflow'),
         entry('filter', 'filter', { items: '', field: '', op: 'equals', compare: '' }, 'types.filter'),
         entry('switch', 'switch', { value: '', cases: [{ name: '', op: 'equals', compare: '' }] }, 'types.switch'),
         entry('stop', 'stop', { status: 'done', message: '' }, 'types.stop'),
@@ -70,7 +90,7 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
   const label = (item: Picker_Entry) => t(item.nameKey, item.nameValues);
   const words = query.trim().toLowerCase();
   const matches = words
-    ? [...GMAIL_ENTRIES, ...sections.flatMap((section) => section.entries)].filter((item) =>
+    ? [...GMAIL_ENTRIES, ...PROXMOX_ENTRIES, ...sections.flatMap((section) => section.entries)].filter((item) =>
         `${label(item)} ${item.type === 'gmail' ? 'gmail email' : ''}`.toLowerCase().includes(words),
       )
     : [];
@@ -90,10 +110,10 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
   return (
     <div className='Workflow_Drawer Node_Picker' role='dialog' aria-label={t('picker.title')}>
       <header>
-        {view === 'gmail' ? (
+        {view !== 'root' ? (
           <button type='button' className='Workflow_Drawer_back' onClick={() => setView('root')}>
             <Icon.Chevron />
-            <span>Gmail</span>
+            <span>{view === 'gmail' ? 'Gmail' : 'Proxmox'}</span>
           </button>
         ) : (
           <span className='Workflow_Drawer_title'>{t('picker.title')}</span>
@@ -106,6 +126,8 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
       <div className='Workflow_Drawer_body'>
         {words ? (
           matches.length ? <ul className='Node_Picker_list'>{matches.map(renderEntry)}</ul> : <p className='Workflow_Note'>{t('picker.noResults')}</p>
+        ) : view === 'proxmox' ? (
+          <ul className='Node_Picker_list'>{PROXMOX_ENTRIES.map(renderEntry)}</ul>
         ) : view === 'gmail' ? (
           GMAIL_GROUPS.map((group) => (
             <section key={group}>
@@ -126,6 +148,18 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
                     <span className='Node_Picker_text'>
                       <b>Gmail</b>
                       <small>{t('picker.gmailHint', { count: GMAIL_OPERATIONS.length })}</small>
+                    </span>
+                    <span className='Node_Picker_more'>
+                      <Icon.Chevron />
+                    </span>
+                  </button>
+                </li>
+                <li>
+                  <button type='button' onClick={() => setView('proxmox')}>
+                    <Node_Icon node={{ type: 'proxmox', config: {}, name: 'Proxmox' }} />
+                    <span className='Node_Picker_text'>
+                      <b>Proxmox</b>
+                      <small>{t('picker.proxmoxHint', { count: PROXMOX_ENTRIES.length })}</small>
                     </span>
                     <span className='Node_Picker_more'>
                       <Icon.Chevron />

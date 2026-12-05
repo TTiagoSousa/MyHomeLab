@@ -34,5 +34,14 @@ export const useWorkflows = () => {
     }
   };
 
-  return { workflows, loading, error, fetchWorkflows, createWorkflow };
+  const importWorkflow = async (exported: Record<string, unknown>): Promise<Workflow | string> => {
+    try {
+      const response = await http.post(End_Points.Workflows_Import_Endpoint(), { workflow: exported }, { withCredentials: true });
+      return response.data;
+    } catch (error: any) {
+      return workflowErrorMessage(error);
+    }
+  };
+
+  return { workflows, loading, error, fetchWorkflows, createWorkflow, importWorkflow };
 };

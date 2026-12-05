@@ -29,7 +29,8 @@
   "kind": {
     "workflow": "Workflow",
     "schedule": "Disparo",
-    "wait": "Reanuda"
+    "wait": "Reanuda",
+    "cron": "Cron job"
   },
   "modes": {
     "label": "Modo",
@@ -47,14 +48,18 @@
     "cancel": "Cancelar",
     "close": "Cerrar",
     "settings": "Ajustes",
-    "back": "Volver a los workflows"
+    "back": "Volver a los workflows",
+    "runWithData": "Ejecutar con datos"
   },
   "alerts": {
     "saved": "Workflow guardado.",
     "running": "En ejecución. Síguelo en Ejecuciones.",
     "deleted": "Workflow borrado.",
     "duplicated": "Workflow duplicado.",
-    "dataLoaded": "Los datos de esta ejecución son ahora la entrada de las pruebas."
+    "dataLoaded": "Los datos de esta ejecución son ahora la entrada de las pruebas.",
+    "restored": "Versión restaurada.",
+    "imported": "Workflow importado (apagado).",
+    "importInvalid": "Ese archivo no es un workflow exportado."
   },
   "empty": {
     "title": "Aún no hay workflows",
@@ -71,7 +76,23 @@
     "outro": "otro",
     "item": "para cada",
     "vazio": "vacío",
-    "unnamed": "sin nombre"
+    "unnamed": "sin nombre",
+    "stop": "para aquí",
+    "respondeu": "respondió",
+    "semResposta": "sin respuesta",
+    "estudar": "estudiar",
+    "decidir": "decidir",
+    "validar": "validar",
+    "nada": "nada",
+    "pronto": "lista",
+    "precisaDeTi": "te necesita",
+    "maisTarde": "más tarde",
+    "cancelada": "cancelada",
+    "falhou": "falló",
+    "aprovou": "aprobó",
+    "recusou": "rechazó",
+    "passou": "pasó",
+    "feito": "hecho"
   },
   "outputs": {
     "date": "fecha",
@@ -100,7 +121,42 @@
     "index": "posición",
     "items": "elementos",
     "case": "camino",
-    "value": "valor"
+    "value": "valor",
+    "results": "resultados",
+    "failed": "fallidas",
+    "inputs": "entradas",
+    "arrived": "llegaron",
+    "runId": "ejecución",
+    "replied": "respondió",
+    "reply": "respuesta",
+    "threads": "conversaciones",
+    "messages": "mensajes",
+    "drafts": "borradores",
+    "messagesTotal": "total de correos",
+    "messagesUnread": "sin leer",
+    "deleted": "borradas",
+    "written": "reglas escritas",
+    "disks": "discos",
+    "maxUsage": "mayor uso (%)",
+    "grown": "GB ampliados",
+    "disk": "disco",
+    "storage": "storage",
+    "storageFreeGb": "libre en el storage (GB)",
+    "docId": "documento",
+    "pending": "por abrir",
+    "servers": "servidores",
+    "opened": "abiertas",
+    "tasks": "tareas",
+    "updates": "actualizaciones",
+    "updateId": "actualización",
+    "task": "tarea",
+    "status": "estado",
+    "phase": "fase",
+    "approved": "aprobada",
+    "question": "pregunta",
+    "recommendation": "recomendación",
+    "risk": "riesgo",
+    "checks": "validaciones"
   },
   "stepStatus": {
     "PENDING": "Por ejecutar",
@@ -108,7 +164,8 @@
     "DONE": "Hecho",
     "FAILED": "Falló",
     "SKIPPED": "No se ejecutó",
-    "WAITING": "En espera"
+    "WAITING": "En espera",
+    "PARENT": "De la ejecución de origen"
   },
   "runStatus": {
     "QUEUED": "En cola",
@@ -149,7 +206,13 @@
     "rerun": "Ejecutar de nuevo",
     "useData": "Usar los datos de esta ejecución",
     "useDataHint": "Las pruebas del editor usarán lo que dio cada paso en esta ejecución.",
-    "parent": "Ver la ejecución de origen"
+    "parent": "Ver la ejecución de origen",
+    "waitingChildren": "Esperando a las vueltas o al workflow llamado",
+    "children_one": "{{count}} ejecución hija",
+    "children_other": "{{count}} ejecuciones hijas",
+    "loop": "Vuelta {{index}} · {{item}}",
+    "called": "Workflow «{{name}}»",
+    "fromParent": "vino de la ejecución de origen (no se ejecutó aquí)."
   },
   "triggerKind": {
     "schedule": "A la hora fijada",
@@ -159,7 +222,9 @@
     "interval": "Cada X tiempo",
     "retry": "Repetida desde el fallo",
     "rerun": "Ejecutada de nuevo",
-    "forEach": "Desde un «Para cada»"
+    "forEach": "Desde un «Para cada»",
+    "subworkflow": "Llamada por otro workflow",
+    "error": "Un workflow falló"
   },
   "trigger": {
     "manualOnly": "Solo a mano",
@@ -167,7 +232,8 @@
     "everyMinutes_one": "Cada {{count}} minuto",
     "everyMinutes_other": "Cada {{count}} minutos",
     "everyHours_one": "Cada hora",
-    "everyHours_other": "Cada {{count}} horas"
+    "everyHours_other": "Cada {{count}} horas",
+    "called": "Llamado por otro workflow"
   },
   "duration": {
     "seconds_one": "{{count}} s",
@@ -187,12 +253,19 @@
     "docs_one": "{{count}} doc",
     "docs_other": "{{count}} docs",
     "cases_one": "{{count}} caso",
-    "cases_other": "{{count}} casos"
+    "cases_other": "{{count}} casos",
+    "grow_one": "+{{count}} GB",
+    "grow_other": "+{{count}} GB",
+    "window": "ventana {{window}}",
+    "anyTime": "a cualquier hora",
+    "waitUpTo_one": "espera hasta {{count}} h",
+    "waitUpTo_other": "espera hasta {{count}} h"
   },
   "agenda": {
     "intro": "Todo lo que se ejecuta a una hora: los workflows, los disparos de los agentes y las ejecuciones paradas en un Esperar.",
     "empty": "Nada programado con este filtro.",
-    "waiting": "Reanuda después de «{{node}}»"
+    "waiting": "Reanuda después de «{{node}}»",
+    "cron": "Cron job · {{target}}"
   },
   "settings": {
     "title": "El workflow",
@@ -219,7 +292,13 @@
     "quietTo": "Hasta",
     "quietHint": "Hora de Lisboa. En estas horas los disparadores de correo y de cada X tiempo no inician ejecuciones.",
     "retentionDays": "Guardar ejecuciones durante (días)",
-    "retentionDaysHint": "De 1 a 365. Vacío = 30. Las más antiguas se borran."
+    "retentionDaysHint": "De 1 a 365. Vacío = 30. Las más antiguas se borran.",
+    "quietIncomplete": "Elige las dos horas (desde y hasta): las horas de silencio solo valen con las dos.",
+    "onError": "Cuando falle",
+    "onErrorNotify": "Avisar en Notificaciones",
+    "onErrorWorkflow": "Ejecutar un workflow de error",
+    "onErrorWorkflowHint": "Recibe en su \"Cuando\" la ejecución que falló, el workflow, el paso y el error.",
+    "onErrorNone": "Ninguno"
   },
   "panel": {
     "name": "Nombre del paso",
@@ -256,12 +335,14 @@
       "batch": "En lote",
       "batchHint": "Una sola ejecución por comprobación, con todos los correos nuevos (en lugar de una por correo).",
       "skipOwn": "Ignorar mis correos",
-      "skipOwnHint": "No empieza con correos enviados por la propia cuenta."
+      "skipOwnHint": "No empieza con correos enviados por la propia cuenta.",
+      "called": "Llamado",
+      "calledHint": "Solo se ejecuta cuando otro workflow lo llama (paso \"Ejecutar workflow\") o a mano. Los datos llegan en \"data\"."
     },
     "gmail": {
       "accounts": "Cuentas",
-      "accountsHint": "Sin ninguna elegida, lee todas las cuentas de Gmail.",
-      "rulesHint": "Sin ninguna elegida, ejecuta las reglas de todas las cuentas de Gmail. Es lo mismo que el \"Ejecutar ahora\" de las reglas; los cron jobs quedan como están.",
+      "accountsHint": "\"Todas\" incluye también las cuentas que conectes después.",
+      "rulesHint": "Es lo mismo que el \"Ejecutar ahora\" de las reglas; los cron jobs quedan como están.",
       "scope": "Qué leer",
       "scopes": {
         "today": "Los de hoy",
@@ -292,7 +373,18 @@
       "writeWarning": "Esta acción cambia tu Gmail de verdad (o envía). \"Simular\" no cambia nada.",
       "queryPlaceholder": "in:inbox newer_than:2d",
       "labelPlaceholder": "Facturas/2026",
-      "itemOf": "El elemento de «{{name}}»"
+      "itemOf": "El elemento de «{{name}}»",
+      "threads": "Conversaciones",
+      "threadsHint": "Elige correos (el del disparador, o los de \"Leer correos\"/\"Leer conversaciones\"): actúa sobre la conversación entera de cada uno.",
+      "drafts": "Borradores",
+      "draftsHint": "El borrador de un paso anterior (el \"borrador\" de \"Crear un borrador\") o los de \"Ver los borradores\".",
+      "waitHours": "Esperar como máximo (horas)",
+      "waitHoursHint": "Mira cada 2 minutos si han respondido. Si nadie responde antes, sigue por \"sin respuesta\".",
+      "allAccounts": "Todas ({{count}})",
+      "onlyThese": "Solo estas",
+      "chosenCount": "{{count}} de {{total}} cuentas",
+      "noneChosen": "Ninguna marcada: así se ejecuta en todas.",
+      "rulesDocHint": "Escribe las reglas de cada cuenta, en orden alfabético y con el lugar en que se ejecuta cada una, en el documento \"Regras do Gmail\" de la carpeta Apps/Gmail/<email> (la versión anterior se guarda)."
     },
     "agent": {
       "agent": "Agente",
@@ -305,7 +397,19 @@
       "questionHint": "Opcional. La respuesta queda en \"decisión\", para un Si después.",
       "questionPlaceholder": "Ej.: ¿Hay algún correo urgente?",
       "docsHint": "Además de los documentos generales del workflow.",
-      "agentHint": "El agente hace este paso con sus herramientas, documentos y memoria."
+      "agentHint": "El agente hace este paso con sus herramientas, documentos y memoria.",
+      "tools": "Herramientas",
+      "toolsHintAll": "Sin ninguna elegida, el agente usa todas las suyas ({{count}}).",
+      "toolsHintSome": "Solo estas. Con herramientas elegidas, el agente no pasa el trabajo a otro.",
+      "addTool": "Añadir herramienta",
+      "model": "Modelo",
+      "modelHint": "El modelo de este paso; por defecto el del agente.",
+      "models": {
+        "agent": "El del agente",
+        "SONNET": "Sonnet",
+        "OPUS": "Opus"
+      },
+      "missingTool": "{{tool}} (el agente no la tiene)"
     },
     "if": {
       "value": "Valor",
@@ -327,7 +431,9 @@
     },
     "message": {
       "title": "Título",
-      "message": "Mensaje"
+      "message": "Mensaje",
+      "dedupeKey": "Un aviso por (opcional)",
+      "dedupeKeyHint": "Con una ficha (ej.: el servidor y el número de la máquina), cada ejecución actualiza el mismo aviso en vez de crear otro. Vacío: un aviso nuevo cada vez."
     },
     "todo": {
       "list": "Lista",
@@ -386,11 +492,14 @@
       "same": "Siempre la misma"
     },
     "forEach": {
-      "hint": "Los pasos conectados a \"para cada\" se ejecutan una vez por elemento, cada uno en su ejecución. Dentro, usa {{item}} y {{index}}. La salida \"sigue\" continúa enseguida.",
+      "hint": "Los pasos conectados a \"para cada\" se ejecutan una vez por elemento, cada uno en su ejecución. Dentro, usa {{item}} e {{index}}. La salida \"sigue\" solo continúa cuando terminan todas las vueltas.",
       "items": "Lista",
       "itemsHint": "Una lista de un paso anterior (p. ej.: los correos de un \"Leer correos\").",
       "max": "Como máximo",
-      "maxHint": "De 1 a 100 elementos."
+      "maxHint": "De 1 a 100 elementos.",
+      "concurrency": "A la vez",
+      "concurrencyHint": "De 1 a 10 vueltas en paralelo.",
+      "resultsHint": "Después de las vueltas, {{results}} tiene lo que dio el último paso de cada vuelta, en el orden de los elementos."
     },
     "filter": {
       "hint": "Se queda con los elementos de la lista que cumplen la regla. Si no queda ninguno, sigue por \"vacío\".",
@@ -413,6 +522,98 @@
       "done": "Hecha",
       "failed": "Fallida",
       "message": "Mensaje"
+    },
+    "set": {
+      "hint": "Da los campos que escribas, con las fichas y los filtros sustituidos (ej.: {{example}}). Un valor que es solo una ficha queda tal cual (una lista sigue siendo lista). Sin IA.",
+      "fields": "Campos",
+      "fieldsHint": "Un nombre corto (letras, números, \"_\" y \"-\") y el valor.",
+      "name": "Nombre",
+      "value": "Valor",
+      "valuePlaceholder": "Texto o {{example}}",
+      "add": "Añadir campo"
+    },
+    "merge": {
+      "hint": "Junta las ramas que llegan a este paso: da los campos de todas y, en \"inputs\", el de cada rama por id.",
+      "mode": "Espera",
+      "all": "A todas las ramas",
+      "first": "A la primera que llegue"
+    },
+    "subworkflow": {
+      "hint": "Ejecuta otro workflow con los datos que escribas. Los recibe en su \"Cuando\" (en \"data\" y en los campos de arriba). Nunca se llama a sí mismo ni a uno que ya esté en la cadena; como máximo 3 niveles.",
+      "workflow": "Workflow",
+      "choose": "Elige el workflow",
+      "input": "Datos de entrada",
+      "inputHint": "Un objeto JSON o una ficha (ej.: el elemento de un \"Para cada\"). Vacío = sin datos.",
+      "wait": "Esperar al final",
+      "waitHint": "Este paso espera y da lo que dio el otro (en \"result\" y en los campos de arriba). Sin esto, sigue enseguida con el id de la ejecución."
+    },
+    "proxmox": {
+      "servers": "Servidores",
+      "allAccounts": "Todos ({{count}})",
+      "onlyThese": "Solo estos",
+      "chosenCount": "{{count}} de {{total}} servidores",
+      "noneChosen": "Ninguno marcado: así lee todos.",
+      "vmids": "Solo estas máquinas (opcional)",
+      "vmidsHint": "Los números de los CT o VM, separados por comas. Vacío: todas las que están encendidas.",
+      "serverId": "Solo este servidor (ficha, opcional)",
+      "serverIdHint": "Para medir otra vez la máquina de un \"Para cada\": la ficha serverId del elemento.",
+      "target": "Disco",
+      "targetHint": "Un disco de \"Leer discos\": normalmente el elemento de un \"Para cada\".",
+      "growGb": "Ampliar (GB)",
+      "growGbHint": "De 1 a 50 GB. Solo amplía si el storage queda con al menos 5 GB libres; en una VM falta ampliar la partición dentro.",
+      "writeWarning": "Este paso cambia cosas de verdad (en Proxmox o en el proyecto). \"Simular\" no cambia nada.",
+      "updatesHint": "Solo el propio Proxmox (el host), no las apps. Ninguno marcado: mira todos.",
+      "openHint": "Todos los paquetes de cada servidor van en una sola tarea, en el proyecto del servidor, en Espera de estudio. No instala nada."
+    },
+    "doc": {
+      "hint": "Crea un registro en Documentos, en la carpeta que escribas (las carpetas que faltan se crean).",
+      "folder": "Carpeta",
+      "folderHint": "La ruta con \"/\", ej.: Servidores/<servidor>/Logs e registos/Disco cheio.",
+      "title": "Título",
+      "content": "Lo que se escribe",
+      "mode": "Si ya hay uno con este título en la carpeta",
+      "modeHint": "\"Añadir\" junta una entrada con la hora al mismo registro.",
+      "modes": {
+        "append": "Añadir",
+        "new": "Crear otro"
+      }
+    },
+    "update": {
+      "phase": "Fase",
+      "hints": {
+        "next": "Coge una actualización que está en el proyecto del servidor (en estudio, esperándote o lista) y sigue por la fase en que está. Una cada vez: la que trata otra ejecución queda fuera.",
+        "study": "El agente de las actualizaciones la estudia como siempre; este paso espera y sigue su decisión.",
+        "ask": "Pasa la tarea a Waiting for reply (la pregunta va a las Notificaciones) y espera. Respondes en la notificación, la tarea o el chat; una pregunta tuya recibe respuesta y el paso sigue esperando.",
+        "checks": "Pasos fijos que no se saltan: si uno falla, la actualización vuelve a ti con el motivo. Tu aprobación vale para el kernel, la versión nueva de PVE y los saltos major.",
+        "install": "Suelta la actualización: MyHomeLab la instala (con snapshot en las apps) y verifica, como siempre. El paso espera el resultado."
+      },
+      "target": "Qué",
+      "targets": {
+        "host": "Proxmox (el host)",
+        "apps": "Las apps"
+      },
+      "apps": "Apps",
+      "appsPicker": {
+        "allAccounts": "Todas ({{count}})",
+        "onlyThese": "Solo estas",
+        "chosenCount": "{{count}} de {{total}} apps",
+        "noneChosen": "Ninguna marcada: así trata todas."
+      },
+      "updateId": "Actualización",
+      "updateIdHint": "La de un \"Coger la siguiente\" (la ficha updateId).",
+      "question": "Pregunta (opcional)",
+      "questionHint": "Vacía: usa la pregunta del estudio (o una sencilla, con Ready to update, Más tarde o Cancelar).",
+      "window": "Ventana de instalación",
+      "windowHint": "Hora de Lisboa, HH:MM-HH:MM. Fuera de ella el paso espera. Vacía: a cualquier hora.",
+      "minFreeGb": "Espacio libre mínimo (GB)",
+      "minFreeGbHint": "En el disco del sistema de Proxmox.",
+      "kernelApproval": "Kernel nuevo solo con tu aprobación",
+      "kernelApprovalHint": "Reiniciar el nodo apaga todas las máquinas.",
+      "pveApproval": "Versión nueva de Proxmox VE solo con tu aprobación",
+      "majorApproval": "Salto major de una app solo con tu aprobación",
+      "waitHours": "Esperar como mucho (horas)",
+      "waitHoursHint": "De 1 a 720. Pasado esto sigue por la salida de fallo (o \"sin respuesta\").",
+      "note": "El estudio, la pregunta y la instalación son los de siempre (tarea en el proyecto del servidor, registro en Documentos); este paso solo los espera y elige el camino."
     }
   },
   "picker": {
@@ -444,11 +645,26 @@
       "forEach": "Ejecuta los pasos siguientes una vez por cada elemento de una lista",
       "filter": "Se queda solo con los elementos que cumplen una regla. Sin IA",
       "switch": "Sigue por el primer caso que coincida. Sin IA",
-      "stop": "Termina la ejecución aquí, como hecha o fallida"
-    }
+      "stop": "Termina la ejecución aquí, como hecha o fallida",
+      "set": "Da campos con datos de los pasos anteriores y filtros. Sin IA",
+      "merge": "Junta las ramas y sigue una sola vez",
+      "subworkflow": "Ejecuta otro workflow con datos de entrada",
+      "doc": "Un registro en una carpeta de Documentos",
+      "proxmox-list": "El uso del disco de los CT y VM. Sin IA",
+      "proxmox-grow": "Amplía el disco de un CT o VM en Proxmox",
+      "proxmox-updates": "Paquetes del sistema y versión nueva de Proxmox. Sin IA",
+      "proxmox-open": "Pone las actualizaciones del host en el proyecto, en Espera de estudio",
+      "update-next": "La siguiente actualización del proyecto del servidor (Proxmox o apps)",
+      "update-study": "Espera a que el agente la estudie y sigue su decisión",
+      "update-ask": "Te pregunta y espera: notificación, tarea o chat",
+      "update-checks": "Reglas fijas antes de instalar: ventana, copias, espacio, aprobaciones",
+      "update-install": "Instala, verifica y espera el resultado"
+    },
+    "proxmoxHint": "{{count}} acciones: discos y actualizaciones"
   },
   "gmailGroups": {
     "messages": "Mensajes",
+    "threads": "Conversaciones",
     "drafts": "Borradores",
     "labels": "Etiquetas",
     "rules": "Reglas"
@@ -458,6 +674,7 @@
       "getMany": "Leer correos",
       "get": "Leer un correo",
       "send": "Enviar un correo",
+      "sendAndWait": "Enviar y esperar la respuesta",
       "reply": "Responder a un correo",
       "addLabel": "Poner una etiqueta",
       "removeLabel": "Quitar una etiqueta",
@@ -467,15 +684,30 @@
       "archive": "Archivar",
       "trash": "Mandar a la papelera"
     },
+    "thread": {
+      "getMany": "Leer conversaciones",
+      "get": "Leer una conversación",
+      "reply": "Responder a una conversación",
+      "addLabel": "Poner una etiqueta a la conversación",
+      "removeLabel": "Quitar una etiqueta de la conversación",
+      "trash": "Mandar la conversación a la papelera",
+      "untrash": "Sacar la conversación de la papelera"
+    },
     "draft": {
-      "create": "Crear un borrador"
+      "create": "Crear un borrador",
+      "getMany": "Ver los borradores",
+      "get": "Leer un borrador",
+      "delete": "Borrar un borrador"
     },
     "label": {
       "getMany": "Ver las etiquetas",
-      "create": "Crear una etiqueta"
+      "create": "Crear una etiqueta",
+      "get": "Ver una etiqueta",
+      "delete": "Borrar una etiqueta"
     },
     "rules": {
-      "run": "Ejecutar las reglas"
+      "run": "Ejecutar las reglas",
+      "doc": "Escribir las reglas en un documento"
     }
   },
   "aiTasks": {
@@ -497,7 +729,13 @@
     "forEach": "Para cada",
     "filter": "Filtrar",
     "switch": "Elegir camino",
-    "stop": "Parar"
+    "stop": "Parar",
+    "set": "Definir valores",
+    "merge": "Juntar",
+    "subworkflow": "Ejecutar workflow",
+    "proxmox": "Proxmox",
+    "doc": "Escribir registro",
+    "update": "Actualización"
   },
   "ndv": {
     "input": "Entrada",
@@ -537,7 +775,8 @@
     "redo": "Rehacer",
     "layout": "Ordenar",
     "layoutHint": "Pone los pasos en columnas, en el orden en que se ejecutan",
-    "minimap": "Mapa del workflow"
+    "minimap": "Mapa del workflow",
+    "more": "Probar y versiones"
   },
   "shortcuts": {
     "save": "Guardar (Ctrl+S)",
@@ -564,6 +803,110 @@
     "fields": "Falta al menos un campo con nombre.",
     "value": "Falta el valor a comparar.",
     "items": "Falta la lista.",
-    "unreachable": "Nada conecta con este paso: nunca se ejecutará."
+    "unreachable": "Nada conecta con este paso: nunca se ejecutará.",
+    "label": "Falta la etiqueta.",
+    "setFields": "Falta al menos un campo con nombre.",
+    "workflowId": "Falta elegir el workflow.",
+    "noItemBranch": "No hay nada conectado a la salida \"para cada\": las vueltas no hacen nada.",
+    "bothBranches": "Está conectado a las dos salidas de un \"Para cada\" (\"para cada\" y \"sigue\"): separa los pasos.",
+    "drafts": "Faltan los borradores.",
+    "diskTarget": "Falta el disco.",
+    "docTitle": "Falta el título del registro.",
+    "docContent": "Falta lo que se escribe.",
+    "updateId": "Elige la actualización (la de un \"Coger la siguiente\")."
+  },
+  "warnings": {
+    "notUpstream": "Usa un dato de un paso que no va antes de este: queda vacío.",
+    "unknownStep": "Usa un dato de un paso que no existe: queda vacío."
+  },
+  "runData": {
+    "title": "Datos de entrada (JSON)",
+    "hint": "Quedan en el \"Cuando\": {{data}} y en los campos de arriba ({{field}}).",
+    "invalid": "Tiene que ser un objeto JSON (ej.: {\"nombre\": \"Ana\"})."
+  },
+  "simulate": {
+    "all": "Simular todo",
+    "hint": "Ejecuta todo el workflow sin hacer nada de verdad: los pasos que cambian cosas solo dicen lo que harían; los de IA se ejecutan (gastan tokens).",
+    "withData": "Simular con datos",
+    "withDataHint": "Simular todo, con datos de entrada en el \"Cuando\".",
+    "run": "Simular",
+    "running": "Simulando…",
+    "done": "Simulación: se ejecutaron {{count}} pasos ({{tokens}} tokens). No se hizo nada de verdad; haz clic en un paso para ver lo que dio.",
+    "failed": "La simulación se paró: {{error}}",
+    "clear": "Limpiar"
+  },
+  "versions": {
+    "title": "Versiones",
+    "hint": "Cada vez que guardas, queda una versión del diseño y de las reglas (las 30 últimas).",
+    "dirty": "Tienes cambios sin guardar: restaurar una versión los descarta.",
+    "empty": "Todavía no hay versiones.",
+    "byYou": "por ti",
+    "by": "por {{name}}",
+    "current": "Actual",
+    "restore": "Restaurar",
+    "confirm": "Sí, restaurar"
+  },
+  "transfer": {
+    "export": "Exportar",
+    "exportHint": "Descarga el diseño en JSON (sin proyecto, documentos ni cuentas).",
+    "import": "Importar",
+    "importHint": "Crea un workflow nuevo, apagado, a partir de un JSON exportado."
+  },
+  "templates": {
+    "title": "Empezar desde una plantilla",
+    "blank": "En blanco",
+    "hint": "El workflow queda apagado: revísalo (cuentas, búsqueda, proyecto) antes de encenderlo.",
+    "items": {
+      "daily-digest": {
+        "name": "Resumen diario de los emails",
+        "description": "Todos los días a las 20h lee los emails de hoy, los resume con la IA rápida y avisa en Notificaciones."
+      },
+      "invoice-labels": {
+        "name": "Etiquetar facturas",
+        "description": "Cada email nuevo con adjunto que parezca una factura lo confirma la IA y recibe la etiqueta \"Faturas\"."
+      },
+      "draft-replies": {
+        "name": "Borradores de respuesta",
+        "description": "Para cada email nuevo, la IA ve si necesita respuesta y, si es así, deja un borrador para que lo revises."
+      },
+      "email-to-task": {
+        "name": "Email nuevo → tarea en el tablero",
+        "description": "Cada email que cumple la búsqueda se convierte en una tarea en un proyecto del tablero."
+      },
+      "weekly-cleanup": {
+        "name": "Limpieza semanal de no leídos",
+        "description": "Los lunes por la mañana archiva los emails no leídos con más de 30 días y avisa de cuántos fueron."
+      }
+    }
+  },
+  "proxmoxOps": {
+    "disks": {
+      "list": "Leer discos"
+    },
+    "disk": {
+      "grow": "Ampliar disco"
+    },
+    "updates": {
+      "list": "Ver actualizaciones",
+      "open": "Abrir para estudio"
+    }
+  },
+  "attachments": {
+    "docs": "Docs",
+    "tools": "Herramientas",
+    "model": "Modelo",
+    "noDocs": "ninguno",
+    "allTools": "todas ({{count}})",
+    "someTools_one": "{{count}} herramienta",
+    "someTools_other": "{{count}} herramientas"
+  },
+  "updateOps": {
+    "update": {
+      "next": "Coger la siguiente",
+      "study": "Esperar el estudio",
+      "ask": "Pedir tu decisión",
+      "checks": "Validaciones",
+      "install": "Instalar y verificar"
+    }
   }
 }

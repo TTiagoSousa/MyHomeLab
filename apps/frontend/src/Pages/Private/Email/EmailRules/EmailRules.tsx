@@ -17,6 +17,7 @@ import {
   type RuleStatusFilter,
 } from './ruleSearch';
 import Email_Rule_Row from './Email_Rule_Row';
+import Email_Rules_Schedule from './Email_Rules_Schedule';
 
 const EmailRules = () => {
   const navigate = useNavigate();
@@ -110,6 +111,8 @@ const EmailRules = () => {
           </button>
         </div>
       </header>
+
+      <Email_Rules_Schedule accountId={account?.id ?? null} />
 
       {connectedAccounts.length > 1 && (
         <div className='EmailRules_chips EmailRules_accounts' role='group' aria-label={t('rules.accountsLabel')}>

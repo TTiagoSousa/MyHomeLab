@@ -1,17 +1,33 @@
+import { externalData } from 'src/agent/helpers/externalData';
 import { renderTemplate } from '../helpers/renderTemplate';
 import { OTHER_PORT, entriesOf, NodeResult, asText } from '../workflow.types';
-import { buildAgentRequest, capText, DECISION_LINE } from './runAgent';
+import {
+  buildAgentRequest,
+  capText,
+  checkBudget,
+  DECISION_LINE,
+} from './runAgent';
 import { NodeContext, NodeRunner, configText } from './nodeContext';
 
 const TEXT_SYSTEM =
   'Fazes um passo de um workflow do MyHomeLab: recebes o pedido, os documentos e os dados dos passos anteriores, e respondes só com o resultado. Português europeu, direto. Não inventas o que os dados não dizem.';
 
-const ask = async (context: NodeContext, request: string) =>
-  context.deps.assistant.runWorkflowText({
+const ask = async (context: NodeContext, request: string) => {
+  await checkBudget(context);
+  return context.deps.assistant.runWorkflowText({
     userId: context.userId,
     system: TEXT_SYSTEM,
     request,
   });
+};
+
+/** O que analisar (o campo "input"), com as fichas trocadas e dentro da marca dos dados de fora. */
+const inputOf = (context: NodeContext) => {
+  const input = capText(
+    renderTemplate(configText(context, 'input'), context.outputs).trim(),
+  );
+  return input ? externalData('dados do workflow', input) : '';
+};
 
 const tokens = (result: { tokensIn: number; tokensOut: number }) => ({
   tokensIn: result.tokensIn,
@@ -54,9 +70,7 @@ async function runClassify(context: NodeContext): Promise<NodeResult> {
     (entry) => entry.name,
   );
   if (!categories.length) throw new Error('Escreve as categorias.');
-  const input = capText(
-    renderTemplate(configText(context, 'input'), context.outputs).trim(),
-  );
+  const input = inputOf(context);
   const request = [
     await buildAgentRequest(
       context,
@@ -110,9 +124,7 @@ function matchCategory(reply: string, names: string[]): string | null {
 async function runExtract(context: NodeContext): Promise<NodeResult> {
   const fields = fieldsOf(context);
   if (!fields.length) throw new Error('Escreve os campos a tirar.');
-  const input = capText(
-    renderTemplate(configText(context, 'input'), context.outputs).trim(),
-  );
+  const input = inputOf(context);
   const request = [
     await buildAgentRequest(
       context,

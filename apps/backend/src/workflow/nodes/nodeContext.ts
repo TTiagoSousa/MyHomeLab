@@ -5,8 +5,16 @@ import { EmailCronService } from 'src/email-rule-proposal/email-cron.service';
 import { TodoService } from 'src/todo/todo.service';
 import { BoardService } from 'src/board/board.service';
 import { PrismaConnectedAccountRepository } from 'src/connected-account/repositories/prisma/prisma-connected-account-repository';
+import { ServerConnectionService } from 'src/server-connection/server-connection.service';
+import { AppUpdateService } from 'src/app-update/app-update.service';
+import { UpdateWorkflowService } from 'src/app-update/update-workflow.service';
 import { RunOutputs } from '../helpers/renderTemplate';
-import { NodeResult, WorkflowNode, WorkflowSettings } from '../workflow.types';
+import {
+  NodeResult,
+  WorkflowGraph,
+  WorkflowNode,
+  WorkflowSettings,
+} from '../workflow.types';
 
 /** O que o motor dá a cada nó quando o corre. */
 export interface NodeContext {
@@ -21,6 +29,8 @@ export interface NodeContext {
     settings: WorkflowSettings;
   };
   node: WorkflowNode;
+  /** O desenho da execução (o "Juntar" vê os ramos que ligam a ele). */
+  graph: WorkflowGraph;
   outputs: RunOutputs;
   /** Os nomes dos nós que já correram, por id (para o pedido ao agente). */
   names: Record<string, string>;
@@ -33,6 +43,9 @@ export interface NodeContext {
     todos: TodoService;
     board: BoardService;
     accounts: PrismaConnectedAccountRepository;
+    servers: ServerConnectionService;
+    updates: AppUpdateService;
+    updateFlow: UpdateWorkflowService;
   };
 }
 

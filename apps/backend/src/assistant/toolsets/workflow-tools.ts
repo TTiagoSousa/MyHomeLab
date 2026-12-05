@@ -15,21 +15,39 @@ const WORKFLOW = {
   description: 'O workflow: o id (de workflow_list) ou o nome.',
 };
 
+const RUN = {
+  type: 'string' as const,
+  description: 'O id da execução (de workflow_runs).',
+};
+
+const DATA = {
+  type: 'object' as const,
+  description:
+    'Os dados com que o "Quando" começa: ficam em {{quando.data}} e nos campos de cima ({{quando.<campo>}}).',
+};
+
 const NODES_HELP = [
   'Os nós (nodes): [{ id, type, name, note?, config }]. id curto e único, só letras, números, "_" e "-" (ex.: "ler"); o primeiro é sempre um, e só um, "trigger". Tipos e config:',
-  '- trigger (Quando): { mode: "manual" | "interval" | "schedule" | "gmail" } — interval: { everyMinutes: 5–1440 }; schedule: { repeat: "DAILY" | "WEEKLY" | "MONTHLY" | "ONCE", time: "HH:mm" (Lisboa), weekday: 1–7, monthDay: 1–31, runAt: ISO }; gmail ("Email novo"): { accountIds?: [], query?: pesquisa do Gmail (ex.: "from:banco"), pollMinutes?: 1–60, batch?: true = uma execução com todos os emails novos (dá emails, count, text), skipOwn?: false para não ignorar os emails da própria conta }. Dá date, time e, no gmail, o email (id, accountId, from, subject, snippet, email, text).',
-  '- gmail (sem IA): { operation, accountIds?: [ids das contas Gmail; vazio = todas] }. Operações: message.getMany { scope: "today" | "unread" | "inbox" | "query", query?, max?, full? } (dá count, emails, text) · message.get { messages } · message.send { to, cc?, subject, text } · message.reply { messages, text } · draft.create { to, subject, text } · message.addLabel / message.removeLabel { messages, label: "Pai/Filho" } · message.markRead · message.markUnread · message.archive · message.star · message.trash { messages } · label.getMany · label.create { label } · rules.run (correr as regras). "messages" é uma ficha com os emails: "{{quando.email}}" (o do gatilho) ou "{{ler.emails}}" (os de um Ler emails). Envios: no máximo settings.maxSendsPerDay por dia (por omissão 30).',
+  '- trigger (Quando): { mode: "manual" | "interval" | "schedule" | "gmail" | "called" } — interval: { everyMinutes: 5–1440 }; schedule: { repeat: "DAILY" | "WEEKLY" | "MONTHLY" | "ONCE", time: "HH:mm" (Lisboa), weekday: 1–7, monthDay: 1–31, runAt: ISO }; gmail ("Email novo"): { accountIds?: [], query?: pesquisa do Gmail (ex.: "from:banco"), pollMinutes?: 1–60, batch?: true = uma execução com todos os emails novos (dá emails, count, text), skipOwn?: false para não ignorar os emails da própria conta }; called: só corre quando outro workflow o chama (ou à mão). Dá date, time e, no gmail, o email (id, accountId, from, subject, snippet, email, text). Com dados de entrada (correr com dados, chamado por outro, workflow de erro) dá-os em data e nos campos de cima.',
+  '- gmail (sem IA): { operation, accountIds?: [ids das contas Gmail (workflow_ids); vazio = todas] }. Operações: message.getMany { scope: "today" | "unread" | "inbox" | "query", query?, max?, full? } (dá count, emails, text) · message.get { messages } · message.send { to, cc?, subject, text } · message.reply { messages, text } · draft.create { to, subject, text } · message.addLabel / message.removeLabel { messages, label: "Pai/Filho" } · message.markRead · message.markUnread · message.archive · message.star · message.trash { messages } · message.sendAndWait { to, cc?, subject, text, waitHours?: 1–720 (por omissão 24) } — envia e espera: saídas "respondeu" (dá reply e email com a resposta) e "semResposta" (passou o prazo) · thread.getMany { scope, query?, max? } (dá count, threads, text) · thread.get { messages } (a conversa toda: messages, text) · thread.reply { messages, text } (responde à última mensagem da conversa) · thread.addLabel / thread.removeLabel { messages, label } · thread.trash / thread.untrash { messages } (as conversas dos emails dados) · draft.getMany { max? } (dá count, drafts, text) · draft.get / draft.delete { drafts: "{{rascunho.draftId}}" ou "{{ver.drafts}}" } · label.getMany · label.get { label } (quantos emails tem) · label.create { label } · label.delete { label } (os emails ficam) · rules.run (correr as regras) · rules.doc (escrever as regras de cada conta no documento "Regras do Gmail"; dá written). Apagar emails ou conversas de vez não existe (usa o lixo). "messages" é uma ficha com os emails: "{{quando.email}}" (o do gatilho), "{{ler.emails}}" (os de um Ler emails) ou "{{cada.item}}" (numa volta); texto solto que não seja ids é recusado. Envios: no máximo settings.maxSendsPerDay por dia (por omissão 30).',
   '- ai (IA rápida, sem ferramentas — barata): { task: "text" | "classify" | "extract", prompt?, docIds?, input?: o que analisar ("{{quando.text}}") }. text: { question?: pergunta sim/não } → dá text e decision ("sim" | "nao"). classify: { categories: [{ port, name, description }] } → uma saída por categoria (o port, curto e fixo, ex.: "c1") mais "outro"; dá category. extract: { fields: [{ name, description }] } → dá cada campo.',
-  '- agent (um agente da equipa, com as ferramentas, os docs e a memória dele — só quando o passo tem de agir): { agentKey?, prompt, docIds?, question? } — dá text e decision.',
-  '- if (Se, sem IA): { value: "{{no.campo}}", op: equals | not_equals | contains | not_contains | gt | gte | lt | lte | empty | not_empty, compare } — saídas "sim" e "nao".',
+  '- agent (um agente da equipa, com as ferramentas, os docs e a memória dele — só quando o passo tem de agir): { agentKey?, prompt, docIds?, question?, tools?: [só estas ferramentas do agente; vazio = todas; com tools não delega], model?: "OPUS" | "SONNET" } — dá text e decision. As regras (limites, horas, verificações) ficam em passos à parte (if, filter), não no prompt.',
+  '- if (Se, sem IA): { value: "{{no.campo}}", op: equals | not_equals | contains | not_contains | gt | gte | lt | lte | empty | not_empty, compare } — saídas "sim" e "nao". "empty" é texto vazio, [] ou {} (um 0 não é vazio: usa equals 0).',
   '- switch (Escolher caminho, sem IA): { value, cases: [{ port, name, op, compare }] } — uma saída por caso (o port) mais "outro".',
   '- filter (Filtrar, sem IA): { items: "{{ler.emails}}", field: "from" | "subject" | … , op, compare } — saídas "out" (sobrou algum) e "vazio"; dá items, count, text.',
-  '- forEach (Para cada): { items: "{{ler.emails}}", max?: 1–100 } — saída "item" corre os passos ligados uma vez por item (com {{<id>.item}} e {{<id>.index}}); saída "out" segue logo.',
+  '- forEach (Para cada): { items: "{{ler.emails}}", max?: 1–100, concurrency?: 1–10 (voltas ao mesmo tempo, por omissão 2) } — a saída "item" corre os passos ligados uma vez por item, cada volta na sua execução (lá dentro: {{<id>.item}}, {{<id>.index}}, {{<id>.count}}); a saída "out" só segue quando todas as voltas acabaram e dá results (o que o último passo de cada volta deu, pela ordem), failed e count. Um passo não pode estar ligado às duas saídas e não há "Para cada" dentro de outro.',
+  '- set (Definir valores, sem IA): { fields: [{ name, value }] } — dá cada campo com as fichas trocadas; um value que é só uma ficha fica com o valor tal e qual (uma lista continua lista).',
+  '- proxmox (sem IA): { operation: "disks.list" { serverIds?: [], serverId?: "{{cada.item.serverId}}", vmids?: "101, 102" } (dá disks [{ serverId, server, node, kind: ct|vm, vmid, name, target, disk, sizeGb, usedGb, freeGb, usage (%), storage, storageFreeGb }], maxUsage, count, text) | "disk.grow" { target: "{{cada.item}}" (um item do disks.list), growGb: 1–50 } (recusa se o storage ficar com menos de 5 GB; numa VM falta alargar a partição lá dentro) | "updates.list" { serverIds?: [] } (só o host: pacotes do sistema e versão nova do PVE; dá count, pending = servidores com atualização por abrir, servers [{ serverId, server, packages, pve, status, task, available, list }], text) | "updates.open" { serverIds?: [] } (a atualização do host, todos os pacotes numa só tarefa, vai para o projeto do servidor em Espera por estudo; dá opened, updates, tasks) }.',
+  '- doc (Escrever registo): { folder: "Servidores/{{cada.item.server}}/Logs e registos/Disco cheio" (as pastas criam-se), title, content, mode: "new" | "append" (junta uma entrada com a hora ao registo com o mesmo título) } — dá docId.',
+  '- update (Atualização; as fases de uma atualização do projeto do servidor, o estudo, a pergunta e a instalação são os de sempre): { operation: "update.next" { target: "host" | "apps", serverIds?: [], accountIds?: [] } (saídas estudar · decidir · validar · nada; dá updateId, label, task, status) | "update.study" { updateId: "{{pegar.updateId}}", waitHours?: 24 } (espera pelo estudo do agente; saídas pronto · precisaDeTi · maisTarde · cancelada · falhou) | "update.ask" { updateId, question?, waitHours?: 72 } (Waiting for reply e espera pela decisão dele, venha da notificação, da tarefa ou do chat; saídas aprovou · recusou · maisTarde · semResposta · outro) | "update.checks" { updateId, window?: "02:00-06:00", minFreeGb?: 5, kernelApproval?, pveApproval?, majorApproval? } (fora da janela espera; se uma falha volta para ele com o motivo; saídas passou · falhou) | "update.install" { updateId, waitHours?: 12 } (solta a instalação de sempre e espera; saídas feito · falhou · precisaDeTi) }. Uma atualização tratada por um workflow ligado só se instala depois do update.checks. Modelos: proxmox-install, app-install.',
+  '- merge (Juntar): { mode: "all" (espera por todos os ramos que ainda podem chegar) | "first" (segue com o primeiro) } — dá os campos de todos os ramos juntos e, em inputs, o de cada ramo pelo id.',
+  '- subworkflow (Correr workflow): { workflowId, input?: objeto JSON ou ficha (ex.: "{{cada.item}}"), wait?: true (espera e dá o que o outro deu, em result e nos campos de cima) | false (segue logo, dá runId) } — o outro recebe os dados no "Quando" (data). Nunca o próprio nem um que já esteja na cadeia; no máximo 3 níveis.',
   '- stop (Parar): { status: "done" | "failed", message } — acaba a execução.',
   '- notify (Notificar): { title, message }. chat (Pôr no chat): { title, message, conversation: "new" | "same" }.',
-  '- todo (tarefa nas Tarefas): { listId, title, notes }. board (tarefa num projeto): { projectId, stateId?, assignee?: chave do agente ou "user", title, description }.',
+  '- todo (tarefa nas Tarefas): { listId (de todo_lists), title, notes }. board (tarefa num projeto): { projectId, stateId? (ids de workflow_ids), assignee?: chave do agente ou "user", title, description }.',
   '- wait (Esperar): { amount, unit: "minutes" | "hours" | "days" }.',
-  'Qualquer nó: config.retries (0–5), config.retryMinutes e config.timeoutMinutes (1–120). Nos textos, "{{no.campo}}" põe o que um nó de trás deu (ex.: "{{resumir.text}}", "{{quando.subject}}"). Um passo com vários "pais" espera por todos os ramos que podem chegar.',
+  'Qualquer nó: config.retries (0–5), config.retryMinutes e config.timeoutMinutes (1–120). Se um nó falha e tem a saída "erro" ligada, segue por ela e lá {{<id>.error}} tem a mensagem. Um passo com vários "pais" espera por todos os ramos que podem chegar.',
+  'Fichas: "{{no.campo}}" põe o que um nó de trás deu (ex.: "{{resumir.text}}", "{{quando.subject}}", "{{ler.emails.0.subject}}"). Filtros com "|": {{ler.emails | count}}, {{ler.emails | join:", "}}, {{x.y | default:"nada"}}, {{x.y | json}}, {{quando.at | date:"dd/MM HH:mm"}} (Lisboa), {{ler.emails | first}}, {{x.y | upper}}, {{x.y | lower}}. Só fichas de passos que vêm antes (as outras ficam vazias).',
   'As ligações (edges): [{ from, port, to }] — port "out" (o normal), "sim"/"nao" (do Se), o port de uma categoria ou caso, "item"/"out" (Para cada), "out"/"vazio" (Filtrar) ou "erro" (se o nó falhar). Nada liga ao trigger e não há ciclos.',
 ].join('\n');
 
@@ -73,7 +91,7 @@ const FIELDS = {
   settings: {
     type: 'object' as const,
     description:
-      'As regras do workflow: { maxSendsPerDay (emails por dia, por omissão 30; 0 = sem limite), quietFrom e quietTo ("HH:mm", horas de silêncio para os gatilhos "De X em X" e "Email novo"), retentionDays (dias que as execuções ficam guardadas, por omissão 30) }.',
+      'As regras do workflow (juntam-se às que já há; um campo a null apaga-se): { maxSendsPerDay (emails por dia, por omissão 30; 0 = sem limite), quietFrom e quietTo ("HH:mm", horas de silêncio para os gatilhos "De X em X" e "Email novo"), retentionDays (dias que as execuções ficam guardadas, por omissão 30), onError: { notify (avisar nas Notificações, por omissão true), workflowId (um workflow a correr quando este falha; recebe failedRun, workflow, error e node) } }.',
   },
 };
 
@@ -91,6 +109,10 @@ interface ToolInput {
   settings?: Record<string, unknown>;
   enabled?: boolean;
   status?: string;
+  run?: string;
+  data?: Record<string, unknown>;
+  mode?: string;
+  template?: string;
 }
 
 const toInput = (input: ToolInput): WorkflowInput => ({
@@ -109,10 +131,11 @@ const toInput = (input: ToolInput): WorkflowInput => ({
 const failure = (error: unknown) =>
   `Não deu: ${error instanceof Error ? error.message : String(error)}`;
 
-/** O workflow em texto: os nós (com a config) e as ligações. */
-const describe = (workflow: Workflow) => {
+/** O workflow em texto: os nós (com a config), as ligações, as regras e os avisos. */
+const describe = (workflow: Workflow, warnings: string[] = []) => {
   const nodes = workflow.nodes as unknown as WorkflowNode[];
   const edges = workflow.edges as unknown as WorkflowEdge[];
+  const settings = JSON.stringify(workflow.settings ?? {});
   return [
     `«${workflow.name}» (${workflow.id}) · ${workflow.enabled ? 'ligado' : 'desligado'}${workflow.nextRunAt ? ` · próxima ${lisbonLabel(workflow.nextRunAt)}` : ''}`,
     workflow.description ? `Para quê: ${workflow.description}` : null,
@@ -121,6 +144,7 @@ const describe = (workflow: Workflow) => {
     workflow.docIds.length
       ? `Documentos gerais: ${workflow.docIds.join(', ')}`
       : null,
+    settings !== '{}' ? `Regras: ${settings}` : null,
     'Nós:',
     ...nodes.map(
       (node) =>
@@ -130,18 +154,27 @@ const describe = (workflow: Workflow) => {
     ...(edges.length
       ? edges.map((edge) => `- ${edge.from} --${edge.port}--> ${edge.to}`)
       : ['(nenhuma)']),
+    ...(warnings.length
+      ? [
+          'Avisos (corrige se não for de propósito):',
+          ...warnings.map((w) => `- ${w}`),
+        ]
+      : []),
   ]
     .filter((line) => line !== null)
     .join('\n');
 };
 
 /**
- * Os workflows pelo Jarvis: ver, criar e mudar o desenho, correr e ver as execuções. O que
- * um agente cria fica desligado (rascunho) até ele dizer no chat para ligar.
+ * Os workflows pelo Jarvis: ver, criar (também de um modelo) e mudar o desenho, simular,
+ * correr, cancelar e repetir execuções. O que um agente cria fica desligado (rascunho) até
+ * ele dizer no chat para ligar; mudar, correr, cancelar e repetir só com ele no chat.
  */
 export function buildWorkflowTools(context: AgentContext): AgentTool[] {
   const agentKey = context.agentKey ?? 'ceo';
   const withUser = () => userWroteThisTurn(context.source);
+  const find = (value: string | undefined) =>
+    context.workflows.findForAgent(context.userId, value ?? '');
 
   return [
     {
@@ -163,24 +196,51 @@ export function buildWorkflowTools(context: AgentContext): AgentTool[] {
     {
       name: 'workflow_get',
       description:
-        'Um workflow por inteiro: o prompt, os documentos, os nós com a config e as ligações.',
+        'Um workflow por inteiro: o prompt, os documentos, as regras, os nós com a config, as ligações e os avisos do desenho.',
       inputSchema: {
         type: 'object',
         properties: { workflow: WORKFLOW },
         required: ['workflow'],
       },
       handler: async (input: ToolInput) => {
-        const found = await context.workflows.findForAgent(
-          context.userId,
-          input.workflow ?? '',
-        );
-        return typeof found === 'string' ? found : describe(found);
+        const found = await find(input.workflow);
+        return typeof found === 'string'
+          ? found
+          : describe(found, context.workflows.warnings(found));
+      },
+    },
+    {
+      name: 'workflow_ids',
+      description:
+        'Os ids para a config dos nós: as contas Gmail ligadas (accountIds) e os projetos do quadro com as colunas (projectId, stateId). As listas das Tarefas (listId) vêm de todo_lists; os outros workflows (workflowId) de workflow_list.',
+      inputSchema: { type: 'object', properties: {} },
+      handler: async () => {
+        const [accounts, projects] = await Promise.all([
+          context.workflows.gmailAccounts(context.userId),
+          context.workflows.boardTargets(context.userId),
+        ]);
+        return [
+          'Contas Gmail:',
+          ...(accounts.length
+            ? accounts.map(
+                (account) =>
+                  `- ${account.emailAddress ?? '(sem email)'} · ${account.id}`,
+              )
+            : ['(nenhuma ligada)']),
+          'Projetos (colunas):',
+          ...(projects.length
+            ? projects.map(
+                (project) =>
+                  `- «${project.name}» · ${project.id} · ${project.states.map((state) => `${state.name} ${state.id}`).join(' | ') || 'sem colunas'}`,
+              )
+            : ['(nenhum)']),
+        ].join('\n');
       },
     },
     {
       name: 'workflow_create',
       description:
-        'Cria um workflow (um desenho de passos: um "Quando", ações fixas sem IA, passos de agente, condições, esperas). Fica DESLIGADO, como rascunho: diz-lhe o que criaste e pergunta se o liga. Usa ações fixas sempre que o passo não precisa de pensar (ler emails, correr regras, notificar); o agente só onde é preciso decidir ou escrever.',
+        'Cria um workflow (um desenho de passos: um "Quando", ações fixas sem IA, passos de agente, condições, esperas). Fica DESLIGADO, como rascunho: diz-lhe o que criaste e pergunta se o liga. Usa ações fixas sempre que o passo não precisa de pensar (ler emails, correr regras, notificar); o agente só onde é preciso decidir ou escrever. Depois de criar, workflow_test simula-o.',
       inputSchema: {
         type: 'object',
         properties: FIELDS,
@@ -193,7 +253,53 @@ export function buildWorkflowTools(context: AgentContext): AgentTool[] {
             { ...toInput(input), enabled: false },
             agentKey,
           );
-          return `Criado (desligado): ${describe(workflow)}\nEle vê-o e edita-o em Workflows.`;
+          return `Criado (desligado): ${describe(workflow, context.workflows.warnings(workflow))}\nEle vê-o e edita-o em Workflows.`;
+        } catch (error) {
+          return failure(error);
+        }
+      },
+    },
+    {
+      name: 'workflow_templates',
+      description:
+        'Os modelos para começar um workflow (resumo diário, faturas, rascunhos de resposta, email → tarefa, limpeza semanal): a chave, o nome e o que fazem.',
+      inputSchema: { type: 'object', properties: {} },
+      handler: () =>
+        Promise.resolve(
+          context.workflows
+            .templates()
+            .map(
+              (template) =>
+                `- ${template.key} · «${template.name}»: ${template.description}`,
+            )
+            .join('\n'),
+        ),
+    },
+    {
+      name: 'workflow_create_from_template',
+      description:
+        'Cria um workflow a partir de um modelo (workflow_templates). Fica DESLIGADO: depois ajusta-o com workflow_update (ex.: a pesquisa, o projeto) e pergunta-lhe se o liga.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          template: {
+            type: 'string' as const,
+            description: 'A chave do modelo (de workflow_templates).',
+          },
+          name: FIELDS.name,
+          project: FIELDS.project,
+        },
+        required: ['template'],
+      },
+      handler: async (input: ToolInput) => {
+        try {
+          const workflow = await context.workflows.createFromTemplate(
+            context.userId,
+            input.template ?? '',
+            { name: input.name, projectId: input.project || null },
+            agentKey,
+          );
+          return `Criado (desligado): ${describe(workflow, context.workflows.warnings(workflow))}`;
         } catch (error) {
           return failure(error);
         }
@@ -202,7 +308,7 @@ export function buildWorkflowTools(context: AgentContext): AgentTool[] {
     {
       name: 'workflow_update',
       description:
-        'Muda um workflow: o que mandares substitui (nodes e edges vão sempre inteiros, lê-os antes com workflow_get). enabled liga ou desliga — só quando ele o pedir agora no chat.',
+        'Muda um workflow: o que mandares substitui (nodes e edges vão sempre inteiros, lê-os antes com workflow_get; settings junta-se às que há). enabled liga ou desliga — só quando ele o pedir agora no chat. Cada mudança fica nas versões (ele pode voltar atrás no editor).',
       inputSchema: {
         type: 'object',
         properties: {
@@ -213,10 +319,7 @@ export function buildWorkflowTools(context: AgentContext): AgentTool[] {
         required: ['workflow'],
       },
       handler: async (input: ToolInput) => {
-        const found = await context.workflows.findForAgent(
-          context.userId,
-          input.workflow ?? '',
-        );
+        const found = await find(input.workflow);
         if (typeof found === 'string') return found;
         if (!withUser()) {
           return 'Recusado: os workflows só mudam com ele no chat. Propõe-lhe a mudança no aviso.';
@@ -231,8 +334,39 @@ export function buildWorkflowTools(context: AgentContext): AgentTool[] {
                 ? { enabled: input.enabled }
                 : {}),
             },
+            agentKey,
           );
-          return `Mudado: ${describe(workflow)}`;
+          return `Mudado: ${describe(workflow, context.workflows.warnings(workflow))}`;
+        } catch (error) {
+          return failure(error);
+        }
+      },
+    },
+    {
+      name: 'workflow_test',
+      description:
+        'Simula um workflow inteiro sem guardar execução: os passos que mudam coisas (envios, etiquetas, tarefas, avisos, agentes, "Correr workflow") não correm — dizem o que fariam; os de IA rápida correm a sério (gastam tokens) e os que leem também. O "Para cada" faz só a primeira volta. Usa-o depois de criar ou mudar um workflow.',
+      inputSchema: {
+        type: 'object',
+        properties: { workflow: WORKFLOW, data: DATA },
+        required: ['workflow'],
+      },
+      handler: async (input: ToolInput) => {
+        const found = await find(input.workflow);
+        if (typeof found === 'string') return found;
+        try {
+          const result = await context.workflows.simulate(
+            context.userId,
+            found.id,
+            { data: input.data },
+          );
+          return [
+            `Simulação de «${found.name}»: ${result.status === 'done' ? 'acabou bem' : `falhou${result.error ? ` (${result.error})` : ''}`}`,
+            ...result.steps.map(
+              (step) =>
+                `- ${step.nodeName} (${step.nodeId}) · ${step.status}${step.dryRun ? ' · simulado' : ''}${step.port && step.port !== 'out' ? ` → ${step.port}` : ''} · ${step.summary.slice(0, 200)}`,
+            ),
+          ].join('\n');
         } catch (error) {
           return failure(error);
         }
@@ -241,17 +375,14 @@ export function buildWorkflowTools(context: AgentContext): AgentTool[] {
     {
       name: 'workflow_run',
       description:
-        'Corre um workflow agora (mesmo desligado), quando ele pede. Ele acompanha em Workflows → Execuções.',
+        'Corre um workflow agora (mesmo desligado), quando ele pede, opcionalmente com dados de entrada. Ele acompanha em Workflows → Execuções.',
       inputSchema: {
         type: 'object',
-        properties: { workflow: WORKFLOW },
+        properties: { workflow: WORKFLOW, data: DATA },
         required: ['workflow'],
       },
       handler: async (input: ToolInput) => {
-        const found = await context.workflows.findForAgent(
-          context.userId,
-          input.workflow ?? '',
-        );
+        const found = await find(input.workflow);
         if (typeof found === 'string') return found;
         if (!withUser())
           return 'Recusado: só corre à mão quando ele pede no chat.';
@@ -260,8 +391,63 @@ export function buildWorkflowTools(context: AgentContext): AgentTool[] {
             context.userId,
             found.id,
             'jarvis',
+            input.data && Object.keys(input.data).length
+              ? { data: input.data }
+              : {},
           );
           return `A correr: execução ${run.id} de «${found.name}». Começa em segundos; o resultado fica em Workflows → Execuções.`;
+        } catch (error) {
+          return failure(error);
+        }
+      },
+    },
+    {
+      name: 'workflow_cancel',
+      description:
+        'Cancela uma execução que ainda está na fila, a correr ou à espera (e as voltas e os workflows que ela chamou). Só quando ele pede.',
+      inputSchema: {
+        type: 'object',
+        properties: { run: RUN },
+        required: ['run'],
+      },
+      handler: async (input: ToolInput) => {
+        if (!withUser()) return 'Recusado: só cancela quando ele pede no chat.';
+        try {
+          const run = await context.workflows.cancelRun(
+            context.userId,
+            input.run ?? '',
+          );
+          return `Cancelada: execução ${run.id} de «${run.workflow.name}».`;
+        } catch (error) {
+          return failure(error);
+        }
+      },
+    },
+    {
+      name: 'workflow_retry',
+      description:
+        'Volta a correr uma execução: mode "retry" (por omissão) continua do passo que falhou, com o que os outros já tinham dado; "rerun" começa do início com os mesmos dados do gatilho. Só quando ele pede.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          run: RUN,
+          mode: {
+            type: 'string' as const,
+            enum: ['retry', 'rerun'],
+          },
+        },
+        required: ['run'],
+      },
+      handler: async (input: ToolInput) => {
+        if (!withUser())
+          return 'Recusado: só volta a correr quando ele pede no chat.';
+        try {
+          const run = await context.workflows.restartRun(
+            context.userId,
+            input.run ?? '',
+            input.mode === 'rerun' ? 'rerun' : 'retry',
+          );
+          return `A correr de novo: execução ${run.id}. O resultado fica em Workflows → Execuções.`;
         } catch (error) {
           return failure(error);
         }
@@ -286,16 +472,30 @@ export function buildWorkflowTools(context: AgentContext): AgentTool[] {
           },
         },
       },
-      handler: async (input: ToolInput & { run?: string }) => {
+      handler: async (input: ToolInput) => {
         if (input.run) {
           try {
-            const run = await context.workflows.run(context.userId, input.run);
+            const run = await context.workflows.runWithLogs(
+              context.userId,
+              input.run,
+            );
             return [
               `Execução ${run.id} de «${run.workflow.name}» · ${run.status} · começou ${lisbonLabel(run.startedAt)}${run.error ? ` · erro: ${run.error}` : ''}`,
               ...run.steps.map(
                 (step) =>
                   `- ${step.nodeName} (${step.nodeId}) · ${step.status}${step.port && step.port !== 'out' ? ` → ${step.port}` : ''} · ${step.summary ?? ''}${step.error ? ` · erro: ${step.error}` : ''}`,
               ),
+              ...(run.children.length
+                ? [
+                    `Execuções filhas (${run.children.length}):`,
+                    ...run.children
+                      .slice(0, 30)
+                      .map(
+                        (child) =>
+                          `- ${child.id} · ${child.trigger === 'forEach' ? `volta ${(child.index ?? 0) + 1}${child.itemPreview ? ` «${child.itemPreview}»` : ''}` : `«${child.workflow.name}»`} · ${child.status}${child.error ? ` · erro: ${child.error}` : ''}`,
+                      ),
+                  ]
+                : []),
             ].join('\n');
           } catch (error) {
             return failure(error);
@@ -303,10 +503,7 @@ export function buildWorkflowTools(context: AgentContext): AgentTool[] {
         }
         let workflowId: string | undefined;
         if (input.workflow) {
-          const found = await context.workflows.findForAgent(
-            context.userId,
-            input.workflow,
-          );
+          const found = await find(input.workflow);
           if (typeof found === 'string') return found;
           workflowId = found.id;
         }

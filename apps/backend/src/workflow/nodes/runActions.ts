@@ -9,9 +9,14 @@ const render = (context: Parameters<NodeRunner>[0], key: string) =>
 export const runNotify: NodeRunner = async (context) => {
   const title = render(context, 'title') || context.workflow.name;
   const message = render(context, 'message') || '(sem mensagem)';
+  // Com "Um aviso por", a mesma chave atualiza o mesmo aviso (ex.: um por disco) em vez de
+  // criar um novo a cada execução.
+  const key = render(context, 'dedupeKey').slice(0, 120);
   await context.deps.notifications.openUserSubject({
     userId: context.userId,
-    subject: `workflow:${context.runId}:${context.node.id}`,
+    subject: key
+      ? `workflow:${context.workflow.id}:${context.node.id}:${key}`
+      : `workflow:${context.runId}:${context.node.id}`,
     kind: NotificationKind.AGENT_NOTICE,
     title: title.slice(0, 200),
     message: message.slice(0, 4000),

@@ -2561,18 +2561,6 @@
         "result_one": "{{count}} atualização posta no quadro",
         "result_other": "{{count}} atualizações postas no quadro"
       },
-      "gmail_rules_run": {
-        "title": "Correr as regras",
-        "description": "Corre as regras desta conta na caixa de entrada: marcadores, ler, arquivar, estrela. \"Correr agora\" corre-as já.",
-        "result_one": "{{count}} email alterado",
-        "result_other": "{{count}} emails alterados"
-      },
-      "gmail_rules_doc": {
-        "title": "Regras para um documento",
-        "description": "Escreve as regras desta conta por ordem alfabética, com o lugar em que cada uma corre, no documento \"Regras do Gmail\" da pasta Apps/Gmail/<email> dos Documentos — criado sozinho da primeira vez (a versão anterior fica guardada).",
-        "result_one": "{{count}} regra escrita",
-        "result_other": "{{count}} regras escritas"
-      },
       "gmail_summary": {
         "title": "Resumo do email",
         "description": "Resume os emails de hoje desta conta com a IA e deixa o resumo nas Notificações.",
@@ -2617,7 +2605,19 @@
       "approveHint": "As propostas aparecem nas Notificações, em Precisa de ti, onde as aceitas ou recusas uma a uma.",
       "auto": "Implantar sozinho",
       "autoHint": "As propostas novas passam logo a regra e recebes um aviso com o que foi criado. As que não forem válidas ficam à tua espera."
-    }
+    },
+    "lastFailedShort_one": "Última vez: {{date}} · falhou",
+    "lastFailedShort_other": "Última vez: {{date}} · falhou ({{count}} seguidas)",
+    "stoppedAccount": "Parado: conta desligada",
+    "stoppedFailures": "Pausado: falhou demasiadas vezes seguidas",
+    "paused": "Pausado",
+    "pause": "Pausar",
+    "resume": "Retomar",
+    "history_one": "Última vez",
+    "history_other": "Últimas {{count}} vezes",
+    "runOk": "Correu",
+    "runFailed": "Falhou",
+    "manual": "à mão"
   },
   "stirlingModal": {
     "title": "Ligar Stirling-PDF",
