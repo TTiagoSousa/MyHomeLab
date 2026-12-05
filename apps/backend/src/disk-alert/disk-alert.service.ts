@@ -26,6 +26,7 @@ import {
 import { isInstallApproval } from 'src/board/helpers/isInstallApproval';
 import { DiskAlertOptions, diskAlertOptions } from './disk-alert.options';
 import { GuestDisk, measureGuestDisks } from './helpers/measureGuestDisks';
+import { diskNoticeStep } from './helpers/diskNoticeStep';
 
 const GIB = 1024 ** 3;
 /** Depois de fechar, o agente só volta a pegar no mesmo disco passadas 6 horas. */
@@ -246,11 +247,12 @@ export class DiskAlertService implements OnModuleInit {
       },
       ACTOR,
     );
+    const notifiedPercent = options.notify ? disk.percent : null;
     await this.prisma.diskAlert.update({
       where: { id: alert.id },
-      data: { boardTaskId: task.id },
+      data: { boardTaskId: task.id, notifiedPercent },
     });
-    const fresh = { ...alert, boardTaskId: task.id };
+    const fresh = { ...alert, boardTaskId: task.id, notifiedPercent };
     if (options.notify) await this.notify(fresh, serverName, options);
     if (!options.agent) return;
     if (!agentKey) {
@@ -299,7 +301,17 @@ export class DiskAlertService implements OnModuleInit {
         )
         .catch(() => undefined);
     }
-    if (options.notify) {
+    // O aviso só se mexe quando sobe um degrau de 5% (não a cada medição), e um aviso que
+    // já fechou não volta a abrir enquanto o aviso de disco não fechar.
+    if (
+      options.notify &&
+      diskNoticeStep(alert.notifiedPercent, disk.percent) &&
+      (alert.notifiedPercent === null || (await this.noticeOpen(alert)))
+    ) {
+      await this.prisma.diskAlert.update({
+        where: { id: alert.id },
+        data: { notifiedPercent: disk.percent },
+      });
       const server = await this.prisma.serverConnection.findUnique({
         where: { id: alert.serverConnectionId },
         select: { name: true },
@@ -806,6 +818,19 @@ export class DiskAlertService implements OnModuleInit {
       this.subjectOf(alert),
       NotificationKind.DISK_WARNING,
     );
+  }
+
+  /** O aviso deste disco ainda está aberto nas notificações. */
+  private async noticeOpen(alert: DiskAlert) {
+    const open = await this.prisma.notification.count({
+      where: {
+        userId: alert.userId,
+        subject: this.subjectOf(alert),
+        kind: NotificationKind.DISK_WARNING,
+        resolvedAt: null,
+      },
+    });
+    return open > 0;
   }
 
   private subjectOf(

@@ -1,7 +1,8 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { AiCredentialService } from 'src/ai-credential/ai-credential.service';
 import { AiUsageService } from 'src/ai-credential/ai-usage.service';
-import { runAgent, SUBAGENT_MODEL } from 'src/assistant/claude-agent.client';
+import { runAgent } from 'src/assistant/claude-agent.client';
+import { CHEAP_MODEL } from 'src/ai-credential/ai-client';
 import { MemoryKind, UserMemory } from 'src/generated/prisma/client/client';
 import { PrismaUserMemoryRepository } from './repositories/prisma/prisma-user-memory-repository';
 import { CreateMemoryDto } from './dto/create-memory.dto';
@@ -54,7 +55,8 @@ const view = (item: UserMemory, conversations: Set<string>) => ({
  * lembrar dele (o que disse, ou o que deduz do que se repete). Um "lembra-te que…" ou
  * "esquece…" trata-se logo. Uma vez por semana arruma-a (junta repetidas, tira velhas).
  * O Jarvis recebe-a no fim de cada pedido; ele vê, muda e apaga tudo em Assistente →
- * Definições → Memória, e pode desligá-la. Tudo corre na vez do Claude Code dele.
+ * Definições → Memória, e pode desligá-la. Corre no modelo mais barato (Haiku) e fora da
+ * fila do Claude Code: é curta, e o chat nunca espera por ela nem perde a vez para ela.
  */
 @Injectable()
 export class UserMemoryService {
@@ -223,9 +225,9 @@ export class UserMemoryService {
       [],
       [{ role: 'user', content: request }],
       {
-        model: SUBAGENT_MODEL,
+        model: CHEAP_MODEL,
         effort: 'low',
-        queued: true,
+        queued: false,
         onUsage: (used) =>
           void this.usage.record(userId, 'memoria', 'learn', used),
       },

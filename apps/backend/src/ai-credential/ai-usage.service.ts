@@ -2,6 +2,11 @@ import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { NotificationService } from 'src/notification/notification.service';
 import { NotificationKind } from 'src/generated/prisma/client/client';
+import {
+  assertAutomaticBudget,
+  budgetStopMark,
+} from './helpers/assertAutomaticBudget';
+import { estimateCost } from './helpers/estimateCost';
 
 /** O que se gastou numa chamada ao modelo. */
 export interface ModelUsage {
@@ -13,43 +18,15 @@ export interface ModelUsage {
   cacheWrite?: number;
 }
 
-/** Preço aproximado por milhão de tokens, em dólares: entrada, saída, cache lida, cache escrita. */
-const PRICES: { match: RegExp; price: [number, number, number, number] }[] = [
-  { match: /opus-5-5/i, price: [4, 20, 0.2, 5] },
-  { match: /opus/i, price: [5, 25, 0.5, 6.25] },
-  { match: /haiku/i, price: [1, 5, 0.1, 1.25] },
-  { match: /./, price: [3, 15, 0.3, 3.75] },
-];
-const EURO_PER_DOLLAR = 0.92;
+export { estimateCost };
 
 const lisbonDay = (date = new Date()) =>
   date.toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' });
 
-/** O custo estimado (em euros) de uns tokens num modelo. */
-export function estimateCost(
-  model: string,
-  row: {
-    tokensIn: number;
-    tokensOut: number;
-    cacheRead: number;
-    cacheWrite: number;
-  },
-) {
-  const [input, output, read, write] = PRICES.find((item) =>
-    item.match.test(model),
-  )!.price;
-  const dollars =
-    (row.tokensIn * input +
-      row.tokensOut * output +
-      row.cacheRead * read +
-      row.cacheWrite * write) /
-    1_000_000;
-  return dollars * EURO_PER_DOLLAR;
-}
-
 /**
  * O consumo da IA: cada chamada ao modelo soma-se por dia, agente e origem (conversa,
- * disparo, estudo…). Com um limite mensal, avisa aos 80% e aos 100% (não trava nada).
+ * disparo, estudo…). Com um limite mensal, avisa aos 80% e aos 100%; com o "parar aos
+ * 100%" ligado (por omissão), aos 100% o trabalho automático para (o chat continua).
  */
 @Injectable()
 export class AiUsageService {
@@ -146,13 +123,19 @@ export class AiUsageService {
       month,
       total,
       budget: credential?.monthlyBudget ?? null,
+      hardStop: credential?.budgetHardStop ?? true,
       byAgent: group((row) => row.agentKey),
       bySource: group((row) => row.source),
       byDay: group((row) => row.day).sort((a, b) => a.key.localeCompare(b.key)),
     };
   }
 
-  async setBudget(userId: string, budget: number | null) {
+  /** O travão do trabalho automático (ver assertAutomaticBudget). */
+  assertAutomatic(userId: string): Promise<void> {
+    return assertAutomaticBudget(this.prisma, this.notifications, userId);
+  }
+
+  async setBudget(userId: string, budget: number | null, hardStop?: boolean) {
     if (
       budget !== null &&
       (!Number.isFinite(budget) || budget <= 0 || budget > 10_000)
@@ -168,12 +151,19 @@ export class AiUsageService {
       throw new BadRequestException('Guarda primeiro uma chave de IA.');
     await this.prisma.aiCredential.update({
       where: { id: credential.id },
-      data: { monthlyBudget: budget, budgetWarnedAt: null },
+      data: {
+        monthlyBudget: budget,
+        budgetWarnedAt: null,
+        ...(hardStop === undefined ? {} : { budgetHardStop: hardStop }),
+      },
     });
     return this.summary(userId);
   }
 
-  /** Aos 80% e aos 100% do limite do mês: uma notificação (uma de cada por mês). */
+  /**
+   * Aos 80% e aos 100% do limite do mês: uma notificação (uma de cada por mês). Com o
+   * "parar aos 100%", a dos 100% já diz que o trabalho automático parou.
+   */
   private async checkBudget(userId: string) {
     const credential = await this.prisma.aiCredential.findFirst({
       where: { userId, isActive: true },
@@ -188,10 +178,13 @@ export class AiUsageService {
           ? 80
           : 0;
     if (!level) return;
-    const mark = `${month}:${level}`;
+    const stops = level === 100 && credential.budgetHardStop;
+    const mark = stops ? budgetStopMark(month) : `${month}:${level}`;
+    const warned = credential.budgetWarnedAt;
     if (
-      credential.budgetWarnedAt === mark ||
-      (level === 80 && credential.budgetWarnedAt === `${month}:100`)
+      warned === mark ||
+      warned === budgetStopMark(month) ||
+      (level === 80 && warned === `${month}:100`)
     )
       return;
     await this.prisma.aiCredential.update({
@@ -202,11 +195,14 @@ export class AiUsageService {
       userId,
       subject: `ai-budget:${month}`,
       kind: NotificationKind.AGENT_NOTICE,
-      title:
-        level === 100
+      title: stops
+        ? 'Limite da IA atingido: o trabalho automático parou'
+        : level === 100
           ? 'Limite da IA deste mês atingido'
           : 'IA a 80% do limite do mês',
-      message: `Este mês já se gastaram cerca de ${total.toFixed(2)} € de ${credential.monthlyBudget.toFixed(2)} €. Os agentes continuam a trabalhar; vê o consumo em Assistente → Definições → IA.`,
+      message: stops
+        ? `Este mês já se gastaram cerca de ${total.toFixed(2)} € de ${credential.monthlyBudget.toFixed(2)} €. Os disparos, os cron jobs com IA, os workflows e os estudos param até ao próximo mês; o chat continua. Podes subir o limite ou desligar "Parar aos 100%" em Definições → IA.`
+        : `Este mês já se gastaram cerca de ${total.toFixed(2)} € de ${credential.monthlyBudget.toFixed(2)} €. Os agentes continuam a trabalhar; vê o consumo em Assistente → Definições → IA.`,
     });
   }
 }

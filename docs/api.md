@@ -165,12 +165,14 @@ The places where the user has equipment. Proxmox servers and TP-Link routers can
 | GET | `/connected-account/:id/adguard-status` | JWT | Protection, stats, filters and version |
 | PUT | `/connected-account/:id/adguard-settings` | JWT | Set the filter refresh interval |
 | POST | `/connected-account/:id/adguard-refresh-filters` | JWT | Refresh blocklists now |
-| GET | `/connected-account/:id/cron-jobs` | JWT | The app's cron jobs (fixed tasks in code, no AI) with interval, last and next run |
-| PUT | `/connected-account/:id/cron-jobs/:key` | JWT | `{ intervalMinutes, time?, options? }` (0 = off, 60, 360, 720, 1440, 10080 — `gmail.rules_run` also takes 15 and 30; `gmail.rule_proposals` takes `options: { mode: 'auto' | 'approve' }`; with 1440, `time` is the Lisbon `HH:mm` it runs at every day, `null` = 24 h after the last run) |
-| POST | `/connected-account/:id/cron-jobs/:key/run` | JWT | Run a cron job now |
-| GET | `/servers/:id/cron-jobs` | JWT | A Proxmox server's cron jobs (the disk almost full alert) |
+| GET | `/connected-account/:id/cron-jobs` | JWT | The app's cron jobs (fixed tasks in code) with interval, `enabled`, `stopped` (`account` = the account is disconnected, `failures` = paused after 10 failures in a row, or `null`), `failCount`, last and next run, `running` and `runs` (the last 10: `startedAt`, `finishedAt`, `ok`, `count`, `error`, `trigger`) |
+| PUT | `/connected-account/:id/cron-jobs/:key` | JWT | `{ intervalMinutes, time?, options? }` (0 = off, 60, 360, 720, 1440, 10080; the AI jobs `gmail.summary` and `gmail.rule_proposals` take 6 hours at least; `gmail.rule_proposals` takes `options: { mode: 'auto' | 'approve' }`; with 1440, `time` is the Lisbon `HH:mm` it runs at every day, `null` = 24 h after the last run). A paused job stays paused. When turning `gmail.summary` on while an enabled workflow does the same, the response carries a `warning` |
+| PUT | `/connected-account/:id/cron-jobs/:key/enabled` | JWT | `{ enabled }` — pause or resume without losing the interval (resuming resets the failure count and runs within a minute; may carry the same `warning`) |
+| POST | `/connected-account/:id/cron-jobs/:key/run` | JWT | Run a cron job now, in the background: returns at once with `running: true`; poll the list |
+| GET | `/servers/:id/cron-jobs` | JWT | A Proxmox server's cron jobs (the disk almost full alert), same shape |
 | PUT | `/servers/:id/cron-jobs/:key` | JWT | `{ intervalMinutes, options? }` — the disk alert takes 0, 1, 5, 15, 30, 60 or 1440 minutes and its options |
-| POST | `/servers/:id/cron-jobs/:key/run` | JWT | Run a server cron job now |
+| PUT | `/servers/:id/cron-jobs/:key/enabled` | JWT | `{ enabled }` — pause or resume |
+| POST | `/servers/:id/cron-jobs/:key/run` | JWT | Run a server cron job now, in the background |
 | GET | `/connected-account/:id/gmail-stats` | JWT | Inbox counts (threads) |
 | GET | `/connected-account/:id/mcp` | JWT | Status of the account's official Google MCP connection (Gmail or Google Drive; own account only, else 404): `{ available, configured, connected, scopes, toolCount, checkedAt, lastError, connectedAt, servers }`, where `servers` is `[{ key, name, state }]` per MCP server of the app (Gmail; or Drive, Sheets and Docs), `state` `on`, `error` (failed the last check) or `missing` (its scope is not in the consent). `configured` is false when the agent OAuth client (`GOOGLE_AGENT_CLIENT_ID` / `_SECRET`) is not set |
 | GET | `/connected-account/:id/mcp/connect` | JWT | 302 to Google consent with the agent OAuth client and the app's scopes (Gmail: `gmail.modify`; Drive: `drive.readonly` + `drive.file` + `spreadsheets` + `documents`, one consent for the Drive, Sheets and Docs MCP servers; both with `userinfo.email`, offline); 400 when that client is not configured. Google returns to `/connected-account/google/callback`, which redirects to `<FRONTEND_URL>/MyHomeLab/Apps/Gmail/<id>?mcp=ok|cancelled|failed|wrong-account` (Gmail) or `<FRONTEND_URL>/MyHomeLab/Apps/GoogleDrive/<id>?mcp=…` (Drive) (`wrong-account` = signed in with a different Google account than the connected one) |
@@ -186,7 +188,7 @@ The places where the user has equipment. Proxmox servers and TP-Link routers can
 |---|---|---|
 | POST | `…/email-rule` | Create a rule (conditions + actions) |
 | GET | `…/email-rule` | List the account's rules |
-| POST | `…/email-rule/run` | Run the rules now (`scope` `INBOX` or `ALL`); the schedule is the `gmail.rules_run` cron job |
+| POST | `…/email-rule/run` | Run the rules now (`scope` `INBOX` or `ALL`); to run them on a schedule, a workflow with a Gmail **Run the rules** step (`rules.run`; there is a ready-made template) |
 | POST | `…/email-rule/preview` | Test conditions without saving (body = a rule): how many emails from the last 90 days match (`count`, `capped` at 100, `matchesEverything`) and three `samples` (`from`, `subject`, `receivedAt`, `inInbox`); changes nothing |
 | GET | `…/email-rule/suggestions` | What the rule form suggests: `paths` used by this account's rules (with how many rules), the user's Gmail `labels`, and the most common inbox `senders` of the last 30 days |
 | PATCH | `…/email-rule/reorder` | Reorder rules |
@@ -218,12 +220,13 @@ none are left.
 | GET | `/agent/tools` | Tool catalogue: name, group, read/write |
 | POST | `/agent` | Create an agent. With `template` (the key of a built-in agent, e.g. `infra`) it keeps the built-in instructions (empty `prompt`, or the same text) and, when free, the template's key, so the starter documents linked to that key find it |
 | PATCH | `/agent/:id` | Update an agent (the CEO cannot be deactivated or re-parented) |
-| DELETE | `/agent/:id` | Delete an agent (not the CEO); its reports move to its manager |
+| GET | `/agent/:id/references` | What deleting the agent changes, one line per kind: `[{ field, text }]` (`schedules`, `workflows`, `workflowNodes`, `appAccess`, `docLinks`, `projects`) |
+| DELETE | `/agent/:id` | Delete an agent (not the CEO); its reports move to its manager, its schedules move to the manager disabled, its per-app access and document links are deleted, workflows lose it as the default agent and it leaves its projects |
 | GET | `/agent/access` | Per-agent access level for an app or server (`?type=APP\|SERVER&targetId=`) |
 | PUT | `/agent/access` | Set an agent's access level (none / read / write, or reset) |
 | GET | `/agent/permissions` | Assistant-wide denied permission areas |
 | PUT | `/agent/permissions` | Save denied permission areas |
-| GET | `/agent/logs` | Agent activity log (paged) |
+| GET | `/agent/logs` | Agent activity log (paged); end lines carry `tokensIn`, `tokensOut` and `costEur` when known |
 | GET | `/agent/logs/stream` | **SSE** — new log lines |
 | GET | `/agent/stream` | **SSE** — live activity of every agent, starting with a snapshot |
 
@@ -263,8 +266,8 @@ with that question; the same note is saved on the reply (`ChatMessage.memoryNote
 | PUT | `/ai/providers/claude-code/models` | Choose the main and agent models |
 | GET | `/ai/providers/routing` | The Claude Code concurrency limit and what is running or waiting now |
 | PUT | `/ai/providers/routing` | `{ maxClaudeCodeRuns? (1–6) }` |
-| GET | `/ai/usage` | Token usage and estimated cost for a month, by agent, source and day |
-| PUT | `/ai/usage/budget` | Set or clear the monthly budget (alerts at 80% and 100%) |
+| GET | `/ai/usage` | Token usage and estimated cost for a month, by agent, source and day, with `budget` and `hardStop` |
+| PUT | `/ai/usage/budget` | `{ monthlyBudget, hardStop? }` — set or clear the monthly budget (alerts at 80% and 100%); `hardStop` (default on) stops automatic work at 100%: triggers, AI cron jobs, workflow AI and agent steps and update studies are refused with a clear error and one notification; chat keeps working |
 
 ## Internal (loopback only)
 

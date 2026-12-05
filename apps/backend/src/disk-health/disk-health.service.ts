@@ -440,10 +440,12 @@ export class DiskHealthService {
       });
     }
     if (complete) {
+      // Os avisos de disco quase cheio (disk-alert) são do cron job, não daqui.
       await this.notifications.resolveSubjectsExcept(
         server.id,
         kind,
         alerts.map((alert) => alert.subject),
+        'disk-alert:',
       );
     }
   }

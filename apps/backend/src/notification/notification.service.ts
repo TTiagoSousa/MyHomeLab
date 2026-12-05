@@ -173,17 +173,24 @@ export class NotificationService {
     await this.resolveWhere({ connectedAccountId, resolvedAt: null });
   }
 
-  /** Fecha os alertas do servidor e tipo cujo assunto já não está na lista. */
+  /**
+   * Fecha os alertas do servidor e tipo cujo assunto já não está na lista (menos os que
+   * começam por `otherPrefix`, que são de outro módulo).
+   */
   async resolveSubjectsExcept(
     serverConnectionId: string,
     kind: NotificationKind,
     keep: string[],
+    otherPrefix?: string,
   ): Promise<void> {
     await this.resolveWhere({
       serverConnectionId,
       kind,
       resolvedAt: null,
-      subject: { notIn: keep },
+      subject: {
+        notIn: keep,
+        ...(otherPrefix ? { not: { startsWith: otherPrefix } } : {}),
+      },
     });
   }
 

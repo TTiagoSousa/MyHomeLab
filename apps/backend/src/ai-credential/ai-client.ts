@@ -14,6 +14,8 @@ import {
 /** O código pede "o modelo principal" ou "o dos agentes"; estes nomes viram os escolhidos. */
 export const AGENT_MODEL = 'claude-opus-5-5';
 export const SUBAGENT_MODEL = 'claude-sonnet-5-5';
+/** O mais barato, para o que é só arrumar (a memória): fixo, não muda com as Definições. */
+export const CHEAP_MODEL = 'claude-haiku-5-5';
 
 export interface AiModels {
   /** O do Jarvis e dos agentes marcados como "principal" (Opus). */
@@ -44,8 +46,33 @@ export interface ClaudeCodeTurn {
 }
 
 /**
+ * Um pedido de uma volta só ao Claude Code. Parece-se com o da API da Anthropic, mas só
+ * tem o que o `claude -p` cumpre: nada de max_tokens, tools nem tool_choice (não há
+ * como os passar). Para uma resposta em JSON, `structured`: o JSON volta num bloco
+ * tool_use com esse nome — ou o pedido falha, nunca uma resposta vazia.
+ */
+export interface AiRequest {
+  model: string;
+  system?: MessageCreateParamsNonStreaming['system'];
+  messages: MessageParam[];
+  output_config?: { effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max' };
+  structured?: { name: string; schema: object };
+  /** Cancelar o pedido (mata o processo). */
+  signal?: AbortSignal;
+}
+
+/** Pediu-se uma resposta estruturada e o modelo não a deu. */
+export class StructuredOutputMissingError extends Error {
+  constructor(name: string) {
+    super(
+      `A IA não devolveu a resposta estruturada que se pediu (${name}). Tenta outra vez.`,
+    );
+  }
+}
+
+/**
  * A IA de um utilizador: o Claude Code desta máquina, com a subscrição dele.
- * Mantém a forma do cliente da Anthropic (`messages.create`) para as funções de
+ * Mantém a forma da resposta da Anthropic (`messages.create`) para as funções de
  * um pedido só (regras de email, refeições, análises); os agentes com
  * ferramentas correm pelo `runAgent`, que usa o `token` e os `models` daqui.
  */
@@ -58,7 +85,7 @@ export interface AiClient {
   /** Claude Code: a fila dos trabalhos deste utilizador (claudeCodeQueue). */
   turn?: ClaudeCodeTurn;
   messages: {
-    create(params: MessageCreateParamsNonStreaming): Promise<Message>;
+    create(params: AiRequest): Promise<Message>;
   };
 }
 
@@ -189,50 +216,45 @@ export function createAiClient(
     turn,
     messages: {
       async create(params) {
-        const choice = params.tool_choice;
-        const forced =
-          choice && choice.type === 'tool'
-            ? params.tools?.find(
-                (tool) => 'input_schema' in tool && tool.name === choice.name,
-              )
-            : undefined;
         const model = pick(params.model);
         const result = await runClaudeCode({
           systemPrompt: systemOf(params.system),
           prompt: conversationPrompt(params.messages),
           model,
           effort: params.output_config?.effort ?? 'low',
-          jsonSchema:
-            forced && 'input_schema' in forced
-              ? forced.input_schema
-              : undefined,
+          jsonSchema: params.structured?.schema,
           files: filesOf(params.messages),
           token,
+          signal: params.signal,
         });
-        const content: ContentBlock[] =
-          forced && result.structured
-            ? [
-                {
-                  type: 'tool_use',
-                  id: `toolu_${randomUUID()}`,
-                  name: forced.name,
-                  input: result.structured,
-                } as ContentBlock,
-              ]
-            : [
-                {
-                  type: 'text',
-                  text: result.text,
-                  citations: null,
-                },
-              ];
+        const structured = params.structured;
+        if (structured && !result.structured) {
+          throw new StructuredOutputMissingError(structured.name);
+        }
+        const content: ContentBlock[] = structured
+          ? [
+              {
+                type: 'tool_use',
+                id: `toolu_${randomUUID()}`,
+                name: structured.name,
+                input: result.structured,
+              } as ContentBlock,
+            ]
+          : [
+              {
+                type: 'text',
+                text: result.text,
+                citations: null,
+              },
+            ];
         return {
           id: `msg_${randomUUID()}`,
           type: 'message',
           role: 'assistant',
           model: result.usage[0]?.model ?? model,
           content,
-          stop_reason: forced ? 'tool_use' : 'end_turn',
+          // O Claude Code não diz porque parou: é sempre o fim de uma volta completa.
+          stop_reason: structured ? 'tool_use' : 'end_turn',
           stop_sequence: null,
           usage: usageTotal(result.usage),
         } as unknown as Message;

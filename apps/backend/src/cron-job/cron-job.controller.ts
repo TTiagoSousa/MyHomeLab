@@ -12,7 +12,7 @@ import { Request } from 'express';
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import { JwtPayload } from 'src/auth/jwt-payload.interface';
 import { CronJobService } from './cron-job.service';
-import { SaveCronJobDto } from './dto/save-cron-job.dto';
+import { SaveCronJobDto, SetCronJobEnabledDto } from './dto/save-cron-job.dto';
 
 type AuthedRequest = Request & { user: JwtPayload };
 
@@ -37,6 +37,23 @@ export class CronJobController {
     return this.service.save(req.user.id, { kind: 'account', id }, key, dto);
   }
 
+  /** Pausar ou retomar sem perder o intervalo. */
+  @Put(':key/enabled')
+  setEnabled(
+    @Param('accountId') id: string,
+    @Param('key') key: string,
+    @Body() dto: SetCronJobEnabledDto,
+    @Req() req: AuthedRequest,
+  ) {
+    return this.service.setEnabled(
+      req.user.id,
+      { kind: 'account', id },
+      key,
+      dto.enabled,
+    );
+  }
+
+  /** Corre já, em segundo plano: devolve logo (com "a correr"). */
   @Post(':key/run')
   run(
     @Param('accountId') id: string,
@@ -68,6 +85,23 @@ export class ServerCronJobController {
     return this.service.save(req.user.id, { kind: 'server', id }, key, dto);
   }
 
+  /** Pausar ou retomar sem perder o intervalo. */
+  @Put(':key/enabled')
+  setEnabled(
+    @Param('serverId') id: string,
+    @Param('key') key: string,
+    @Body() dto: SetCronJobEnabledDto,
+    @Req() req: AuthedRequest,
+  ) {
+    return this.service.setEnabled(
+      req.user.id,
+      { kind: 'server', id },
+      key,
+      dto.enabled,
+    );
+  }
+
+  /** Corre já, em segundo plano: devolve logo (com "a correr"). */
   @Post(':key/run')
   run(
     @Param('serverId') id: string,

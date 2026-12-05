@@ -8,7 +8,13 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Request } from 'express';
-import { IsNumber, IsOptional, Matches, ValidateIf } from 'class-validator';
+import {
+  IsBoolean,
+  IsNumber,
+  IsOptional,
+  Matches,
+  ValidateIf,
+} from 'class-validator';
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import { JwtPayload } from 'src/auth/jwt-payload.interface';
 import { AiUsageService } from './ai-usage.service';
@@ -26,6 +32,11 @@ class SaveBudgetDto {
   @ValidateIf((_, value) => value !== null)
   @IsNumber()
   monthlyBudget!: number | null;
+
+  /** Aos 100%, parar o trabalho automático (o chat continua). */
+  @IsOptional()
+  @IsBoolean()
+  hardStop?: boolean;
 }
 
 /** O consumo da IA de quem tem a sessão aberta (Assistente → Definições → IA). */
@@ -41,6 +52,6 @@ export class AiUsageController {
 
   @Put('budget')
   budget(@Body() dto: SaveBudgetDto, @Req() req: AuthedRequest) {
-    return this.usage.setBudget(req.user.id, dto.monthlyBudget);
+    return this.usage.setBudget(req.user.id, dto.monthlyBudget, dto.hardStop);
   }
 }

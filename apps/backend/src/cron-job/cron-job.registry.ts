@@ -22,6 +22,9 @@ import {
 /** Os intervalos que se podem escolher, em minutos (0 = desligada). */
 export const CRON_INTERVALS = [0, 60, 360, 720, 1440, 10080] as const;
 
+/** As tarefas com IA correm no mínimo de 6 em 6 horas (custam dinheiro a cada volta). */
+export const AI_CRON_INTERVALS = [0, 360, 720, 1440, 10080] as const;
+
 /** O alvo de uma tarefa: uma app ligada (pelo fornecedor) ou um servidor Proxmox. */
 export type CronJobTarget =
   { kind: 'account'; provider: ConnectionProvider } | { kind: 'server' };
@@ -57,6 +60,13 @@ export interface CronJobResult {
  */
 export interface CronJobDefinition {
   key: string;
+  /** O nome nas notificações e na Agenda (o da página está nas traduções). */
+  label: string;
+  /**
+   * Gasta IA: passa pelo travão do limite do mês, corre na sua própria fila (uma de cada
+   * vez, sem atrasar as outras) e tem o intervalo mínimo de 6 horas.
+   */
+  ai?: boolean;
   target: CronJobAudience;
   /** Os intervalos desta tarefa (sem isto, os CRON_INTERVALS). */
   intervals?: readonly number[];
@@ -109,11 +119,13 @@ const VERSIONED = Object.keys(VERSION_SOURCES) as ConnectionProvider[];
 /** Vê as versões novas (da app ou das peças) e põe-nas no quadro, se as opções o pedem. */
 function updatesJob(
   key: string,
+  label: string,
   providers: readonly ConnectionProvider[],
   part: UpdatePart,
 ): CronJobDefinition {
   return {
     key,
+    label,
     target: { kind: 'account', providers },
     intervals: [0, 60, 360, 720, 1440],
     options: updateCronOptions,
@@ -129,54 +141,49 @@ function updatesJob(
 }
 
 export const CRON_JOBS: CronJobDefinition[] = [
-  updatesJob(UPDATE_CRON_JOBS.app, VERSIONED, 'app'),
+  updatesJob(UPDATE_CRON_JOBS.app, 'Atualizações da app', VERSIONED, 'app'),
   updatesJob(
     UPDATE_CRON_JOBS.haComponents,
+    'Atualizações dos add-ons, HACS e firmware',
     [ConnectionProvider.HOME_ASSISTANT],
     'components',
   ),
   updatesJob(
     UPDATE_CRON_JOBS.nextcloudApps,
+    'Atualizações das apps do Nextcloud',
     [ConnectionProvider.NEXTCLOUD],
     'components',
   ),
   {
     key: 'adguard.refresh_blocklists',
+    label: 'Atualizar as listas de bloqueio',
     target: ADGUARD,
     run: adguardRefresh(false),
     onEnable: stopAdguardOwnInterval,
   },
   {
     key: 'adguard.refresh_allowlists',
+    label: 'Atualizar as listas de permissão',
     target: ADGUARD,
     run: adguardRefresh(true),
     onEnable: stopAdguardOwnInterval,
   },
   {
-    key: EMAIL_CRON_JOBS.rulesRun,
-    target: GMAIL,
-    intervals: [0, 15, 30, 60, 360, 720, 1440, 10080],
-    run: async (context) => ({
-      count: await context.email.rulesRun(context.userId, context.accountId!),
-    }),
-  },
-  {
-    key: EMAIL_CRON_JOBS.rulesDoc,
-    target: GMAIL,
-    run: async (context) => ({
-      count: await context.email.rulesToDoc(context.userId, context.accountId!),
-    }),
-  },
-  {
     key: EMAIL_CRON_JOBS.summary,
+    label: 'Resumo do email',
     target: GMAIL,
+    ai: true,
+    intervals: AI_CRON_INTERVALS,
     run: async (context) => ({
       count: await context.email.summary(context.userId, context.accountId!),
     }),
   },
   {
     key: EMAIL_CRON_JOBS.ruleProposals,
+    label: 'Propostas de regras do email',
     target: GMAIL,
+    ai: true,
+    intervals: AI_CRON_INTERVALS,
     options: ruleProposalsOptions,
     run: async (context) => ({
       count: await context.email.ruleProposals(
@@ -188,6 +195,7 @@ export const CRON_JOBS: CronJobDefinition[] = [
   },
   {
     key: DISK_ALERT_JOB,
+    label: 'Aviso de disco quase cheio',
     target: { kind: 'server' },
     // 1 = "tempo real": o Proxmox não avisa sozinho, por isso pergunta-se de minuto a minuto.
     intervals: [0, 1, 5, 15, 30, 60, 1440],

@@ -63,6 +63,8 @@ export interface ScheduleAgent {
   name: string;
   isActive: boolean;
   color?: number;
+  tools?: string[];
+  model?: string;
 }
 
 export interface ScheduleLink {

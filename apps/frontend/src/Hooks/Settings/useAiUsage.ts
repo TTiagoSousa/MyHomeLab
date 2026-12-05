@@ -16,6 +16,7 @@ export interface AiUsage {
   month: string;
   total: number;
   budget: number | null;
+  hardStop: boolean;
   byAgent: UsageGroup[];
   bySource: UsageGroup[];
   byDay: UsageGroup[];
@@ -41,10 +42,10 @@ export const useAiUsage = () => {
     fetchUsage();
   }, []);
 
-  const saveBudget = async (monthlyBudget: number | null) => {
+  const saveBudget = async (monthlyBudget: number | null, hardStop?: boolean) => {
     setSaving(true);
     try {
-      const response = await http.put(End_Points.Ai_Usage_Budget_Endpoint(), { monthlyBudget }, { withCredentials: true });
+      const response = await http.put(End_Points.Ai_Usage_Budget_Endpoint(), { monthlyBudget, hardStop }, { withCredentials: true });
       setUsage(response.data);
       setAlert({ open: true, message: i18n.t('settings:usage.saved'), type: 'success' });
     } catch (error: any) {

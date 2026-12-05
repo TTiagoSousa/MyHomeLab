@@ -30,34 +30,22 @@ export async function extractExamReport(
 ): Promise<ExtractedExam> {
   const response = await anthropic.messages.create({
     model: SUBAGENT_MODEL,
-    max_tokens: 4000,
     system: SYSTEM_PROMPT,
-    tools: [
-      {
-        name: TOOL_NAME,
-        description: 'Guarda o que se leu do relatório do exame.',
-        input_schema: {
-          type: 'object',
-          properties: {
-            date: { type: ['string', 'null'] },
-            kind: { type: 'string', enum: [...EXAM_KINDS] },
-            title: { type: ['string', 'null'] },
-            bodyPart: { type: ['string', 'null'] },
-            findings: { type: ['string', 'null'] },
-            summary: { type: ['string', 'null'] },
-          },
-          required: [
-            'date',
-            'kind',
-            'title',
-            'bodyPart',
-            'findings',
-            'summary',
-          ],
+    structured: {
+      name: TOOL_NAME,
+      schema: {
+        type: 'object',
+        properties: {
+          date: { type: ['string', 'null'] },
+          kind: { type: 'string', enum: [...EXAM_KINDS] },
+          title: { type: ['string', 'null'] },
+          bodyPart: { type: ['string', 'null'] },
+          findings: { type: ['string', 'null'] },
+          summary: { type: ['string', 'null'] },
         },
+        required: ['date', 'kind', 'title', 'bodyPart', 'findings', 'summary'],
       },
-    ],
-    tool_choice: { type: 'tool', name: TOOL_NAME },
+    },
     messages: [
       {
         role: 'user',

@@ -6,6 +6,8 @@ import i18n from "../../i18n";
 import type { DocLinkType } from "../Docs/docTypes";
 import type { Schedule, ScheduleAgent, SchedulePayload } from "./scheduleTypes";
 
+const RUNNING_REFRESH_MS = 5000;
+
 const errorMessage = (error: any) =>
   error.response?.data?.message || error.message || i18n.t('common:errors.generic');
 
@@ -45,6 +47,12 @@ export const useSchedules = (link?: { linkType: DocLinkType; targetId: string })
     fetchSchedules();
     fetchAgents();
   }, [link?.linkType, link?.targetId]);
+
+  useEffect(() => {
+    if (!schedules.some((schedule) => schedule.runs[0]?.status === 'RUNNING')) return;
+    const timer = setTimeout(fetchSchedules, RUNNING_REFRESH_MS);
+    return () => clearTimeout(timer);
+  }, [schedules]);
 
   const saveSchedule = async (payload: SchedulePayload, id?: string): Promise<string | null> => {
     setSaving(true);

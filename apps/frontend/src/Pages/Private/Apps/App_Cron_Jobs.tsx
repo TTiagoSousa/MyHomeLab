@@ -26,7 +26,7 @@ interface App_Cron_Jobs_Props {
 
 const App_Cron_Jobs = ({ scope, optionPanels, backTo, backLabel, note }: App_Cron_Jobs_Props) => {
   const { t } = useTranslation('addons');
-  const { jobs, loading, busy, fetchJobs, saveInterval, runNow } = useCronJobs(scope);
+  const { jobs, loading, busy, fetchJobs, saveInterval, setEnabled, runNow } = useCronJobs(scope);
 
   const title = (key: string) => t(`cronJobs.jobs.${cronJobLabelKey(key)}.title`);
   const sorted = [...jobs].sort((a, b) => title(a.key).localeCompare(title(b.key), dateLocale()));
@@ -56,6 +56,7 @@ const App_Cron_Jobs = ({ scope, optionPanels, backTo, backLabel, note }: App_Cro
               busy={busy === job.key}
               optionsPanel={optionPanels?.[job.key] ?? UPDATE_PANELS[job.key]}
               onSave={(intervalMinutes, options, time) => saveInterval(job.key, intervalMinutes, options, time)}
+              onToggle={(enabled) => void setEnabled(job.key, enabled)}
               onRun={() => void runNow(job.key)}
             />
           ))}

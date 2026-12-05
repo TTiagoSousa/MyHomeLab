@@ -1,4 +1,5 @@
 import {
+  IsBoolean,
   IsInt,
   IsObject,
   IsOptional,
@@ -23,4 +24,10 @@ export class SaveCronJobDto {
   @IsOptional()
   @IsObject()
   options?: Record<string, unknown>;
+}
+
+export class SetCronJobEnabledDto {
+  /** false = pausada (guarda o intervalo); true = retoma. */
+  @IsBoolean()
+  enabled!: boolean;
 }

@@ -126,5 +126,21 @@
     }
 
     .Settings_card_detail{ flex-basis: 100%; }
+
+    .Ai_Usage_HardStop{
+      flex-basis: 100%;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-weight: 400;
+      color: var(--text-main);
+      cursor: pointer;
+
+      input{ margin-top: 2px; }
+
+      span{ display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+
+      small{ font-size: 11.5px; color: var(--text-faint); }
+    }
   }
 }

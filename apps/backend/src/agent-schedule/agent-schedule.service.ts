@@ -5,6 +5,8 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AppUpdateService } from 'src/app-update/app-update.service';
+import { NotificationService } from 'src/notification/notification.service';
+import { assertAutomaticBudget } from 'src/ai-credential/helpers/assertAutomaticBudget';
 import {
   AgentSchedule,
   AgentScheduleRepeat,
@@ -30,6 +32,22 @@ const TAGS_MAX = 8;
 const TAG_MAX = 30;
 /** A etiqueta dos "rever mais tarde" das atualizações. */
 const UPDATE_TAG = 'atualizações';
+/** A etiqueta dos disparos dos avisos de disco (não voltam à fila depois de um reinício). */
+const DISK_TAG = 'disco';
+/** Um disparo de uma vez que corre com mais de 6 horas de atraso diz que correu atrasado. */
+export const LATE_MS = 6 * 60 * 60 * 1000;
+/** Com o limite da IA atingido, um disparo de uma vez fica para daqui a uma hora. */
+const BUDGET_RETRY_MS = 60 * 60 * 1000;
+
+/** O que se diz de um disparo que correu atrasado (no pedido e no resultado). */
+export const lateNote = (plannedAt: Date) =>
+  `Correu atrasado: estava marcado para ${lisbonLabel(plannedAt)} (o MyHomeLab esteve parado ou ocupado).`;
+
+/** Um disparo interrompido por um reinício: o agendamento e se voltou à fila. */
+export interface InterruptedSchedule {
+  schedule: AgentSchedule;
+  requeued: boolean;
+}
 
 /** Minúsculas, sem repetidas, no máximo 8. */
 export const cleanScheduleTags = (tags: string[]) =>
@@ -78,6 +96,7 @@ export class AgentScheduleService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly updates: AppUpdateService,
+    private readonly notifications: NotificationService,
   ) {}
 
   list(
@@ -269,20 +288,54 @@ export class AgentScheduleService {
   }
 
   /**
-   * Marca a próxima vez antes de correr, para não correr duas vezes. Se o backend
-   * esteve desligado, corre uma só vez e segue para a próxima a partir de agora.
+   * Marca a próxima vez antes de correr, para não correr duas vezes: só se ninguém a
+   * marcou entretanto (a próxima vez ainda é a que se leu); senão devolve null. Se o
+   * backend esteve desligado, corre uma só vez e segue para a próxima a partir de agora.
    */
   async claim(schedule: AgentSchedule) {
     const once = schedule.repeat === AgentScheduleRepeat.ONCE;
-    await this.prisma.agentSchedule.update({
-      where: { id: schedule.id },
+    const claimed = await this.prisma.agentSchedule.updateMany({
+      where: { id: schedule.id, nextRunAt: schedule.nextRunAt },
       data: once
         ? { enabled: false, nextRunAt: null }
         : { nextRunAt: nextRunAt(schedule, new Date()) },
     });
+    if (!claimed.count) return null;
     return this.prisma.agentScheduleRun.create({
       data: { scheduleId: schedule.id },
     });
+  }
+
+  /**
+   * O trabalho automático está parado pelo limite da IA: não corre agora. Um de uma vez
+   * fica para daqui a uma hora; um que se repete passa à próxima vez. Fica uma execução
+   * falhada com o porquê (uma só, enquanto se repetir o mesmo).
+   */
+  async postpone(schedule: AgentSchedule, reason: string) {
+    const now = new Date();
+    const once = schedule.repeat === AgentScheduleRepeat.ONCE;
+    const claimed = await this.prisma.agentSchedule.updateMany({
+      where: { id: schedule.id, nextRunAt: schedule.nextRunAt },
+      data: {
+        nextRunAt: once
+          ? new Date(now.getTime() + BUDGET_RETRY_MS)
+          : nextRunAt(schedule, now),
+      },
+    });
+    if (!claimed.count) return;
+    const last = await this.prisma.agentScheduleRun.findFirst({
+      where: { scheduleId: schedule.id },
+      orderBy: { startedAt: 'desc' },
+      select: { summary: true },
+    });
+    if (last?.summary === reason) return;
+    const run = await this.startRun(schedule.id);
+    await this.finishRun(run.id, { ok: false, summary: reason, notice: null });
+  }
+
+  /** O travão do limite da IA para um disparo (lança AutomaticBudgetError). */
+  assertBudget(userId: string) {
+    return assertAutomaticBudget(this.prisma, this.notifications, userId);
   }
 
   /** "Correr agora": uma execução sem mexer na próxima vez marcada. */
@@ -329,16 +382,49 @@ export class AgentScheduleService {
     return run;
   }
 
-  /** Um reinício corta o que estava a correr: fica como falhado, com o porquê. */
-  async failInterrupted(): Promise<void> {
-    await this.prisma.agentScheduleRun.updateMany({
+  /**
+   * Um reinício corta o que estava a correr: fica como falhado, com o porquê. Os de uma
+   * vez só (ex.: um comentário dele numa tarefa) voltam à fila, uma única vez — menos os
+   * estudos das atualizações (têm o seu próprio caminho) e os avisos de disco (a medição
+   * volta a chamar o agente). Devolve-os, para quem chama avisar.
+   */
+  async failInterrupted(): Promise<InterruptedSchedule[]> {
+    const runs = await this.prisma.agentScheduleRun.findMany({
       where: { status: AgentScheduleRunStatus.RUNNING },
+      include: { schedule: true },
+    });
+    if (!runs.length) return [];
+    await this.prisma.agentScheduleRun.updateMany({
+      where: { id: { in: runs.map((run) => run.id) } },
       data: {
         status: AgentScheduleRunStatus.FAILED,
         summary: 'Interrompido: o MyHomeLab reiniciou enquanto corria.',
         finishedAt: new Date(),
       },
     });
+    const schedules = [
+      ...new Map(runs.map((run) => [run.schedule.id, run.schedule])).values(),
+    ];
+    const result: InterruptedSchedule[] = [];
+    for (const schedule of schedules) {
+      const requeued =
+        schedule.repeat === AgentScheduleRepeat.ONCE &&
+        !schedule.updateId &&
+        !schedule.tags.includes(DISK_TAG) &&
+        schedule.interruptRequeues < 1;
+      if (requeued) {
+        await this.prisma.agentSchedule.update({
+          where: { id: schedule.id },
+          data: {
+            enabled: true,
+            nextRunAt: new Date(),
+            interruptRequeues: { increment: 1 },
+          },
+        });
+      }
+      result.push({ schedule, requeued });
+    }
+    return result;
   }
 
   /**
@@ -429,12 +515,44 @@ export class AgentScheduleService {
       where: { updateId: update.id },
       include: { runs: { where: { status: AgentScheduleRunStatus.RUNNING } } },
     });
+    // A correr (o claim desliga os de uma vez: o enabled já não diz nada) ou já à espera.
+    if (existing?.runs.length) return;
     if (
       existing?.enabled &&
       existing.title.startsWith('Estudar') &&
-      (existing.runs.length ||
-        (existing.nextRunAt && existing.nextRunAt <= new Date()))
+      existing.nextRunAt &&
+      existing.nextRunAt <= new Date()
     ) {
+      return;
+    }
+    // Um estudo de cada vez por utilizador: outro à espera ou a correr, este espera.
+    const busy = await this.prisma.agentSchedule.count({
+      where: {
+        userId: update.userId,
+        updateId: { not: null },
+        ...(existing ? { id: { not: existing.id } } : {}),
+        OR: [
+          {
+            enabled: true,
+            title: { startsWith: 'Estudar' },
+            nextRunAt: { lte: new Date() },
+          },
+          {
+            runs: {
+              some: {
+                status: AgentScheduleRunStatus.RUNNING,
+                startedAt: { gt: new Date(Date.now() - RUN_LIMIT_MS) },
+              },
+            },
+          },
+        ],
+      },
+    });
+    if (busy) return;
+    // Com o limite da IA atingido, não se marca (avisa uma vez; volta no mês seguinte).
+    try {
+      await this.assertBudget(update.userId);
+    } catch {
       return;
     }
     const agent = await this.prisma.agent.findFirst({

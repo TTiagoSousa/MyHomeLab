@@ -63,41 +63,36 @@ export async function estimateMeal(
 
   const response = await anthropic.messages.create({
     model: SUBAGENT_MODEL,
-    max_tokens: 2000,
     system: SYSTEM_PROMPT,
-    tools: [
-      {
-        name: TOOL_NAME,
-        description: 'Guarda a estimativa da refeição.',
-        input_schema: {
-          type: 'object',
-          properties: {
+    structured: {
+      name: TOOL_NAME,
+      schema: {
+        type: 'object',
+        properties: {
+          items: {
+            type: 'array',
             items: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  name: { type: 'string' },
-                  portion: {
-                    type: ['string', 'null'],
-                    description: 'A porção assumida (ex: 150 g, 1 prato).',
-                  },
-                  kcal: { type: 'number' },
+              type: 'object',
+              properties: {
+                name: { type: 'string' },
+                portion: {
+                  type: ['string', 'null'],
+                  description: 'A porção assumida (ex: 150 g, 1 prato).',
                 },
-                required: ['name', 'portion', 'kcal'],
+                kcal: { type: 'number' },
               },
+              required: ['name', 'portion', 'kcal'],
             },
-            kcal: { type: 'number' },
-            proteinG: { type: 'number' },
-            carbsG: { type: 'number' },
-            fatG: { type: 'number' },
-            note: { type: ['string', 'null'] },
           },
-          required: ['items', 'kcal', 'proteinG', 'carbsG', 'fatG', 'note'],
+          kcal: { type: 'number' },
+          proteinG: { type: 'number' },
+          carbsG: { type: 'number' },
+          fatG: { type: 'number' },
+          note: { type: ['string', 'null'] },
         },
+        required: ['items', 'kcal', 'proteinG', 'carbsG', 'fatG', 'note'],
       },
-    ],
-    tool_choice: { type: 'tool', name: TOOL_NAME },
+    },
     messages: [{ role: 'user', content }],
   });
 

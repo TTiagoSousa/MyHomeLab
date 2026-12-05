@@ -112,31 +112,26 @@ export async function extractLabReport(
 ): Promise<ExtractedLabReport> {
   const response = await anthropic.messages.create({
     model: SUBAGENT_MODEL,
-    max_tokens: 16000,
     system: SYSTEM_PROMPT,
-    tools: [
-      {
-        name: TOOL_NAME,
-        description: 'Guarda os resultados lidos do relatório de análises.',
-        input_schema: {
-          type: 'object',
-          properties: {
-            lab: {
-              type: ['string', 'null'],
-              description:
-                'O laboratório (ex: Unilabs, Synlab, Germano de Sousa).',
-            },
-            collectedAt: {
-              type: ['string', 'null'],
-              description: 'Data da colheita, AAAA-MM-DD.',
-            },
-            results: { type: 'array', items: RESULT_SCHEMA },
+    structured: {
+      name: TOOL_NAME,
+      schema: {
+        type: 'object',
+        properties: {
+          lab: {
+            type: ['string', 'null'],
+            description:
+              'O laboratório (ex: Unilabs, Synlab, Germano de Sousa).',
           },
-          required: ['lab', 'collectedAt', 'results'],
+          collectedAt: {
+            type: ['string', 'null'],
+            description: 'Data da colheita, AAAA-MM-DD.',
+          },
+          results: { type: 'array', items: RESULT_SCHEMA },
         },
+        required: ['lab', 'collectedAt', 'results'],
       },
-    ],
-    tool_choice: { type: 'tool', name: TOOL_NAME },
+    },
     messages: [
       {
         role: 'user',

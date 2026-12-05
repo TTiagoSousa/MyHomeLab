@@ -593,6 +593,8 @@ model AiCredential {
   /// Limite de custo por mês, em euros (null = sem limite): aviso aos 80% e aos 100%.
   monthlyBudget  Float?
   budgetWarnedAt String? // "2026-11:80" — o último aviso dado
+  /// Aos 100% do limite, o trabalho automático (disparos, cron jobs com IA, workflows, estudos) para; o chat continua.
+  budgetHardStop Boolean    @default(true)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -642,6 +644,13 @@ model CronJob {
   /// O número que a tarefa devolve (ex.: quantas listas mudaram).
   lastCount          Int?
   lastError          String?           @db.Text
+  /// Pausada (false) guarda o intervalo; o intervalo 0 continua a querer dizer desligada.
+  enabled            Boolean           @default(true)
+  /// Falhas seguidas: a partir de 3 espera mais (backoff); às 10 pausa sozinha.
+  failCount          Int               @default(0)
+  /// Porque parou sozinha: "failures" (pausada pelas falhas) ou "account" (a conta está desligada).
+  pausedReason       String?
+  runs               CronJobRun[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -649,6 +658,22 @@ model CronJob {
   @@unique([accountId, key])
   @@unique([serverConnectionId, key])
   @@index([nextRunAt])
+}
+
+/// As últimas vezes de um cron job (ficam as 10 últimas).
+model CronJobRun {
+  id         String    @id @default(uuid())
+  cronJobId  String
+  cronJob    CronJob   @relation(fields: [cronJobId], references: [id], onDelete: Cascade)
+  startedAt  DateTime
+  finishedAt DateTime?
+  ok         Boolean
+  count      Int?
+  error      String?   @db.Text
+  /// "manual" (Correr agora) ou "schedule".
+  trigger    String    @default("schedule")
+
+  @@index([cronJobId, startedAt])
 }
 
 enum DiskAlertStatus {
@@ -691,6 +716,8 @@ model DiskAlert {
   askedAt            DateTime?
   /// Ele aprovou (mudou para In progress ou respondeu "sim"): o agente pode ir além dos limites automáticos.
   approved           Boolean          @default(false)
+  /// A percentagem do último aviso nas notificações (só volta a avisar a cada degrau de 5%).
+  notifiedPercent    Float?
   measuredAt         DateTime
   closedAt           DateTime?
 
@@ -2241,6 +2268,8 @@ model AgentSchedule {
   updateId    String?             @unique
   update      AppUpdate?          @relation(fields: [updateId], references: [id], onDelete: Cascade)
   runs        AgentScheduleRun[]
+  /// Quantas vezes voltou à fila por um reinício a meio (só uma vez, nos de uma vez só).
+  interruptRequeues Int           @default(0)
   createdAt   DateTime            @default(now())
   updatedAt   DateTime            @updatedAt
 

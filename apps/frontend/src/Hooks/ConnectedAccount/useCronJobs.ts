@@ -1,8 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { End_Points } from '../../Service/endPoints';
 import http from '../../Service/httpService';
 import i18n from '../../i18n';
 import { useAlert } from '../../Contexts/Alert_Context';
+
+export interface CronJobRun {
+  startedAt: string;
+  finishedAt: string | null;
+  ok: boolean;
+  count: number | null;
+  error: string | null;
+  trigger: 'schedule' | 'manual';
+}
+
+export type CronStopReason = 'account' | 'failures';
 
 export interface CronJob {
   key: string;
@@ -10,6 +21,9 @@ export interface CronJob {
   time: string | null;
   intervals: number[];
   options: Record<string, unknown> | null;
+  enabled: boolean;
+  stopped: CronStopReason | null;
+  failCount: number;
   lastDetail: Record<string, unknown> | null;
   nextRunAt: string | null;
   lastRunAt: string | null;
@@ -17,9 +31,13 @@ export interface CronJob {
   lastCount: number | null;
   lastError: string | null;
   running: boolean;
+  runs: CronJobRun[];
+  warning?: string;
 }
 
 export type CronScope = { kind: 'account' | 'server'; id: string | undefined };
+
+const RUNNING_REFRESH_MS = 3000;
 
 const endpoints = (scope: CronScope, id: string) =>
   scope.kind === 'server'
@@ -27,11 +45,13 @@ const endpoints = (scope: CronScope, id: string) =>
         list: End_Points.Server_Cron_Jobs_Endpoint(id),
         job: (key: string) => End_Points.Server_Cron_Job_Endpoint(id, key),
         run: (key: string) => End_Points.Server_Cron_Job_Run_Endpoint(id, key),
+        enabled: (key: string) => End_Points.Server_Cron_Job_Enabled_Endpoint(id, key),
       }
     : {
         list: End_Points.Cron_Jobs_Endpoint(id),
         job: (key: string) => End_Points.Cron_Job_Endpoint(id, key),
         run: (key: string) => End_Points.Cron_Job_Run_Endpoint(id, key),
+        enabled: (key: string) => End_Points.Cron_Job_Enabled_Endpoint(id, key),
       };
 
 export const cronJobLabelKey = (key: string) => key.replace(/\./g, '_');
@@ -46,6 +66,7 @@ export const useCronJobs = (scope: CronScope) => {
   const [jobs, setJobs] = useState<CronJob[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
+  const [watching, setWatching] = useState<string | null>(null);
   const { setAlert } = useAlert();
 
   const replace = (job: CronJob) => setJobs((current) => current.map((entry) => (entry.key === job.key ? job : entry)));
@@ -62,17 +83,57 @@ export const useCronJobs = (scope: CronScope) => {
     }
   };
 
+  useEffect(() => {
+    if (!jobs.some((job) => job.running)) return;
+    const timer = setTimeout(fetchJobs, RUNNING_REFRESH_MS);
+    return () => clearTimeout(timer);
+  }, [jobs]);
+
+  useEffect(() => {
+    const job = jobs.find((entry) => entry.key === watching);
+    if (!job || job.running) return;
+    setWatching(null);
+    setAlert({
+      open: true,
+      message: job.lastOk
+        ? i18n.t(`addons:cronJobs.jobs.${cronJobLabelKey(job.key)}.result`, { count: job.lastCount ?? 0 })
+        : job.lastError || i18n.t('addons:cronJobs.failed'),
+      type: job.lastOk ? 'success' : 'error',
+    });
+  }, [jobs, watching]);
+
+  const showSaved = (job: CronJob) =>
+    setAlert(
+      job.warning
+        ? { open: true, message: job.warning, type: 'warning' }
+        : { open: true, message: i18n.t('addons:cronJobs.saved'), type: 'success' },
+    );
+
   const saveInterval = async (key: string, intervalMinutes: number, options: Record<string, unknown> | undefined, time: string | null) => {
     if (!accountId) return false;
     setBusy(key);
     try {
       const response = await http.put<CronJob>(endpoints(scope, accountId).job(key), { intervalMinutes, time, ...(options ? { options } : {}) }, { withCredentials: true });
       replace(response.data);
-      setAlert({ open: true, message: i18n.t('addons:cronJobs.saved'), type: 'success' });
+      showSaved(response.data);
       return true;
     } catch (error) {
       setAlert({ open: true, message: errorMessage(error), type: 'error' });
       return false;
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const setEnabled = async (key: string, enabled: boolean) => {
+    if (!accountId) return;
+    setBusy(key);
+    try {
+      const response = await http.put<CronJob>(endpoints(scope, accountId).enabled(key), { enabled }, { withCredentials: true });
+      replace(response.data);
+      showSaved(response.data);
+    } catch (error) {
+      setAlert({ open: true, message: errorMessage(error), type: 'error' });
     } finally {
       setBusy(null);
     }
@@ -84,14 +145,7 @@ export const useCronJobs = (scope: CronScope) => {
     try {
       const response = await http.post<CronJob>(endpoints(scope, accountId).run(key), {}, { withCredentials: true });
       replace(response.data);
-      const job = response.data;
-      setAlert({
-        open: true,
-        message: job.lastOk
-          ? i18n.t(`addons:cronJobs.jobs.${cronJobLabelKey(key)}.result`, { count: job.lastCount ?? 0 })
-          : job.lastError || i18n.t('addons:cronJobs.failed'),
-        type: job.lastOk ? 'success' : 'error',
-      });
+      setWatching(key);
     } catch (error) {
       setAlert({ open: true, message: errorMessage(error), type: 'error' });
     } finally {
@@ -99,5 +153,5 @@ export const useCronJobs = (scope: CronScope) => {
     }
   };
 
-  return { jobs, loading, busy, fetchJobs, saveInterval, runNow };
+  return { jobs, loading, busy, fetchJobs, saveInterval, setEnabled, runNow };
 };

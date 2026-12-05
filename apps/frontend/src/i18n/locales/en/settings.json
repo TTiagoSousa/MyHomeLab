@@ -140,7 +140,9 @@
       "comment": "Task comments",
       "check": "Rule conflicts",
       "install": "Install"
-    }
+    },
+    "hardStop": "Stop automatic work at 100%",
+    "hardStopHint": "When the limit is reached, scheduled runs, AI cron jobs, workflows and update studies stop until next month (you get a notification). Chat keeps working."
   },
   "claudeCodeLimit": {
     "title": "Jobs at the same time in Claude Code",
@@ -190,6 +192,8 @@
   "appearance": {
     "title": "Appearance",
     "description": "The site style and whether it is light or dark. Saved in this browser.",
+    "styleLabel": "Style",
+    "modeLabel": "Mode",
     "styles": {
       "business": {
         "name": "Business",

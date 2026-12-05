@@ -20,7 +20,8 @@ export class CronJobScheduler implements OnApplicationBootstrap {
       );
   }
 
-  // De minuto a minuto: as tarefas das apps que chegaram à hora.
+  // De minuto a minuto: as tarefas das apps que chegaram à hora (cada uma corre em
+  // segundo plano; a volta só as marca e lança).
   @Cron('20 * * * * *', { name: 'Cron jobs das apps' })
   async tick() {
     if (this.ticking) return;

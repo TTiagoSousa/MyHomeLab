@@ -140,7 +140,9 @@
       "comment": "Comentarios en las tareas",
       "check": "Conflictos de reglas",
       "install": "Instalación"
-    }
+    },
+    "hardStop": "Parar el trabajo automático al 100%",
+    "hardStopHint": "Al llegar al límite, las ejecuciones programadas, los cron jobs con IA, los workflows y los estudios de actualizaciones se detienen hasta el mes siguiente (recibes un aviso). El chat sigue funcionando."
   },
   "claudeCodeLimit": {
     "title": "Trabajos a la vez en Claude Code",
@@ -190,6 +192,8 @@
   "appearance": {
     "title": "Apariencia",
     "description": "El estilo del sitio y si es claro u oscuro. Se guarda en este navegador.",
+    "styleLabel": "Estilo",
+    "modeLabel": "Modo",
     "styles": {
       "business": {
         "name": "Empresarial",

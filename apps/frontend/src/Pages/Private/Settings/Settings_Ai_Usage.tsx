@@ -89,6 +89,13 @@ const Settings_Ai_Usage = () => {
           {t('usage.save')}
         </button>
         <span className='Settings_card_detail'>{t('usage.budgetHint')}</span>
+        <label className='Ai_Usage_HardStop'>
+          <input type='checkbox' checked={usage.hardStop} disabled={saving || usage.budget === null} onChange={(e) => void saveBudget(usage.budget, e.target.checked)} />
+          <span>
+            {t('usage.hardStop')}
+            <small>{t('usage.hardStopHint')}</small>
+          </span>
+        </label>
       </div>
     </div>
   );

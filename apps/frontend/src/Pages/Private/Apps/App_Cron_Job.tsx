@@ -20,6 +20,7 @@ interface App_Cron_Job_Props {
   busy: boolean;
   optionsPanel?: ComponentType<Cron_Options_Panel_Props>;
   onSave: (intervalMinutes: number, options: Record<string, unknown> | undefined, time: string | null) => Promise<boolean>;
+  onToggle: (enabled: boolean) => void;
   onRun: () => void;
 }
 
@@ -27,24 +28,38 @@ const DAILY = '1440';
 
 const when = (date: string) => new Date(date).toLocaleString(dateLocale(), { dateStyle: 'short', timeStyle: 'short' });
 
-const App_Cron_Job = ({ job, scopeId, busy, optionsPanel: Options_Panel, onSave, onRun }: App_Cron_Job_Props) => {
+const App_Cron_Job = ({ job, scopeId, busy, optionsPanel: Options_Panel, onSave, onToggle, onRun }: App_Cron_Job_Props) => {
   const { t } = useTranslation('addons');
   const [interval, setInterval] = useState(String(job.intervalMinutes));
   const [time, setTime] = useState(job.time ?? '');
   const [options, setOptions] = useState<Record<string, unknown>>(job.options ?? {});
   const [showOptions, setShowOptions] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
   const labels = `cronJobs.jobs.${cronJobLabelKey(job.key)}`;
   const optionsChanged = JSON.stringify(options) !== JSON.stringify(job.options ?? {});
   const daily = interval === DAILY;
   const timeChanged = daily && time !== (job.time ?? '');
   const changed = interval !== String(job.intervalMinutes) || optionsChanged || timeChanged;
   const failed = Boolean(job.lastRunAt) && !job.lastOk;
+  const scheduled = job.intervalMinutes > 0;
+  const running = busy || job.running;
 
   const lastRun = !job.lastRunAt
     ? t('cronJobs.neverRan')
     : job.lastOk
       ? t('cronJobs.lastOk', { date: when(job.lastRunAt), result: t(`${labels}.result`, { count: job.lastCount ?? 0 }) })
-      : t('cronJobs.lastFailed', { date: when(job.lastRunAt), error: job.lastError ?? '' });
+      : t('cronJobs.lastFailedShort', { date: when(job.lastRunAt), count: Math.max(1, job.failCount) });
+
+  const nextRun =
+    job.stopped === 'account'
+      ? t('cronJobs.stoppedAccount')
+      : job.stopped === 'failures'
+        ? t('cronJobs.stoppedFailures')
+        : scheduled && !job.enabled
+          ? t('cronJobs.paused')
+          : scheduled && job.nextRunAt
+            ? t('cronJobs.next', { date: when(job.nextRunAt) })
+            : t('cronJobs.offShort');
 
   const chooseInterval = (value: string) => {
     setInterval(value);
@@ -59,8 +74,11 @@ const App_Cron_Job = ({ job, scopeId, busy, optionsPanel: Options_Panel, onSave,
 
   const save = () => void onSave(Number(interval), Options_Panel ? options : undefined, daily && time ? time : null);
 
+  const runResult = (run: CronJob['runs'][number]) =>
+    run.ok ? t(`${labels}.result`, { count: run.count ?? 0 }) : run.error || t('cronJobs.failed');
+
   return (
-    <article className={`App_Cron_Job${job.intervalMinutes ? ' on' : ''}`}>
+    <article className={`App_Cron_Job${scheduled && job.enabled && !job.stopped ? ' on' : ''}`}>
       <div className='App_Cron_Job_icon'>
         <Icon.Clock />
       </div>
@@ -69,10 +87,14 @@ const App_Cron_Job = ({ job, scopeId, busy, optionsPanel: Options_Panel, onSave,
         <span className='App_Cron_Job_text'>{t(`${labels}.description`)}</span>
       </div>
       <div className='App_Cron_Job_times'>
-        <span className={failed ? 'error' : ''} title={job.lastError ?? undefined}>
-          {lastRun}
-        </span>
-        <span>{job.intervalMinutes && job.nextRunAt ? t('cronJobs.next', { date: when(job.nextRunAt) }) : t('cronJobs.offShort')}</span>
+        <span className={failed ? 'error' : ''}>{lastRun}</span>
+        <span className={job.stopped ? 'warning' : ''}>{nextRun}</span>
+        {job.runs.length > 0 && (
+          <button type='button' className={`App_Cron_Job_history_toggle${showHistory ? ' open' : ''}`} onClick={() => setShowHistory(!showHistory)} aria-expanded={showHistory}>
+            {t('cronJobs.history', { count: job.runs.length })}
+            <Icon.Chevron />
+          </button>
+        )}
       </div>
       <div className='App_Cron_Job_controls'>
         <div className='App_Cron_Job_slot options'>
@@ -95,6 +117,13 @@ const App_Cron_Job = ({ job, scopeId, busy, optionsPanel: Options_Panel, onSave,
             </div>
           )}
         </div>
+        <div className='App_Cron_Job_slot toggle'>
+          {scheduled && !changed && (
+            <button type='button' onClick={() => onToggle(!job.enabled)} disabled={busy}>
+              {job.enabled ? t('cronJobs.pause') : t('cronJobs.resume')}
+            </button>
+          )}
+        </div>
         <div className='App_Cron_Job_slot run'>
           {changed ? (
             <>
@@ -106,12 +135,27 @@ const App_Cron_Job = ({ job, scopeId, busy, optionsPanel: Options_Panel, onSave,
               </button>
             </>
           ) : (
-            <button type='button' onClick={onRun} disabled={busy || job.running}>
-              {busy || job.running ? t('cronJobs.running') : t('cronJobs.runNow')}
+            <button type='button' onClick={onRun} disabled={running}>
+              {running ? t('cronJobs.running') : t('cronJobs.runNow')}
             </button>
           )}
         </div>
       </div>
+      {failed && job.lastError && <p className='App_Cron_Job_error'>{job.lastError}</p>}
+      {showHistory && (
+        <ul className='App_Cron_Job_history'>
+          {job.runs.map((run) => (
+            <li key={run.startedAt} className={run.ok ? 'ok' : 'failed'}>
+              <span className='App_Cron_Job_history_when'>{when(run.startedAt)}</span>
+              <span className='App_Cron_Job_history_status'>{run.ok ? t('cronJobs.runOk') : t('cronJobs.runFailed')}</span>
+              <span className='App_Cron_Job_history_text'>
+                {runResult(run)}
+                {run.trigger === 'manual' ? ` · ${t('cronJobs.manual')}` : ''}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
       {Options_Panel && showOptions && (
         <div className='App_Cron_Job_options'>
           <Options_Panel scopeId={scopeId} value={options} onChange={setOptions} detail={job.lastDetail} disabled={busy} />

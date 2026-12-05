@@ -11,7 +11,12 @@ import {
   AgentSchedule,
   NotificationKind,
 } from 'src/generated/prisma/client/client';
-import { AgentScheduleService } from './agent-schedule.service';
+import { isAutomaticBudgetError } from 'src/ai-credential/helpers/automaticBudgetError';
+import {
+  AgentScheduleService,
+  LATE_MS,
+  lateNote,
+} from './agent-schedule.service';
 import { scheduleNotice } from './helpers/scheduleNotice';
 
 const errorText = (error: unknown) =>
@@ -28,12 +33,23 @@ export class AgentScheduleRunner implements OnApplicationBootstrap {
     private readonly notifications: NotificationService,
   ) {}
 
+  // Ao arrancar: o que estava a correr ficou interrompido. Avisa-se sempre (mesmo os que
+  // estão sem avisos); os de uma vez só voltam à fila uma vez.
   async onApplicationBootstrap(): Promise<void> {
-    await this.schedules
+    const interrupted = await this.schedules
       .failInterrupted()
-      .catch((error: unknown) =>
-        this.logger.warn(`Execuções interrompidas: ${errorText(error)}`),
+      .catch((error: unknown) => {
+        this.logger.warn(`Execuções interrompidas: ${errorText(error)}`);
+        return [];
+      });
+    for (const { schedule, requeued } of interrupted) {
+      await this.notify(
+        schedule,
+        requeued
+          ? 'Interrompido: o MyHomeLab reiniciou enquanto corria. Volta a correr já (só desta vez).'
+          : 'Interrompido: o MyHomeLab reiniciou enquanto corria.',
       );
+    }
   }
 
   // De minuto a minuto: primeiro os "rever mais tarde" das atualizações, depois o
@@ -48,9 +64,38 @@ export class AgentScheduleRunner implements OnApplicationBootstrap {
         .catch((error: unknown) =>
           this.logger.warn(`Rever mais tarde: ${errorText(error)}`),
         );
+      const now = Date.now();
+      const blocked = new Map<string, string | null>();
       for (const schedule of await this.schedules.due()) {
+        // O limite da IA para o trabalho automático; um comentário dele (como no chat) não.
+        if (!schedule.userMessage) {
+          if (!blocked.has(schedule.userId)) {
+            blocked.set(
+              schedule.userId,
+              await this.schedules
+                .assertBudget(schedule.userId)
+                .then(() => null)
+                .catch((error: unknown) =>
+                  isAutomaticBudgetError(error) ? error.message : null,
+                ),
+            );
+          }
+          const reason = blocked.get(schedule.userId);
+          if (reason) {
+            await this.schedules.postpone(schedule, reason);
+            continue;
+          }
+        }
         const run = await this.schedules.claim(schedule);
-        void this.execute(schedule, run.id);
+        if (!run) continue;
+        const plannedAt = schedule.nextRunAt;
+        const late =
+          schedule.repeat === 'ONCE' &&
+          plannedAt &&
+          now - plannedAt.getTime() > LATE_MS
+            ? plannedAt
+            : null;
+        void this.execute(schedule, run.id, late);
       }
     } catch (error) {
       this.logger.warn(`Agendamentos: ${errorText(error)}`);
@@ -68,13 +113,33 @@ export class AgentScheduleRunner implements OnApplicationBootstrap {
     void this.execute(schedule, run.id);
   }
 
-  private async execute(schedule: AgentSchedule, runId: string): Promise<void> {
+  /** `late`: a hora marcada de um disparo de uma vez que corre com mais de 6 h de atraso. */
+  private async execute(
+    schedule: AgentSchedule,
+    runId: string,
+    late: Date | null = null,
+  ): Promise<void> {
+    const note = late ? lateNote(late) : null;
     try {
-      const result = await this.assistant.runScheduled(schedule);
+      const result = await this.assistant.runScheduled(
+        note
+          ? {
+              ...schedule,
+              instruction: `(${note})
+
+${schedule.instruction}`,
+            }
+          : schedule,
+      );
       const notice = schedule.updateId ? null : scheduleNotice(result.reply);
+      const summary = result.reply || '(sem resposta)';
       await this.schedules.finishRun(runId, {
         ok: true,
-        summary: result.reply || '(sem resposta)',
+        summary: note
+          ? `${note}
+
+${summary}`
+          : summary,
         notice,
         tokensIn: result.tokensIn,
         tokensOut: result.tokensOut,
@@ -103,7 +168,15 @@ export class AgentScheduleRunner implements OnApplicationBootstrap {
       const message = errorText(error);
       this.logger.warn(`Agendamento "${schedule.title}": ${message}`);
       await this.schedules
-        .finishRun(runId, { ok: false, summary: message, notice: null })
+        .finishRun(runId, {
+          ok: false,
+          summary: note
+            ? `${note}
+
+${message}`
+            : message,
+          notice: null,
+        })
         .catch(() => undefined);
       // Um disparo que falha avisa sempre (mesmo os que estão sem avisos).
       await this.notify(schedule, `Não correu: ${message}`);
