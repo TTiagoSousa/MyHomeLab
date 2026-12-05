@@ -6,6 +6,10 @@ import {
   OnApplicationBootstrap,
 } from '@nestjs/common';
 import { randomBytes } from 'crypto';
+import {
+  ensureDocFolder,
+  serverLogFolder,
+} from 'src/docs/helpers/ensureDocFolder';
 import { PrismaService } from 'src/prisma/prisma.service';
 import {
   DocLinkType,
@@ -415,6 +419,11 @@ export class ServerCommandService implements OnApplicationBootstrap {
         row.userId,
         {
           title: `Registo · ${server.name} · ${day}`,
+          sectionId: await ensureDocFolder(
+            this.prisma,
+            row.userId,
+            serverLogFolder(server.name, 'Comandos'),
+          ),
           summary: `Os comandos que alteraram o ${server.name} neste dia.`,
           tags: ['servidor', 'comandos'],
           links: [

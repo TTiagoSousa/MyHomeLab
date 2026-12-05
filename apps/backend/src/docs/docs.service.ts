@@ -30,14 +30,9 @@ import {
   ListDocsQueryDto,
   UpdateDocDto,
 } from './dto/doc.dto';
-import {
-  linkNeedles,
-  mentions,
-  normalizeText,
-  searchWords,
-  snippet,
-} from './helpers/docText';
+import { normalizeText, searchWords, snippet } from './helpers/docText';
 import { starterDocs } from './helpers/starterDocs';
+import { indexOrder, pickDocsFor } from './helpers/rankDocs';
 import { listTemplateSets, loadTemplateSet } from './helpers/docTemplates';
 import {
   proposalNoticeSubject,
@@ -54,8 +49,14 @@ import {
 /** Quantas versões anteriores ficam de cada documento. */
 const KEEP_VERSIONS = 30;
 
-/** O índice que os agentes leem não passa disto (o resto procura-se com docs_search). */
-const INDEX_LIMIT = 120;
+/**
+ * O índice que os agentes leem não passa disto (o resto procura-se com docs_search, e
+ * o índice diz quantos ficaram de fora). Uma linha anda pelos 40 tokens.
+ */
+const INDEX_LIMIT = 250;
+
+/** Quantos documentos um pedido obriga a ler antes de mudar coisas (os mais certos primeiro). */
+const FORCED_READS_LIMIT = 8;
 
 export const PROVIDER_NAMES: Record<ConnectionProvider, string> = {
   GMAIL: 'Gmail',
@@ -946,24 +947,37 @@ export class DocsService {
 
   /**
    * O índice que vai nas instruções de um agente: uma linha por documento (sem os
-   * registos). Os documentos não vão inteiros: o agente lê os que o pedido toca, pelos
+   * registos), primeiro os ligados ao agente e depois os mudados há menos tempo. Os documentos não vão inteiros: o agente lê os que o pedido toca, pelos
    * títulos, pelas etiquetas e pelo que estão ligados (docsFor). Só muda quando os
    * documentos mudam, por isso não estraga a cache entre conversas.
    */
-  async agentContext(userId: string): Promise<{ index: string[] }> {
+  async agentContext(
+    userId: string,
+    agentKey?: string,
+  ): Promise<{ index: string[] }> {
     const docs = await this.prisma.doc.findMany({
       where: { userId, kind: { not: DocKind.LOG } },
       include: { links: true },
-      orderBy: [{ kind: 'asc' }, { title: 'asc' }],
-      take: INDEX_LIMIT,
     });
-    return { index: docs.map(describeDoc) };
+    const shown = indexOrder(docs, agentKey).slice(0, INDEX_LIMIT);
+    const left = docs.length - shown.length;
+    return {
+      index: [
+        ...shown.map(describeDoc),
+        ...(left > 0
+          ? [
+              `(e mais ${left} documentos fora do índice, os menos mexidos: procura-os com docs_search)`,
+            ]
+          : []),
+      ],
+    };
   }
 
   /**
    * Os documentos que um agente tem de ler antes de mexer no que o pedido toca: os
    * ligados a ele e aos projetos em que trabalha, e os que o pedido menciona — pelo
    * nome daquilo a que estão ligados (a app, a máquina, o servidor) ou por uma etiqueta.
+   * No máximo FORCED_READS_LIMIT, os mais certos primeiro (ver pickDocsFor).
    */
   async docsFor(
     userId: string,
@@ -984,23 +998,16 @@ export class DocsService {
           })
         : Promise.resolve([] as { id: string }[]),
     ]);
-    const myProjects = new Set(projects.map((project) => project.id));
-    return docs.filter(
-      (doc) =>
-        doc.links.some(
-          (link) =>
-            (link.type === DocLinkType.AGENT && link.targetId === agentKey) ||
-            (link.type === DocLinkType.PROJECT &&
-              myProjects.has(link.targetId)),
-        ) ||
-        [
-          ...doc.links
-            .filter((link) => MATCHED_LINKS.has(link.type))
-            .flatMap((link) => linkNeedles(link.label)),
-          ...doc.tags.filter((tag) => tag.length >= 4).map(normalizeText),
-        ]
-          .filter((needle) => !GENERIC_TAGS.has(needle))
-          .some((needle) => mentions(haystack, needle)),
+    return pickDocsFor(
+      docs,
+      {
+        agentKey,
+        projects: new Set(projects.map((project) => project.id)),
+        haystack,
+        matchedLinks: MATCHED_LINKS,
+        genericTags: GENERIC_TAGS,
+      },
+      FORCED_READS_LIMIT,
     );
   }
 
@@ -1083,6 +1090,8 @@ export class DocsService {
       summary?: string;
       tags?: string[];
       links?: DocLinkDto[];
+      /** A pasta (DocSection) onde fica; sem ela fica onde está. */
+      sectionId?: string | null;
     },
     author: DocAuthor,
   ): Promise<DocWithLinks> {
@@ -1097,6 +1106,9 @@ export class DocsService {
           content: input.content,
           summary: input.summary?.trim() || current.summary,
           updatedBy: authorName(author),
+          ...(input.sectionId !== undefined
+            ? { sectionId: input.sectionId }
+            : {}),
           ...(input.links
             ? {
                 links: {
@@ -1121,6 +1133,8 @@ export class DocsService {
       summary?: string;
       tags?: string[];
       links?: DocLinkDto[];
+      /** A pasta (DocSection) onde fica; sem ela fica onde está. */
+      sectionId?: string | null;
     },
     author: DocAuthor,
   ): Promise<DocWithLinks> {
@@ -1161,6 +1175,9 @@ ${entry}`,
 
 ${entry}`,
         updatedBy: authorName(author),
+        ...(input.sectionId !== undefined
+          ? { sectionId: input.sectionId }
+          : {}),
         ...(extra.length ? { links: { create: extra } } : {}),
       },
       include: { links: true },
@@ -1175,6 +1192,7 @@ ${entry}`,
       summary?: string;
       tags?: string[];
       links?: DocLinkDto[];
+      sectionId?: string | null;
     },
     author: DocAuthor,
   ) {
@@ -1190,10 +1208,13 @@ ${entry}`,
       },
       author,
     );
-    if (doc.owner === DocOwner.AGENT) return doc;
+    if (doc.owner === DocOwner.AGENT && !input.sectionId) return doc;
     return this.prisma.doc.update({
       where: { id: doc.id },
-      data: { owner: DocOwner.AGENT },
+      data: {
+        owner: DocOwner.AGENT,
+        ...(input.sectionId ? { sectionId: input.sectionId } : {}),
+      },
       include: { links: true },
     });
   }
@@ -1383,11 +1404,12 @@ export function describeDoc(
   > & { owner?: DocOwner },
 ): string {
   // Uma "regra" escrita por um agente (de antes de o docs_write as recusar) não é
-  // uma regra dele: aparece como nota.
-  const flags =
-    doc.kind === DocKind.RULES && doc.owner === DocOwner.AGENT
-      ? 'nota de um agente, não é regra dele'
-      : KIND_NAMES[doc.kind];
+  // uma regra dele: aparece como nota, só com o título (o resumo e as etiquetas foram
+  // escritos por um agente e iam para as instruções de todos, volta após volta).
+  if (doc.owner === DocOwner.AGENT) {
+    return `[nota de um agente, não é regra] ${doc.title.slice(0, 80)} (${doc.id})`;
+  }
+  const flags = KIND_NAMES[doc.kind];
   const links = doc.links.length
     ? ` → ${doc.links.map((link) => link.label).join(', ')}`
     : ' → geral';

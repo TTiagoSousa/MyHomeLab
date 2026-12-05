@@ -24,7 +24,12 @@ import {
 import { StepState, StepTask, UpdateWithAccount } from './app-update.types';
 import { readSetting } from './helpers/readSetting';
 import { answeredNote, replyTodoSubject } from './helpers/replyTodo';
-import { logContent, logTitle } from './helpers/logContent';
+import { LogMessage, logContent, logTitle } from './helpers/logContent';
+import { archiveStudy } from './helpers/pastStudies';
+import {
+  ensureDocFolder,
+  serverLogFolder,
+} from 'src/docs/helpers/ensureDocFolder';
 import { taskDescription } from './helpers/taskDescription';
 import { taskDates, taskLinks, taskTitle } from './helpers/taskFields';
 import { now } from './helpers/updateDates';
@@ -32,6 +37,7 @@ import {
   appName,
   historyOf,
   isAvailable,
+  isHostUpdate,
   stepTasksOf,
   targetLink,
   updateLabel,
@@ -90,6 +96,7 @@ export class UpdateRecordService {
     const stored = await this.prisma.appUpdate.update({
       where: { id: update.id },
       data: {
+        ...this.studyCycle(update, data),
         ...data,
         // Uma pergunta nova sem botões não pode ficar com os botões da anterior.
         ...('question' in data && !('questionOptions' in data)
@@ -169,6 +176,41 @@ export class UpdateRecordService {
       await this.boardFailed(saved.id, error);
     }
     return saved;
+  }
+
+  /**
+   * O que muda com o estado: de Waiting for reply para Ready to update foi ele que
+   * aprovou (`approvedAt`); ao voltar ao estudo, o estudo de agora passa para os
+   * anteriores e a aprovação e as validações do workflow deixam de valer.
+   */
+  private studyCycle(
+    update: AppUpdate,
+    data: Prisma.AppUpdateUncheckedUpdateInput,
+  ): Prisma.AppUpdateUncheckedUpdateInput {
+    if (data.status === update.status || data.status === undefined) return {};
+    if (
+      data.status === AppUpdateStatus.READY &&
+      update.status === AppUpdateStatus.WAITING
+    ) {
+      return { approvedAt: now() };
+    }
+    if (data.status === AppUpdateStatus.STUDY) {
+      return {
+        ...archiveStudy(update),
+        approvedAt: null,
+        workflowCleared: false,
+      };
+    }
+    return {};
+  }
+
+  /** O registo outra vez (ex.: um comentário novo na tarefa entra na conversa). */
+  async refreshLog(id: string) {
+    const update = await this.prisma.appUpdate.findUnique({
+      where: { id },
+      include: UPDATE_INCLUDE,
+    });
+    if (update && update.logDocId) await this.syncLog(update);
   }
 
   /**
@@ -333,6 +375,38 @@ export class UpdateRecordService {
     };
   }
 
+  /**
+   * A conversa na tarefa: os comentários dele e dos agentes (os do MyHomeLab são o
+   * histórico, que já está no registo). Venha a resposta da notificação, da tarefa ou do
+   * chat, fica aqui.
+   */
+  private async conversationOf(update: AppUpdate): Promise<LogMessage[]> {
+    if (!update.boardTaskId) return [];
+    const comments = await this.prisma.boardTaskComment.findMany({
+      where: { taskId: update.boardTaskId, author: { not: 'MyHomeLab' } },
+      orderBy: { createdAt: 'asc' },
+      take: 300,
+    });
+    const keys = [...new Set(comments.map((comment) => comment.author))].filter(
+      (author) => author !== 'user',
+    );
+    const agents = keys.length
+      ? await this.prisma.agent.findMany({
+          where: { userId: update.userId, key: { in: keys } },
+          select: { key: true, name: true },
+        })
+      : [];
+    const names = new Map(agents.map((agent) => [agent.key, agent.name]));
+    return comments.map((comment) => ({
+      at: comment.createdAt,
+      who:
+        comment.author === 'user'
+          ? 'Tu'
+          : (names.get(comment.author) ?? comment.author),
+      text: comment.body,
+    }));
+  }
+
   /** O registo da atualização: reescreve-o (ou cria-o) com o estado atual. */
   private async syncLog(update: UpdateWithAccount): Promise<UpdateWithAccount> {
     try {
@@ -344,12 +418,23 @@ export class UpdateRecordService {
             select: { id: true, name: true },
           })
         : null;
+      const serverName = update.hostServer?.name ?? server?.name ?? null;
+      const sectionId = await ensureDocFolder(this.prisma, update.userId, [
+        ...(serverName ? serverLogFolder(serverName) : ['Logs e registos']),
+        'Atualizações',
+        isHostUpdate(update) ? 'Proxmox' : appName(update),
+      ]);
       const doc = await this.docs.writeLog(
         update.userId,
         update.logDocId,
         {
           title: logTitle(update, server?.name ?? null),
-          content: logContent(update, server?.name ?? null),
+          content: logContent(
+            update,
+            server?.name ?? null,
+            await this.conversationOf(update),
+          ),
+          sectionId,
           summary: `O estudo, as decisões, os comandos e o resultado da atualização do ${updateLabel(update)} para a ${update.toVersion}.`,
           tags: ['atualização', normalizeText(appName(update))],
           links: [

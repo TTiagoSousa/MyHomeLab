@@ -2178,6 +2178,15 @@ model AppUpdate {
   studyError       String?
   studyRetries     Int               @default(0) // as vezes que o MyHomeLab voltou a pôr no estudo sozinho
   installStartedAt DateTime? // quando o MyHomeLab pediu ao agente para a instalar (Ready to update, na janela)
+  /// Quando ele a aprovou (passou de Waiting for reply a Ready to update); volta a null num estudo novo.
+  approvedAt       DateTime?
+  /// Os estudos anteriores (o "mais tarde" volta a estudar): [{ from, to, studiedAt, summary, risk, recommendation, question, study, decision }]
+  pastStudies      Json?
+  /// O workflow que a trata (o "Atualizar o Proxmox" / "Atualizar uma app") e a execução de agora.
+  workflowId       String?
+  workflowRunId    String?
+  /// As validações do workflow passaram: só então o MyHomeLab a instala.
+  workflowCleared  Boolean           @default(false)
 
   // A tarefa no quadro (Projetos → projeto Atualizações).
   boardTaskId  String?

@@ -75,7 +75,11 @@ const setup = (
     comment: jest.fn().mockResolvedValue(undefined),
     ensureUpdatesProject: jest.fn(),
   };
-  const service = new ServiceDownTaskService(prisma as never, board as never);
+  const service = new ServiceDownTaskService(
+    prisma as never,
+    board as never,
+    { appendLog: jest.fn(() => Promise.resolve({})) } as never,
+  );
   return { service, prisma, board };
 };
 

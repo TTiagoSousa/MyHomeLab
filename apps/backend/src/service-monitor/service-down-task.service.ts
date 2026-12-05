@@ -9,6 +9,11 @@ import {
   TaskPriority,
 } from 'src/generated/prisma/client/client';
 import { BoardService } from 'src/board/board.service';
+import { DocsService } from 'src/docs/docs.service';
+import {
+  ensureDocFolder,
+  serverLogFolder,
+} from 'src/docs/helpers/ensureDocFolder';
 import { CLOSED_GROUPS } from 'src/board/helpers/defaultStates';
 import { taskKey } from 'src/board/helpers/projectIdentifier';
 import { CheckResult } from './helpers/checkTarget';
@@ -50,7 +55,52 @@ export class ServiceDownTaskService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly board: BoardService,
+    private readonly docs: DocsService,
   ) {}
+
+  /**
+   * O registo das quedas de um serviço, em Servidores/<servidor>/Logs e registos/Serviços
+   * em baixo: uma entrada por queda e por volta (a conversa fica na tarefa). Um erro aqui
+   * não estraga a tarefa.
+   */
+  private async log(monitor: ServiceMonitor, entry: string) {
+    try {
+      const server = monitor.serverConnectionId
+        ? await this.prisma.serverConnection.findUnique({
+            where: { id: monitor.serverConnectionId },
+            select: { id: true, name: true },
+          })
+        : null;
+      await this.docs.appendLog(
+        monitor.userId,
+        {
+          title: `Serviço em baixo · ${monitor.name}`,
+          entry,
+          summary: `As vezes que ${monitor.name} deixou de responder e quando voltou.`,
+          tags: ['servidor', 'falha'],
+          sectionId: await ensureDocFolder(
+            this.prisma,
+            monitor.userId,
+            server
+              ? serverLogFolder(server.name, 'Serviços em baixo')
+              : ['Logs e registos', 'Serviços em baixo'],
+          ),
+          links: server
+            ? [
+                {
+                  type: DocLinkType.SERVER,
+                  targetId: server.id,
+                  label: server.name,
+                },
+              ]
+            : [],
+        },
+        { kind: 'agent', key: ACTOR },
+      );
+    } catch {
+      return;
+    }
+  }
 
   /**
    * O serviço está em baixo. Com uma tarefa ainda aberta não se cria outra — só se
@@ -223,6 +273,10 @@ export class ServiceDownTaskService {
       where: { id: monitor.id },
       data: { downTaskId: task.id },
     });
+    await this.log(
+      monitor,
+      `❌ Deixou de responder às ${lisbonTime(at)}: ${result.error ?? 'sem resposta'} (${monitor.target}). Tarefa ${task.key}.`,
+    );
     if (agentKey) await this.dispatch(monitor, task, agentKey);
   }
 
@@ -241,6 +295,10 @@ export class ServiceDownTaskService {
       });
       const latency =
         result.latencyMs != null ? ` (${result.latencyMs} ms)` : '';
+      await this.log(
+        monitor,
+        `✅ Voltou a responder às ${lisbonTime(at)}${latency}, depois de uns ${minutesBetween(open.createdAt, at)} min em baixo.`,
+      );
       await this.board.comment(
         monitor.userId,
         open.id,

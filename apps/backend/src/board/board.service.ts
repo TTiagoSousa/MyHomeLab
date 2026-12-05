@@ -130,6 +130,7 @@ const day = (date: Date | null) =>
 export class BoardService {
   private readonly logger = new Logger(BoardService.name);
   private listeners: StateListener[] = [];
+  private commentListeners: ((taskId: string) => Promise<unknown>)[] = [];
   private purgeUpdates:
     ((userId: string, updateIds: string[]) => Promise<unknown>) | null = null;
 
@@ -146,6 +147,11 @@ export class BoardService {
 
   onStateChange(listener: StateListener) {
     this.listeners.push(listener);
+  }
+
+  /** Um comentário novo (dele ou de um agente): o registo de uma atualização junta-o à conversa. */
+  onComment(listener: (taskId: string) => Promise<unknown>) {
+    this.commentListeners.push(listener);
   }
 
   /** As atualizações registam aqui como apagam as suas (o quadro não as conhece). */
@@ -917,6 +923,10 @@ export class BoardService {
     const comment = await this.prisma.boardTaskComment.create({
       data: { taskId: id, author: actor, body: text },
     });
+    if (actor !== 'MyHomeLab') {
+      for (const listener of this.commentListeners)
+        await listener(id).catch(() => undefined);
+    }
     if (actor !== 'user') return comment;
     if (task.awaitingReply) await this.closeQuestion(userId, id);
     // Um "sim" sozinho numa atualização à espera dele é o "Sim, instalar": vai já para

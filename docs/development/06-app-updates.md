@@ -136,6 +136,40 @@ there is **no snapshot and no automatic rollback** (a failure ends in `FAILED`),
 reboot is always a separate step that needs the user's yes. Pending Debian packages
 without a new Proxmox VE version become their own "system packages" update.
 
+### Updates driven by a workflow
+
+The **Atualizar o Proxmox** and **Atualizar uma app** workflow templates walk an update through
+its phases with the `update` node, while the study, the question and the install stay the ones
+above. Every 10 minutes *Take the next one* (`update.next`) claims one update of the server
+project (`workflowId`, `workflowRunId`; one another open run holds is skipped) and follows the
+phase it is in: *Wait for the study* → (the user's decision) → *Checks* → *Install and verify*.
+
+- An update held by an **enabled** workflow is never installed by the scheduler until the
+  workflow's checks pass (`workflowCleared`); with the workflow off it goes back to the usual
+  path.
+- The checks are fixed steps: nothing else installing, inside the install window (default
+  02:00–06:00; outside it the step waits), for a host no vzdump running and enough free space
+  on the system disk, and a new kernel, a new Proxmox VE version or a major app jump only with
+  the user's approval (`approvedAt`, set when an update goes from *Waiting for reply* to
+  *Ready to update*). A failed check sends the update back to *Waiting for reply* with the
+  reasons.
+- *Ask for your decision* waits while the update is in *Waiting for reply*; the answer can come
+  from the notification, the task or the chat, and a question from the user is answered by the
+  task's agent while the step keeps waiting.
+- *Later* ends the run; on the recheck date the update goes back to *Waiting for study* and a new
+  run studies it again.
+
+### Studies, conversation and folders in the log
+
+- Going back to the study archives the current study in `pastStudies` (with how it ended), so
+  the log keeps **Study 1, Study 2…** instead of overwriting the first one.
+- The log includes the **conversation** of the task (the user's and the agents' comments, not
+  MyHomeLab's own events), split by study; a new comment refreshes the log.
+- Logs live in **Documents → Servidores/<server>/Logs e registos/Atualizações/<app>** (`Proxmox`
+  for the host). Logs from before the folders are moved there on startup. The same tree holds
+  `Disco cheio`, `Serviços em baixo` (one entry per outage and recovery) and `Comandos` (the
+  daily log of commands that changed a server).
+
 ## Agent tools (updates toolset)
 
 | Tool | Purpose |

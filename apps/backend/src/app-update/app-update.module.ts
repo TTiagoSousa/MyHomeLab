@@ -11,6 +11,7 @@ import { UpdateRecordService } from './update-record.service';
 import { HaComponentsService } from './ha-components.service';
 import { NextcloudAppsService } from './nextcloud-apps.service';
 import { UpdateRunnerService } from './update-runner.service';
+import { UpdateWorkflowService } from './update-workflow.service';
 
 @Module({
   imports: [
@@ -28,7 +29,8 @@ import { UpdateRunnerService } from './update-runner.service';
     HaComponentsService,
     NextcloudAppsService,
     UpdateRunnerService,
+    UpdateWorkflowService,
   ],
-  exports: [AppUpdateService, UpdateAttemptService],
+  exports: [AppUpdateService, UpdateAttemptService, UpdateWorkflowService],
 })
 export class AppUpdateModule {}

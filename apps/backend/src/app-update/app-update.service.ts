@@ -27,7 +27,10 @@ import {
   toProxmoxConnection,
 } from 'src/server-connection/server-connection.service';
 import { createProxmoxClient } from 'src/proxmox/proxmox.client';
-import { ServerUpdates } from 'src/server-connection/helpers/serverUpdates';
+import {
+  ServerUpdates,
+  serverUpdates,
+} from 'src/server-connection/helpers/serverUpdates';
 import { NotificationService } from 'src/notification/notification.service';
 import { CheckState, UpdateAttemptService } from './update-attempt.service';
 import { cleanVersion } from 'src/integrations/releases';
@@ -90,6 +93,7 @@ import {
   updateLabel,
 } from './helpers/updateFields';
 import { newerVersion } from './helpers/newerVersion';
+import { managedByWorkflow } from './helpers/managedByWorkflow';
 import { verifyQuestion } from './helpers/verifyQuestion';
 import { boardMoveAllowed } from './helpers/boardMoveAllowed';
 import { agentChecks, checklistGaps, specDocsOf } from './helpers/checklist';
@@ -171,6 +175,13 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
     this.board.onPurgeUpdates((userId, ids) =>
       this.purgeFinished(userId, true, ids),
     );
+    this.board.onComment(async (taskId) => {
+      const update = await this.prisma.appUpdate.findFirst({
+        where: { boardTaskId: taskId },
+        select: { id: true },
+      });
+      if (update) await this.record.refreshLog(update.id);
+    });
   }
 
   /**
@@ -282,6 +293,23 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
         where: { boardTaskId: null, status: { in: OPEN } },
       });
       for (const update of withoutTask) await this.record.save(update, {});
+      // Os registos de antes das pastas vão para Servidores/<servidor>/Logs e registos.
+      const loose = await this.prisma.appUpdate.findMany({
+        where: { logDocId: { not: null } },
+        select: { id: true, logDocId: true },
+      });
+      const unfiled = await this.prisma.doc.findMany({
+        where: {
+          id: { in: loose.map((update) => update.logDocId!) },
+          sectionId: null,
+        },
+        select: { id: true },
+      });
+      const unfiledIds = new Set(unfiled.map((doc) => doc.id));
+      for (const update of loose) {
+        if (unfiledIds.has(update.logDocId!))
+          await this.record.refreshLog(update.id);
+      }
     })().catch((error: unknown) =>
       this.logger.warn(
         `Atualizações ao arrancar: ${error instanceof Error ? error.message : String(error)}`,
@@ -523,6 +551,65 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
     );
   }
 
+  /**
+   * O passo "Ver atualizações" dos workflows: lê agora o que há por atualizar no host
+   * (o mesmo que a verificação de 6 em 6 horas, que cria a atualização disponível) e
+   * devolve a que está em aberto, com os pacotes. Um nó que não responda é erro.
+   */
+  async checkHostNow(server: ServerConnection) {
+    const result = await serverUpdates(
+      createProxmoxClient(toProxmoxConnection(server)),
+    );
+    const failed = result.nodes.find((node) => node.error);
+    if (failed) {
+      throw new Error(
+        `Não consegui ler as atualizações do nó ${failed.node}: ${failed.error}`,
+      );
+    }
+    await this.onServerUpdatesChecked(server, result);
+    const open = await this.prisma.appUpdate.findFirst({
+      where: { hostServerId: server.id, status: { in: OPEN } },
+      orderBy: { createdAt: 'desc' },
+      include: UPDATE_INCLUDE,
+    });
+    return {
+      result,
+      open: open
+        ? {
+            id: open.id,
+            status: open.status,
+            statusName: STATUS_NAMES[open.status],
+            task: open.boardTaskKey,
+            available: isAvailable(open),
+          }
+        : null,
+    };
+  }
+
+  /**
+   * O passo "Abrir para estudo" dos workflows: a atualização disponível do host (todos
+   * os pacotes numa só) ganha a tarefa no projeto do servidor e passa para Espera por
+   * estudo. Sem nenhuma disponível devolve null.
+   */
+  async openHostForStudy(serverId: string, reason: string) {
+    const update = await this.prisma.appUpdate.findFirst({
+      where: {
+        hostServerId: serverId,
+        status: AppUpdateStatus.NEW,
+        boardTaskId: null,
+      },
+      orderBy: { createdAt: 'desc' },
+      include: UPDATE_INCLUDE,
+    });
+    if (!update) return null;
+    const text = await this.start(update, reason);
+    const saved = await this.prisma.appUpdate.findUnique({
+      where: { id: update.id },
+      select: { boardTaskKey: true, hostPackages: true, toVersion: true },
+    });
+    return { id: update.id, task: saved?.boardTaskKey ?? null, text, ...saved };
+  }
+
   /** Uma versão nova do Proxmox VE: abre-a, ou passa para ela a que está em aberto (dos pacotes ou de uma versão anterior). */
   private async openHostVersion(
     server: ServerConnection,
@@ -583,12 +670,23 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
   /**
    * As que estão em Espera por estudo. Cada vez estuda-se uma vez: se falhar, fica
    * o erro e volta-se a pôr em Espera por estudo (assim um erro não se repete a pagar).
+   * As que já têm o disparo à espera ou a correr ficam de fora.
    */
   async pendingStudies() {
     return this.prisma.appUpdate.findMany({
       where: {
         status: AppUpdateStatus.STUDY,
         studiedAt: null,
+        NOT: {
+          schedule: {
+            is: {
+              OR: [
+                { enabled: true, nextRunAt: { not: null } },
+                { runs: { some: { status: 'RUNNING' } } },
+              ],
+            },
+          },
+        },
         OR: [
           { studyStartedAt: null },
           // Um estudo que falhou volta a tentar sozinho uma vez, 3 horas depois da falha
@@ -625,7 +723,10 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
     });
     const picked: typeof ready = [];
     const seen = new Set(busy);
+    const managed = await managedByWorkflow(this.prisma, ready);
     for (const update of ready) {
+      // Um workflow que a trata só a deixa instalar depois das validações dele.
+      if (managed.has(update.id)) continue;
       // Só ele a põe em Ready to update: isso é a autorização, e instala-se logo.
       if (seen.has(update.userId)) continue;
       seen.add(update.userId);
@@ -987,7 +1088,9 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
       [
         `${HEADLINE_ICON[status]} **Estudo feito — risco ${RISK[input.risk]}.** ${input.recommendation}`,
         autonomous
-          ? '▶ Está tudo validado: instalo-a já, segundo as regras (backup e snapshot antes), e aviso-te no fim.'
+          ? update.workflowId
+            ? '▶ O estudo diz que está pronta: segue para as validações do workflow antes de instalar.'
+            : '▶ Está tudo validado: instalo-a já, segundo as regras (backup e snapshot antes), e aviso-te no fim.'
           : null,
         status === AppUpdateStatus.WAITING
           ? `❓ **Preciso de uma resposta:** ${question}`
