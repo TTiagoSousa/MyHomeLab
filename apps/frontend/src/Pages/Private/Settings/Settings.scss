@@ -31,6 +31,31 @@
       color: var(--text-soft);
     }
 
+    .Settings_appearance_group + .Settings_appearance_group{
+      margin-top: 22px;
+    }
+
+    .Settings_appearance_label{
+      margin-bottom: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-soft);
+      letter-spacing: var(--label-tracking, .1em);
+      text-transform: var(--label-transform, uppercase);
+    }
+
+    .Settings_themes.Settings_appearance_grid{
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 14px;
+
+      .Settings_theme{
+        min-width: 0;
+        padding: 16px 18px;
+        gap: 14px;
+      }
+    }
+
     .Settings_themes{
       display: flex;
       flex-wrap: wrap;
