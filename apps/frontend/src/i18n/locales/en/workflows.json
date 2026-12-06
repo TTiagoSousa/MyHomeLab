@@ -92,7 +92,8 @@
     "aprovou": "approved",
     "recusou": "declined",
     "passou": "passed",
-    "feito": "done"
+    "feito": "done",
+    "encontrou": "found"
   },
   "outputs": {
     "date": "date",
@@ -156,7 +157,53 @@
     "question": "question",
     "recommendation": "recommendation",
     "risk": "risk",
-    "checks": "checks"
+    "checks": "checks",
+    "entities": "entities",
+    "entityId": "entity",
+    "name": "name",
+    "state": "state",
+    "attributes": "attributes",
+    "lastChanged": "changed at",
+    "points": "points",
+    "entries": "entries",
+    "statistics": "statistics",
+    "events": "events",
+    "image": "image",
+    "bytes": "bytes",
+    "contentType": "type",
+    "services": "services",
+    "response": "response",
+    "message": "message",
+    "config": "configuration",
+    "valid": "valid",
+    "errors": "errors",
+    "entity": "entity",
+    "device": "device",
+    "views": "views",
+    "version": "version",
+    "timeZone": "time zone",
+    "components": "components",
+    "isAdmin": "is admin",
+    "isOwner": "is owner",
+    "lines": "lines",
+    "addons": "apps",
+    "latest": "latest",
+    "updateAvailable": "has a new version",
+    "hostname": "machine",
+    "os": "system",
+    "diskTotal": "disk total",
+    "diskUsed": "disk used",
+    "diskFree": "disk free",
+    "backups": "backups",
+    "lastAutomatic": "last automatic",
+    "nextAutomatic": "next automatic",
+    "agents": "locations",
+    "jobId": "job",
+    "started": "started",
+    "backupId": "backup",
+    "more": "more left",
+    "taskId": "task",
+    "restarts": "restarts"
   },
   "stepStatus": {
     "PENDING": "Not run yet",
@@ -224,7 +271,9 @@
     "rerun": "Run again",
     "forEach": "From a \"For each\"",
     "subworkflow": "Called by another workflow",
-    "error": "A workflow failed"
+    "error": "A workflow failed",
+    "column": "A task entered the column",
+    "restart": "Restarted after the previous one"
   },
   "trigger": {
     "manualOnly": "By hand only",
@@ -233,7 +282,8 @@
     "everyMinutes_other": "Every {{count}} minutes",
     "everyHours_one": "Every hour",
     "everyHours_other": "Every {{count}} hours",
-    "called": "Called by another workflow"
+    "called": "Called by another workflow",
+    "column": "When a task enters a column"
   },
   "duration": {
     "seconds_one": "{{count}} s",
@@ -259,7 +309,8 @@
     "window": "window {{window}}",
     "anyTime": "any time",
     "waitUpTo_one": "waits up to {{count}} h",
-    "waitUpTo_other": "waits up to {{count}} h"
+    "waitUpTo_other": "waits up to {{count}} h",
+    "moveTo": "to {{column}}"
   },
   "agenda": {
     "intro": "Everything that runs at a set time: workflows, agent triggers and runs paused on a Wait.",
@@ -337,7 +388,10 @@
       "skipOwn": "Ignore my own emails",
       "skipOwnHint": "Does not start for emails sent by the account itself.",
       "called": "Called",
-      "calledHint": "Only runs when another workflow calls it (\"Run workflow\" step) or by hand. The data arrives in \"data\"."
+      "calledHint": "Only runs when another workflow calls it (\"Run workflow\" step) or by hand. The data arrives in \"data\".",
+      "column": "Enters a column",
+      "columnField": "Column",
+      "columnHint": "Runs when a task is created in this column or moved here (tasks the workflow itself moves don't count). If one of its runs is already queued, it doesn't create another. Gives taskId, projectId and stateId."
     },
     "gmail": {
       "accounts": "Accounts",
@@ -449,7 +503,17 @@
       "assignee": "Assignee",
       "assigneeHint": "A team agent picks the task up (comments and works on it).",
       "nobody": "Nobody",
-      "me": "Me"
+      "me": "Me",
+      "operation": "What it does",
+      "ops": {
+        "create": "Create task",
+        "move": "Move task to column"
+      },
+      "moveTo": "To the column",
+      "chooseState": "Choose the column",
+      "taskId": "Task",
+      "taskIdHint": "The task from an earlier step (the taskId chip of \"Take the next from a column\").",
+      "moveNote": "Moves as MyHomeLab: the column link to updates (e.g. approve the install) only runs when you drag it."
     },
     "wait": {
       "amount": "How long",
@@ -521,7 +585,11 @@
       "status": "Ends as",
       "done": "Done",
       "failed": "Failed",
-      "message": "Message"
+      "message": "Message",
+      "restart": "Restart",
+      "restartHint": "Ends well and starts another identical run right away, from the start. Use it at the end, after a \"Any more in the column?\", to repeat until there are none left. Cancelling a run stops the restarts.",
+      "maxRestarts": "Restarts in a row, at most",
+      "maxRestartsHint": "From 1 to 500. When reached it stops and says why in the log."
     },
     "set": {
       "hint": "Outputs the fields you write, with tokens and filters filled in (e.g. {{example}}). A value that is just one token keeps its value as is (a list stays a list). No AI.",
@@ -581,11 +649,14 @@
     "update": {
       "phase": "Phase",
       "hints": {
+        "open": "Checks now for new versions of the chosen apps (the app itself and/or the ticked parts) and opens the new ones in Waiting for study, with a task and a log. One per part: one that already has another open waits.",
         "next": "Takes an update that is in the server project (being studied, waiting for you or ready) and follows the phase it is in. One at a time: one another run is handling is left out.",
-        "study": "The updates agent studies it as usual; this step waits and follows its decision.",
+        "fromColumn": "Takes the first update task in the column you choose (in board order), one at a time. One that another run is handling is left out.",
+        "study": "Asks the updates agent for the study and waits, even if it was already studied. It does not change the column: add a \"Move task to column\" after it.",
         "ask": "Moves the task to Waiting for reply (the question goes to Notifications) and waits. You answer in the notification, the task or the chat; a question of yours gets an answer and the step keeps waiting.",
         "checks": "Fixed steps that cannot be skipped: if one fails, the update comes back to you with the reason. Your approval covers the kernel, a new PVE version and major jumps.",
-        "install": "Releases the update: MyHomeLab installs it (with a snapshot for apps) and verifies, as usual. The step waits for the result."
+        "install": "Releases the update: MyHomeLab installs it (with a snapshot for apps) and verifies, as usual. The step waits for the result.",
+        "hasMore": "Checks whether \"Take the next from the column\" would still take one from that column: goes through \"yes\" or \"no\". Read only."
       },
       "target": "What",
       "targets": {
@@ -613,7 +684,190 @@
       "majorApproval": "Major app jump only with your approval",
       "waitHours": "Wait at most (hours)",
       "waitHoursHint": "1 to 720. After that it follows the failure (or \"no reply\") output.",
-      "note": "The study, the question and the install are the usual ones (task in the server project, log in Documents); this step only waits for them and picks the path."
+      "note": "The study, the question and the install are the usual ones (task in the server project, log in Documents); this step only waits for them and picks the path.",
+      "provider": "App type",
+      "providerHint": "Only apps of this type. Works even before you connect it.",
+      "providers": {
+        "all": "All apps",
+        "HOME_ASSISTANT": "Home Assistant",
+        "NEXTCLOUD": "Nextcloud"
+      },
+      "partsLabel": "Parts",
+      "partsHint": "None ticked means the app itself.",
+      "parts": {
+        "app": "The app itself (in HA, Core)",
+        "system": "HA system (Supervisor and OS)",
+        "addons": "HA apps (add-ons)",
+        "hacs": "HACS",
+        "firmware": "Device firmware",
+        "other": "Other integrations",
+        "apps": "Nextcloud apps"
+      },
+      "fromColumn": "Column to take from",
+      "hasMoreColumn": "Column to check"
+    },
+    "ha": {
+      "hints": {
+        "states": {
+          "list": "The states of all entities, or only those of a domain or with a name."
+        },
+        "state": {
+          "get": "The state and attributes of one entity."
+        },
+        "history": {
+          "get": "The state changes of the entities in the last hours."
+        },
+        "logbook": {
+          "get": "What happened in the house (the HA logbook), for one entity or all."
+        },
+        "statistics": {
+          "get": "Means, minimums, maximums and sums kept by HA (energy, temperature…)."
+        },
+        "template": {
+          "render": "Renders a Jinja template in HA and returns the text."
+        },
+        "calendar": {
+          "events": "The events of an HA calendar in the next days."
+        },
+        "camera": {
+          "snapshot": "The current image of a camera (up to 2 MB)."
+        },
+        "services": {
+          "list": "The services HA has, all or for one domain."
+        },
+        "service": {
+          "call": "Calls an HA service (turn on a light, run a script…)."
+        },
+        "event": {
+          "fire": "Fires an event on the HA bus (automations can react to it)."
+        },
+        "config": {
+          "get": "The configuration of an automation, script or scene made in the UI.",
+          "save": "Creates or replaces an automation, script or scene; HA validates and reloads.",
+          "delete": "Deletes an automation, script or scene made in the UI.",
+          "check": "Checks whether the HA configuration is valid (before a restart, for example)."
+        },
+        "registries": {
+          "list": "The entities, devices or areas registered in HA."
+        },
+        "entity": {
+          "update": "Changes an entity in the registry (name, area, icon, disabled…)."
+        },
+        "device": {
+          "update": "Changes a device in the registry (name, area…)."
+        },
+        "dashboard": {
+          "get": "The configuration of a dashboard (empty: the main one)."
+        },
+        "updates": {
+          "list": "The updates HA shows, by group, and how many have a new version.",
+          "open": "Checks the versions now and opens the new ones of these groups in Waiting for study, in the server project. \"System\" also takes Core."
+        },
+        "info": {
+          "get": "The version, name, time zone and loaded components."
+        },
+        "user": {
+          "current": "Who owns the token and whether they are an administrator."
+        },
+        "systemLog": {
+          "list": "The warnings and errors of the HA log."
+        },
+        "errorLog": {
+          "get": "The whole log file (the last lines)."
+        },
+        "addons": {
+          "list": "The installed apps (add-ons), their version and whether there is a new one. Needs the Supervisor."
+        },
+        "addon": {
+          "info": "The details of an app (add-on): version, state, options.",
+          "logs": "The last lines of an app (add-on) log."
+        },
+        "host": {
+          "info": "The name, system and disk of the HA machine. Needs the Supervisor."
+        },
+        "backups": {
+          "list": "The stored backups, newest first."
+        },
+        "backupAgents": {
+          "list": "Where HA keeps backups (local, network, cloud)."
+        },
+        "backup": {
+          "generate": "Makes a backup with the HA automatic settings (where it goes, what it includes, the password).",
+          "delete": "Deletes a backup from every place it is kept.",
+          "restore": "Restores the HA configuration and database from a backup. HA restarts."
+        }
+      },
+      "account": "Home Assistant",
+      "accountHint": "The connected HA it runs on.",
+      "onlyOne": "The only one connected",
+      "domain": "Domain",
+      "domainHint": "E.g. light, sensor, switch. Empty: all.",
+      "search": "Search",
+      "searchHint": "Part of the id or name.",
+      "service": "Service",
+      "serviceHint": "domain.service, e.g. light.turn_on.",
+      "entity": "Entity",
+      "entityHint": "The entity id, e.g. light.living_room.",
+      "entities": "Entities",
+      "entitiesHint": "One or more, separated by commas.",
+      "optionalEntity": "Entity (optional)",
+      "optionalEntityHint": "One or more, separated by commas. Empty: all or none.",
+      "eventType": "Event type",
+      "device": "Device",
+      "deviceHint": "The device id (see \"List entities, devices or areas\").",
+      "slug": "App (slug)",
+      "slugHint": "The app slug, e.g. core_mosquitto.",
+      "backup": "Backup",
+      "backupHint": "The backup id (from \"List backups\").",
+      "agent": "Backup location",
+      "agentHint": "The agent holding the backup, e.g. hassio.local (from \"Where backups are kept\").",
+      "urlPath": "Dashboard",
+      "urlPathHint": "The dashboard address. Empty: the main one.",
+      "kind": "What",
+      "kinds": {
+        "automation": "Automation",
+        "script": "Script",
+        "scene": "Scene"
+      },
+      "configId": "Id",
+      "configIdHint": "The id of the automation, script or scene (the one in the address while editing it).",
+      "which": "Which",
+      "registries": {
+        "entities": "Entities",
+        "devices": "Devices",
+        "areas": "Areas"
+      },
+      "hours": "Last hours",
+      "days": "Next days",
+      "period": "Group by",
+      "periods": {
+        "5minute": "5 minutes",
+        "hour": "Hour",
+        "day": "Day",
+        "week": "Week",
+        "month": "Month"
+      },
+      "template": "Template",
+      "templateHint": "Jinja, as in HA.",
+      "data": "Data (JSON)",
+      "dataHint": "The service or event data. The entity above is added here.",
+      "changes": "Changes (JSON)",
+      "changesHint": "Only the fields to change.",
+      "config": "Configuration (JSON)",
+      "configHint": "The whole automation, script or scene, as JSON.",
+      "returnResponse": "Return the service response",
+      "returnResponseHint": "Only for services that respond (e.g. weather.get_forecasts).",
+      "groups": "Groups",
+      "groupsHint": "None ticked: all.",
+      "updateGroups": {
+        "system": "System (Core, Supervisor and OS)",
+        "addons": "Apps (add-ons)",
+        "hacs": "HACS",
+        "firmware": "Device firmware",
+        "other": "Other integrations"
+      },
+      "writeWarning": "This step changes Home Assistant. In a simulated \"Test step\" it does not really run.",
+      "restoreWarning": "Restoring a backup replaces the Home Assistant configuration and database and restarts it. It cannot be undone."
     }
   },
   "picker": {
@@ -655,12 +909,20 @@
       "proxmox-updates": "System packages and a new Proxmox version. No AI",
       "proxmox-open": "Puts the host updates in the project, in Waiting for study",
       "update-next": "The next update in the server project (Proxmox or apps)",
-      "update-study": "Waits for the agent to study it and follows its decision",
+      "update-from-column": "The first update in the column you choose",
+      "update-study": "The agent studies it; the column stays as it is",
       "update-ask": "Asks you and waits: notification, task or chat",
       "update-checks": "Fixed rules before installing: window, backups, space, approvals",
-      "update-install": "Installs, verifies and waits for the result"
+      "update-install": "Installs, verifies and waits for the result",
+      "haRead": "Reads from Home Assistant, changes nothing",
+      "haWrite": "Changes something in Home Assistant",
+      "board-move": "Moves a task to the column you choose",
+      "update-has-more": "Yes if there are still updates in the column",
+      "restart": "Ends and starts again from the beginning"
     },
-    "proxmoxHint": "{{count}} actions: disks and updates"
+    "proxmoxHint": "{{count}} actions: disks and updates",
+    "homeassistantHint": "{{count}} actions: states, services, automations, updates, backups…",
+    "restart": "Restart the workflow"
   },
   "gmailGroups": {
     "messages": "Messages",
@@ -735,7 +997,8 @@
     "subworkflow": "Run workflow",
     "proxmox": "Proxmox",
     "doc": "Write a log",
-    "update": "Update"
+    "update": "Update",
+    "homeassistant": "Home Assistant"
   },
   "ndv": {
     "input": "Input",
@@ -813,7 +1076,20 @@
     "diskTarget": "The disk is missing.",
     "docTitle": "The log title is missing.",
     "docContent": "What gets written is missing.",
-    "updateId": "Pick the update (the one from \"Take the next one\")."
+    "updateId": "Pick the update (the one from \"Take the next one\").",
+    "ha": {
+      "entityId": "The entity is missing.",
+      "template": "The template is missing.",
+      "service": "The service is missing.",
+      "eventType": "The event type is missing.",
+      "configId": "The id is missing.",
+      "deviceId": "The device is missing.",
+      "slug": "The app (slug) is missing.",
+      "backupId": "The backup is missing.",
+      "agentId": "The backup location is missing."
+    },
+    "stateId": "Choose the column",
+    "taskId": "Say which task"
   },
   "warnings": {
     "notUpstream": "Uses data from a step that does not come before this one: it stays empty.",
@@ -902,11 +1178,114 @@
   },
   "updateOps": {
     "update": {
+      "open": "Check and open new ones",
       "next": "Take the next one",
-      "study": "Wait for the study",
+      "fromColumn": "Take the next from a column",
+      "study": "Study",
       "ask": "Ask for your decision",
       "checks": "Checks",
-      "install": "Install and verify"
+      "install": "Install and verify",
+      "hasMore": "Any more in the column?"
     }
+  },
+  "haOps": {
+    "states": {
+      "list": "Read entities"
+    },
+    "state": {
+      "get": "Read an entity"
+    },
+    "history": {
+      "get": "History"
+    },
+    "logbook": {
+      "get": "Logbook"
+    },
+    "statistics": {
+      "get": "Statistics"
+    },
+    "template": {
+      "render": "Render a template"
+    },
+    "calendar": {
+      "events": "Calendar events"
+    },
+    "camera": {
+      "snapshot": "Camera image"
+    },
+    "services": {
+      "list": "List services"
+    },
+    "service": {
+      "call": "Call a service"
+    },
+    "event": {
+      "fire": "Fire an event"
+    },
+    "config": {
+      "get": "Read an automation, script or scene",
+      "save": "Save an automation, script or scene",
+      "delete": "Delete an automation, script or scene",
+      "check": "Check the configuration"
+    },
+    "registries": {
+      "list": "List entities, devices or areas"
+    },
+    "entity": {
+      "update": "Change an entity"
+    },
+    "device": {
+      "update": "Change a device"
+    },
+    "dashboard": {
+      "get": "Read a dashboard"
+    },
+    "updates": {
+      "list": "Check updates",
+      "open": "Open for study"
+    },
+    "info": {
+      "get": "Home Assistant info"
+    },
+    "user": {
+      "current": "The token user"
+    },
+    "systemLog": {
+      "list": "Log errors"
+    },
+    "errorLog": {
+      "get": "Full error log"
+    },
+    "addons": {
+      "list": "List apps (add-ons)"
+    },
+    "addon": {
+      "info": "App details",
+      "logs": "App log"
+    },
+    "host": {
+      "info": "Machine info"
+    },
+    "backups": {
+      "list": "List backups"
+    },
+    "backupAgents": {
+      "list": "Where backups are kept"
+    },
+    "backup": {
+      "generate": "Make a backup",
+      "delete": "Delete a backup",
+      "restore": "Restore a backup"
+    }
+  },
+  "haGroups": {
+    "states": "States and history",
+    "actions": "Actions",
+    "config": "Automations, scripts and scenes",
+    "registries": "Registries and dashboards",
+    "updates": "Updates",
+    "system": "System",
+    "supervisor": "Supervisor",
+    "backups": "Backups"
   }
 }

@@ -65,9 +65,7 @@ import {
   RISK,
   STATUS_NAMES,
   STUDY_SAVE_FROM,
-  BOARD_STATUS,
   STUDY_RETRIES,
-  STUDY_RETRY_DELAY_MS,
   HOST_VIEW,
   PVE_ROADMAP_URL,
   UPDATE_INCLUDE,
@@ -78,7 +76,7 @@ import {
   StudyInput,
   UpdateWithAccount,
 } from './app-update.types';
-import { addDays, day, lisbon, now } from './helpers/updateDates';
+import { addDays, lisbon, now } from './helpers/updateDates';
 import { installRequest } from './helpers/installRequest';
 import {
   cleanList,
@@ -89,11 +87,9 @@ import {
   isHostUpdate,
   plain,
   sourcesOf,
-  targetLink,
   updateLabel,
 } from './helpers/updateFields';
 import { newerVersion } from './helpers/newerVersion';
-import { managedByWorkflow } from './helpers/managedByWorkflow';
 import { verifyQuestion } from './helpers/verifyQuestion';
 import { boardMoveAllowed } from './helpers/boardMoveAllowed';
 import { agentChecks, checklistGaps, specDocsOf } from './helpers/checklist';
@@ -668,51 +664,16 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
   // ── Estudo ──────────────────────────────────────────────────────────────
 
   /**
-   * As que estão em Espera por estudo. Cada vez estuda-se uma vez: se falhar, fica
-   * o erro e volta-se a pôr em Espera por estudo (assim um erro não se repete a pagar).
-   * As que já têm o disparo à espera ou a correr ficam de fora.
-   */
-  async pendingStudies() {
-    return this.prisma.appUpdate.findMany({
-      where: {
-        status: AppUpdateStatus.STUDY,
-        studiedAt: null,
-        NOT: {
-          schedule: {
-            is: {
-              OR: [
-                { enabled: true, nextRunAt: { not: null } },
-                { runs: { some: { status: 'RUNNING' } } },
-              ],
-            },
-          },
-        },
-        OR: [
-          { studyStartedAt: null },
-          // Um estudo que falhou volta a tentar sozinho uma vez, 3 horas depois da falha
-          // (na falha, studyStartedAt passa a ser a hora da falha).
-          {
-            studyError: { not: null },
-            studyRetries: { gt: 0, lte: STUDY_RETRIES },
-            studyStartedAt: { lt: new Date(Date.now() - STUDY_RETRY_DELAY_MS) },
-          },
-        ],
-      },
-      include: UPDATE_INCLUDE,
-      orderBy: { createdAt: 'asc' },
-      take: 5,
-    });
-  }
-
-  /**
-   * As que se instalam agora: em Ready to update (foi ele que as pôs lá), a qualquer
-   * hora. Uma de cada vez por utilizador: não há nenhuma a correr nem por verificar
+   * As que se instalam agora: em Ready to update e soltas pelo passo "Instalar e verificar"
+   * de um workflow (depois das validações dele). Uma de cada vez por utilizador: não há nenhuma a correr nem por verificar
    * (`busy` são os utilizadores com uma já pedida ao agente).
    */
   async pendingInstalls(busy: Set<string>) {
     const ready = await this.prisma.appUpdate.findMany({
       where: {
         status: AppUpdateStatus.READY,
+        // Só a soltada pelo passo "Instalar e verificar" de um workflow (depois das validações).
+        workflowCleared: true,
         OR: [
           { installStartedAt: null },
           { installStartedAt: { lt: new Date(Date.now() - INSTALL_AGAIN_MS) } },
@@ -723,11 +684,7 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
     });
     const picked: typeof ready = [];
     const seen = new Set(busy);
-    const managed = await managedByWorkflow(this.prisma, ready);
     for (const update of ready) {
-      // Um workflow que a trata só a deixa instalar depois das validações dele.
-      if (managed.has(update.id)) continue;
-      // Só ele a põe em Ready to update: isso é a autorização, e instala-se logo.
       if (seen.has(update.userId)) continue;
       seen.add(update.userId);
       const running = await this.prisma.appUpdate.count({
@@ -846,8 +803,8 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
         studyStartedAt: now(),
       },
       again
-        ? `⚠ O estudo não ficou gravado: ${error ?? 'sem motivo'}. Volto a tentar sozinho daqui a 3 horas.`
-        : `⚠ O estudo voltou a falhar: ${error ?? 'sem motivo'}. Para tentar outra vez, põe a tarefa em Espera por estudo.`,
+        ? `⚠ O estudo não ficou gravado: ${error ?? 'sem motivo'}. O workflow volta a pedi-lo uma vez.`
+        : `⚠ O estudo voltou a falhar: ${error ?? 'sem motivo'}. Para tentar outra vez, corre o workflow à mão.`,
     );
     if (!again) {
       const label = `${updateLabel(await this.prisma.appUpdate.findUniqueOrThrow({ where: { id: update.id }, include: UPDATE_INCLUDE }))} ${update.toVersion}`;
@@ -857,7 +814,7 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
           subject: `update-study:${update.id}`,
           kind: NotificationKind.AGENT_NOTICE,
           title: `O estudo de ${label} falhou`,
-          message: `Falhou duas vezes: ${error ?? 'sem motivo'}. Vê a tarefa em Projetos (o projeto do servidor) e põe-na em Espera por estudo para tentar outra vez.`,
+          message: `Falhou duas vezes: ${error ?? 'sem motivo'}. Vê a tarefa em Projetos (o projeto do servidor) e corre o workflow à mão para tentar outra vez.`,
         })
         .catch(() => undefined);
     }
@@ -902,19 +859,6 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
   // ── "Rever mais tarde" (os Agendamentos tratam da data) ────────────────
 
   /** As que estão em "Rever mais tarde" com data: cada uma tem um agendamento. */
-  async laterWithDate() {
-    const rows = await this.prisma.appUpdate.findMany({
-      where: { status: AppUpdateStatus.LATER, recheckAt: { not: null } },
-      include: UPDATE_INCLUDE,
-    });
-    return rows.map((update) => ({
-      id: update.id,
-      userId: update.userId,
-      link: targetLink(update),
-      label: `${updateLabel(update)} ${update.toVersion}`,
-      recheckAt: update.recheckAt!,
-    }));
-  }
 
   /** Chegou o dia (o agendamento correu): volta ao estudo. Devolve-a pronta a estudar, ou null. */
   async recheckNow(id: string) {
@@ -1015,10 +959,9 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
         url: source.url.trim(),
       }))
       .slice(0, 25);
-    // "install" com tudo validado passa a Ready to update e instala-se já. Esperam pela
-    // decisão dele: salto major, risco alto, passos à mão e, no host (sem snapshot), o que
-    // não é risco baixo.
-    const manualAsked = isHostUpdate(update)
+    // O estudo pára em Estudo feito: o "next" do agente fica só como proposta (com a
+    // pergunta e os dias, se os deu); quem decide o passo seguinte vem depois.
+    const manualSteps = isHostUpdate(update)
       ? []
       : cleanList(input.manualSteps);
     const blocked =
@@ -1030,25 +973,20 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
             ? 'o risco é alto'
             : isHostUpdate(update) && input.risk !== 'low'
               ? `é o host Proxmox (sem snapshot) e o risco é ${RISK[input.risk]}`
-              : manualAsked.length
+              : manualSteps.length
                 ? 'tem passos à mão'
                 : null;
-    const autonomous = input.next === 'install' && !blocked;
-    // "todo" é o nome antigo de "recommend".
-    const recommended =
-      input.next === 'recommend' || input.next === 'todo' || Boolean(blocked);
-    const question = recommended
-      ? `Recomendo instalar ${updateLabel(update)} ${update.toVersion} (risco ${RISK[input.risk]}${blocked ? `; não instalo sozinho porque ${blocked}` : ''}): ${input.recommendation.trim()} ${updateAfter && updateAfter > now() ? `Se concordas, carrega em "Sim, instalar" a partir de ${day(updateAfter)}: se carregares antes, instala-se logo, antes dessa data.` : `Se concordas, carrega em "Sim, instalar" e instala-se logo.`} Senão, Mais tarde ou Cancelar.`
-      : input.question?.trim();
-    const status = autonomous
-      ? AppUpdateStatus.READY
-      : input.next === 'waiting' || recommended
-        ? AppUpdateStatus.WAITING
-        : AppUpdateStatus.LATER;
-    const recheckAt =
-      status === AppUpdateStatus.LATER ? addDays(now(), days) : null;
-    // No host não há passos à mão: o que for preciso fica no estudo.
-    const manualSteps = manualAsked;
+    const proposal =
+      input.next === 'install' && !blocked
+        ? 'instalar (está tudo validado)'
+        : input.next === 'install' ||
+            input.next === 'recommend' ||
+            input.next === 'todo'
+          ? `recomendar-te instalar, com a decisão tua${blocked ? ` (${blocked})` : ''}`
+          : input.next === 'waiting'
+            ? `perguntar-te: ${input.question!.trim()}${cleaned.options?.length ? ` (${cleaned.options.map((option) => option.label).join(' / ')})` : ''}`
+            : `voltar a estudar daqui a ${days} dia(s)`;
+    const status = AppUpdateStatus.STUDIED;
     const newSteps = manualSteps.filter(
       (step) => !update.manualSteps.includes(step),
     );
@@ -1062,16 +1000,11 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
         study: input.study,
         risk: input.risk,
         recommendation: input.recommendation,
-        question: status === AppUpdateStatus.WAITING ? question! : null,
-        questionOptions:
-          status === AppUpdateStatus.WAITING &&
-          input.next === 'waiting' &&
-          cleaned.options
-            ? (cleaned.options as unknown as Prisma.InputJsonValue)
-            : Prisma.DbNull,
+        question: null,
+        questionOptions: Prisma.DbNull,
         manualSteps,
         updateAfter,
-        recheckAt,
+        recheckAt: null,
         sources: [
           ...new Map(
             [...sourcesOf(update), ...sources].map((source) => [
@@ -1087,19 +1020,9 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
       },
       [
         `${HEADLINE_ICON[status]} **Estudo feito — risco ${RISK[input.risk]}.** ${input.recommendation}`,
-        autonomous
-          ? update.workflowId
-            ? '▶ O estudo diz que está pronta: segue para as validações do workflow antes de instalar.'
-            : '▶ Está tudo validado: instalo-a já, segundo as regras (backup e snapshot antes), e aviso-te no fim.'
-          : null,
-        status === AppUpdateStatus.WAITING
-          ? `❓ **Preciso de uma resposta:** ${question}`
-          : null,
-        recheckAt ? `⏸ Volto a ver a ${lisbonTime(recheckAt)}.` : null,
+        `🧭 Proposta do agente: ${proposal}. Fica em Estudo feito até se decidir.`,
         input.summary.trim(),
-      ]
-        .filter(Boolean)
-        .join('\n\n'),
+      ].join('\n\n'),
       { links: true },
     );
     if (newSteps.length) await this.record.createStepTasks(saved, newSteps);
@@ -1108,13 +1031,7 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
       `Estudo feito — risco ${RISK[input.risk]}. ${input.recommendation}`,
     );
 
-    const where =
-      status === AppUpdateStatus.WAITING
-        ? 'Waiting for reply (à espera da resposta do utilizador)'
-        : status === AppUpdateStatus.LATER
-          ? `Recheck later (volto a estudar a ${lisbonTime(recheckAt!)})`
-          : 'Ready to update (instala-se já, pelo MyHomeLab)';
-    return `Estudo gravado; a atualização ficou em ${where}.${blocked ? ` Não a instalas sozinho porque ${blocked}: fica a recomendação para ele decidir.` : ''} O relatório está no registo (Documentos)${saved.boardTaskKey ? ` e na tarefa ${saved.boardTaskKey}` : ''}.`;
+    return `Estudo gravado; a atualização ficou em Estudo feito (a tua proposta: ${proposal}). Não a mudes de coluna nem instales: o passo seguinte decide-se depois. O relatório está no registo (Documentos)${saved.boardTaskKey ? ` e na tarefa ${saved.boardTaskKey}` : ''}.`;
   }
 
   async setStatus(
@@ -1182,14 +1099,18 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
    * Um agente abre uma disponível: ganha a tarefa no quadro e o registo e passa para
    * Espera por estudo (o estudo corre na fila de sempre).
    */
-  async start(update: UpdateWithAccount, reason: string): Promise<string> {
+  async start(
+    update: UpdateWithAccount,
+    reason: string,
+    by = 'pelo agente',
+  ): Promise<string> {
     if (!isAvailable(update)) {
       return `A ${updateLabel(update)} ${update.toVersion} já foi aberta (está ${STATUS_NAMES[update.status]}${update.boardTaskKey ? `, tarefa ${update.boardTaskKey}` : ''}).`;
     }
     const saved = await this.record.save(
       update,
       { status: AppUpdateStatus.STUDY },
-      `▶ Aberta pelo agente: passa para Espera por estudo.${reason.trim() ? ` ${reason.trim()}` : ''}`,
+      `▶ Aberta ${by}: passa para Espera por estudo.${reason.trim() ? ` ${reason.trim()}` : ''}`,
     );
     return `Abri a ${updateLabel(update)} ${update.toVersion}${saved.boardTaskKey ? ` (tarefa ${saved.boardTaskKey})` : ''}: está em Espera por estudo e o estudo começa daqui a pouco.`;
   }
@@ -1764,9 +1685,10 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
   }
 
   /**
-   * O utilizador (ou um agente) mudou a tarefa de coluna no quadro: a atualização
-   * acompanha — voltar ao estudo, pronta, à espera, rever mais tarde (o dia é o
-   * prazo da tarefa) ou cancelada. As colunas do MyHomeLab mexem-se sozinhas.
+   * O utilizador (ou um agente) mudou a tarefa para uma coluna com ligação às atualizações
+   * (as definições do projeto): a atualização faz o que a ligação diz — voltar ao estudo,
+   * pronta, à espera, rever mais tarde (o dia é o prazo da tarefa) ou cancelada. Numa
+   * coluna sem ligação não acontece nada; os workflows mexem como "MyHomeLab" e também não.
    */
   private async onBoardMove(
     change: Parameters<StateListener>[0],
@@ -1782,16 +1704,23 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
     // (pelo board_update) vê-a voltar para trás; ele aprova na tarefa ou no cartão.
     const agentApproving =
       wanted === AppUpdateStatus.READY && change.actor !== 'user';
-    // Uma mudança que não se pode fazer daqui: a tarefa volta à coluna do estado dela
-    // (senão o quadro e a atualização ficavam a dizer coisas diferentes).
-    if (!wanted || agentApproving || !boardMoveAllowed(update, wanted)) {
-      if (change.toKey === BOARD_STATUS[update.status]) return;
+    if (!wanted) return;
+    // Uma mudança que não se pode fazer daqui: a tarefa volta à coluna de onde veio.
+    if (agentApproving || !boardMoveAllowed(update, wanted)) {
+      await this.board
+        .updateTask(
+          update.userId,
+          change.taskId,
+          { stateId: change.fromStateId },
+          'MyHomeLab',
+        )
+        .catch(() => undefined);
       await this.record.save(
         update,
         {},
         agentApproving
-          ? `🖐 Só tu aprovas uma instalação: ${change.actor} pôs a tarefa em "${change.toKey}" e ela voltou à coluna dela.`
-          : `🖐 Não se pode mudar para "${change.toKey}" agora (está em ${STATUS_NAMES[update.status]}): voltou à coluna dela.`,
+          ? `🖐 Só tu aprovas uma instalação: ${change.actor} pôs a tarefa em "${change.toKey}" e ela voltou para trás.`
+          : `🖐 Não se pode mudar para "${change.toKey}" agora (está em ${STATUS_NAMES[update.status]}): voltou para trás.`,
       );
       return;
     }

@@ -324,7 +324,7 @@ export function buildUpdatesTools(context: AgentContext): AgentTool[] {
     {
       name: 'update_save_study',
       description:
-        'Grava o relatório de uma atualização (no registo em Documentos e na tarefa do quadro) e decide o passo seguinte (next): instalar já, recomendar ao utilizador, perguntar-lhe ou voltar a estudar daqui a N dias. Num novo estudo da mesma versão, reescreve o relatório com o que mudou.',
+        'Grava o relatório de uma atualização (no registo em Documentos e na tarefa do quadro) e passa-a a Estudo feito, onde fica parada. Em next dizes o passo seguinte que propões (instalar, recomendar, perguntar-lhe ou voltar a estudar daqui a N dias): fica escrito como proposta, não muda a coluna. Num novo estudo da mesma versão, reescreve o relatório com o que mudou.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -361,11 +361,12 @@ export function buildUpdatesTools(context: AgentContext): AgentTool[] {
             type: 'string',
             enum: ['install', 'recommend', 'waiting', 'later'],
             description:
-              'install = está tudo validado e instala-se já (passa a Ready to update e o MyHomeLab pede a instalação): os pontos do estudo e de "Antes de instalar" passam ou já os resolveste, nada parte para nós e volta-se atrás. O MyHomeLab deixa-a em Waiting com a recomendação se for um salto major, risco alto, tiver passos à mão ou for o host sem risco baixo · recommend = recomendas instalar mas a decisão tem de ser dele (Waiting for reply com a recomendação) · waiting = precisa de uma resposta dele antes · later = voltar a estudar daqui a recheckInDays.',
+              'A tua proposta (a atualização fica sempre em Estudo feito): install = está tudo validado e pode instalar-se (os pontos do estudo passam, nada parte para nós e volta-se atrás; salto major, risco alto, passos à mão ou o host sem risco baixo contam como recommend) · recommend = recomendas instalar mas a decisão tem de ser dele · waiting = precisa de uma resposta dele antes (escreve a pergunta em question) · later = voltar a estudar daqui a recheckInDays.',
           },
           question: {
             type: 'string',
-            description: 'WAITING: a pergunta exata ao utilizador.',
+            description:
+              'waiting: a pergunta exata ao utilizador (fica na proposta).',
           },
           options: {
             type: 'array',
@@ -384,7 +385,7 @@ export function buildUpdatesTools(context: AgentContext): AgentTool[] {
           recheckInDays: {
             type: 'number',
             description:
-              'LATER: daqui a quantos dias voltas a estudar (1–90; ex.: 7 para dar tempo às correções).',
+              'later: daqui a quantos dias propões voltar a estudar (1–90; ex.: 7 para dar tempo às correções).',
           },
           updateAfter: {
             type: 'string',

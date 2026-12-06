@@ -166,6 +166,8 @@ export function fakePrisma() {
       db.workflows.find((item) => matches(item, where)) ?? null,
     findUnique: async ({ where }: Row) =>
       db.workflows.find((item) => item.id === where.id) ?? null,
+    findMany: async ({ where }: Row = {}) =>
+      db.workflows.filter((item) => matches(item, where)),
   };
 
   const client: any = {

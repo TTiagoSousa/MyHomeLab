@@ -2,20 +2,24 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import {
   AppUpdateStatus,
+  ConnectionProvider,
   Prisma,
   WorkflowRunStatus,
 } from 'src/generated/prisma/client/client';
+import { partsOf, partsWhere } from './helpers/updateParts';
 import { createProxmoxClient } from 'src/proxmox/proxmox.client';
 import { toProxmoxConnection } from 'src/server-connection/server-connection.service';
 import { AppUpdateService } from './app-update.service';
 import { UpdateRecordService } from './update-record.service';
 import {
+  OPEN,
   STATUS_NAMES,
   STUDY_RETRIES,
   UPDATE_INCLUDE,
 } from './app-update.constants';
 import { UpdateWithAccount } from './app-update.types';
-import { isHostUpdate, updateLabel } from './helpers/updateFields';
+import { isHostUpdate, plain, updateLabel } from './helpers/updateFields';
+import { updateTarget } from './helpers/updateTarget';
 import { isMajorJump } from './helpers/updateChecks';
 import { inWindow, nextWindowStart } from './helpers/installWindow';
 import { now } from './helpers/updateDates';
@@ -25,6 +29,27 @@ export interface UpdateFilter {
   target: 'host' | 'apps';
   serverIds: string[];
   accountIds: string[];
+  /** Só as apps deste tipo (ex.: HOME_ASSISTANT); vazio = todas. */
+  providers?: string[];
+  /** Que partes das apps (helpers/updateParts); vazio = a própria app. */
+  parts?: string[];
+}
+
+/** As apps (e as partes delas) que um filtro de workflow apanha. */
+export function appsWhere(filter: UpdateFilter): Prisma.AppUpdateWhereInput {
+  return {
+    ...partsWhere(partsOf(filter.parts ?? [])),
+    accountId: filter.accountIds.length
+      ? { in: filter.accountIds }
+      : { not: null },
+    ...(filter.providers?.length
+      ? {
+          account: {
+            provider: { in: filter.providers as ConnectionProvider[] },
+          },
+        }
+      : {}),
+  };
 }
 
 /** As regras das validações, no passo "Validações" do workflow. */
@@ -64,6 +89,14 @@ const GIB = 1024 ** 3;
  * MyHomeLab instala e verifica); o workflow pega numa, espera por cada fase e só a deixa
  * instalar depois das validações dele.
  */
+/** As que não se pegam de uma coluna: a instalar, a verificar ou acabadas. */
+const NOT_FROM_COLUMN: AppUpdateStatus[] = [
+  AppUpdateStatus.IN_PROGRESS,
+  AppUpdateStatus.VERIFYING,
+  AppUpdateStatus.DONE,
+  AppUpdateStatus.CANCELLED,
+];
+
 @Injectable()
 export class UpdateWorkflowService {
   constructor(
@@ -84,26 +117,124 @@ export class UpdateWorkflowService {
   ): Promise<UpdateWithAccount | null> {
     const where: Prisma.AppUpdateWhereInput = {
       userId,
-      status: { in: TAKEN },
       boardTaskId: { not: null },
+      // Em "Rever mais tarde", só quando chega a data (volta ao estudo ao ser pegada).
+      AND: [
+        {
+          OR: [
+            { status: { in: TAKEN } },
+            { status: AppUpdateStatus.LATER, recheckAt: { lte: now() } },
+          ],
+        },
+      ],
       ...(filter.target === 'host'
         ? {
             hostServerId: filter.serverIds.length
               ? { in: filter.serverIds }
               : { not: null },
           }
-        : {
-            component: null,
-            accountId: filter.accountIds.length
-              ? { in: filter.accountIds }
-              : { not: null },
-          }),
+        : appsWhere(filter)),
     };
     const candidates = await this.prisma.appUpdate.findMany({
       where,
       include: UPDATE_INCLUDE,
       orderBy: { createdAt: 'asc' },
     });
+    const free = await this.notTaken(candidates, workflow.id, runId, true);
+    const picked =
+      free.find((update) => update.workflowId === workflow.id) ?? free[0];
+    if (!picked) return null;
+    if (picked.status === AppUpdateStatus.LATER) {
+      await this.updates.recheckNow(picked.id);
+    }
+    return this.claim(
+      picked.status === AppUpdateStatus.LATER
+        ? await this.get(userId, picked.id)
+        : picked,
+      workflow,
+      runId,
+    );
+  }
+
+  /**
+   * "Pegar a próxima da coluna": a primeira tarefa de atualização na coluna escolhida (pela
+   * ordem do quadro), que nenhuma outra execução esteja a tratar. É a coluna que manda:
+   * as que estão a instalar, a verificar ou acabadas ficam de fora. Nenhuma → null.
+   */
+  async claimFromColumn(
+    userId: string,
+    workflow: { id: string; name: string },
+    runId: string,
+    stateId: string,
+  ): Promise<UpdateWithAccount | null> {
+    const [picked] = await this.freeInColumn(
+      userId,
+      workflow.id,
+      runId,
+      stateId,
+    );
+    return picked ? this.claim(picked, workflow, runId) : null;
+  }
+
+  /** Quantas a "Pegar a próxima da coluna" ainda pegaria (o "Tem mais na coluna?"). */
+  async countInColumn(
+    userId: string,
+    workflowId: string,
+    runId: string,
+    stateId: string,
+  ): Promise<number> {
+    return (await this.freeInColumn(userId, workflowId, runId, stateId)).length;
+  }
+
+  /** As atualizações da coluna, pela ordem do quadro, que nenhuma outra execução está a tratar. */
+  private async freeInColumn(
+    userId: string,
+    workflowId: string,
+    runId: string,
+    stateId: string,
+  ): Promise<UpdateWithAccount[]> {
+    const tasks = await this.prisma.boardTask.findMany({
+      where: { stateId, updateId: { not: null }, project: { userId } },
+      orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+      select: { updateId: true },
+    });
+    const ids = tasks.map((task) => task.updateId as string);
+    if (!ids.length) return [];
+    const updates = await this.prisma.appUpdate.findMany({
+      where: { userId, id: { in: ids }, status: { notIn: NOT_FROM_COLUMN } },
+      include: UPDATE_INCLUDE,
+    });
+    const free = await this.notTaken(updates, workflowId, runId, false);
+    return ids
+      .map((id) => free.find((update) => update.id === id))
+      .filter((update): update is UpdateWithAccount => Boolean(update));
+  }
+
+  /** Fica marcada com o workflow e a execução (no registo, da primeira vez). */
+  private claim(
+    update: UpdateWithAccount,
+    workflow: { id: string; name: string },
+    runId: string,
+  ) {
+    return this.record.save(
+      update,
+      { workflowId: workflow.id, workflowRunId: runId },
+      update.workflowId !== workflow.id
+        ? `🧭 O workflow «${workflow.name}» trata desta atualização.`
+        : undefined,
+    );
+  }
+
+  /**
+   * As que nenhuma outra execução aberta está a tratar (e, com `othersHold`, que nenhum
+   * outro workflow ligado já tem).
+   */
+  private async notTaken(
+    candidates: UpdateWithAccount[],
+    workflowId: string,
+    runId: string,
+    othersHold: boolean,
+  ): Promise<UpdateWithAccount[]> {
     const runIds = candidates
       .map((update) => update.workflowRunId)
       .filter((id): id is string => Boolean(id) && id !== runId);
@@ -117,7 +248,7 @@ export class UpdateWorkflowService {
     );
     const otherIds = candidates
       .map((update) => update.workflowId)
-      .filter((id): id is string => Boolean(id) && id !== workflow.id);
+      .filter((id): id is string => Boolean(id) && id !== workflowId);
     const otherWorkflows = new Set(
       (
         await this.prisma.workflow.findMany({
@@ -126,22 +257,15 @@ export class UpdateWorkflowService {
         })
       ).map((item) => item.id),
     );
-    const free = candidates.filter(
+    return candidates.filter(
       (update) =>
         !(update.status === AppUpdateStatus.READY && update.workflowCleared) &&
         !(update.workflowRunId && openRuns.has(update.workflowRunId)) &&
-        !(update.workflowId && otherWorkflows.has(update.workflowId)),
-    );
-    const picked =
-      free.find((update) => update.workflowId === workflow.id) ?? free[0];
-    if (!picked) return null;
-    const first = picked.workflowId !== workflow.id;
-    return this.record.save(
-      picked,
-      { workflowId: workflow.id, workflowRunId: runId },
-      first
-        ? `🧭 O workflow «${workflow.name}» trata desta atualização.`
-        : undefined,
+        !(
+          othersHold &&
+          update.workflowId &&
+          otherWorkflows.has(update.workflowId)
+        ),
     );
   }
 
@@ -169,14 +293,11 @@ export class UpdateWorkflowService {
         return update.studyError && update.studyRetries > STUDY_RETRIES
           ? 'falhou'
           : null;
-      case AppUpdateStatus.READY:
-        return 'pronto';
-      case AppUpdateStatus.WAITING:
-        return 'precisaDeTi';
-      case AppUpdateStatus.LATER:
-        return 'maisTarde';
-      default:
+      case AppUpdateStatus.CANCELLED:
         return 'cancelada';
+      // Estudo feito, ou alguém já a mudou de coluna entretanto: este passo acabou.
+      default:
+        return 'feito';
     }
   }
 
@@ -210,6 +331,53 @@ export class UpdateWorkflowService {
       default:
         return null;
     }
+  }
+
+  /**
+   * O estudo desistiu (falhou as vezes todas) e ele correu o workflow à mão: volta à fila
+   * de estudo, com as tentativas a zero, e o agente estuda daqui a pouco.
+   */
+  async retryStudy(update: UpdateWithAccount) {
+    await this.record.save(
+      update,
+      {
+        studyRetries: 0,
+        studyError: null,
+        studyStartedAt: null,
+        status: AppUpdateStatus.STUDY,
+      },
+      `🔁 Corrido à mão no workflow: o estudo volta à fila (antes falhou: ${update.studyError ?? 'sem motivo'}).`,
+    );
+  }
+
+  /**
+   * O passo "Estudar" com uma atualização que não está à espera do estudo (pegada de uma
+   * coluna qualquer, ou já estudada): volta a estudar-se. A instalar ou acabada → null
+   * com o motivo.
+   */
+  async queueStudy(update: UpdateWithAccount): Promise<string | null> {
+    if (
+      update.status === AppUpdateStatus.STUDY ||
+      update.status === AppUpdateStatus.STUDYING
+    ) {
+      return null;
+    }
+    if (NOT_FROM_COLUMN.includes(update.status)) {
+      return `está ${STATUS_NAMES[update.status]}: não se estuda agora`;
+    }
+    await this.record.save(
+      update,
+      {
+        status: AppUpdateStatus.STUDY,
+        studyStartedAt: null,
+        studiedAt: null,
+        studyError: null,
+        studyRetries: 0,
+        recheckAt: null,
+      },
+      '📚 O workflow pediu o estudo desta atualização.',
+    );
+    return null;
   }
 
   /** Passa a pergunta para ele (Waiting for reply, com a notificação de sempre). */
@@ -360,6 +528,54 @@ export class UpdateWorkflowService {
   }
 
   /** As validações passaram: o MyHomeLab instala-a já (e verifica), como sempre. */
+  /**
+   * "Ver e abrir as novas": as disponíveis que o filtro apanha passam para Espera por
+   * estudo (ganham a tarefa e o registo). Uma por alvo: uma peça que já tem outra em
+   * aberto espera que essa feche.
+   */
+  async openAvailable(
+    userId: string,
+    filter: UpdateFilter,
+    reason: string,
+  ): Promise<UpdateWithAccount[]> {
+    const available = await this.prisma.appUpdate.findMany({
+      where: {
+        userId,
+        status: AppUpdateStatus.NEW,
+        boardTaskId: null,
+        ...appsWhere(filter),
+      },
+      include: UPDATE_INCLUDE,
+      orderBy: { createdAt: 'asc' },
+    });
+    if (!available.length) return [];
+    const opened = await this.prisma.appUpdate.findMany({
+      where: {
+        userId,
+        accountId: { in: [...new Set(available.map((u) => u.accountId!))] },
+        OR: [
+          {
+            status: {
+              in: OPEN.filter((status) => status !== AppUpdateStatus.NEW),
+            },
+          },
+          { status: AppUpdateStatus.NEW, boardTaskId: { not: null } },
+        ],
+      },
+      select: { accountId: true, hostServerId: true, component: true },
+    });
+    const busy = new Set(opened.map(updateTarget));
+    const started: UpdateWithAccount[] = [];
+    for (const update of available) {
+      const target = updateTarget(update);
+      if (busy.has(target)) continue;
+      busy.add(target);
+      await this.updates.start(plain(update), '', reason);
+      started.push(await this.get(userId, update.id));
+    }
+    return started;
+  }
+
   async clearForInstall(update: UpdateWithAccount) {
     if (update.status !== AppUpdateStatus.READY) {
       throw new Error(

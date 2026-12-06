@@ -1,3 +1,5 @@
+import { UPDATE_STATES } from 'src/board/helpers/defaultStates';
+
 /** Um modelo para começar um workflow (fica desligado, para ele rever antes de ligar). */
 export interface WorkflowTemplate {
   key: string;
@@ -6,6 +8,8 @@ export interface WorkflowTemplate {
   nodes: Record<string, unknown>[];
   edges: { from: string; port?: string; to: string }[];
   settings?: Record<string, unknown>;
+  /** É do servidor: sem projeto escolhido, fica no projeto do servidor (o das atualizações). */
+  serverProject?: boolean;
   /**
    * Documentos que o modelo traz: criados da primeira vez (na pasta indicada) e ligados
    * aos nós que os pedem em `docIds` por "@<ref>".
@@ -59,6 +63,7 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
   },
   {
     key: 'disk-full',
+    serverProject: true,
     name: 'Disco cheio',
     description:
       'De 10 em 10 minutos lê o disco dos CTs e VMs; os que passam de 80%, não foram aumentados nas últimas 24 h e têm espaço no storage aumentam +20 GB, o agente verifica com o guia de cuidados, mede-se outra vez e fica um registo em Servidores/<servidor>/Logs e registos/Disco cheio.',
@@ -279,10 +284,11 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
     ],
   },
   {
-    key: 'proxmox-updates',
-    name: 'Atualizações do Proxmox',
+    key: 'proxmox-install',
+    serverProject: true,
+    name: 'Atualizar o Proxmox',
     description:
-      'De 6 em 6 horas vê se há atualizações no próprio Proxmox (pacotes do sistema ou versão nova do PVE, não as apps). Se houver e ainda não estiverem no projeto do servidor, abre-as numa só tarefa em Espera por estudo. Não instala nada.',
+      'De 6 em 6 horas vê se há atualizações no próprio Proxmox (pacotes do sistema ou versão nova do PVE, não as apps) e abre as novas numa só tarefa em Espera por estudo. Depois pega na atualização do host que está no projeto do servidor e leva-a pelas fases: o agente estuda, se for preciso pergunta-te (respondes na notificação, na tarefa ou no chat), as validações têm de passar (janela 02:00–06:00, sem backups a correr, espaço livre, kernel novo e versão nova do PVE só com a tua aprovação) e só então instala e verifica. "Mais tarde" acaba esta volta e o estudo repete-se na data marcada.',
     nodes: [
       {
         id: 'quando',
@@ -305,65 +311,20 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
         x: 560,
         y: 0,
         type: 'if',
-        name: 'Há atualizações por abrir?',
+        name: 'Há atualizações novas?',
         config: { value: '{{ver.pending}}', op: 'gt', compare: '0' },
       },
       {
         id: 'abrir',
         x: 840,
-        y: -100,
+        y: -160,
         type: 'proxmox',
         name: 'Abrir para estudo',
         config: { operation: 'updates.open', serverIds: [] },
       },
       {
-        id: 'aberta',
-        x: 1120,
-        y: -100,
-        type: 'stop',
-        name: 'Em Espera por estudo',
-        config: {
-          status: 'done',
-          message: '{{abrir.opened}} atualização(ões) em Espera por estudo',
-        },
-      },
-      {
-        id: 'nada',
-        x: 840,
-        y: 100,
-        type: 'stop',
-        name: 'Nada de novo',
-        config: {
-          status: 'done',
-          message: '{{ver.count}} pacotes; nada por abrir',
-        },
-      },
-    ],
-    edges: [
-      { from: 'quando', to: 'ver' },
-      { from: 'ver', to: 'porAbrir' },
-      { from: 'porAbrir', port: 'sim', to: 'abrir' },
-      { from: 'porAbrir', port: 'nao', to: 'nada' },
-      { from: 'abrir', to: 'aberta' },
-    ],
-  },
-  {
-    key: 'proxmox-install',
-    name: 'Atualizar o Proxmox',
-    description:
-      'De 10 em 10 minutos pega na atualização do Proxmox (o host) que está no projeto do servidor e leva-a pelas fases: o agente estuda, se for preciso pergunta-te (respondes na notificação, na tarefa ou no chat), as validações têm de passar (janela 02:00–06:00, sem backups a correr, espaço livre, kernel novo e versão nova do PVE só com a tua aprovação) e só então instala e verifica. "Mais tarde" acaba esta volta e o estudo repete-se na data marcada.',
-    nodes: [
-      {
-        id: 'quando',
-        x: 0,
-        y: 0,
-        type: 'trigger',
-        name: 'De 10 em 10 minutos',
-        config: { mode: 'interval', everyMinutes: 10 },
-      },
-      {
         id: 'pegar',
-        x: 300,
+        x: 1140,
         y: 0,
         type: 'update',
         name: 'Pegar a próxima',
@@ -376,7 +337,7 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
       },
       {
         id: 'nada',
-        x: 660,
+        x: 1500,
         y: 420,
         type: 'stop',
         name: 'Nada para tratar',
@@ -384,10 +345,10 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
       },
       {
         id: 'estudo',
-        x: 660,
+        x: 1500,
         y: -260,
         type: 'update',
-        name: 'Esperar pelo estudo',
+        name: 'Estudar',
         config: {
           operation: 'update.study',
           updateId: '{{pegar.updateId}}',
@@ -396,7 +357,7 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
       },
       {
         id: 'decisao',
-        x: 1020,
+        x: 1860,
         y: 120,
         type: 'update',
         name: 'Pedir a tua decisão',
@@ -409,7 +370,7 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
       },
       {
         id: 'validacoes',
-        x: 1380,
+        x: 2220,
         y: -260,
         type: 'update',
         name: 'Validações',
@@ -425,7 +386,7 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
       },
       {
         id: 'instalar',
-        x: 1740,
+        x: 2580,
         y: -260,
         type: 'update',
         name: 'Instalar e verificar',
@@ -437,7 +398,7 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
       },
       {
         id: 'feito',
-        x: 2100,
+        x: 2940,
         y: -400,
         type: 'stop',
         name: 'Instalada',
@@ -448,7 +409,7 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
       },
       {
         id: 'falhou',
-        x: 2100,
+        x: 2940,
         y: -200,
         type: 'stop',
         name: 'Falhou',
@@ -459,7 +420,7 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
       },
       {
         id: 'contigo',
-        x: 1740,
+        x: 2580,
         y: 160,
         type: 'stop',
         name: 'Fica contigo',
@@ -470,7 +431,7 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
       },
       {
         id: 'maisTarde',
-        x: 1380,
+        x: 2220,
         y: 340,
         type: 'stop',
         name: 'Mais tarde',
@@ -480,8 +441,19 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
         },
       },
       {
+        id: 'estudado',
+        x: 1860,
+        y: -520,
+        type: 'stop',
+        name: 'Estudo feito',
+        config: {
+          status: 'done',
+          message: '{{pegar.label}}: estudo feito, fica em Estudo feito',
+        },
+      },
+      {
         id: 'cancelada',
-        x: 1380,
+        x: 2220,
         y: 500,
         type: 'stop',
         name: 'Cancelada',
@@ -489,14 +461,16 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
       },
     ],
     edges: [
-      { from: 'quando', to: 'pegar' },
+      { from: 'quando', to: 'ver' },
+      { from: 'ver', to: 'porAbrir' },
+      { from: 'porAbrir', port: 'sim', to: 'abrir' },
+      { from: 'porAbrir', port: 'nao', to: 'pegar' },
+      { from: 'abrir', to: 'pegar' },
       { from: 'pegar', port: 'nada', to: 'nada' },
       { from: 'pegar', port: 'estudar', to: 'estudo' },
       { from: 'pegar', port: 'decidir', to: 'decisao' },
       { from: 'pegar', port: 'validar', to: 'validacoes' },
-      { from: 'estudo', port: 'pronto', to: 'validacoes' },
-      { from: 'estudo', port: 'precisaDeTi', to: 'decisao' },
-      { from: 'estudo', port: 'maisTarde', to: 'maisTarde' },
+      { from: 'estudo', port: 'feito', to: 'estudado' },
       { from: 'estudo', port: 'cancelada', to: 'cancelada' },
       { from: 'estudo', port: 'falhou', to: 'falhou' },
       { from: 'decisao', port: 'aprovou', to: 'validacoes' },
@@ -522,7 +496,7 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
         content: [
           '# Proxmox – atualizar pelo workflow',
           '',
-          'As atualizações do próprio Proxmox (os pacotes do sistema e as versões novas do Proxmox VE) passam pelo workflow **Atualizar o Proxmox**: estudo → a tua decisão (quando é preciso) → validações → instalar e verificar. Todos os pacotes de um servidor vão numa só tarefa.',
+          'As atualizações do próprio Proxmox (os pacotes do sistema e as versões novas do Proxmox VE) passam pelo workflow **Atualizar o Proxmox**: de 6 em 6 horas vê se há novas e abre-as → estudo → a tua decisão (quando é preciso) → validações → instalar e verificar. Todos os pacotes de um servidor vão numa só tarefa.',
           '',
           '## O que o estudo decide',
           '- **Só pacotes do sistema, sem kernel novo, risco baixo** (correções de segurança, traduções, bibliotecas): pronta (*install*). O workflow ainda valida antes de instalar.',
@@ -549,6 +523,7 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
   },
   {
     key: 'app-install',
+    serverProject: true,
     name: 'Atualizar uma app',
     description:
       'O mesmo que o "Atualizar o Proxmox", para as apps (Trek, SolidTime…): pega numa atualização de cada vez (uma execução por app), espera pelo estudo, pergunta-te quando é preciso, valida (nenhuma outra a instalar, salto major só com a tua aprovação) e instala com snapshot e verificação. Em "Pegar a próxima" escolhes as apps (todas ou só estas).',
@@ -587,7 +562,7 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
         x: 660,
         y: -260,
         type: 'update',
-        name: 'Esperar pelo estudo',
+        name: 'Estudar',
         config: {
           operation: 'update.study',
           updateId: '{{pegar.updateId}}',
@@ -680,6 +655,17 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
         },
       },
       {
+        id: 'estudado',
+        x: 1860,
+        y: -520,
+        type: 'stop',
+        name: 'Estudo feito',
+        config: {
+          status: 'done',
+          message: '{{pegar.label}}: estudo feito, fica em Estudo feito',
+        },
+      },
+      {
         id: 'cancelada',
         x: 1380,
         y: 500,
@@ -694,9 +680,7 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
       { from: 'pegar', port: 'estudar', to: 'estudo' },
       { from: 'pegar', port: 'decidir', to: 'decisao' },
       { from: 'pegar', port: 'validar', to: 'validacoes' },
-      { from: 'estudo', port: 'pronto', to: 'validacoes' },
-      { from: 'estudo', port: 'precisaDeTi', to: 'decisao' },
-      { from: 'estudo', port: 'maisTarde', to: 'maisTarde' },
+      { from: 'estudo', port: 'feito', to: 'estudado' },
       { from: 'estudo', port: 'cancelada', to: 'cancelada' },
       { from: 'estudo', port: 'falhou', to: 'falhou' },
       { from: 'decisao', port: 'aprovou', to: 'validacoes' },
@@ -976,3 +960,404 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
     ],
   },
 ];
+
+/**
+ * Um "Atualizar uma app" só para umas partes do Home Assistant: começa como o "Atualizar o
+ * Proxmox", com o nó do HA a ver as atualizações e a abrir as novas para estudo.
+ */
+function appInstallFor(
+  base: WorkflowTemplate,
+  options: {
+    key: string;
+    name: string;
+    description: string;
+    providers: string[];
+    parts: string[];
+    everyMinutes: number;
+    trigger: string;
+    window: string;
+    groups: string[];
+  },
+): WorkflowTemplate {
+  const filter = {
+    target: 'apps',
+    serverIds: [],
+    accountIds: [],
+    providers: options.providers,
+    parts: options.parts,
+  };
+  const nodes = structuredClone(base.nodes).map(
+    (node): Record<string, unknown> => {
+      if (node.id === 'quando') {
+        return {
+          ...node,
+          name: options.trigger,
+          config: { mode: 'interval', everyMinutes: options.everyMinutes },
+        };
+      }
+      const config = node.config as Record<string, unknown>;
+      return {
+        ...node,
+        x: Number(node.x) + 840,
+        config:
+          node.id === 'pegar'
+            ? { ...config, ...filter }
+            : node.id === 'validacoes'
+              ? { ...config, window: options.window }
+              : config,
+      };
+    },
+  );
+  nodes.splice(
+    1,
+    0,
+    {
+      id: 'ver',
+      x: 280,
+      y: 0,
+      type: 'homeassistant',
+      name: 'Ver atualizações',
+      config: {
+        operation: 'updates.list',
+        accountId: '',
+        groups: options.groups,
+      },
+    },
+    {
+      id: 'porAbrir',
+      x: 560,
+      y: 0,
+      type: 'if',
+      name: 'Há atualizações novas?',
+      config: { value: '{{ver.pending}}', op: 'gt', compare: '0' },
+    },
+    {
+      id: 'abrir',
+      x: 840,
+      y: -160,
+      type: 'homeassistant',
+      name: 'Abrir para estudo',
+      config: {
+        operation: 'updates.open',
+        accountId: '',
+        groups: options.groups,
+      },
+    },
+  );
+  return {
+    ...base,
+    key: options.key,
+    name: options.name,
+    description: options.description,
+    nodes,
+    edges: [
+      { from: 'quando', to: 'ver' },
+      { from: 'ver', to: 'porAbrir' },
+      { from: 'porAbrir', port: 'sim', to: 'abrir' },
+      { from: 'porAbrir', port: 'nao', to: 'pegar' },
+      { from: 'abrir', to: 'pegar' },
+      ...base.edges.filter((edge) => edge.from !== 'quando'),
+    ],
+  };
+}
+
+const appInstall = WORKFLOW_TEMPLATES.find(
+  (template) => template.key === 'app-install',
+)!;
+
+/** Um ramo do "Atualizações das apps": ver → há novas? → abrir para estudo. */
+function haOpenBranch(id: string, name: string, y: number, groups: string[]) {
+  return {
+    nodes: [
+      {
+        id: `ver${id}`,
+        x: 300,
+        y,
+        type: 'homeassistant',
+        name: `Ver atualizações · ${name}`,
+        config: { operation: 'updates.list', accountId: '', groups },
+      },
+      {
+        id: `novas${id}`,
+        x: 620,
+        y,
+        type: 'if',
+        name: `Há novas · ${name}?`,
+        config: { value: `{{ver${id}.pending}}`, op: 'gt', compare: '0' },
+      },
+      {
+        id: `abrir${id}`,
+        x: 940,
+        y,
+        type: 'homeassistant',
+        name: `Abrir para estudo · ${name}`,
+        config: { operation: 'updates.open', accountId: '', groups },
+      },
+    ],
+    edges: [
+      { from: 'quando', to: `ver${id}` },
+      { from: `ver${id}`, to: `novas${id}` },
+      { from: `novas${id}`, port: 'sim', to: `abrir${id}` },
+    ],
+  };
+}
+
+/** Um ramo por grupo das atualizações do HA, cada um com as suas tarefas. */
+const haBranches = [
+  haOpenBranch('Sistema', 'sistema do HA', -440, ['system']),
+  haOpenBranch('Apps', 'apps do HA', -220, ['addons']),
+  haOpenBranch('Hacs', 'HACS', 0, ['hacs']),
+  haOpenBranch('Firmware', 'firmware', 220, ['firmware']),
+  haOpenBranch('Outras', 'outras integrações', 440, ['other']),
+];
+
+WORKFLOW_TEMPLATES.splice(
+  WORKFLOW_TEMPLATES.indexOf(appInstall) + 1,
+  0,
+  {
+    key: 'apps-updates',
+    serverProject: true,
+    name: 'Atualizações das apps',
+    description:
+      'De 6 em 6 horas vê se há versão nova nas apps do homelab e abre as novas em Espera por estudo, no projeto do servidor, cada uma na sua tarefa. Por agora só o Home Assistant, com um ramo por grupo: o sistema (Core, Supervisor e OS), as apps (add-ons), o HACS, o firmware dos dispositivos e as outras integrações. Não instala nada.',
+    nodes: [
+      {
+        id: 'quando',
+        x: 0,
+        y: 0,
+        type: 'trigger',
+        name: 'De 6 em 6 horas',
+        config: { mode: 'interval', everyMinutes: 360 },
+      },
+      ...haBranches.flatMap((branch) => branch.nodes),
+    ],
+    edges: haBranches.flatMap((branch) => branch.edges),
+  },
+  {
+    key: 'updates-study',
+    serverProject: true,
+    name: 'Estudar as atualizações',
+    description:
+      'Quando entra uma atualização na coluna Espera por estudo, pega na primeira, passa-a para a coluna Study e o agente estuda-a: as notas da versão, a data de lançamento, as issues abertas e as regras do estudo. No fim passa-a para Estudo feito, com o relatório e a proposta do agente na tarefa, e se ainda houver mais na coluna recomeça (uma execução por atualização) até a esvaziar. As colunas escolhem-se em cada passo; não decide nem instala nada.',
+    nodes: [
+      {
+        id: 'quando',
+        x: 0,
+        y: 0,
+        type: 'trigger',
+        name: 'Quando entra em Espera por estudo',
+        config: { mode: 'column', stateKey: 'study' },
+      },
+      {
+        id: 'pegar',
+        x: 300,
+        y: 0,
+        type: 'update',
+        name: 'Pegar a próxima da coluna',
+        config: { operation: 'update.fromColumn', stateKey: 'study' },
+      },
+      {
+        id: 'nada',
+        x: 660,
+        y: 220,
+        type: 'stop',
+        name: 'Nada para estudar',
+        config: { status: 'done', message: 'Nada na coluna' },
+      },
+      {
+        id: 'emEstudo',
+        x: 660,
+        y: -120,
+        type: 'board',
+        name: 'Mover para Study',
+        config: {
+          operation: 'task.move',
+          taskId: '{{pegar.taskId}}',
+          stateKey: 'studying',
+        },
+      },
+      {
+        id: 'estudo',
+        x: 1020,
+        y: -120,
+        type: 'update',
+        name: 'Estudar',
+        config: {
+          operation: 'update.study',
+          updateId: '{{pegar.updateId}}',
+          waitHours: 24,
+        },
+      },
+      {
+        id: 'paraEstudoFeito',
+        x: 1380,
+        y: -260,
+        type: 'board',
+        name: 'Mover para Estudo feito',
+        config: {
+          operation: 'task.move',
+          taskId: '{{pegar.taskId}}',
+          stateKey: 'studied',
+        },
+      },
+      {
+        id: 'falhou',
+        x: 1380,
+        y: 60,
+        type: 'notify',
+        name: 'Avisar que o estudo falhou',
+        config: {
+          title: 'O estudo de {{pegar.label}} falhou',
+          message:
+            'O estudo falhou e a tarefa {{pegar.task}} fica em Study. O workflow segue para a seguinte.',
+        },
+      },
+      {
+        id: 'temMais',
+        x: 1740,
+        y: -100,
+        type: 'update',
+        name: 'Tem mais na coluna?',
+        config: { operation: 'update.hasMore', stateKey: 'study' },
+      },
+      {
+        id: 'recomecar',
+        x: 2100,
+        y: -200,
+        type: 'stop',
+        name: 'Recomeçar o workflow',
+        config: { status: 'restart', message: '', maxRestarts: 50 },
+      },
+      {
+        id: 'vazia',
+        x: 2100,
+        y: 0,
+        type: 'stop',
+        name: 'Tudo estudado',
+        config: { status: 'done', message: 'A coluna ficou vazia' },
+      },
+    ],
+    edges: [
+      { from: 'quando', to: 'pegar' },
+      { from: 'pegar', port: 'nada', to: 'nada' },
+      { from: 'pegar', port: 'encontrou', to: 'emEstudo' },
+      { from: 'emEstudo', to: 'estudo' },
+      { from: 'estudo', port: 'feito', to: 'paraEstudoFeito' },
+      { from: 'paraEstudoFeito', to: 'temMais' },
+      { from: 'estudo', port: 'cancelada', to: 'temMais' },
+      { from: 'estudo', port: 'falhou', to: 'falhou' },
+      { from: 'falhou', to: 'temMais' },
+      { from: 'temMais', port: 'sim', to: 'recomecar' },
+      { from: 'temMais', port: 'nao', to: 'vazia' },
+    ],
+  },
+  appInstallFor(appInstall, {
+    key: 'ha-install',
+    name: 'Atualizar o Home Assistant',
+    description:
+      'De 6 em 6 horas o nó do Home Assistant vê se há versão nova do próprio HA (Core, Supervisor e OS) e abre as novas em Espera por estudo. Depois pega numa de cada vez: o agente estuda, pergunta-te quando é preciso, as validações passam (janela 02:00–06:00, porque o Core reinicia e o OS reinicia a máquina; salto major só com a tua aprovação) e o Home Assistant instala-a com backup e verifica.',
+    providers: ['HOME_ASSISTANT'],
+    parts: ['app', 'system'],
+    everyMinutes: 360,
+    trigger: 'De 6 em 6 horas',
+    window: '02:00-06:00',
+    groups: ['system'],
+  }),
+  appInstallFor(appInstall, {
+    key: 'ha-apps-install',
+    name: 'Atualizar as apps do Home Assistant',
+    description:
+      'De hora a hora o nó do Home Assistant vê se há versão nova das apps (add-ons) e abre as novas em Espera por estudo. Depois pega numa de cada vez: o agente estuda, pergunta-te quando é preciso, as validações passam (salto major só com a tua aprovação) e o Home Assistant instala-a com backup e verifica.',
+    providers: ['HOME_ASSISTANT'],
+    parts: ['addons'],
+    everyMinutes: 60,
+    trigger: 'De hora a hora',
+    window: '',
+    groups: ['addons'],
+  }),
+);
+
+/**
+ * Os passos "Mover tarefa para coluna" dos modelos de instalação: o MyHomeLab não muda as
+ * tarefas de coluna sozinho, por isso cada fase (estudo, decisão, instalação, fim) passa a
+ * tarefa para a coluna com a ligação certa. As colunas escolhem-se ao criar o workflow
+ * (`stateKey`) e ele muda-as em cada passo.
+ */
+const INSTALL_MOVES: { from: string; port: string; key: string }[] = [
+  { from: 'pegar', port: 'estudar', key: 'studying' },
+  { from: 'estudo', port: 'feito', key: 'studied' },
+  { from: 'estudo', port: 'cancelada', key: 'cancelled' },
+  { from: 'pegar', port: 'decidir', key: 'waiting' },
+  { from: 'decisao', port: 'aprovou', key: 'ready' },
+  { from: 'decisao', port: 'recusou', key: 'cancelled' },
+  { from: 'decisao', port: 'maisTarde', key: 'later' },
+  { from: 'validacoes', port: 'passou', key: 'in_progress' },
+  { from: 'validacoes', port: 'falhou', key: 'waiting' },
+  { from: 'instalar', port: 'feito', key: 'done' },
+  { from: 'instalar', port: 'falhou', key: 'failed' },
+  { from: 'instalar', port: 'precisaDeTi', key: 'waiting' },
+];
+
+/** Espaço entre os passos, para caber um "Mover" entre cada dois. */
+const MOVE_SPREAD = 1.6;
+
+function withInstallMoves(template: WorkflowTemplate): WorkflowTemplate {
+  const nodes: Record<string, unknown>[] = template.nodes.map((node) => ({
+    ...node,
+    x: Math.round(Number(node.x ?? 0) * MOVE_SPREAD),
+  }));
+  const at = (id: string) => nodes.find((node) => node.id === id);
+  const edges: WorkflowTemplate['edges'] = [];
+  for (const edge of template.edges) {
+    const move = INSTALL_MOVES.find(
+      (item) => item.from === edge.from && item.port === edge.port,
+    );
+    const from = at(edge.from);
+    const to = at(edge.to);
+    if (!move || !from || !to) {
+      edges.push(edge);
+      continue;
+    }
+    const id = `mover_${edge.from}_${edge.port}`;
+    const column = UPDATE_STATES.find((state) => state.key === move.key);
+    const x = Math.round((Number(from.x) + Number(to.x)) / 2);
+    let y = Math.round((Number(from.y) + Number(to.y)) / 2);
+    // Se o lugar já tem um passo, desce até haver espaço.
+    while (
+      nodes.some(
+        (node) =>
+          Math.abs(Number(node.x) - x) < 250 &&
+          Math.abs(Number(node.y) - y) < 80,
+      )
+    ) {
+      y += 100;
+    }
+    nodes.push({
+      id,
+      x,
+      y,
+      type: 'board',
+      name: `Mover para ${column?.name ?? move.key}`,
+      config: {
+        operation: 'task.move',
+        taskId: '{{pegar.taskId}}',
+        stateKey: move.key,
+      },
+    });
+    edges.push({ from: edge.from, port: edge.port, to: id });
+    edges.push({ from: id, to: edge.to });
+  }
+  return { ...template, nodes, edges };
+}
+
+for (const key of [
+  'proxmox-install',
+  'app-install',
+  'ha-install',
+  'ha-apps-install',
+]) {
+  const index = WORKFLOW_TEMPLATES.findIndex((item) => item.key === key);
+  if (index >= 0) {
+    WORKFLOW_TEMPLATES[index] = withInstallMoves(WORKFLOW_TEMPLATES[index]);
+  }
+}

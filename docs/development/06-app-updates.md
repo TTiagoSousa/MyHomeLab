@@ -11,9 +11,39 @@ agents. The code lives in `apps/backend/src/app-update/` and the agent tools in
 
 ## Principles
 
+- **Workflows drive it.** Nothing is studied, rechecked or installed on its own: a detection
+  workflow (e.g. *Atualizações das apps*, *Atualizações do Proxmox*) opens new versions in
+  *Waiting for study*; an update workflow (*Atualizar o Proxmox*, *Atualizar o Home Assistant*,
+  …) asks the agent for the study in its *Wait for the study* step, takes *Recheck later*
+  updates again when their date comes, and releases the install in *Install and verify*
+  (`workflowCleared`). There are no "Study …" or "Recheck …" triggers any more; the user's own
+  triggers and the task comment triggers are unchanged.
+
+- **The columns belong to the user.** The update project's columns are plain board columns:
+  the user adds, renames, reorders and deletes them. Each column can have a *link* to updates
+  (`BoardState.key`, chosen in the project settings, one column per link): new updates are
+  created in the column linked to *Waiting for study*, and dragging a task into a linked column
+  does that action (approve install, cancel, recheck later…). MyHomeLab never moves an update
+  task on its own when the update's state changes; workflows move tasks with the board step
+  *Move task to column* (`task.move`, as MyHomeLab, so the link action does not run), and the
+  user and agents drag them. Missing linked columns are not recreated. The install templates
+  (Proxmox, apps, Home Assistant) have a *Move task to column* step between every phase
+  (study, decision, install, done, failed), each with its own column.
+- **The study.** The *Estudar as atualizações* workflow (`updates-study`) starts when a task
+  enters *Waiting for study* (trigger `column`), takes the first update task in that column
+  (`update.fromColumn`, board order, one at a time), moves it to the study column, asks for the
+  study (`update.study`, which re-queues an update that was already studied) and moves it to
+  *Study done*; a failed study notifies and the task stays in the study column. Then
+  `update.hasMore` checks the column again and, while there are more, the run ends with
+  *Restart the workflow* (one run per update, up to 50 in a row), so a manual run also empties
+  the column; the columns are fields of each
+  step (the template fills them from the links). `update_save_study` leaves the update in the
+  internal state `STUDIED`; the agent's `next` (install, recommend, waiting, later) is only
+  written down as a proposal in the log.
+
 - **The agent decides; the user decides what matters.** When every point is validated, nothing
-  breaks for us and it can be rolled back, the study moves the update to *Ready to update*
-  (`next: install`) and it installs right away; the agent reports afterwards. The code never
+  breaks for us and it can be rolled back, the study proposes installing
+  (`next: install`, written down in Study done) and the update workflow validates and installs it; the agent reports afterwards. The code never
   lets an agent install a major jump, a high-risk update, one with manual steps or a host
   update that is not low risk: those (they fall back to the recommendation), and anything the
   agent judges important, end in *Waiting for reply* (`next: recommend` or `waiting`) for the
@@ -31,7 +61,10 @@ agents. The code lives in `apps/backend/src/app-update/` and the agent tools in
 ## States and board columns
 
 Each opened update is a task in the user's **updates project**. The columns are found by
-key, so they can be renamed freely.
+key, so they can be renamed freely. With a single server the project is linked to it and takes
+its name (a project made before the server existed is linked and renamed the next time it is
+used, unless it was renamed by hand). Workflows made from the server templates (Disk full,
+Proxmox updates, Update Proxmox, Update an app) go into this project when no project is chosen.
 
 | Status | Column |
 |---|---|
@@ -71,19 +104,19 @@ new version detected ──► available (no task yet)
 1. **Detection.** Version checks create an *available* update with no task. The app's
    updates cron job (`updates.app`, plus `updates.ha_components` / `updates.nextcloud_apps`)
    puts it on the board in code: with "Put in a project" on, each available update goes to
-   the chosen updates project, always in Waiting for study (the "Study …" trigger then appears on its own); one whose app or component
+   the chosen updates project, always in Waiting for study (it waits there until an update workflow asks for the study); one whose app or component
    already has an open update waits for the next run. The user turns the cron job on in the
    app's Cron jobs page, or asks the assistant in chat (`update_cron_list` / `update_cron_set`).
    Otherwise an agent (guided by the general updates rules document) or the user opens it with
-   `update_list_new` + `update_start`. From Waiting for study, the study runs through the
-   normal study queue.
-2. **Study.** A scheduler (`UpdateStudyScheduler.queueStudies`, every minute) creates a
-   one-off "Study <app> <version>" trigger in the project's triggers (Projects → Triggers) for
-   the agent that has `update_save_study`. The agent reads `update_release_notes` and
+   `update_list_new` + `update_start`. From Waiting for study, the study starts when an update
+   workflow asks for it.
+2. **Study.** The *Study* step of a workflow asks for it
+   (`AssistantService.studyUpdate`, the same request and agent as a trigger run, without
+   creating a trigger) from the agent that has `update_save_study`. The agent reads `update_release_notes` and
    `update_known_issues`, works through the study points and the "before updating" points with
    `update_check` (fixing the safe ones itself), and saves a
    study (summary, risk, recommendation, reasons, sources, manual steps). A failed study is
-   retried once after a delay; a second failure notifies the user. When the app's "Where it
+   asked for again once by the workflow step; a second failure notifies the user. When the app's "Where it
    runs → Installed by" is a Coolify (`hostAccountId`, with the resource in
    `hostResourceName` / `hostResourceUuid`), the study request says so, and the agent manages
    the app through the `coolify_*` tools instead of commands on the machine.
@@ -125,7 +158,7 @@ Each preparation opens a new attempt: an install that went back to *Waiting for 
 *Ready to update* closes its attempt (only an install paused while *In progress* continues the
 same one). A newer version released during the study drops what was prepared (commands, spec):
 the old study is refused and `update_run` refuses an attempt for another version. A study run
-that fails before starting (no agent, no AI) counts as a failed attempt and waits 3 hours. On
+that fails before starting (no agent, no AI) counts as a failed attempt. On
 restart: an install requested but not started goes to *Waiting for reply*, a verification is
 resumed only once, and attempts still validating are stopped.
 
@@ -138,15 +171,26 @@ without a new Proxmox VE version become their own "system packages" update.
 
 ### Updates driven by a workflow
 
-The **Atualizar o Proxmox** and **Atualizar uma app** workflow templates walk an update through
-its phases with the `update` node, while the study, the question and the install stay the ones
-above. Every 10 minutes *Take the next one* (`update.next`) claims one update of the server
-project (`workflowId`, `workflowRunId`; one another open run holds is skipped) and follows the
+The **Atualizar o Proxmox**, **Atualizar uma app**, **Atualizar o Home Assistant** and
+**Atualizar as apps do Home Assistant** workflow templates walk an update through its phases with
+the `update` node, while the study, the question and the install stay the ones above. *Take the
+next one* (`update.next`) claims one update of the server project (`workflowId`, `workflowRunId`; one another open run holds is skipped) and follows the
 phase it is in: *Wait for the study* → (the user's decision) → *Checks* → *Install and verify*.
 
-- An update held by an **enabled** workflow is never installed by the scheduler until the
-  workflow's checks pass (`workflowCleared`); with the workflow off it goes back to the usual
-  path.
+- An update held by an **enabled** workflow, or by a workflow run that is still going (a manual
+  run of a disabled workflow counts), is never installed by the scheduler until the workflow's
+  checks pass (`workflowCleared`); with the workflow off and no live run it goes back to the
+  usual path.
+- For apps the filter also takes an app type (`providers`, e.g. `HOME_ASSISTANT`, usable before
+  the app is connected) and the parts (`parts`, `helpers/updateParts.ts`): `app` is the app itself
+  (Home Assistant Core), the others are component groups — `system` (Supervisor, OS), `addons`
+  (the HA apps), `hacs`, `firmware`, `other`, and `apps` (Nextcloud apps). No parts means the app
+  itself.
+- *Check and open new ones* (`update.open`) checks the versions of the matching apps right away
+  (the same check as the update cron jobs, without placing) and opens the available ones in
+  *Waiting for study*, one per target. The Home Assistant templates start with it: the HA itself
+  (Core, Supervisor, OS) every 6 hours with the 02:00–06:00 window, its apps (add-ons) every hour
+  at any time.
 - The checks are fixed steps: nothing else installing, inside the install window (default
   02:00–06:00; outside it the step waits), for a host no vzdump running and enough free space
   on the system disk, and a new kernel, a new Proxmox VE version or a major app jump only with

@@ -6,6 +6,7 @@ export const OPEN: AppUpdateStatus[] = [
   AppUpdateStatus.NEW,
   AppUpdateStatus.STUDY,
   AppUpdateStatus.STUDYING,
+  AppUpdateStatus.STUDIED,
   AppUpdateStatus.READY,
   AppUpdateStatus.WAITING,
   AppUpdateStatus.LATER,
@@ -16,6 +17,7 @@ export const BOARD_STATUS: Record<AppUpdateStatus, BoardStatus> = {
   NEW: 'new',
   STUDY: 'study',
   STUDYING: 'studying',
+  STUDIED: 'studied',
   READY: 'ready',
   WAITING: 'waiting',
   LATER: 'later',
@@ -26,9 +28,8 @@ export const BOARD_STATUS: Record<AppUpdateStatus, BoardStatus> = {
   FAILED: 'failed',
 };
 
-/** Um estudo que falha volta a tentar sozinho esta quantidade de vezes, depois deste tempo. */
+/** Quantas vezes o passo "Esperar pelo estudo" de um workflow volta a pedir um estudo que falhou. */
 export const STUDY_RETRIES = 1;
-export const STUDY_RETRY_DELAY_MS = 3 * 60 * 60_000;
 
 /** Uma atualização em Ready to update que o agente deixou lá pede-se outra vez só passado este tempo. */
 export const INSTALL_AGAIN_MS = 20 * 60 * 60_000;
@@ -77,6 +78,7 @@ export const PREPARED: AppUpdateStatus[] = [
 export const FROM_BOARD: Partial<Record<BoardStatus, AppUpdateStatus>> = {
   new: AppUpdateStatus.NEW,
   study: AppUpdateStatus.STUDY,
+  studied: AppUpdateStatus.STUDIED,
   ready: AppUpdateStatus.READY,
   waiting: AppUpdateStatus.WAITING,
   later: AppUpdateStatus.LATER,
@@ -122,6 +124,7 @@ export const HEADLINE_ICON: Record<AppUpdateStatus, string> = {
   NEW: '🆕',
   STUDY: '⏳',
   STUDYING: '🔎',
+  STUDIED: '📋',
   READY: '✅',
   WAITING: '❓',
   LATER: '⏸',
@@ -136,6 +139,7 @@ export const STATUS_NAMES: Record<AppUpdateStatus, string> = {
   NEW: 'Todo',
   STUDY: 'espera por estudo',
   STUDYING: 'a ser estudada',
+  STUDIED: 'estudo feito',
   READY: 'pronta a atualizar',
   WAITING: 'à espera da tua resposta',
   LATER: 'rever mais tarde',
@@ -151,6 +155,7 @@ export const STUDY_SAVE_FROM: AppUpdateStatus[] = [
   AppUpdateStatus.NEW,
   AppUpdateStatus.STUDY,
   AppUpdateStatus.STUDYING,
+  AppUpdateStatus.STUDIED,
   AppUpdateStatus.WAITING,
   AppUpdateStatus.FAILED,
 ];

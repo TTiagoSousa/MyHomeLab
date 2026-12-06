@@ -109,5 +109,8 @@ export const UPDATE_STATES: StateSeed[] = [
   },
 ];
 
+/** As ligações que uma coluna pode ter às atualizações (cada uma numa só coluna do projeto). */
+export const STATE_ROLES = UPDATE_STATES.map((state) => state.key as string);
+
 /** As colunas que contam como fechadas (feitas ou canceladas). */
 export const CLOSED_GROUPS: BoardStateGroup[] = ['COMPLETED', 'CANCELLED'];

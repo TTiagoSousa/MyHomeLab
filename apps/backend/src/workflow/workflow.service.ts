@@ -10,6 +10,7 @@ import {
   ConnectionProvider,
   NotificationKind,
   Prisma,
+  ProjectKind,
   Workflow,
   WorkflowRunStatus,
 } from 'src/generated/prisma/client/client';
@@ -20,6 +21,7 @@ import { workflowNextRun } from './helpers/workflowNextRun';
 import type { SimulationResult } from './helpers/simulationTypes';
 import {
   CHILD_TRIGGERS,
+  COLUMN_TRIGGER,
   FOR_EACH_TRIGGER,
   WorkflowGraph,
   WorkflowNode,
@@ -28,6 +30,7 @@ import {
 import { WORKFLOW_TEMPLATES } from './workflow.templates';
 import { ensureTemplateDocs } from './helpers/ensureTemplateDocs';
 import { withTemplateDocs } from './helpers/withTemplateDocs';
+import { withTemplateColumns } from './helpers/withTemplateColumns';
 
 export interface WorkflowInput {
   name?: string;
@@ -57,7 +60,8 @@ export type RunTrigger =
   | 'jarvis'
   | 'gmail'
   | 'error'
-  | 'subworkflow';
+  | 'subworkflow'
+  | 'column';
 
 type Simulator = (
   userId: string,
@@ -468,19 +472,40 @@ export class WorkflowService {
       userId,
       template.docs ?? [],
     );
+    const projectId =
+      options.projectId ??
+      (template.serverProject ? await this.serverProjectId(userId) : null);
+    const project = projectId
+      ? await this.prisma.project.findFirst({
+          where: { id: projectId, userId },
+          select: { id: true, states: { select: { id: true, key: true } } },
+        })
+      : null;
     return this.create(
       userId,
       {
         name: options.name?.trim() || template.name,
         description: template.description,
-        projectId: options.projectId ?? null,
-        nodes: withTemplateDocs(structuredClone(template.nodes), docIds),
+        projectId,
+        nodes: withTemplateColumns(
+          withTemplateDocs(structuredClone(template.nodes), docIds),
+          project,
+        ),
         edges: structuredClone(template.edges),
         settings: template.settings ?? {},
         enabled: false,
       },
       createdBy,
     );
+  }
+
+  /** O projeto do servidor (o das atualizações), se já existir. */
+  private async serverProjectId(userId: string) {
+    const project = await this.prisma.project.findFirst({
+      where: { userId, kind: ProjectKind.UPDATES },
+      select: { id: true },
+    });
+    return project?.id ?? null;
   }
 
   /**
@@ -631,6 +656,52 @@ export class WorkflowService {
       await tx.workflowRun.create({ data });
       return true;
     });
+  }
+
+  /**
+   * "Quando uma tarefa entra numa coluna": começa os workflows ligados com o "Quando" nessa
+   * coluna, com a tarefa nos dados. Nunca o workflow que a pôs lá (não se dispara a si
+   * próprio), e se já há uma execução dele em fila não cria outra: essa, ao correr, já vê a
+   * coluna como está (várias tarefas a entrar de uma vez dão uma execução, não dez).
+   */
+  async startColumnRuns(entry: {
+    userId: string;
+    taskId: string;
+    projectId: string;
+    stateId: string;
+    workflowId?: string;
+  }) {
+    const workflows = await this.prisma.workflow.findMany({
+      where: { userId: entry.userId, enabled: true },
+    });
+    for (const workflow of workflows) {
+      if (workflow.id === entry.workflowId) continue;
+      const trigger = (workflow.nodes as unknown as WorkflowNode[]).find(
+        (node) => node.type === 'trigger',
+      );
+      if (
+        trigger?.config.mode !== COLUMN_TRIGGER ||
+        trigger.config.stateId !== entry.stateId
+      )
+        continue;
+      const queued = await this.prisma.workflowRun.count({
+        where: {
+          workflowId: workflow.id,
+          status: WorkflowRunStatus.QUEUED,
+          parentRunId: null,
+        },
+      });
+      if (queued) continue;
+      await this.prisma.workflowRun.create({
+        data: this.runData(workflow, COLUMN_TRIGGER, {
+          data: {
+            taskId: entry.taskId,
+            projectId: entry.projectId,
+            stateId: entry.stateId,
+          },
+        }),
+      });
+    }
   }
 
   /** O estado do "Email novo" (só se o gatilho não recomeçou entretanto). */

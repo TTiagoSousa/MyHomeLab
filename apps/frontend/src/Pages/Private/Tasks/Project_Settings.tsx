@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Global_Input from '../../../Components/Inputs/Global_Input/Global_Input';
 import Global_Dropdown from '../../../Components/Inputs/Global_Dropdown/Global_Dropdown';
-import { STATE_GROUPS, type BoardProject, type StateGroup } from '../../../Hooks/Board/boardTypes';
+import { STATE_GROUPS, STATE_ROLES, type BoardProject, type StateGroup } from '../../../Hooks/Board/boardTypes';
 import { useBoardProjects } from '../../../Hooks/Board/useBoardProjects';
 import { useUpdateSetting } from '../../../Hooks/Board/useUpdateSetting';
 import { useServers } from '../../../Hooks/Servers/useServers';
@@ -39,6 +39,7 @@ const Project_Settings = ({ project, actions, onEdit, onClose, onCleared }: Proj
   const report = (failure: string | null) => setError(failure ?? '');
 
   const groupOptions = STATE_GROUPS.map((value) => ({ value, label: t(`groups.${value}`) }));
+  const roleOptions = [{ value: '', label: t('settings.roles.none') }, ...STATE_ROLES.map((value) => ({ value, label: t(`settings.roles.${value}`) }))];
   const serverOptions = [{ value: '', label: t('settings.noServer') }, ...servers.map((server) => ({ value: server.id, label: server.name }))];
 
   return (
@@ -101,11 +102,12 @@ const Project_Settings = ({ project, actions, onEdit, onClose, onCleared }: Proj
                   aria-label={t('settings.phase')}
                   onBlur={(e) => e.target.value.trim() !== (state.phase ?? '') && void actions.saveState(state.id, { phase: e.target.value }).then(report)}
                 />
-                {state.key ? (
-                  <span className='Project_Settings_Group'>{t(`groups.${state.group}`)}</span>
-                ) : (
+                <div className='Project_Settings_Group'>
+                  <Global_Dropdown value={state.group} options={groupOptions} onChange={(value) => void actions.saveState(state.id, { group: value as StateGroup }).then(report)} />
+                </div>
+                {updates && (
                   <div className='Project_Settings_Group'>
-                    <Global_Dropdown value={state.group} options={groupOptions} onChange={(value) => void actions.saveState(state.id, { group: value as StateGroup }).then(report)} />
+                    <Global_Dropdown value={state.key ?? ''} options={roleOptions} placeholder={t('settings.role')} onChange={(value) => void actions.saveState(state.id, { key: value }).then(report)} />
                   </div>
                 )}
                 <button type='button' onClick={() => void actions.saveState(state.id, { position: index - 1 }).then(report)} disabled={index === 0} aria-label={t('settings.up')}>
@@ -120,11 +122,9 @@ const Project_Settings = ({ project, actions, onEdit, onClose, onCleared }: Proj
                 >
                   <Icon.Chevron />
                 </button>
-                {!state.key && (
-                  <button type='button' className='danger' onClick={() => void actions.deleteState(state.id).then(report)} aria-label={t('settings.remove')}>
-                    <Icon.Close />
-                  </button>
-                )}
+                <button type='button' className='danger' onClick={() => void actions.deleteState(state.id).then(report)} aria-label={t('settings.remove')}>
+                  <Icon.Close />
+                </button>
               </div>
             ))}
           </div>
@@ -150,7 +150,7 @@ const Project_Settings = ({ project, actions, onEdit, onClose, onCleared }: Proj
             ))}
           </datalist>
           <span className='Server_Modal_Hint'>{t('settings.phaseHint')}</span>
-          {updates && <span className='Server_Modal_Hint'>{t('settings.updatesStatesHint')}</span>}
+          {updates && <span className='Server_Modal_Hint'>{t('settings.roleHint')}</span>}
         </div>
 
         <div className='Server_Modal_Field'>

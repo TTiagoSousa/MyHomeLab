@@ -727,7 +727,8 @@
         "usedBy": {
           "status": "App status",
           "updates": "Updates",
-          "assistant": "Jarvis"
+          "assistant": "Jarvis",
+          "workflows": "Workflows"
         },
         "calls": {
           "config": "See the version, the home name and the loaded integrations",
@@ -763,7 +764,8 @@
           "backupRestore": "Restore a backup",
           "addonsList": "See the installed add-ons",
           "addonLogs": "See an add-on's logs",
-          "hostInfo": "See the host's system (disk, OS version)"
+          "hostInfo": "See the host's system (disk, OS version)",
+          "supervisorLogs": "Core or app log (text), through the Supervisor"
         }
       }
     },
@@ -1017,6 +1019,7 @@
         "AVAILABLE": "Available",
         "STUDY": "Waiting for study",
         "STUDYING": "Being studied",
+        "STUDIED": "Study done",
         "READY": "Ready to update",
         "WAITING": "Waiting for reply",
         "LATER": "Recheck later",
@@ -1048,6 +1051,7 @@
         "AVAILABLE": "A new version is out, but there is no task in Projects yet.",
         "STUDY": "Queued for the agent to study what changes.",
         "STUDYING": "The agent is reading the notes and weighing the risk.",
+        "STUDIED": "Studied: the report and the agent proposal are on the task. It stays here until a decision is made.",
         "READY": "Studied and ready: it only needs your go.",
         "WAITING": "The agent asked you a question. Answer in Notifications.",
         "LATER": "Postponed: it will be looked at again later.",
@@ -2598,7 +2602,7 @@
       "boardHint": "Each new version becomes a board task right away. Without this it just stays available, waiting for an agent.",
       "project": "Project",
       "chooseProject": "Choose the project",
-      "studyHint": "It goes into Waiting for study: the \"Study …\" trigger shows up by itself in the project's Triggers and follows the usual path. If the study validates everything, it installs by itself; otherwise it waits for your yes."
+      "studyHint": "It goes into Waiting for study and stays there until an update workflow asks for the study. Nothing is studied or installed without a workflow."
     },
     "gmailRuleProposals": {
       "approve": "Wait for me to accept",

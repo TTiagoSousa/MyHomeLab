@@ -8,6 +8,7 @@ const STATUS_TEXT: Record<AppUpdateStatus, string> = {
   NEW: 'disponível',
   STUDY: 'Espera por estudo',
   STUDYING: 'em estudo',
+  STUDIED: 'Estudo feito',
   READY: 'Ready to update',
   WAITING: 'Waiting for reply',
   LATER: 'Recheck later',

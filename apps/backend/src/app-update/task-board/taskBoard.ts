@@ -82,14 +82,6 @@ export function updatesBoard(board: BoardService, userId: string) {
     ) {
       const current = await board.task(userId, taskId).catch(() => null);
       if (!current) return;
-      // "Estudo feito" fica no histórico entre o estudo e a decisão.
-      if (
-        current.state.key === 'studying' &&
-        input.status &&
-        ['ready', 'waiting', 'later'].includes(input.status)
-      ) {
-        await board.updateTask(userId, taskId, { stateKey: 'studied' }, actor);
-      }
       await board.updateTask(
         userId,
         taskId,

@@ -350,12 +350,12 @@
     },
     "appUpdates": {
       "title": "Atualizações das apps",
-      "summary": "Cada versão nova de uma app ligada (ou do Proxmox) é uma tarefa no projeto do servidor: um agente estuda-a, instala sozinho o que não é um salto major e só te pergunta o resto.",
+      "summary": "Cada versão nova de uma app ligada (ou do Proxmox) é uma tarefa no projeto do servidor. São os workflows que tratam delas: um abre-as em Espera por estudo, outro pede o estudo ao agente, pergunta-te o que for preciso, valida e instala.",
       "steps": [
-        "Quando sai uma versão nova, o MyHomeLab abre a tarefa sozinho em Espera por estudo, e as atualizações são estudadas uma de cada vez.",
-        "O agente estuda-a (Study → Estudo feito). Se não for um salto major e as regras da app passarem, instala-a logo; senão deixa-a em Waiting for reply com a recomendação, ou em Recheck later.",
+        "Um workflow (ex.: \"Atualizações das apps\" ou \"Atualizações do Proxmox\") vê as versões novas e abre cada uma em Espera por estudo. Sem workflow, ficam lá à espera.",
+        "O estudo só acontece quando um workflow de atualização (ex.: \"Atualizar o Home Assistant\") o pede: o agente estuda-a (Study → Estudo feito) e deixa-a pronta, em Waiting for reply com a recomendação, ou em Recheck later. O \"rever mais tarde\" também é o workflow que o faz, quando chega a data.",
         "O que precisa de ti aparece em Notificações → Precisa de ti (major, risco alto ou uma pergunta). Cada atualização é um só cartão, com as regras novas por aprovar e as respostas em botões (A, B, C, com a recomendada marcada); decides lá mesmo ou abres a tarefa. Aprovar as regras não instala nada. Quando acaba, chega-te o aviso \"Instalado\" ou \"Falhou\".",
-        "Em Ready to update instala-se logo, uma de cada vez (se outra está a correr, a tarefa diz que está na fila): snapshot, os comandos das regras e a verificação. Se falhar, volta ao snapshot e fica em Failed."
+        "Em Ready to update só se instala quando o passo \"Instalar e verificar\" do workflow a solta, depois das validações dele (janela, aprovações): snapshot, os comandos das regras e a verificação. Se falhar, volta ao snapshot e fica em Failed."
       ],
       "notes": [
         "Cada estudo e cada preparação ficam como tentativa (Documentos → tipo \"Tentativa de atualização\"), com cada ponto validado ou não e a prova.",

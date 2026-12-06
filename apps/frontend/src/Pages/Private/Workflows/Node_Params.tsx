@@ -10,6 +10,8 @@ import {
   GMAIL_OPERATIONS,
   PROXMOX_OPERATIONS,
   UPDATE_OPERATIONS,
+  UPDATE_PARTS,
+  UPDATE_PROVIDERS,
   proxmoxOperation,
   updateOperation,
   NO_COMPARE_OPS,
@@ -26,6 +28,7 @@ import {
   type Named_Entry,
   type Value_Entry,
 } from './nodeCatalog';
+import { HA_CONFIG_KINDS, HA_GROUPS, HA_OPERATIONS, HA_PERIODS, HA_REGISTRIES, HA_UPDATE_GROUPS, haOperation } from './homeAssistantCatalog';
 import { Account_Picker, Check_Field, Docs_Picker, Field, Segmented, Template_Field, type Data_Source } from './Workflow_Fields';
 
 interface Node_Params_Props {
@@ -192,7 +195,7 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
     <>
       <Field label={t('panel.trigger.mode')}>
         <Segmented
-          options={['manual', 'interval', 'schedule', 'gmail', 'called'].map((value) => ({ value, label: t(`panel.trigger.${value}`) }))}
+          options={['manual', 'interval', 'schedule', 'gmail', 'column', 'called'].map((value) => ({ value, label: t(`panel.trigger.${value}`) }))}
           value={text('mode') || 'manual'}
           onChange={(mode) =>
             set({
@@ -208,6 +211,12 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
         />
       </Field>
       {config.mode === 'called' && <p className='Workflow_Panel_Hint'>{t('panel.trigger.calledHint')}</p>}
+      {config.mode === 'column' && (
+        <>
+          <p className='Workflow_Panel_Hint'>{t('panel.trigger.columnHint')}</p>
+          {renderColumnPicker(t('panel.trigger.columnField'))}
+        </>
+      )}
       {config.mode === 'interval' && (
         <Field label={t('panel.trigger.every')} hint={t('panel.trigger.everyHint')}>
           <Global_Dropdown value={String(config.everyMinutes ?? 30)} onChange={(value) => set({ everyMinutes: Number(value) })} options={EVERY.map((value) => ({ value: String(value), label: everyLabel(value) }))} />
@@ -412,6 +421,127 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
     );
   };
 
+  const renderHomeAssistant = () => {
+    const operation = haOperation(config.operation);
+    const has = (name: (typeof operation.fields)[number]) => operation.fields.includes(name);
+    const accounts = options.apps.filter((app) => app.provider === 'HOME_ASSISTANT');
+    const groups = configList(config, 'groups');
+    const toggleGroup = (group: string, on: boolean) => set({ groups: HA_UPDATE_GROUPS.filter((item) => (item === group ? on : groups.includes(item))) });
+    return (
+      <>
+        <Field label={t('panel.gmail.operation')}>
+          <Global_Dropdown
+            value={operation.op}
+            onChange={(value) => set({ operation: value })}
+            options={HA_GROUPS.flatMap((group) => HA_OPERATIONS.filter((item) => item.group === group).map((item) => ({ value: item.op, label: `${t(`haGroups.${group}`)} · ${t(`haOps.${item.op}`)}` })))}
+            maxVisibleOptions={8}
+          />
+        </Field>
+        <p className='Workflow_Panel_Hint'>{t(`panel.ha.hints.${operation.op}`)}</p>
+        <Field label={t('panel.ha.account')} hint={t('panel.ha.accountHint')}>
+          <Global_Dropdown value={text('accountId')} onChange={(accountId) => set({ accountId })} options={[{ value: '', label: t('panel.ha.onlyOne') }, ...accounts.map((app) => ({ value: app.id, label: app.label }))]} />
+        </Field>
+        {has('domain') && template('domain', t('panel.ha.domain'), 1, t('panel.ha.domainHint'), 'light')}
+        {has('search') && template('search', t('panel.ha.search'), 1, t('panel.ha.searchHint'))}
+        {has('service') && template('service', t('panel.ha.service'), 1, t('panel.ha.serviceHint'), 'light.turn_on')}
+        {has('entity') && template('entityId', t('panel.ha.entity'), 1, t('panel.ha.entityHint'), 'light.sala')}
+        {has('entities') && template('entityId', t('panel.ha.entities'), 2, t('panel.ha.entitiesHint'), 'sensor.temperatura, sensor.humidade')}
+        {has('optionalEntity') && template('entityId', t('panel.ha.optionalEntity'), 1, t('panel.ha.optionalEntityHint'), 'light.sala')}
+        {has('eventType') && template('eventType', t('panel.ha.eventType'), 1, undefined, 'myhomelab_aviso')}
+        {has('device') && template('deviceId', t('panel.ha.device'), 1, t('panel.ha.deviceHint'))}
+        {has('slug') && template('slug', t('panel.ha.slug'), 1, t('panel.ha.slugHint'), 'core_mosquitto')}
+        {has('backup') && template('backupId', t('panel.ha.backup'), 1, t('panel.ha.backupHint'), '{{backups.latest.backupId}}')}
+        {has('agent') && template('agentId', t('panel.ha.agent'), 1, t('panel.ha.agentHint'), 'hassio.local')}
+        {has('urlPath') && template('urlPath', t('panel.ha.urlPath'), 1, t('panel.ha.urlPathHint'), 'dashboard-casa')}
+        {has('kind') && (
+          <Field label={t('panel.ha.kind')}>
+            <Segmented options={HA_CONFIG_KINDS.map((value) => ({ value, label: t(`panel.ha.kinds.${value}`) }))} value={text('kind') || 'automation'} onChange={(kind) => set({ kind })} />
+          </Field>
+        )}
+        {has('configId') && template('configId', t('panel.ha.configId'), 1, t('panel.ha.configIdHint'))}
+        {has('which') && (
+          <Field label={t('panel.ha.which')}>
+            <Segmented options={HA_REGISTRIES.map((value) => ({ value, label: t(`panel.ha.registries.${value}`) }))} value={text('which') || 'entities'} onChange={(which) => set({ which })} />
+          </Field>
+        )}
+        {(has('hours') || has('days') || has('period')) && (
+          <div className='Workflow_Row'>
+            {has('hours') && (
+              <Field label={t('panel.ha.hours')} id={field('hours')}>
+                {numberInput('hours', 24, 1, 2160)}
+              </Field>
+            )}
+            {has('days') && (
+              <Field label={t('panel.ha.days')} id={field('days')}>
+                {numberInput('days', 7, 1, 365)}
+              </Field>
+            )}
+            {has('period') && (
+              <Field label={t('panel.ha.period')}>
+                <Global_Dropdown value={text('period') || 'hour'} onChange={(period) => set({ period })} options={HA_PERIODS.map((value) => ({ value, label: t(`panel.ha.periods.${value}`) }))} />
+              </Field>
+            )}
+          </div>
+        )}
+        {has('template') && template('template', t('panel.ha.template'), 5, t('panel.ha.templateHint'), "{{ states('sensor.temperatura') }}")}
+        {has('data') && template('data', t('panel.ha.data'), 4, t('panel.ha.dataHint'), '{"brightness": 120}')}
+        {has('changes') && template('changes', t('panel.ha.changes'), 4, t('panel.ha.changesHint'), '{"name": "Luz da sala"}')}
+        {has('config') && template('config', t('panel.ha.config'), 8, t('panel.ha.configHint'), '{"alias": "…", "triggers": [], "actions": []}')}
+        {has('returnResponse') && <Check_Field id={field('returnResponse')} label={t('panel.ha.returnResponse')} hint={t('panel.ha.returnResponseHint')} checked={config.returnResponse === true} onChange={(returnResponse) => set({ returnResponse })} />}
+        {has('groups') && (
+          <Field label={t('panel.ha.groups')} hint={t('panel.ha.groupsHint')}>
+            <>
+              {HA_UPDATE_GROUPS.map((group) => (
+                <Check_Field key={group} id={field(`group-${group}`)} label={t(`panel.ha.updateGroups.${group}`)} checked={groups.includes(group)} onChange={(on) => toggleGroup(group, on)} />
+              ))}
+            </>
+          </Field>
+        )}
+        {operation.write && <p className='Workflow_Warning'>{t(operation.op === 'backup.restore' ? 'panel.ha.restoreWarning' : 'panel.ha.writeWarning')}</p>}
+      </>
+    );
+  };
+
+  const renderUpdateApps = () => {
+    const parts = configList(config, 'parts');
+    const chosen = parts.length ? parts : ['app'];
+    const provider = configList(config, 'providers')[0] ?? '';
+    const toggle = (part: string, on: boolean) => {
+      const next = on ? [...chosen, part] : chosen.filter((item) => item !== part);
+      set({ parts: UPDATE_PARTS.filter((item) => next.includes(item)) });
+    };
+    return (
+      <>
+        <Field label={t('panel.update.provider')} hint={t('panel.update.providerHint')}>
+          <Global_Dropdown value={provider} onChange={(value) => set({ providers: value ? [value] : [], accountIds: [] })} options={UPDATE_PROVIDERS.map((value) => ({ value, label: t(`panel.update.providers.${value || 'all'}`) }))} />
+        </Field>
+        <Field label={t('panel.update.apps')}>
+          <Account_Picker key={field('accountIds')} accounts={options.apps.filter((app) => !provider || app.provider === provider).map((app) => ({ value: app.id, label: app.label }))} selected={configList(config, 'accountIds')} onChange={(accountIds) => set({ accountIds })} textKeys='panel.update.appsPicker' />
+        </Field>
+        <Field label={t('panel.update.partsLabel')} hint={t('panel.update.partsHint')}>
+          <>
+            {UPDATE_PARTS.map((part) => (
+              <Check_Field key={part} id={field(`part-${part}`)} label={t(`panel.update.parts.${part}`)} checked={chosen.includes(part)} onChange={(on) => toggle(part, on)} />
+            ))}
+          </>
+        </Field>
+      </>
+    );
+  };
+
+  const renderColumnPicker = (label: string) => (
+    <>
+      <Field label={t('panel.board.project')}>
+        <Global_Dropdown value={text('projectId')} onChange={(projectId) => set({ projectId, stateId: '' })} options={options.projects.map((item) => ({ value: item.id, label: item.name }))} placeholder={t('panel.board.chooseProject')} />
+      </Field>
+      {project && (
+        <Field label={label}>
+          <Global_Dropdown value={text('stateId')} onChange={(stateId) => set({ stateId })} options={project.states.map((state) => ({ value: state.id, label: state.name }))} placeholder={t('panel.board.chooseState')} />
+        </Field>
+      )}
+    </>
+  );
+
   const renderUpdate = () => {
     const operation = updateOperation(config.operation);
     const target = text('target') === 'apps' ? 'apps' : 'host';
@@ -420,7 +550,10 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
         <Field label={t('panel.update.phase')} hint={t(`panel.update.hints.${operation.op.split('.')[1]}`)}>
           <Global_Dropdown value={operation.op} onChange={(value) => set({ operation: value })} options={UPDATE_OPERATIONS.map((item) => ({ value: item.op, label: t(`updateOps.${item.op}`) }))} />
         </Field>
-        {operation.op === 'update.next' ? (
+        {operation.op === 'update.open' && renderUpdateApps()}
+        {operation.op === 'update.fromColumn' && renderColumnPicker(t('panel.update.fromColumn'))}
+        {operation.op === 'update.hasMore' && renderColumnPicker(t('panel.update.hasMoreColumn'))}
+        {['update.open', 'update.fromColumn', 'update.hasMore'].includes(operation.op) ? null : operation.op === 'update.next' ? (
           <>
             <Field label={t('panel.update.target')}>
               <Segmented options={['host', 'apps'].map((value) => ({ value, label: t(`panel.update.targets.${value}`) }))} value={target} onChange={(value) => set({ target: value })} />
@@ -430,9 +563,7 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
                 <Account_Picker key={field('serverIds')} accounts={options.servers.map((server) => ({ value: server.id, label: server.name }))} selected={configList(config, 'serverIds')} onChange={(serverIds) => set({ serverIds })} textKeys='panel.proxmox' />
               </Field>
             ) : (
-              <Field label={t('panel.update.apps')}>
-                <Account_Picker key={field('accountIds')} accounts={options.apps.map((app) => ({ value: app.id, label: app.label }))} selected={configList(config, 'accountIds')} onChange={(accountIds) => set({ accountIds })} textKeys='panel.update.appsPicker' />
-              </Field>
+              renderUpdateApps()
             )}
           </>
         ) : (
@@ -497,6 +628,8 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
         return renderUpdate();
       case 'proxmox':
         return renderProxmox();
+      case 'homeassistant':
+        return renderHomeAssistant();
       case 'doc':
         return (
           <>
@@ -585,11 +718,17 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
       case 'stop':
         return (
           <>
-            <p className='Workflow_Panel_Hint'>{t('panel.stop.hint')}</p>
+            <p className='Workflow_Panel_Hint'>{t(config.status === 'restart' ? 'panel.stop.restartHint' : 'panel.stop.hint')}</p>
             <Field label={t('panel.stop.status')}>
-              <Segmented options={['done', 'failed'].map((value) => ({ value, label: t(`panel.stop.${value}`) }))} value={text('status') || 'done'} onChange={(status) => set({ status })} />
+              <Segmented options={['done', 'failed', 'restart'].map((value) => ({ value, label: t(`panel.stop.${value}`) }))} value={text('status') || 'done'} onChange={(status) => set({ status, ...(status === 'restart' ? { maxRestarts: config.maxRestarts ?? 50 } : {}) })} />
             </Field>
-            {template('message', t('panel.stop.message'), 2)}
+            {config.status === 'restart' ? (
+              <Field label={t('panel.stop.maxRestarts')} hint={t('panel.stop.maxRestartsHint')} id={field('maxRestarts')}>
+                {numberInput('maxRestarts', 50, 1, 500)}
+              </Field>
+            ) : (
+              template('message', t('panel.stop.message'), 2)
+            )}
           </>
         );
       case 'notify':
@@ -623,19 +762,32 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
       case 'board':
         return (
           <>
-            <Field label={t('panel.board.project')}>
-              <Global_Dropdown value={text('projectId')} onChange={(projectId) => set({ projectId, stateId: '' })} options={options.projects.map((item) => ({ value: item.id, label: item.name }))} placeholder={t('panel.board.chooseProject')} />
+            <Field label={t('panel.board.operation')}>
+              <Segmented options={['task.create', 'task.move'].map((value) => ({ value, label: t(`panel.board.ops.${value === 'task.move' ? 'move' : 'create'}`) }))} value={text('operation') === 'task.move' ? 'task.move' : 'task.create'} onChange={(value) => set({ operation: value })} />
             </Field>
-            {project && (
-              <Field label={t('panel.board.state')}>
-                <Global_Dropdown value={text('stateId')} onChange={(stateId) => set({ stateId })} options={[{ value: '', label: t('panel.board.firstState') }, ...project.states.map((state) => ({ value: state.id, label: state.name }))]} />
-              </Field>
+            {text('operation') === 'task.move' ? (
+              <>
+                {renderColumnPicker(t('panel.board.moveTo'))}
+                {template('taskId', t('panel.board.taskId'), 1, t('panel.board.taskIdHint'), '{{pegar.taskId}}')}
+                <p className='Workflow_Note'>{t('panel.board.moveNote')}</p>
+              </>
+            ) : (
+              <>
+                <Field label={t('panel.board.project')}>
+                  <Global_Dropdown value={text('projectId')} onChange={(projectId) => set({ projectId, stateId: '' })} options={options.projects.map((item) => ({ value: item.id, label: item.name }))} placeholder={t('panel.board.chooseProject')} />
+                </Field>
+                {project && (
+                  <Field label={t('panel.board.state')}>
+                    <Global_Dropdown value={text('stateId')} onChange={(stateId) => set({ stateId })} options={[{ value: '', label: t('panel.board.firstState') }, ...project.states.map((state) => ({ value: state.id, label: state.name }))]} />
+                  </Field>
+                )}
+                <Field label={t('panel.board.assignee')} hint={t('panel.board.assigneeHint')}>
+                  <Global_Dropdown value={text('assignee')} onChange={(assignee) => set({ assignee })} options={[{ value: '', label: t('panel.board.nobody') }, { value: 'user', label: t('panel.board.me') }, ...agentOptions]} />
+                </Field>
+                {template('title', t('panel.message.title'), 1)}
+                {template('description', t('panel.board.description'), 4)}
+              </>
             )}
-            <Field label={t('panel.board.assignee')} hint={t('panel.board.assigneeHint')}>
-              <Global_Dropdown value={text('assignee')} onChange={(assignee) => set({ assignee })} options={[{ value: '', label: t('panel.board.nobody') }, { value: 'user', label: t('panel.board.me') }, ...agentOptions]} />
-            </Field>
-            {template('title', t('panel.message.title'), 1)}
-            {template('description', t('panel.board.description'), 4)}
           </>
         );
       case 'wait':

@@ -27,6 +27,7 @@ function setup() {
     {} as any,
     {} as any,
     {} as any,
+    {} as any,
   );
   return { prisma, service, engine };
 }
@@ -433,6 +434,103 @@ describe('"Correr workflow": sem ciclos nem fundo demais', () => {
       workflowId: 'b',
       data: {},
       wait: true,
+    });
+  });
+});
+
+describe('"Recomeçar o workflow" e "Quando uma tarefa entra numa coluna"', () => {
+  const graph = () =>
+    parseGraph(
+      [
+        {
+          id: 'quando',
+          type: 'trigger',
+          config: { mode: 'column', stateId: 'col-1' },
+        },
+        { id: 'recomecar', type: 'stop', config: { status: 'restart' } },
+      ],
+      [{ from: 'quando', to: 'recomecar' }],
+    );
+  const workflow = (enabled = true) => ({
+    id: 'wf1',
+    userId: 'u1',
+    name: 'Estudar',
+    prompt: '',
+    agentKey: null,
+    docIds: [],
+    settings: {},
+    enabled,
+    nodes: graph().nodes,
+    edges: graph().edges,
+  });
+  const running = (prisma: any, triggerData: Record<string, unknown> = {}) =>
+    prisma.workflowRun.create({
+      data: {
+        workflowId: 'wf1',
+        userId: 'u1',
+        status: 'RUNNING',
+        trigger: 'manual',
+        triggerData,
+        graph: graph(),
+        pending: ['quando'],
+      },
+    });
+
+  it('acaba bem e põe outra execução igual na fila, a contar as vezes', async () => {
+    const { prisma, engine } = setup();
+    prisma.db.workflows.push(workflow());
+    const run = await running(prisma);
+    await engine.advance(run.id);
+    expect(run.status).toBe('DONE');
+    const next = prisma.db.runs.filter((item: any) => item.id !== run.id);
+    expect(next).toHaveLength(1);
+    expect(next[0]).toMatchObject({
+      status: 'QUEUED',
+      trigger: 'restart',
+      triggerData: { restarts: 1, restartedFrom: run.id },
+    });
+  });
+
+  it('se já há uma execução dele em fila, não cria outra', async () => {
+    const { prisma, engine } = setup();
+    prisma.db.workflows.push(workflow());
+    await prisma.workflowRun.create({
+      data: {
+        workflowId: 'wf1',
+        userId: 'u1',
+        status: 'QUEUED',
+        trigger: 'column',
+        triggerData: {},
+        graph: graph(),
+        pending: ['quando'],
+      },
+    });
+    const run = await running(prisma);
+    await engine.advance(run.id);
+    expect(
+      prisma.db.runs.filter((item: any) => item.status === 'QUEUED'),
+    ).toHaveLength(1);
+  });
+
+  it('uma tarefa a entrar na coluna começa o workflow ligado, uma vez e nunca o que a moveu', async () => {
+    const { prisma, service } = setup();
+    prisma.db.workflows.push(workflow());
+    const entry = {
+      userId: 'u1',
+      taskId: 't1',
+      projectId: 'p1',
+      stateId: 'col-1',
+    };
+    await service.startColumnRuns({ ...entry, workflowId: 'wf1' });
+    expect(prisma.db.runs).toHaveLength(0);
+    await service.startColumnRuns({ ...entry, stateId: 'col-2' });
+    expect(prisma.db.runs).toHaveLength(0);
+    await service.startColumnRuns(entry);
+    await service.startColumnRuns({ ...entry, taskId: 't2' });
+    expect(prisma.db.runs).toHaveLength(1);
+    expect(prisma.db.runs[0]).toMatchObject({
+      trigger: 'column',
+      triggerData: { data: { taskId: 't1', stateId: 'col-1' } },
     });
   });
 });

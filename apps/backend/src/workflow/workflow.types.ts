@@ -1,3 +1,5 @@
+import { haOperation } from './homeAssistantOperations';
+
 /**
  * Os tipos de nó dos workflows e as saídas de cada um. O desenho (nós e ligações) fica em
  * JSON no Workflow; isto é o que o código aceita nesse JSON e o que o motor sabe correr.
@@ -22,6 +24,7 @@ export const NODE_TYPES = [
   'merge',
   'subworkflow',
   'proxmox',
+  'homeassistant',
   'doc',
   'update',
 ] as const;
@@ -87,13 +90,22 @@ export const NO_REPLY_PORT = 'semResposta';
  * e a instalação), cada uma com as suas saídas. Todas mudam ou esperam: num teste simulam-se.
  */
 export const UPDATE_OPERATIONS = {
+  'update.open': { label: 'Ver e abrir as novas', ports: ['out'] },
   'update.next': {
     label: 'Pegar a próxima',
     ports: ['estudar', 'decidir', 'validar', 'nada'],
   },
+  'update.fromColumn': {
+    label: 'Pegar a próxima da coluna',
+    ports: ['encontrou', 'nada'],
+  },
+  'update.hasMore': {
+    label: 'Tem mais na coluna?',
+    ports: ['sim', 'nao'],
+  },
   'update.study': {
-    label: 'Esperar pelo estudo',
-    ports: ['pronto', 'precisaDeTi', 'maisTarde', 'cancelada', 'falhou'],
+    label: 'Estudar',
+    ports: ['feito', 'cancelada', 'falhou'],
   },
   'update.ask': {
     label: 'Pedir a tua decisão',
@@ -187,6 +199,13 @@ export const FOR_EACH_TRIGGER = 'forEach';
 export const SUBWORKFLOW_TRIGGER = 'subworkflow';
 /** Uma execução do workflow de erro de outro (não volta a chamar o de erro). */
 export const ERROR_TRIGGER = 'error';
+/** Uma execução começada porque uma tarefa entrou na coluna do "Quando". */
+export const COLUMN_TRIGGER = 'column';
+/** Uma execução começada por um "Recomeçar o workflow" da anterior. */
+export const RESTART_TRIGGER = 'restart';
+/** "Recomeçar o workflow": no máximo tantas vezes seguidas (por omissão 50). */
+export const restartLimit = (config: NodeConfig) =>
+  Math.min(500, Math.max(1, Math.round(Number(config.maxRestarts) || 50)));
 /** As execuções-filhas por que um passo espera (a mãe fica parada até acabarem). */
 export const CHILD_TRIGGERS = [FOR_EACH_TRIGGER, SUBWORKFLOW_TRIGGER];
 /** Quantos "Correr workflow" dentro de outros, no máximo. */
@@ -205,8 +224,8 @@ export interface NodeResult {
   summary: string;
   /** Um "Esperar": a execução pára até esta hora. */
   waitUntil?: Date;
-  /** Um "Parar": acaba a execução assim. */
-  stop?: { status: 'done' | 'failed'; message: string };
+  /** Um "Parar": acaba a execução assim (com `restart`, começa logo outra igual). */
+  stop?: { status: 'done' | 'failed'; message: string; restart?: number };
   /** Um "Para cada": as execuções-filhas a criar (no máximo `concurrency` ao mesmo tempo). */
   children?: { items: unknown[]; concurrency: number };
   /** Um "Correr workflow": a execução a criar e se espera pelo resultado. */
@@ -333,7 +352,10 @@ export function isWriteNode(node: Pick<WorkflowNode, 'type' | 'config'>) {
       node.config.operation === 'disk.grow' ||
       node.config.operation === 'updates.open'
     );
-  if (node.type === 'doc' || node.type === 'update') return true;
+  if (node.type === 'homeassistant')
+    return haOperation(node.config.operation)?.write !== false;
+  if (node.type === 'update') return node.config.operation !== 'update.hasMore';
+  if (node.type === 'doc') return true;
   return ['notify', 'chat', 'todo', 'board', 'agent', 'subworkflow'].includes(
     node.type,
   );
@@ -359,6 +381,7 @@ export const NODE_LABELS: Record<NodeType, string> = {
   merge: 'Juntar',
   subworkflow: 'Correr workflow',
   proxmox: 'Proxmox',
+  homeassistant: 'Home Assistant',
   doc: 'Escrever registo',
   update: 'Atualização',
 };

@@ -180,8 +180,21 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
 
   const agentFor = (key: string | null | undefined) => options.agents.find((agent) => agent.key === key);
 
+  const updateScope = (config: WorkflowNode['config']) => {
+    const provider = configList(config, 'providers')[0] ?? '';
+    const parts = configList(config, 'parts');
+    const app = provider ? t(`panel.update.providers.${provider}`) : t('panel.update.targets.apps');
+    return parts.length ? `${app} · ${parts.map((part) => t(`panel.update.parts.${part}`)).join(', ')}` : app;
+  };
+
+  const columnName = (config: WorkflowNode['config']) =>
+    options.projects.flatMap((project) => project.states).find((state) => state.id === configString(config, 'stateId'))?.name;
+
   const updateSubtitle = (config: WorkflowNode['config']) => {
     const operation = configString(config, 'operation') || 'update.next';
+    if (operation === 'update.open') return updateScope(config);
+    if (operation === 'update.fromColumn' || operation === 'update.hasMore') return columnName(config) ?? t('problems.stateId');
+    if (operation === 'update.next' && configString(config, 'target') === 'apps') return updateScope(config);
     if (operation === 'update.next') return t(`panel.update.targets.${configString(config, 'target') === 'apps' ? 'apps' : 'host'}`);
     if (operation === 'update.checks') return configString(config, 'window') ? t('subtitle.window', { window: configString(config, 'window') }) : t('subtitle.anyTime');
     return t('subtitle.waitUpTo', { count: Number(configString(config, 'waitHours')) || (operation === 'update.ask' ? 72 : operation === 'update.install' ? 12 : 24) });
@@ -193,6 +206,7 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
     const accountsText = accounts.length ? t('subtitle.accounts', { count: accounts.length }) : t('subtitle.allAccounts');
     switch (node.type) {
       case 'trigger':
+        if (config.mode === 'column') return columnName(config) ?? t('problems.stateId');
         return config.mode === 'gmail' ? `${t('panel.trigger.gmail')} · ${accountsText}` : triggerLabel([node]);
       case 'gmail':
         return `${t(`gmailOps.${gmailOperation(config.operation).op}`)} · ${accountsText}`;
@@ -216,6 +230,7 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
       case 'todo':
         return options.todoLists.find((list) => list.id === configString(config, 'listId'))?.name ?? t('panel.todo.chooseList');
       case 'board':
+        if (configString(config, 'operation') === 'task.move') return columnName(config) ? t('subtitle.moveTo', { column: columnName(config) }) : t('problems.stateId');
         return options.projects.find((project) => project.id === configString(config, 'projectId'))?.name ?? t('panel.board.chooseProject');
       case 'wait':
         return `${configString(config, 'amount') || '10'} ${t(`panel.wait.units.${configString(config, 'unit') || 'minutes'}`)}`;
@@ -228,6 +243,8 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
         return t(`panel.merge.${configString(config, 'mode') || 'all'}`);
       case 'update':
         return updateSubtitle(config);
+      case 'homeassistant':
+        return t(`haOps.${configString(config, 'operation') || 'states.list'}`);
       case 'proxmox':
         return configString(config, 'operation') === 'disk.grow' ? t('subtitle.grow', { count: Number(config.growGb) || 20 }) : t(`proxmoxOps.${configString(config, 'operation') || 'disks.list'}`);
       case 'doc':

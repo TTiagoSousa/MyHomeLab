@@ -5,6 +5,7 @@ import { EmailCronService } from 'src/email-rule-proposal/email-cron.service';
 import { TodoService } from 'src/todo/todo.service';
 import { BoardService } from 'src/board/board.service';
 import { PrismaConnectedAccountRepository } from 'src/connected-account/repositories/prisma/prisma-connected-account-repository';
+import { ConnectedAccountService } from 'src/connected-account/connected-account.service';
 import { ServerConnectionService } from 'src/server-connection/server-connection.service';
 import { AppUpdateService } from 'src/app-update/app-update.service';
 import { UpdateWorkflowService } from 'src/app-update/update-workflow.service';
@@ -46,6 +47,7 @@ export interface NodeContext {
     servers: ServerConnectionService;
     updates: AppUpdateService;
     updateFlow: UpdateWorkflowService;
+    connected: ConnectedAccountService;
   };
 }
 

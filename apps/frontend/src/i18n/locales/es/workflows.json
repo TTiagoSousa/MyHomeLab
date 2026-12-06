@@ -92,7 +92,8 @@
     "aprovou": "aprobó",
     "recusou": "rechazó",
     "passou": "pasó",
-    "feito": "hecho"
+    "feito": "hecho",
+    "encontrou": "encontró"
   },
   "outputs": {
     "date": "fecha",
@@ -156,7 +157,53 @@
     "question": "pregunta",
     "recommendation": "recomendación",
     "risk": "riesgo",
-    "checks": "validaciones"
+    "checks": "validaciones",
+    "entities": "entidades",
+    "entityId": "entidad",
+    "name": "nombre",
+    "state": "estado",
+    "attributes": "atributos",
+    "lastChanged": "cambió el",
+    "points": "puntos",
+    "entries": "entradas",
+    "statistics": "estadísticas",
+    "events": "eventos",
+    "image": "imagen",
+    "bytes": "bytes",
+    "contentType": "tipo",
+    "services": "servicios",
+    "response": "respuesta",
+    "message": "mensaje",
+    "config": "configuración",
+    "valid": "válida",
+    "errors": "errores",
+    "entity": "entidad",
+    "device": "dispositivo",
+    "views": "vistas",
+    "version": "versión",
+    "timeZone": "zona horaria",
+    "components": "componentes",
+    "isAdmin": "es admin",
+    "isOwner": "es dueño",
+    "lines": "líneas",
+    "addons": "apps",
+    "latest": "más reciente",
+    "updateAvailable": "tiene versión nueva",
+    "hostname": "máquina",
+    "os": "sistema",
+    "diskTotal": "disco total",
+    "diskUsed": "disco usado",
+    "diskFree": "disco libre",
+    "backups": "copias",
+    "lastAutomatic": "última automática",
+    "nextAutomatic": "próxima automática",
+    "agents": "sitios",
+    "jobId": "trabajo",
+    "started": "empezó",
+    "backupId": "copia",
+    "more": "hay más",
+    "taskId": "tarea",
+    "restarts": "reinicios"
   },
   "stepStatus": {
     "PENDING": "Por ejecutar",
@@ -224,7 +271,9 @@
     "rerun": "Ejecutada de nuevo",
     "forEach": "Desde un «Para cada»",
     "subworkflow": "Llamada por otro workflow",
-    "error": "Un workflow falló"
+    "error": "Un workflow falló",
+    "column": "Una tarea entró en la columna",
+    "restart": "Reiniciada después de la anterior"
   },
   "trigger": {
     "manualOnly": "Solo a mano",
@@ -233,7 +282,8 @@
     "everyMinutes_other": "Cada {{count}} minutos",
     "everyHours_one": "Cada hora",
     "everyHours_other": "Cada {{count}} horas",
-    "called": "Llamado por otro workflow"
+    "called": "Llamado por otro workflow",
+    "column": "Cuando una tarea entra en una columna"
   },
   "duration": {
     "seconds_one": "{{count}} s",
@@ -259,7 +309,8 @@
     "window": "ventana {{window}}",
     "anyTime": "a cualquier hora",
     "waitUpTo_one": "espera hasta {{count}} h",
-    "waitUpTo_other": "espera hasta {{count}} h"
+    "waitUpTo_other": "espera hasta {{count}} h",
+    "moveTo": "a {{column}}"
   },
   "agenda": {
     "intro": "Todo lo que se ejecuta a una hora: los workflows, los disparos de los agentes y las ejecuciones paradas en un Esperar.",
@@ -337,7 +388,10 @@
       "skipOwn": "Ignorar mis correos",
       "skipOwnHint": "No empieza con correos enviados por la propia cuenta.",
       "called": "Llamado",
-      "calledHint": "Solo se ejecuta cuando otro workflow lo llama (paso \"Ejecutar workflow\") o a mano. Los datos llegan en \"data\"."
+      "calledHint": "Solo se ejecuta cuando otro workflow lo llama (paso \"Ejecutar workflow\") o a mano. Los datos llegan en \"data\".",
+      "column": "Entra en una columna",
+      "columnField": "Columna",
+      "columnHint": "Se ejecuta cuando se crea una tarea en esta columna o se mueve aquí (las que mueve el propio workflow no cuentan). Si ya hay una ejecución suya en cola, no crea otra. Da taskId, projectId y stateId."
     },
     "gmail": {
       "accounts": "Cuentas",
@@ -449,7 +503,17 @@
       "assignee": "Responsable",
       "assigneeHint": "Un agente del equipo coge la tarea (comenta y trabaja en ella).",
       "nobody": "Nadie",
-      "me": "Yo"
+      "me": "Yo",
+      "operation": "Qué hace",
+      "ops": {
+        "create": "Crear tarea",
+        "move": "Mover tarea a columna"
+      },
+      "moveTo": "A la columna",
+      "chooseState": "Elige la columna",
+      "taskId": "Tarea",
+      "taskIdHint": "La tarea de un paso anterior (la ficha taskId de \"Tomar la siguiente de la columna\").",
+      "moveNote": "Mueve como MyHomeLab: el vínculo de la columna con las actualizaciones (ej.: aprobar la instalación) solo se ejecuta cuando la arrastras tú."
     },
     "wait": {
       "amount": "Cuánto",
@@ -521,7 +585,11 @@
       "status": "Termina como",
       "done": "Hecha",
       "failed": "Fallida",
-      "message": "Mensaje"
+      "message": "Mensaje",
+      "restart": "Reiniciar",
+      "restartHint": "Termina bien y empieza enseguida otra ejecución igual, desde el principio. Úsalo al final, después de un \"¿Hay más en la columna?\", para repetir hasta que no quede ninguna. Cancelar una ejecución detiene los reinicios.",
+      "maxRestarts": "Reinicios seguidos, como máximo",
+      "maxRestartsHint": "De 1 a 500. Al llegar se detiene y dice por qué en el registro."
     },
     "set": {
       "hint": "Da los campos que escribas, con las fichas y los filtros sustituidos (ej.: {{example}}). Un valor que es solo una ficha queda tal cual (una lista sigue siendo lista). Sin IA.",
@@ -581,11 +649,14 @@
     "update": {
       "phase": "Fase",
       "hints": {
+        "open": "Mira ya si hay versión nueva en las apps elegidas (la propia app y/o las partes marcadas) y abre las nuevas en Espera de estudio, con tarea y registro. Una por pieza: la que ya tiene otra abierta espera.",
         "next": "Coge una actualización que está en el proyecto del servidor (en estudio, esperándote o lista) y sigue por la fase en que está. Una cada vez: la que trata otra ejecución queda fuera.",
-        "study": "El agente de las actualizaciones la estudia como siempre; este paso espera y sigue su decisión.",
+        "fromColumn": "Toma la primera tarea de actualización de la columna que elijas (en el orden del tablero), una a una. La que otra ejecución está tratando queda fuera.",
+        "study": "Pide el estudio al agente de actualizaciones y espera, aunque ya se haya estudiado. No cambia la columna: añade un \"Mover tarea a columna\" después.",
         "ask": "Pasa la tarea a Waiting for reply (la pregunta va a las Notificaciones) y espera. Respondes en la notificación, la tarea o el chat; una pregunta tuya recibe respuesta y el paso sigue esperando.",
         "checks": "Pasos fijos que no se saltan: si uno falla, la actualización vuelve a ti con el motivo. Tu aprobación vale para el kernel, la versión nueva de PVE y los saltos major.",
-        "install": "Suelta la actualización: MyHomeLab la instala (con snapshot en las apps) y verifica, como siempre. El paso espera el resultado."
+        "install": "Suelta la actualización: MyHomeLab la instala (con snapshot en las apps) y verifica, como siempre. El paso espera el resultado.",
+        "hasMore": "Mira si \"Coger la siguiente de la columna\" aún cogería alguna de esa columna: sigue por \"sí\" o \"no\". Solo lee."
       },
       "target": "Qué",
       "targets": {
@@ -613,7 +684,190 @@
       "majorApproval": "Salto major de una app solo con tu aprobación",
       "waitHours": "Esperar como mucho (horas)",
       "waitHoursHint": "De 1 a 720. Pasado esto sigue por la salida de fallo (o \"sin respuesta\").",
-      "note": "El estudio, la pregunta y la instalación son los de siempre (tarea en el proyecto del servidor, registro en Documentos); este paso solo los espera y elige el camino."
+      "note": "El estudio, la pregunta y la instalación son los de siempre (tarea en el proyecto del servidor, registro en Documentos); este paso solo los espera y elige el camino.",
+      "provider": "Tipo de app",
+      "providerHint": "Solo las apps de este tipo. Sirve incluso antes de conectarla.",
+      "providers": {
+        "all": "Todas las apps",
+        "HOME_ASSISTANT": "Home Assistant",
+        "NEXTCLOUD": "Nextcloud"
+      },
+      "partsLabel": "Partes",
+      "partsHint": "Ninguna marcada es la propia app.",
+      "parts": {
+        "app": "La propia app (en HA, el Core)",
+        "system": "Sistema de HA (Supervisor y OS)",
+        "addons": "Apps de HA (add-ons)",
+        "hacs": "HACS",
+        "firmware": "Firmware de los dispositivos",
+        "other": "Otras integraciones",
+        "apps": "Apps de Nextcloud"
+      },
+      "fromColumn": "Columna de donde toma",
+      "hasMoreColumn": "Columna a mirar"
+    },
+    "ha": {
+      "hints": {
+        "states": {
+          "list": "Los estados de todas las entidades, o solo las de un dominio o con un nombre."
+        },
+        "state": {
+          "get": "El estado y los atributos de una entidad."
+        },
+        "history": {
+          "get": "Los cambios de estado de las entidades en las últimas horas."
+        },
+        "logbook": {
+          "get": "Lo que pasó en la casa (el diario de HA), de una entidad o de todas."
+        },
+        "statistics": {
+          "get": "Medias, mínimos, máximos y sumas guardados por HA (energía, temperatura…)."
+        },
+        "template": {
+          "render": "Ejecuta una plantilla Jinja en HA y devuelve el texto."
+        },
+        "calendar": {
+          "events": "Los eventos de un calendario de HA en los próximos días."
+        },
+        "camera": {
+          "snapshot": "La imagen actual de una cámara (hasta 2 MB)."
+        },
+        "services": {
+          "list": "Los servicios que tiene HA, todos o de un dominio."
+        },
+        "service": {
+          "call": "Llama a un servicio de HA (encender una luz, ejecutar un script…)."
+        },
+        "event": {
+          "fire": "Lanza un evento en el bus de HA (las automatizaciones pueden reaccionar)."
+        },
+        "config": {
+          "get": "La configuración de una automatización, script o escena hecha en la interfaz.",
+          "save": "Crea o sustituye una automatización, script o escena; HA valida y recarga.",
+          "delete": "Borra una automatización, script o escena hecha en la interfaz.",
+          "check": "Comprueba si la configuración de HA es válida (antes de reiniciar, por ejemplo)."
+        },
+        "registries": {
+          "list": "Las entidades, los dispositivos o las áreas registrados en HA."
+        },
+        "entity": {
+          "update": "Cambia una entidad en el registro (nombre, área, icono, desactivada…)."
+        },
+        "device": {
+          "update": "Cambia un dispositivo en el registro (nombre, área…)."
+        },
+        "dashboard": {
+          "get": "La configuración de un dashboard (vacío: el principal)."
+        },
+        "updates": {
+          "list": "Las actualizaciones que muestra HA, por grupo, y cuántas tienen versión nueva.",
+          "open": "Mira ya las versiones y abre las nuevas de estos grupos en Espera de estudio, en el proyecto del servidor. \"Sistema\" también lleva el Core."
+        },
+        "info": {
+          "get": "La versión, el nombre, la zona horaria y los componentes cargados."
+        },
+        "user": {
+          "current": "Quién es el dueño del token y si es administrador."
+        },
+        "systemLog": {
+          "list": "Los avisos y errores del registro de HA."
+        },
+        "errorLog": {
+          "get": "El archivo de registro entero (las últimas líneas)."
+        },
+        "addons": {
+          "list": "Las apps (add-ons) instaladas, la versión y si hay una nueva. Necesita el Supervisor."
+        },
+        "addon": {
+          "info": "La ficha de una app (add-on): versión, estado, opciones.",
+          "logs": "Las últimas líneas del registro de una app (add-on)."
+        },
+        "host": {
+          "info": "El nombre, el sistema y el disco de la máquina de HA. Necesita el Supervisor."
+        },
+        "backups": {
+          "list": "Las copias guardadas, de la más reciente a la más antigua."
+        },
+        "backupAgents": {
+          "list": "Dónde guarda HA las copias (local, red, nube)."
+        },
+        "backup": {
+          "generate": "Hace una copia con los ajustes automáticos de HA (dónde guarda, qué lleva, la contraseña).",
+          "delete": "Borra una copia de todos los sitios donde está.",
+          "restore": "Restaura la configuración y la base de datos de HA desde una copia. HA se reinicia."
+        }
+      },
+      "account": "Home Assistant",
+      "accountHint": "El HA conectado donde se ejecuta.",
+      "onlyOne": "El único conectado",
+      "domain": "Dominio",
+      "domainHint": "Ej.: light, sensor, switch. Vacío: todos.",
+      "search": "Buscar",
+      "searchHint": "Parte del id o del nombre.",
+      "service": "Servicio",
+      "serviceHint": "dominio.servicio, ej.: light.turn_on.",
+      "entity": "Entidad",
+      "entityHint": "El id de la entidad, ej.: light.salon.",
+      "entities": "Entidades",
+      "entitiesHint": "Una o varias, separadas por comas.",
+      "optionalEntity": "Entidad (opcional)",
+      "optionalEntityHint": "Una o varias, separadas por comas. Vacío: todas o ninguna.",
+      "eventType": "Tipo de evento",
+      "device": "Dispositivo",
+      "deviceHint": "El id del dispositivo (lo ves en \"Ver entidades, dispositivos o áreas\").",
+      "slug": "App (slug)",
+      "slugHint": "El slug de la app, ej.: core_mosquitto.",
+      "backup": "Copia",
+      "backupHint": "El id de la copia (viene de \"Ver las copias\").",
+      "agent": "Sitio de la copia",
+      "agentHint": "El agente donde está la copia, ej.: hassio.local (viene de \"Dónde se guardan las copias\").",
+      "urlPath": "Dashboard",
+      "urlPathHint": "La dirección del dashboard. Vacío: el principal.",
+      "kind": "Qué",
+      "kinds": {
+        "automation": "Automatización",
+        "script": "Script",
+        "scene": "Escena"
+      },
+      "configId": "Id",
+      "configIdHint": "El id de la automatización, script o escena (el de la dirección al editarla).",
+      "which": "Cuáles",
+      "registries": {
+        "entities": "Entidades",
+        "devices": "Dispositivos",
+        "areas": "Áreas"
+      },
+      "hours": "Últimas horas",
+      "days": "Próximos días",
+      "period": "Agrupar por",
+      "periods": {
+        "5minute": "5 minutos",
+        "hour": "Hora",
+        "day": "Día",
+        "week": "Semana",
+        "month": "Mes"
+      },
+      "template": "Plantilla",
+      "templateHint": "Jinja, como en HA.",
+      "data": "Datos (JSON)",
+      "dataHint": "Los datos del servicio o del evento. La entidad de arriba se añade aquí.",
+      "changes": "Cambios (JSON)",
+      "changesHint": "Solo los campos a cambiar.",
+      "config": "Configuración (JSON)",
+      "configHint": "La automatización, el script o la escena entera, en JSON.",
+      "returnResponse": "Devolver la respuesta del servicio",
+      "returnResponseHint": "Solo para servicios que responden (ej.: weather.get_forecasts).",
+      "groups": "Grupos",
+      "groupsHint": "Ninguno marcado: todos.",
+      "updateGroups": {
+        "system": "Sistema (Core, Supervisor y OS)",
+        "addons": "Apps (add-ons)",
+        "hacs": "HACS",
+        "firmware": "Firmware de los dispositivos",
+        "other": "Otras integraciones"
+      },
+      "writeWarning": "Este paso cambia Home Assistant. En el \"Probar paso\" simulado no se ejecuta de verdad.",
+      "restoreWarning": "Restaurar una copia sustituye la configuración y la base de datos de Home Assistant y lo reinicia. No se deshace."
     }
   },
   "picker": {
@@ -655,12 +909,20 @@
       "proxmox-updates": "Paquetes del sistema y versión nueva de Proxmox. Sin IA",
       "proxmox-open": "Pone las actualizaciones del host en el proyecto, en Espera de estudio",
       "update-next": "La siguiente actualización del proyecto del servidor (Proxmox o apps)",
-      "update-study": "Espera a que el agente la estudie y sigue su decisión",
+      "update-from-column": "La primera actualización de la columna que elijas",
+      "update-study": "El agente la estudia; la columna se queda como está",
       "update-ask": "Te pregunta y espera: notificación, tarea o chat",
       "update-checks": "Reglas fijas antes de instalar: ventana, copias, espacio, aprobaciones",
-      "update-install": "Instala, verifica y espera el resultado"
+      "update-install": "Instala, verifica y espera el resultado",
+      "haRead": "Lee de Home Assistant, sin cambiar nada",
+      "haWrite": "Cambia algo en Home Assistant",
+      "board-move": "Pasa una tarea a la columna que elijas",
+      "update-has-more": "Sí si aún hay actualizaciones en la columna",
+      "restart": "Termina y empieza otra vez desde el principio"
     },
-    "proxmoxHint": "{{count}} acciones: discos y actualizaciones"
+    "proxmoxHint": "{{count}} acciones: discos y actualizaciones",
+    "homeassistantHint": "{{count}} acciones: estados, servicios, automatizaciones, actualizaciones, copias…",
+    "restart": "Reiniciar el workflow"
   },
   "gmailGroups": {
     "messages": "Mensajes",
@@ -735,7 +997,8 @@
     "subworkflow": "Ejecutar workflow",
     "proxmox": "Proxmox",
     "doc": "Escribir registro",
-    "update": "Actualización"
+    "update": "Actualización",
+    "homeassistant": "Home Assistant"
   },
   "ndv": {
     "input": "Entrada",
@@ -813,7 +1076,20 @@
     "diskTarget": "Falta el disco.",
     "docTitle": "Falta el título del registro.",
     "docContent": "Falta lo que se escribe.",
-    "updateId": "Elige la actualización (la de un \"Coger la siguiente\")."
+    "updateId": "Elige la actualización (la de un \"Coger la siguiente\").",
+    "ha": {
+      "entityId": "Falta la entidad.",
+      "template": "Falta la plantilla.",
+      "service": "Falta el servicio.",
+      "eventType": "Falta el tipo de evento.",
+      "configId": "Falta el id.",
+      "deviceId": "Falta el dispositivo.",
+      "slug": "Falta la app (slug).",
+      "backupId": "Falta la copia.",
+      "agentId": "Falta el sitio de la copia."
+    },
+    "stateId": "Elige la columna",
+    "taskId": "Di qué tarea"
   },
   "warnings": {
     "notUpstream": "Usa un dato de un paso que no va antes de este: queda vacío.",
@@ -902,11 +1178,114 @@
   },
   "updateOps": {
     "update": {
+      "open": "Ver y abrir las nuevas",
       "next": "Coger la siguiente",
-      "study": "Esperar el estudio",
+      "fromColumn": "Tomar la siguiente de la columna",
+      "study": "Estudiar",
       "ask": "Pedir tu decisión",
       "checks": "Validaciones",
-      "install": "Instalar y verificar"
+      "install": "Instalar y verificar",
+      "hasMore": "¿Hay más en la columna?"
     }
+  },
+  "haOps": {
+    "states": {
+      "list": "Leer entidades"
+    },
+    "state": {
+      "get": "Leer una entidad"
+    },
+    "history": {
+      "get": "Historial"
+    },
+    "logbook": {
+      "get": "Diario (logbook)"
+    },
+    "statistics": {
+      "get": "Estadísticas"
+    },
+    "template": {
+      "render": "Ejecutar una plantilla"
+    },
+    "calendar": {
+      "events": "Eventos del calendario"
+    },
+    "camera": {
+      "snapshot": "Imagen de una cámara"
+    },
+    "services": {
+      "list": "Ver los servicios"
+    },
+    "service": {
+      "call": "Llamar a un servicio"
+    },
+    "event": {
+      "fire": "Lanzar un evento"
+    },
+    "config": {
+      "get": "Leer una automatización, script o escena",
+      "save": "Guardar una automatización, script o escena",
+      "delete": "Borrar una automatización, script o escena",
+      "check": "Comprobar la configuración"
+    },
+    "registries": {
+      "list": "Ver entidades, dispositivos o áreas"
+    },
+    "entity": {
+      "update": "Cambiar una entidad"
+    },
+    "device": {
+      "update": "Cambiar un dispositivo"
+    },
+    "dashboard": {
+      "get": "Leer un dashboard"
+    },
+    "updates": {
+      "list": "Ver actualizaciones",
+      "open": "Abrir para estudio"
+    },
+    "info": {
+      "get": "Información de Home Assistant"
+    },
+    "user": {
+      "current": "El usuario del token"
+    },
+    "systemLog": {
+      "list": "Errores del registro"
+    },
+    "errorLog": {
+      "get": "Registro de errores completo"
+    },
+    "addons": {
+      "list": "Ver las apps (add-ons)"
+    },
+    "addon": {
+      "info": "Ficha de una app",
+      "logs": "Registro de una app"
+    },
+    "host": {
+      "info": "Información de la máquina"
+    },
+    "backups": {
+      "list": "Ver las copias"
+    },
+    "backupAgents": {
+      "list": "Dónde se guardan las copias"
+    },
+    "backup": {
+      "generate": "Hacer una copia",
+      "delete": "Borrar una copia",
+      "restore": "Restaurar una copia"
+    }
+  },
+  "haGroups": {
+    "states": "Estados e historial",
+    "actions": "Acciones",
+    "config": "Automatizaciones, scripts y escenas",
+    "registries": "Registros y dashboards",
+    "updates": "Actualizaciones",
+    "system": "Sistema",
+    "supervisor": "Supervisor",
+    "backups": "Copias"
   }
 }

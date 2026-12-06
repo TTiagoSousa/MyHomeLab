@@ -9,9 +9,11 @@ import {
   EMPTY_PORT,
   MAX_FOR_EACH_ITEMS,
   OTHER_PORT,
+  CHILD_TRIGGERS,
   asText,
   entriesOf,
   forEachConcurrency,
+  restartLimit,
 } from '../workflow.types';
 import { NodeContext, NodeRunner, configText } from './nodeContext';
 
@@ -123,8 +125,13 @@ export const runSwitch: NodeRunner = (context) => {
   });
 };
 
-/** "Parar": acaba a execução aqui, bem ou mal, com a mensagem escrita. */
+/**
+ * "Parar": acaba a execução aqui, bem ou mal, com a mensagem escrita. Em "Recomeçar o
+ * workflow" acaba bem e começa logo outra execução igual, do início — até ao limite de
+ * vezes seguidas do passo (aí só pára e diz porquê).
+ */
 export const runStop: NodeRunner = (context) => {
+  if (configText(context, 'status') === 'restart') return restart(context);
   const failed = configText(context, 'status') === 'failed';
   const message = renderTemplate(
     configText(context, 'message'),
@@ -136,3 +143,28 @@ export const runStop: NodeRunner = (context) => {
     summary: `${failed ? 'parou com falha' : 'parou'}${message ? `: ${message.slice(0, 120)}` : ''}`,
   });
 };
+
+/** O "Recomeçar o workflow" (nunca dentro de um "Para cada" nem de um workflow chamado). */
+function restart(context: NodeContext) {
+  const trigger = asText(context.triggerData.trigger);
+  if (CHILD_TRIGGERS.includes(trigger)) {
+    throw new Error(
+      'O "Recomeçar o workflow" não funciona dentro de um «Para cada» nem num workflow chamado por outro.',
+    );
+  }
+  const done = Number(context.triggerData.restarts) || 0;
+  const limit = restartLimit(context.node.config);
+  if (done >= limit) {
+    const message = `Chegou ao limite de ${limit} recomeços seguidos: parou aqui.`;
+    return Promise.resolve({
+      output: { status: 'done', message, restarts: done },
+      stop: { status: 'done' as const, message },
+      summary: message,
+    });
+  }
+  return Promise.resolve({
+    output: { status: 'restart', restarts: done + 1 },
+    stop: { status: 'done' as const, message: '', restart: done + 1 },
+    summary: `recomeça (${done + 1}.ª vez seguida, no máximo ${limit})`,
+  });
+}

@@ -5,6 +5,7 @@ import type { WorkflowNodeType } from '../../../Hooks/Workflows/workflowTypes';
 import * as Icon from '../../../Imports/icons';
 import { GMAIL_GROUPS, GMAIL_OPERATIONS, PROXMOX_OPERATIONS, type Picker_Entry } from './nodeCatalog';
 import Node_Icon from './Node_Icon';
+import { HA_GROUPS, HA_OPERATIONS } from './homeAssistantCatalog';
 
 interface Node_Picker_Props {
   agents: ScheduleAgent[];
@@ -34,10 +35,14 @@ const PROXMOX_ENTRIES: Picker_Entry[] = PROXMOX_OPERATIONS.map((operation) =>
   entry(PROXMOX_ENTRY_CONFIG[operation.op].key, 'proxmox', { operation: operation.op, ...PROXMOX_ENTRY_CONFIG[operation.op].config }, `proxmoxOps.${operation.op}`),
 );
 
+const HA_ENTRIES: Picker_Entry[] = HA_OPERATIONS.map((operation) =>
+  entry(`ha-${operation.op}`, 'homeassistant', { operation: operation.op, accountId: '', ...(operation.fields.includes('groups') ? { groups: [] } : {}), ...(operation.fields.includes('hours') ? { hours: 24 } : {}) }, `haOps.${operation.op}`),
+);
+
 const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
   const { t } = useTranslation('workflows');
   const [query, setQuery] = useState('');
-  const [view, setView] = useState<'root' | 'gmail' | 'proxmox'>('root');
+  const [view, setView] = useState<'root' | 'gmail' | 'proxmox' | 'homeassistant'>('root');
 
   const sections: Section[] = [
     {
@@ -45,10 +50,14 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
       entries: [
         entry('todo', 'todo', { listId: '', title: '', notes: '' }, 'types.todo'),
         entry('board', 'board', { projectId: '', stateId: '', assignee: '', title: '', description: '' }, 'types.board'),
+        entry('board-move', 'board', { operation: 'task.move', projectId: '', stateId: '', taskId: '{{pegar.taskId}}' }, 'panel.board.ops.move'),
         entry('notify', 'notify', { title: '', message: '' }, 'types.notify'),
         entry('chat', 'chat', { title: '', message: '', conversation: 'new' }, 'types.chat'),
         entry('doc', 'doc', { folder: '', title: '', content: '', mode: 'append' }, 'types.doc'),
+        entry('update-open', 'update', { operation: 'update.open', target: 'apps', accountIds: [], providers: [], parts: ['app'] }, 'updateOps.update.open'),
         entry('update-next', 'update', { operation: 'update.next', target: 'host', serverIds: [], accountIds: [] }, 'updateOps.update.next'),
+        entry('update-from-column', 'update', { operation: 'update.fromColumn', projectId: '', stateId: '' }, 'updateOps.update.fromColumn'),
+        entry('update-has-more', 'update', { operation: 'update.hasMore', projectId: '', stateId: '' }, 'updateOps.update.hasMore'),
         entry('update-study', 'update', { operation: 'update.study', updateId: '', waitHours: 24 }, 'updateOps.update.study'),
         entry('update-ask', 'update', { operation: 'update.ask', updateId: '', waitHours: 72, question: '' }, 'updateOps.update.ask'),
         entry('update-checks', 'update', { operation: 'update.checks', updateId: '', window: '02:00-06:00', minFreeGb: 5, kernelApproval: true, pveApproval: true, majorApproval: true }, 'updateOps.update.checks'),
@@ -83,6 +92,7 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
         entry('filter', 'filter', { items: '', field: '', op: 'equals', compare: '' }, 'types.filter'),
         entry('switch', 'switch', { value: '', cases: [{ name: '', op: 'equals', compare: '' }] }, 'types.switch'),
         entry('stop', 'stop', { status: 'done', message: '' }, 'types.stop'),
+        entry('restart', 'stop', { status: 'restart', message: '', maxRestarts: 50 }, 'picker.restart'),
       ],
     },
   ];
@@ -90,10 +100,16 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
   const label = (item: Picker_Entry) => t(item.nameKey, item.nameValues);
   const words = query.trim().toLowerCase();
   const matches = words
-    ? [...GMAIL_ENTRIES, ...PROXMOX_ENTRIES, ...sections.flatMap((section) => section.entries)].filter((item) =>
-        `${label(item)} ${item.type === 'gmail' ? 'gmail email' : ''}`.toLowerCase().includes(words),
+    ? [...GMAIL_ENTRIES, ...PROXMOX_ENTRIES, ...HA_ENTRIES, ...sections.flatMap((section) => section.entries)].filter((item) =>
+        `${label(item)} ${item.type === 'gmail' ? 'gmail email' : item.type === 'homeassistant' ? 'home assistant ha' : ''}`.toLowerCase().includes(words),
       )
     : [];
+
+  const hintKey = (item: Picker_Entry) => {
+    if (item.type === 'gmail') return GMAIL_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'gmailWrite' : 'gmailRead';
+    if (item.type === 'homeassistant') return HA_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'haWrite' : 'haRead';
+    return item.key.startsWith('agent-') ? 'agent' : item.key;
+  };
 
   const renderEntry = (item: Picker_Entry) => (
     <li key={item.key}>
@@ -101,7 +117,7 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
         <Node_Icon node={{ type: item.type, config: item.config, name: label(item) }} agentColor={item.agentColor} agentName={item.nameValues?.name} />
         <span className='Node_Picker_text'>
           <b>{label(item)}</b>
-          <small>{t(`picker.hints.${item.type === 'gmail' ? (GMAIL_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'gmailWrite' : 'gmailRead') : item.key.startsWith('agent-') ? 'agent' : item.key}`)}</small>
+          <small>{t(`picker.hints.${hintKey(item)}`)}</small>
         </span>
       </button>
     </li>
@@ -113,7 +129,7 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
         {view !== 'root' ? (
           <button type='button' className='Workflow_Drawer_back' onClick={() => setView('root')}>
             <Icon.Chevron />
-            <span>{view === 'gmail' ? 'Gmail' : 'Proxmox'}</span>
+            <span>{view === 'gmail' ? 'Gmail' : view === 'homeassistant' ? 'Home Assistant' : 'Proxmox'}</span>
           </button>
         ) : (
           <span className='Workflow_Drawer_title'>{t('picker.title')}</span>
@@ -128,6 +144,13 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
           matches.length ? <ul className='Node_Picker_list'>{matches.map(renderEntry)}</ul> : <p className='Workflow_Note'>{t('picker.noResults')}</p>
         ) : view === 'proxmox' ? (
           <ul className='Node_Picker_list'>{PROXMOX_ENTRIES.map(renderEntry)}</ul>
+        ) : view === 'homeassistant' ? (
+          HA_GROUPS.map((group) => (
+            <section key={group}>
+              <span className='Workflow_Field_label'>{t(`haGroups.${group}`)}</span>
+              <ul className='Node_Picker_list'>{HA_ENTRIES.filter((item) => HA_OPERATIONS.find((operation) => `ha-${operation.op}` === item.key)?.group === group).map(renderEntry)}</ul>
+            </section>
+          ))
         ) : view === 'gmail' ? (
           GMAIL_GROUPS.map((group) => (
             <section key={group}>
@@ -160,6 +183,18 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
                     <span className='Node_Picker_text'>
                       <b>Proxmox</b>
                       <small>{t('picker.proxmoxHint', { count: PROXMOX_ENTRIES.length })}</small>
+                    </span>
+                    <span className='Node_Picker_more'>
+                      <Icon.Chevron />
+                    </span>
+                  </button>
+                </li>
+                <li>
+                  <button type='button' onClick={() => setView('homeassistant')}>
+                    <Node_Icon node={{ type: 'homeassistant', config: {}, name: 'Home Assistant' }} />
+                    <span className='Node_Picker_text'>
+                      <b>Home Assistant</b>
+                      <small>{t('picker.homeassistantHint', { count: HA_ENTRIES.length })}</small>
                     </span>
                     <span className='Node_Picker_more'>
                       <Icon.Chevron />

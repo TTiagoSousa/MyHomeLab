@@ -158,8 +158,7 @@ and tools.
   Every self-hosted app with version detection has an **updates** cron job (Home Assistant and
   Nextcloud have a second one for their add-ons/HACS/firmware or their Nextcloud apps): it checks
   for a new version and, with "Put in a project", puts each available update on the board straight
-  away in Waiting for study (the "Study …" trigger is then created on its own in the project's
-  triggers), one per app or component at a time. The assistant can also turn it on from the chat
+  away in Waiting for study (the study starts when an update workflow asks for it), one per app or component at a time. The assistant can also turn it on from the chat
   when asked (`update_cron_list` / `update_cron_set`). This is how new versions reach the board on their own; otherwise
   an agent or the user opens them with `update_start`.
   Proxmox servers have the **disk almost full alert**: it reads each running CT's root disk and,
@@ -238,7 +237,7 @@ available → Waiting for study → Study ─(all validated: agent installs)─�
    install, point by point with `update_check`.
 2. **Decision** — when everything is validated and the update is safe (not a major jump, not
    high risk, no manual steps, the host only when low risk), it goes straight to *Ready to
-   update* and installs right away. The rest, and anything the agent judges important, waits
+   update* and the update workflow validates and installs it. The rest, and anything the agent judges important, waits
    in *Waiting for reply* with the recommendation or a question until the user moves it to
    *Ready to update* (drag on the board, "Yes, install" on the task, or the chat card).
 3. **Install** — the installer picks up ready updates, **one at a time** per user, and asks

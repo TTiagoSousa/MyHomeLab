@@ -2119,6 +2119,7 @@ enum AppUpdateStatus {
   NEW // acabou de entrar (Todo)
   STUDY // à espera do estudo (Espera por estudo)
   STUDYING // um agente está a estudá-la agora (Study)
+  STUDIED // o estudo acabou e fica parada aqui até alguém decidir (Estudo feito)
   READY // estudada e pronta para quando o utilizador disser (Ready to update)
   WAITING // precisa de uma resposta do utilizador (Waiting for reply)
   LATER // o agente volta a ver em `recheckAt` (Recheck later)

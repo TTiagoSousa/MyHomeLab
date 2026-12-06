@@ -4,6 +4,8 @@ import { FROM_BOARD } from './app-update.constants';
 import { isAvailable } from './helpers/updateFields';
 import { newerVersion } from './helpers/newerVersion';
 import { boardMoveAllowed } from './helpers/boardMoveAllowed';
+import { UpdateWorkflowService } from './update-workflow.service';
+import { UpdateWithAccount } from './app-update.types';
 
 const update = (status: AppUpdateStatus) =>
   ({ id: 'up1', userId: 'u1', status }) as AppUpdate;
@@ -58,6 +60,7 @@ describe('colunas do quadro → estado da atualização', () => {
     expect(FROM_BOARD).toEqual({
       new: AppUpdateStatus.NEW,
       study: AppUpdateStatus.STUDY,
+      studied: AppUpdateStatus.STUDIED,
       ready: AppUpdateStatus.READY,
       waiting: AppUpdateStatus.WAITING,
       later: AppUpdateStatus.LATER,
@@ -142,5 +145,27 @@ describe('estimateCost', () => {
       cacheWrite: 0,
     });
     expect(cached).toBeCloseTo(0.3 * 0.92);
+  });
+});
+
+describe('passo "Estudar" de um workflow', () => {
+  const service = new UpdateWorkflowService(
+    null as never,
+    null as never,
+    null as never,
+  );
+  const outcome = (status: AppUpdateStatus) =>
+    service.studyOutcome({
+      status,
+      studyError: null,
+      studyRetries: 0,
+    } as unknown as UpdateWithAccount);
+
+  it('espera enquanto estuda e acaba em "feito" quando fica em Estudo feito', () => {
+    expect(outcome(AppUpdateStatus.STUDY)).toBeNull();
+    expect(outcome(AppUpdateStatus.STUDYING)).toBeNull();
+    expect(outcome(AppUpdateStatus.STUDIED)).toBe('feito');
+    expect(outcome(AppUpdateStatus.READY)).toBe('feito');
+    expect(outcome(AppUpdateStatus.CANCELLED)).toBe('cancelada');
   });
 });

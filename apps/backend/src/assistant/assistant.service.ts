@@ -1108,6 +1108,23 @@ ${pending}`
   }
 
   /**
+   * O passo "Esperar pelo estudo" de um workflow pede o estudo de uma atualização: corre
+   * como um disparo (o mesmo pedido, o mesmo agente com update_save_study), mas sem
+   * criar nenhum. Espera pelo fim; o passo vê o resultado na atualização.
+   */
+  async studyUpdate(userId: string, updateId: string, label: string) {
+    await this.runScheduled({
+      id: `workflow-${updateId}`,
+      userId,
+      updateId,
+      title: `Estudar ${label}`,
+      agentKey: '',
+      instruction: '',
+      userMessage: null,
+    } as AgentSchedule);
+  }
+
+  /**
    * Um agendamento a correr (o utilizador não está a acompanhar). O "rever mais tarde"
    * de uma atualização volta a estudá-la; os outros mandam a instrução ao agente.
    * Espera pelo fim e devolve a resposta e os tokens gastos.

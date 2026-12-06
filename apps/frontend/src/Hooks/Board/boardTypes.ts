@@ -8,6 +8,8 @@ export const STATE_GROUPS: StateGroup[] = ['BACKLOG', 'UNSTARTED', 'STARTED', 'W
 export const TASK_PRIORITIES: TaskPriority[] = ['URGENT', 'HIGH', 'MEDIUM', 'LOW', 'NONE'];
 export const CLOSED_GROUPS: StateGroup[] = ['COMPLETED', 'CANCELLED'];
 
+export const STATE_ROLES = ['new', 'study', 'studying', 'studied', 'ready', 'waiting', 'later', 'in_progress', 'verifying', 'done', 'failed', 'cancelled'] as const;
+
 export interface BoardState {
   id: string;
   projectId: string;

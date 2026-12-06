@@ -6,6 +6,7 @@ import { EmailCronService } from 'src/email-rule-proposal/email-cron.service';
 import { TodoService } from 'src/todo/todo.service';
 import { BoardService } from 'src/board/board.service';
 import { PrismaConnectedAccountRepository } from 'src/connected-account/repositories/prisma/prisma-connected-account-repository';
+import { ConnectedAccountService } from 'src/connected-account/connected-account.service';
 import {
   NotificationKind,
   Prisma,
@@ -38,6 +39,7 @@ import {
   FOR_EACH_TRIGGER,
   ITEM_PORT,
   NodeResult,
+  RESTART_TRIGGER,
   SUBWORKFLOW_TRIGGER,
   WorkflowGraph,
   WorkflowNode,
@@ -171,6 +173,7 @@ export class WorkflowEngine implements OnModuleInit {
     private readonly servers: ServerConnectionService,
     private readonly updates: AppUpdateService,
     private readonly updateFlow: UpdateWorkflowService,
+    private readonly connected: ConnectedAccountService,
   ) {}
 
   /** O serviço dos workflows (e as ferramentas do Jarvis) simulam pelo motor. */
@@ -487,6 +490,7 @@ export class WorkflowEngine implements OnModuleInit {
         run,
         result.stop.status === 'failed' ? node : null,
         result.stop.message,
+        result.stop.restart,
       );
       return false;
     }
@@ -1132,6 +1136,7 @@ export class WorkflowEngine implements OnModuleInit {
       servers: this.servers,
       updates: this.updates,
       updateFlow: this.updateFlow,
+      connected: this.connected,
     };
   }
 
@@ -1180,12 +1185,15 @@ export class WorkflowEngine implements OnModuleInit {
   /**
    * Acaba a execução: bem (fecha o aviso de falha — também quando é uma repetição que
    * correu bem) ou mal (um "Parar" com falha). As voltas de um "Para cada" não avisam: a
-   * mãe, no fim, avisa se alguma falhou.
+   * mãe, no fim, avisa se alguma falhou. Com `restart` (um "Recomeçar o workflow"), começa
+   * logo outra execução igual, com o desenho de agora (se já houver uma dele em fila, é essa
+   * que segue: não se juntam duas). Uma cancelada nunca chega aqui.
    */
   private async finish(
     run: RunWithWorkflow,
     failedAt: WorkflowNode | null,
     message: string,
+    restart?: number,
   ) {
     if (failedAt) {
       await this.fail(run, failedAt, message || 'Parou aqui.');
@@ -1199,6 +1207,29 @@ export class WorkflowEngine implements OnModuleInit {
       ...(message ? { error: null } : {}),
     });
     if (!finished || run.trigger === FOR_EACH_TRIGGER) return;
+    const queued = restart
+      ? await this.prisma.workflowRun.count({
+          where: {
+            workflowId: run.workflowId,
+            status: WorkflowRunStatus.QUEUED,
+            parentRunId: null,
+          },
+        })
+      : 0;
+    if (restart && !queued) {
+      await this.prisma.workflowRun
+        .create({
+          data: this.workflows.runData(run.workflow, RESTART_TRIGGER, {
+            restarts: restart,
+            restartedFrom: run.id,
+          }),
+        })
+        .catch((error: unknown) =>
+          this.logger.warn(
+            `Recomeçar «${run.workflow.name}»: ${errorText(error)}`,
+          ),
+        );
+    }
     const failedLoops = await this.prisma.workflowRun.count({
       where: {
         parentRunId: run.id,

@@ -32,6 +32,9 @@ export const HA_UPDATE_GROUPS: Record<HaUpdateGroup, string> = {
   other: 'Outras integrações',
 };
 
+/** O HACS (nos HA mais novos as entradas dele vêm com a plataforma "marketplace"). */
+const HACS_PLATFORMS = new Set(['hacs', 'marketplace']);
+
 /** As plataformas que atualizam firmware de dispositivos. */
 const FIRMWARE_PLATFORMS = new Set([
   'esphome',
@@ -60,7 +63,7 @@ function groupOf(
   const platform = entry?.platform ?? '';
   if (SYSTEM_IDS.test(state.entity_id)) return 'system';
   if (platform === 'hassio') return 'addons';
-  if (platform === 'hacs') return 'hacs';
+  if (HACS_PLATFORMS.has(platform)) return 'hacs';
   if (
     state.attributes.device_class === 'firmware' ||
     FIRMWARE_PLATFORMS.has(platform)

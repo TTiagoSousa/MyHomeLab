@@ -91,7 +91,7 @@ export function parseGraph(
   );
   if (hasCycle([...unique.values()])) {
     throw new BadRequestException(
-      'O desenho tem um ciclo (um passo volta a um anterior): para repetir passos usa o "Para cada".',
+      'O desenho tem um ciclo (um passo volta a um anterior): para repetir passos usa o "Para cada" ou, no fim, o "Recomeçar o workflow".',
     );
   }
   checkForEach(nodes, [...unique.values()]);

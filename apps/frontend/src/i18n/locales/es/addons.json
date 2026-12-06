@@ -727,7 +727,8 @@
         "usedBy": {
           "status": "Estado de la app",
           "updates": "Actualizaciones",
-          "assistant": "Jarvis"
+          "assistant": "Jarvis",
+          "workflows": "Workflows"
         },
         "calls": {
           "config": "Ver la versión, el nombre de la casa y las integraciones cargadas",
@@ -763,7 +764,8 @@
           "backupRestore": "Restaurar una copia",
           "addonsList": "Ver los add-ons instalados",
           "addonLogs": "Ver los logs de un add-on",
-          "hostInfo": "Ver el sistema del host (disco, versión del OS)"
+          "hostInfo": "Ver el sistema del host (disco, versión del OS)",
+          "supervisorLogs": "Registro del Core o de una app (texto), por el Supervisor"
         }
       }
     },
@@ -1017,6 +1019,7 @@
         "AVAILABLE": "Disponible",
         "STUDY": "Espera estudio",
         "STUDYING": "En estudio",
+        "STUDIED": "Estudio hecho",
         "READY": "Lista para actualizar",
         "WAITING": "Espera respuesta",
         "LATER": "Revisar más tarde",
@@ -1048,6 +1051,7 @@
         "AVAILABLE": "Hay versión nueva, pero aún sin tarea en Proyectos.",
         "STUDY": "En cola para que el agente estudie lo que cambia.",
         "STUDYING": "El agente está leyendo las notas y valorando el riesgo.",
+        "STUDIED": "Estudiada: el informe y la propuesta del agente están en la tarea. Se queda aquí hasta que se decida.",
         "READY": "Estudiada y lista: solo falta tu orden.",
         "WAITING": "El agente te hizo una pregunta. Responde en Notificaciones.",
         "LATER": "Aplazada: se volverá a mirar más tarde.",
@@ -2598,7 +2602,7 @@
       "boardHint": "Cada versión nueva se convierte enseguida en una tarea del tablero. Sin esto se queda solo disponible, esperando a un agente.",
       "project": "Proyecto",
       "chooseProject": "Elige el proyecto",
-      "studyHint": "Entra en Espera de estudio: el disparador \"Estudiar …\" aparece solo en los Disparadores del proyecto y sigue el camino de siempre. Si el estudio lo valida todo, se instala solo; si no, espera tu sí."
+      "studyHint": "Entra en Espera de estudio y se queda ahí hasta que un workflow de actualización pida el estudio. No se estudia ni instala nada sin un workflow."
     },
     "gmailRuleProposals": {
       "approve": "Esperar a que acepte",

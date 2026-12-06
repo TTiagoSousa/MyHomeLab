@@ -228,7 +228,7 @@ describe('a versão nova do Proxmox VE', () => {
     expect(record.save).not.toHaveBeenCalled();
   });
 
-  it('em Ready to update (autorizada por ele), o host instala-se logo, sem janela', async () => {
+  it('em Ready to update e soltada pelo workflow, o host instala-se sem esperar pela janela', async () => {
     const ready = hostUpdate({ status: AppUpdateStatus.READY });
     const { updates } = service({
       appUpdate: {

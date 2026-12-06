@@ -24,6 +24,7 @@ import {
 import {
   CLOSED_GROUPS,
   GENERAL_STATES,
+  STATE_ROLES,
   UPDATE_STATES,
 } from './helpers/defaultStates';
 import { projectIdentifier, taskKey } from './helpers/projectIdentifier';
@@ -80,10 +81,28 @@ export type StateListener = (change: {
   taskId: string;
   updateId: string | null;
   fromKey: string | null;
+  fromStateId: string;
   toKey: string | null;
   dueDate: Date | null;
   actor: BoardActor;
 }) => Promise<void>;
+
+/**
+ * Uma tarefa que entrou numa coluna (criada lá ou movida para lá): os workflows com o
+ * "Quando" nessa coluna começam. `workflowId` é o workflow que a pôs lá (esse não recomeça).
+ */
+export interface TaskEntry {
+  userId: string;
+  taskId: string;
+  projectId: string;
+  stateId: string;
+  workflowId?: string;
+}
+
+/** Quem mexeu, quando foi um workflow (para ele não se disparar a si próprio). */
+export interface BoardSource {
+  workflowId?: string;
+}
 
 const PRIORITY_NAMES: Record<TaskPriority, string> = {
   NONE: 'sem prioridade',
@@ -93,6 +112,8 @@ const PRIORITY_NAMES: Record<TaskPriority, string> = {
   URGENT: 'urgente',
 };
 
+/** O nome do projeto das atualizações quando ainda não há um servidor só para lhe dar. */
+const DEFAULT_UPDATES_PROJECT = 'Servidor - 1';
 const TITLE_MAX = 250;
 const DESCRIPTION_MAX = 50_000;
 const COMMENT_MAX = 20_000;
@@ -131,6 +152,7 @@ export class BoardService {
   private readonly logger = new Logger(BoardService.name);
   private listeners: StateListener[] = [];
   private commentListeners: ((taskId: string) => Promise<unknown>)[] = [];
+  private entryListeners: ((entry: TaskEntry) => Promise<unknown>)[] = [];
   private purgeUpdates:
     ((userId: string, updateIds: string[]) => Promise<unknown>) | null = null;
 
@@ -147,6 +169,21 @@ export class BoardService {
 
   onStateChange(listener: StateListener) {
     this.listeners.push(listener);
+  }
+
+  /** Uma tarefa entrou numa coluna (criada ou movida): os gatilhos dos workflows. */
+  onTaskEntered(listener: (entry: TaskEntry) => Promise<unknown>) {
+    this.entryListeners.push(listener);
+  }
+
+  private async entered(entry: TaskEntry) {
+    for (const listener of this.entryListeners) {
+      await listener(entry).catch((error: unknown) =>
+        this.logger.warn(
+          `Tarefa entrou na coluna (${entry.taskId}): ${error instanceof Error ? error.message : String(error)}`,
+        ),
+      );
+    }
   }
 
   /** Um comentário novo (dele ou de um agente): o registo de uma atualização junta-o à conversa. */
@@ -334,38 +371,51 @@ export class BoardService {
     ]);
   }
 
+  /**
+   * Um projeto de atualizações criado antes de haver servidor fica sem ele e com o nome
+   * por omissão. Quando só há um servidor, liga-se a ele e passa a ter o nome dele
+   * (um nome que ele tenha mudado à mão fica).
+   */
+  private async linkUpdatesProjectToServer(
+    userId: string,
+    project: { id: string; name: string; serverConnectionId: string | null },
+  ) {
+    if (project.serverConnectionId) return;
+    const servers = await this.prisma.serverConnection.findMany({
+      where: { userId },
+      select: { id: true, name: true },
+    });
+    if (servers.length !== 1) return;
+    const [server] = servers;
+    project.serverConnectionId = server.id;
+    if (project.name === DEFAULT_UPDATES_PROJECT) project.name = server.name;
+    await this.prisma.project.update({
+      where: { id: project.id },
+      data: { serverConnectionId: server.id, name: project.name },
+    });
+  }
+
   /** O projeto onde entram as atualizações das apps (criado na primeira vez). */
   async ensureUpdatesProject(userId: string) {
     const existing = await this.prisma.project.findFirst({
       where: { userId, kind: ProjectKind.UPDATES },
       include: { states: true, modules: true },
     });
+    // As colunas são dele: só se criam com o projeto, e nunca se repõem as que tirou.
     if (existing) {
-      const missing = UPDATE_STATES.filter(
-        (seed) => !existing.states.some((state) => state.key === seed.key),
-      );
-      if (!missing.length) return existing;
-      await this.prisma.boardState.createMany({
-        data: missing.map((seed) => ({
-          ...seed,
-          projectId: existing.id,
-          position: UPDATE_STATES.indexOf(seed),
-        })),
-      });
-      return this.prisma.project.findUniqueOrThrow({
-        where: { id: existing.id },
-        include: { states: true, modules: true },
-      });
+      await this.linkUpdatesProjectToServer(userId, existing);
+      return existing;
     }
     const servers = await this.prisma.serverConnection.findMany({
       where: { userId },
-      select: { id: true },
+      select: { id: true, name: true },
     });
+    const only = servers.length === 1 ? servers[0] : null;
     return this.prisma.project.create({
       data: {
         userId,
-        name: 'Servidor - 1',
-        serverConnectionId: servers.length === 1 ? servers[0].id : null,
+        name: only?.name ?? DEFAULT_UPDATES_PROJECT,
+        serverConnectionId: only?.id ?? null,
         identifier: 'ATU',
         kind: ProjectKind.UPDATES,
         description:
@@ -418,6 +468,7 @@ export class BoardService {
       color?: string;
       position?: number;
       phase?: string;
+      key?: string;
     },
   ) {
     const state = await this.ownedState(userId, stateId);
@@ -430,8 +481,21 @@ export class BoardService {
     if (input.color) data.color = input.color;
     if (input.phase !== undefined)
       data.phase = input.phase.trim().slice(0, 40) || null;
-    // As colunas do MyHomeLab (as das atualizações) mantêm o grupo.
-    if (input.group && !state.key) data.group = input.group;
+    if (input.group) data.group = input.group;
+    // A ligação às atualizações: é ele que a escolhe, e cada uma fica numa só coluna.
+    if (input.key !== undefined && (input.key || null) !== state.key) {
+      const key = input.key.trim() || null;
+      if (key && !STATE_ROLES.includes(key)) {
+        throw new BadRequestException('Essa ligação não existe.');
+      }
+      if (key) {
+        await this.prisma.boardState.updateMany({
+          where: { projectId: state.projectId, key, id: { not: stateId } },
+          data: { key: null },
+        });
+      }
+      data.key = key;
+    }
     if (input.position !== undefined) {
       const states = await this.prisma.boardState.findMany({
         where: { projectId: state.projectId },
@@ -456,12 +520,7 @@ export class BoardService {
   }
 
   async removeState(userId: string, stateId: string) {
-    const state = await this.ownedState(userId, stateId);
-    if (state.key) {
-      throw new BadRequestException(
-        'Esta coluna é usada pelas atualizações: muda-lhe o nome, mas não a apagues.',
-      );
-    }
+    await this.ownedState(userId, stateId);
     const tasks = await this.prisma.boardTask.count({ where: { stateId } });
     if (tasks) {
       throw new BadRequestException(
@@ -672,7 +731,12 @@ export class BoardService {
     };
   }
 
-  async createTask(userId: string, input: TaskInput, actor: BoardActor) {
+  async createTask(
+    userId: string,
+    input: TaskInput,
+    actor: BoardActor,
+    source: BoardSource = {},
+  ) {
     const projectId = input.projectId;
     if (!projectId) throw new BadRequestException('Escolhe o projeto.');
     const project = await this.project(userId, projectId);
@@ -717,6 +781,13 @@ export class BoardService {
         include: withState,
       });
     });
+    await this.entered({
+      userId,
+      taskId: task.id,
+      projectId,
+      stateId,
+      workflowId: source.workflowId,
+    });
     return this.view(task);
   }
 
@@ -725,6 +796,7 @@ export class BoardService {
     id: string,
     input: TaskInput,
     actor: BoardActor,
+    source: BoardSource = {},
   ) {
     const current = await this.prisma.boardTask.findFirst({
       where: { id, userId },
@@ -853,6 +925,7 @@ export class BoardService {
           taskId: id,
           updateId: current.updateId,
           fromKey: current.state.key,
+          fromStateId: current.stateId,
           toKey: nextState.key,
           dueDate:
             input.dueDate !== undefined ? input.dueDate : current.dueDate,
@@ -863,6 +936,13 @@ export class BoardService {
           ),
         );
       }
+      await this.entered({
+        userId,
+        taskId: id,
+        projectId: current.projectId,
+        stateId: nextState.id,
+        workflowId: source.workflowId,
+      });
       // Mudar a tarefa de coluna à mão também é uma resposta: fecha a pergunta.
       if (actor === 'user' && current.awaitingReply) {
         await this.closeQuestion(userId, id);

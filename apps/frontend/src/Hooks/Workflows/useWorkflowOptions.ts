@@ -17,7 +17,7 @@ export interface Workflow_Options {
   docs: { id: string; title: string }[];
   workflows: { id: string; name: string }[];
   servers: { id: string; name: string }[];
-  apps: { id: string; label: string }[];
+  apps: { id: string; label: string; provider: string }[];
 }
 
 const NO_DOC_FILTERS = { search: '', kind: '' as const, linkType: '' as const, sort: 'title' as const };
@@ -40,6 +40,6 @@ export const useWorkflowOptions = (): Workflow_Options => {
     docs: docs.map((doc) => ({ id: doc.id, title: doc.title })),
     workflows: workflows.map((workflow) => ({ id: workflow.id, name: workflow.name })),
     servers: servers.map((server) => ({ id: server.id, name: server.name })),
-    apps: allAccounts.filter((account) => account.provider !== 'GMAIL').map((account) => ({ id: account.id, label: accountLabel(account) })),
+    apps: allAccounts.filter((account) => account.provider !== 'GMAIL').map((account) => ({ id: account.id, label: accountLabel(account), provider: account.provider })),
   };
 };

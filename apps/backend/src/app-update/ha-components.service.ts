@@ -185,6 +185,7 @@ export class HaComponentsService {
             AppUpdateStatus.NEW,
             AppUpdateStatus.STUDY,
             AppUpdateStatus.STUDYING,
+            AppUpdateStatus.STUDIED,
             AppUpdateStatus.READY,
             AppUpdateStatus.WAITING,
             AppUpdateStatus.LATER,
@@ -193,6 +194,14 @@ export class HaComponentsService {
       );
       const latest = item.latest ? cleanVersion(item.latest) : null;
       const installed = item.installed ? cleanVersion(item.installed) : null;
+
+      // O grupo pode mudar (ex.: o HACS passou a vir como "marketplace"): acompanha-o.
+      if (open && open.componentGroup !== item.group) {
+        await this.prisma.appUpdate.update({
+          where: { id: open.id },
+          data: { componentGroup: item.group },
+        });
+      }
 
       if (open && !open.repository && item.addonSlug) {
         const source = await sourceOf(item);

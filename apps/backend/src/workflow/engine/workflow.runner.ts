@@ -8,6 +8,7 @@ import {
   WorkflowRunStatus,
 } from 'src/generated/prisma/client/client';
 import { PrismaConnectedAccountRepository } from 'src/connected-account/repositories/prisma/prisma-connected-account-repository';
+import { BoardService } from 'src/board/board.service';
 import { WorkflowService } from '../workflow.service';
 import { workflowNextRun } from '../helpers/workflowNextRun';
 import { inQuietHours } from '../helpers/inQuietHours';
@@ -54,9 +55,12 @@ export class WorkflowRunner implements OnApplicationBootstrap {
     private readonly engine: WorkflowEngine,
     private readonly accounts: PrismaConnectedAccountRepository,
     private readonly notifications: NotificationService,
+    private readonly board: BoardService,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
+    // "Quando uma tarefa entra numa coluna": o quadro avisa e a execução fica em fila.
+    this.board.onTaskEntered((entry) => this.workflows.startColumnRuns(entry));
     await this.engine
       .recoverInterrupted()
       .catch((error: unknown) =>

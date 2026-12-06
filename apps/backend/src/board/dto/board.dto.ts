@@ -78,6 +78,12 @@ export class SaveStateDto {
   @IsString()
   @MaxLength(40)
   phase?: string;
+
+  /** A ligação da coluna às atualizações (ex.: study, ready); vazio tira-a. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  key?: string;
 }
 
 export class SaveModuleDto {

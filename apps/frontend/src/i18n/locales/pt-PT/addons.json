@@ -727,7 +727,8 @@
         "usedBy": {
           "status": "Estado da app",
           "updates": "Atualizações",
-          "assistant": "Jarvis"
+          "assistant": "Jarvis",
+          "workflows": "Workflows"
         },
         "calls": {
           "config": "Ver a versão, o nome da casa e as integrações carregadas",
@@ -763,7 +764,8 @@
           "backupRestore": "Restaurar um backup",
           "addonsList": "Ver os add-ons instalados",
           "addonLogs": "Ver os logs de um add-on",
-          "hostInfo": "Ver o sistema do host (disco, versão do OS)"
+          "hostInfo": "Ver o sistema do host (disco, versão do OS)",
+          "supervisorLogs": "Registo do Core ou de uma app (texto), pelo Supervisor"
         }
       }
     },
@@ -1017,6 +1019,7 @@
         "AVAILABLE": "Disponível",
         "STUDY": "Espera por estudo",
         "STUDYING": "Em estudo",
+        "STUDIED": "Estudo feito",
         "READY": "Pronta a atualizar",
         "WAITING": "Espera resposta",
         "LATER": "Rever mais tarde",
@@ -1048,6 +1051,7 @@
         "AVAILABLE": "Há versão nova, mas ainda sem tarefa em Projetos.",
         "STUDY": "Na fila para o agente estudar o que muda.",
         "STUDYING": "O agente está a ler as notas e a avaliar o risco.",
+        "STUDIED": "Estudada: o relatório e a proposta do agente estão na tarefa. Fica aqui até se decidir.",
         "READY": "Estudada e pronta: só falta dares a ordem.",
         "WAITING": "O agente fez-te uma pergunta. Responde em Notificações.",
         "LATER": "Adiada: volta a ser vista mais tarde.",
@@ -2598,7 +2602,7 @@
       "boardHint": "Cada versão nova vira logo uma tarefa no quadro. Sem isto fica só disponível, à espera de um agente.",
       "project": "Projeto",
       "chooseProject": "Escolhe o projeto",
-      "studyHint": "Entra em Espera por estudo: o disparo \"Estudar …\" aparece sozinho nos Disparos do projeto e segue o caminho de sempre. Se o estudo validar tudo, instala-se sozinho; senão, espera pelo teu sim."
+      "studyHint": "Entra em Espera por estudo e fica lá até um workflow de atualização pedir o estudo. Não se estuda nem instala nada sem um workflow."
     },
     "gmailRuleProposals": {
       "approve": "Esperar que eu aceite",

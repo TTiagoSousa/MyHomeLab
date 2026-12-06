@@ -1,6 +1,7 @@
 import { ChatRole, NotificationKind } from 'src/generated/prisma/client/client';
 import { renderTemplate } from '../helpers/renderTemplate';
-import { NodeRunner, configText } from './nodeContext';
+import { NodeResult } from '../workflow.types';
+import { NodeContext, NodeRunner, configText } from './nodeContext';
 
 const render = (context: Parameters<NodeRunner>[0], key: string) =>
   renderTemplate(configText(context, key), context.outputs).trim();
@@ -78,8 +79,36 @@ export const runTodo: NodeRunner = async (context) => {
   };
 };
 
-/** "Criar tarefa (quadro)": uma tarefa num projeto, na coluna escolhida (ou na primeira). */
+/**
+ * "Mover tarefa para coluna": a tarefa (o id, ex.: {{pegar.taskId}}) passa para a coluna
+ * escolhida. Move como "MyHomeLab": a ligação da coluna às atualizações não corre (isso
+ * é só quando ele arrasta).
+ */
+async function moveTask(context: NodeContext): Promise<NodeResult> {
+  const stateId = configText(context, 'stateId');
+  if (!stateId) throw new Error('Escolhe a coluna para onde vai a tarefa.');
+  const taskId = render(context, 'taskId').trim();
+  if (!taskId) {
+    throw new Error('Diz qual é a tarefa (ex.: {{pegar.taskId}}).');
+  }
+  const before = await context.deps.board.task(context.userId, taskId);
+  const task = await context.deps.board.updateTask(
+    context.userId,
+    taskId,
+    { stateId },
+    'MyHomeLab',
+    { workflowId: context.workflow.id },
+  );
+  return {
+    output: { taskId: task.id, from: before.state.name, to: task.state.name },
+    summary: `${before.state.name} → ${task.state.name}`,
+  };
+}
+
+/** "Quadro": criar uma tarefa num projeto (na coluna escolhida ou na primeira), ou mover uma. */
 export const runBoard: NodeRunner = async (context) => {
+  if (configText(context, 'operation') === 'task.move')
+    return moveTask(context);
   const projectId = configText(context, 'projectId');
   if (!projectId) throw new Error('Escolhe o projeto.');
   const stateId = configText(context, 'stateId');
@@ -96,6 +125,7 @@ export const runBoard: NodeRunner = async (context) => {
         : {}),
     },
     'MyHomeLab',
+    { workflowId: context.workflow.id },
   );
   return {
     output: { taskId: task.id, number: task.number, title: task.title },

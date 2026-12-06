@@ -24,6 +24,9 @@ const update = {
 
 const flow = {
   claimNext: jest.fn(),
+  claimFromColumn: jest.fn(),
+  countInColumn: jest.fn(),
+  queueStudy: jest.fn((): Promise<string | null> => Promise.resolve(null)),
   get: jest.fn(() => Promise.resolve(update)),
   phaseOf: jest.fn(() => 'estudar'),
   studyOutcome: jest.fn(),
@@ -33,20 +36,155 @@ const flow = {
   check: jest.fn(),
   failChecks: jest.fn(),
   clearForInstall: jest.fn(),
+  retryStudy: jest.fn(),
+  openAvailable: jest.fn(),
 };
 
-const context = (config: Record<string, unknown>) =>
+const connected = { runUpdatesCronJob: jest.fn(() => Promise.resolve(0)) };
+const prisma = {
+  connectedAccount: {
+    findMany: jest.fn(() => Promise.resolve([{ id: 'ha' }])),
+  },
+};
+
+const context = (config: Record<string, unknown>, trigger = 'interval') =>
   ({
     userId: 'user-1',
     runId: 'run-1',
     workflow: { id: 'wf-1', name: 'Atualizar o Proxmox' },
     node: { id: 'passo', type: 'update', config },
     outputs: { pegar: { updateId: 'u-1' } },
-    deps: { updateFlow: flow },
+    triggerData: { trigger },
+    deps: { updateFlow: flow, connected, prisma },
   }) as unknown as NodeContext;
 
 describe('Atualização · fases', () => {
   beforeEach(() => jest.clearAllMocks());
+
+  it('ver e abrir as novas: vê as versões das partes pedidas e abre as do filtro', async () => {
+    flow.openAvailable.mockResolvedValueOnce([
+      {
+        ...update,
+        hostServerId: null,
+        boardTaskKey: 'ATU-9',
+        component: 'update.mosquitto',
+        componentTitle: 'Mosquitto',
+        componentGroup: 'addons',
+        account: { provider: 'HOME_ASSISTANT', name: 'HA' },
+      },
+    ]);
+    const result = await runUpdate(
+      context({
+        operation: 'update.open',
+        providers: ['HOME_ASSISTANT'],
+        parts: ['addons'],
+      }),
+    );
+    expect(connected.runUpdatesCronJob).toHaveBeenCalledTimes(1);
+    expect(connected.runUpdatesCronJob).toHaveBeenCalledWith(
+      'ha',
+      'user-1',
+      'components',
+      { board: false, projectId: null },
+    );
+    expect(flow.openAvailable).toHaveBeenCalledWith(
+      'user-1',
+      expect.objectContaining({
+        target: 'apps',
+        providers: ['HOME_ASSISTANT'],
+        parts: ['addons'],
+      }),
+      expect.any(String),
+    );
+    expect(result.output).toMatchObject({ opened: 1, tasks: ['ATU-9'] });
+  });
+
+  it('pegar a próxima passa as partes e o tipo de app ao filtro', async () => {
+    flow.claimNext.mockResolvedValueOnce(null);
+    await runUpdate(
+      context({
+        operation: 'update.next',
+        target: 'apps',
+        providers: ['HOME_ASSISTANT'],
+        parts: ['app', 'system'],
+      }),
+    );
+    expect(flow.claimNext).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({
+        target: 'apps',
+        providers: ['HOME_ASSISTANT'],
+        parts: ['app', 'system'],
+      }),
+    );
+  });
+
+  it('pegar a próxima da coluna pega a primeira dessa coluna e dá a tarefa', async () => {
+    flow.claimFromColumn.mockResolvedValueOnce({
+      ...update,
+      boardTaskId: 'task-7',
+    });
+    const found = await runUpdate(
+      context({ operation: 'update.fromColumn', stateId: 'col-1' }),
+    );
+    expect(flow.claimFromColumn).toHaveBeenCalledWith(
+      'user-1',
+      expect.anything(),
+      'run-1',
+      'col-1',
+    );
+    expect(found.port).toBe('encontrou');
+    expect(found.output).toMatchObject({ updateId: 'u-1', taskId: 'task-7' });
+    flow.claimFromColumn.mockResolvedValueOnce(null);
+    const none = await runUpdate(
+      context({ operation: 'update.fromColumn', stateId: 'col-1' }),
+    );
+    expect(none.port).toBe('nada');
+    await expect(
+      runUpdate(context({ operation: 'update.fromColumn' })),
+    ).rejects.toThrow('coluna');
+  });
+
+  it('tem mais na coluna: sim enquanto houver, não quando está vazia (e só lê)', async () => {
+    flow.countInColumn.mockResolvedValueOnce(2);
+    const more = await runUpdate(
+      context({ operation: 'update.hasMore', stateId: 'col-1' }),
+    );
+    expect(flow.countInColumn).toHaveBeenCalledWith(
+      'user-1',
+      'wf-1',
+      'run-1',
+      'col-1',
+    );
+    expect(more.port).toBe('sim');
+    expect(more.output).toEqual({ count: 2, more: true });
+    flow.countInColumn.mockResolvedValueOnce(0);
+    const empty = await runUpdate(
+      context({ operation: 'update.hasMore', stateId: 'col-1' }),
+    );
+    expect(empty.port).toBe('nao');
+    await expect(
+      runUpdate(context({ operation: 'update.hasMore' })),
+    ).rejects.toThrow('coluna');
+    const node = {
+      type: 'update' as const,
+      config: { operation: 'update.hasMore' },
+    };
+    expect(nodePorts(node)).toEqual(['sim', 'nao']);
+    expect(isWriteNode(node)).toBe(false);
+  });
+
+  it('o estudo de uma que não pode estudar-se agora segue por "falhou"', async () => {
+    flow.queueStudy.mockResolvedValueOnce(
+      'está a atualizar: não se estuda agora',
+    );
+    const result = await runUpdate(
+      context({ operation: 'update.study', updateId: '{{pegar.updateId}}' }),
+    );
+    expect(result.port).toBe('falhou');
+  });
 
   it('pegar a próxima segue pela fase dela, ou "nada"', async () => {
     flow.claimNext.mockResolvedValueOnce(update);
@@ -58,19 +196,37 @@ describe('Atualização · fases', () => {
     expect(none.port).toBe('nada');
   });
 
-  it('o estudo espera e depois segue pela decisão do agente', async () => {
+  it('o estudo espera e depois segue por "feito" (fica em Estudo feito)', async () => {
     flow.studyOutcome.mockReturnValueOnce(null);
     const waiting = await runUpdate(
       context({ operation: 'update.study', updateId: '{{pegar.updateId}}' }),
     );
     expect(waiting.waitUntil).toBeInstanceOf(Date);
     expect(waiting.port).toBeUndefined();
-    flow.studyOutcome.mockReturnValueOnce('precisaDeTi');
+    flow.studyOutcome.mockReturnValueOnce('feito');
     const done = await resumeUpdate(
       context({ operation: 'update.study' }),
       waiting.output,
     );
-    expect(done?.port).toBe('precisaDeTi');
+    expect(done?.port).toBe('feito');
+  });
+
+  it('correr à mão volta a pedir um estudo que desistiu; a volta automática não', async () => {
+    flow.studyOutcome.mockReturnValueOnce('falhou').mockReturnValueOnce(null);
+    const manual = await runUpdate(
+      context(
+        { operation: 'update.study', updateId: '{{pegar.updateId}}' },
+        'manual',
+      ),
+    );
+    expect(flow.retryStudy).toHaveBeenCalledTimes(1);
+    expect(manual.waitUntil).toBeInstanceOf(Date);
+    flow.studyOutcome.mockReturnValueOnce('falhou');
+    const automatic = await runUpdate(
+      context({ operation: 'update.study', updateId: '{{pegar.updateId}}' }),
+    );
+    expect(flow.retryStudy).toHaveBeenCalledTimes(1);
+    expect(automatic.port).toBe('falhou');
   });
 
   it('a decisão: pergunta uma vez e acaba sem resposta no prazo', async () => {

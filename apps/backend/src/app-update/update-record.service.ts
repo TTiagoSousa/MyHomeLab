@@ -137,8 +137,8 @@ export class UpdateRecordService {
       return created ?? saved;
     }
     try {
+      // A coluna é dele (e dos workflows): o estado da atualização já não a muda.
       await target.board.updateTask(target.projectId, saved.boardTaskId, {
-        status: BOARD_STATUS[saved.status],
         title: taskTitle(saved),
         description: taskDescription(saved),
         ...taskDates(saved),

@@ -221,6 +221,175 @@ export function createHomeAssistantClient(baseUrl: string, token: string) {
       return entries;
     },
 
+    /** O histórico de estados (uma lista por entidade), sem atributos. */
+    history: (entityIds: string[], start: Date, end: Date) =>
+      request<{ entity_id?: string; state: string; last_changed: string }[][]>(
+        'get',
+        `/history/period/${encodeURIComponent(start.toISOString())}?filter_entity_id=${encodeURIComponent(entityIds.join(','))}&end_time=${encodeURIComponent(end.toISOString())}&minimal_response&no_attributes`,
+      ),
+    logbook: (start: Date, end: Date, entityId?: string) =>
+      request<
+        {
+          when: string;
+          name?: string;
+          message?: string;
+          entity_id?: string;
+          state?: string;
+          domain?: string;
+        }[]
+      >(
+        'get',
+        `/logbook/${encodeURIComponent(start.toISOString())}?end_time=${encodeURIComponent(end.toISOString())}${entityId ? `&entity=${encodeURIComponent(entityId)}` : ''}`,
+      ),
+    calendarEvents: (entityId: string, start: Date, end: Date) =>
+      request<
+        {
+          summary: string;
+          start: { dateTime?: string; date?: string };
+          end: { dateTime?: string; date?: string };
+          description?: string | null;
+          location?: string | null;
+        }[]
+      >(
+        'get',
+        `/calendars/${encodeURIComponent(entityId)}?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`,
+      ),
+    renderTemplate: (template: string) =>
+      request<string>('post', '/template', { template }),
+    errorLog: () => request<string>('get', '/error_log'),
+    fireEvent: (eventType: string, data: Record<string, unknown>) =>
+      request<{ message: string }>(
+        'post',
+        `/events/${encodeURIComponent(eventType)}`,
+        data,
+      ),
+    /** A imagem atual de uma câmara. */
+    async cameraImage(entityId: string) {
+      try {
+        const response = await http.get<ArrayBuffer>(
+          `/camera_proxy/${encodeURIComponent(entityId)}`,
+          { responseType: 'arraybuffer' },
+        );
+        return {
+          data: Buffer.from(response.data),
+          contentType: String(response.headers['content-type'] ?? 'image/jpeg'),
+        };
+      } catch (error) {
+        throw new AppIntegrationError(
+          'APP_UNREACHABLE',
+          `O Home Assistant não deu a imagem de ${entityId}: ${axios.isAxiosError(error) && error.response ? `respondeu ${error.response.status}` : String(error)}`,
+        );
+      }
+    },
+    async statistics(
+      statisticIds: string[],
+      start: Date,
+      end: Date,
+      period: '5minute' | 'hour' | 'day' | 'week' | 'month',
+    ) {
+      const [result] = (await socket([
+        {
+          type: 'recorder/statistics_during_period',
+          statistic_ids: statisticIds,
+          start_time: start.toISOString(),
+          end_time: end.toISOString(),
+          period,
+          types: ['mean', 'min', 'max', 'sum', 'state', 'change'],
+        },
+      ])) as [Record<string, Record<string, number | null>[]>];
+      return result;
+    },
+    async dashboard(urlPath: string | null) {
+      const [config] = (await socket([
+        { type: 'lovelace/config', url_path: urlPath, force: false },
+      ])) as [Record<string, unknown>];
+      return config;
+    },
+    async updateDevice(deviceId: string, changes: Record<string, unknown>) {
+      const [device] = (await socket([
+        {
+          type: 'config/device_registry/update',
+          device_id: deviceId,
+          ...changes,
+        },
+      ])) as [HaDevice];
+      return device;
+    },
+    async backups() {
+      const [info] = (await socket([{ type: 'backup/info' }])) as [
+        {
+          backups: {
+            backup_id: string;
+            name: string;
+            date: string;
+            agents?: Record<string, { size?: number; protected?: boolean }>;
+            with_automatic_settings?: boolean | null;
+          }[];
+          last_completed_automatic_backup?: string | null;
+          next_automatic_backup?: string | null;
+        },
+      ];
+      return info;
+    },
+    async backupAgents() {
+      const [info] = (await socket([{ type: 'backup/agents/info' }])) as [
+        { agents: { agent_id: string; name?: string }[] },
+      ];
+      return info.agents;
+    },
+    /** Um backup com as definições automáticas dele (onde guarda, o que leva, a password). */
+    async generateBackup() {
+      const [result] = (await socket([
+        { type: 'backup/generate_with_automatic_settings' },
+      ])) as [{ backup_job_id?: string }];
+      return result;
+    },
+    async deleteBackup(backupId: string) {
+      const [result] = (await socket([
+        { type: 'backup/delete', backup_id: backupId },
+      ])) as [{ agent_errors?: Record<string, string> }];
+      return result;
+    },
+    /** Repõe o Home Assistant (configuração e base de dados) a partir de um backup; reinicia. */
+    async restoreBackup(backupId: string, agentId: string, password?: string) {
+      const [result] = await socket([
+        {
+          type: 'backup/restore',
+          backup_id: backupId,
+          agent_id: agentId,
+          ...(password ? { password } : {}),
+          restore_database: true,
+          restore_homeassistant: true,
+        },
+      ]);
+      return result;
+    },
+    /**
+     * Um registo em texto do Supervisor (do Core ou de uma app), pelo proxy /api/hassio do HA
+     * (o WebSocket só dá JSON). Precisa de um token de admin e de um HA com Supervisor.
+     */
+    async supervisorLogs(path: string, lines: number) {
+      try {
+        const response = await http.get<string>(`/hassio${path}`, {
+          headers: { Accept: 'text/plain', Range: `entries=:-${lines}:` },
+          responseType: 'text',
+        });
+        return String(response.data);
+      } catch (error) {
+        throw new AppIntegrationError(
+          'APP_UNREACHABLE',
+          `O Home Assistant não deu o registo (${path}): ${axios.isAxiosError(error) && error.response ? `respondeu ${error.response.status}` : String(error)}`,
+        );
+      }
+    },
+    /** Um pedido ao Supervisor (add-ons, host…), pelo WebSocket. */
+    async supervisor<T>(endpoint: string) {
+      const [result] = (await socket([
+        { type: 'supervisor/api', endpoint, method: 'get' },
+      ])) as [T];
+      return result;
+    },
+
     /** O ficheiro do backup tal como está guardado (encriptado, se for o caso), em stream. */
     async downloadBackup(backupId: string, agentId: string) {
       try {

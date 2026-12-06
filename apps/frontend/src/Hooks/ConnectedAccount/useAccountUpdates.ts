@@ -7,6 +7,7 @@ export type AppUpdateStatus =
   | 'NEW'
   | 'STUDY'
   | 'STUDYING'
+  | 'STUDIED'
   | 'READY'
   | 'WAITING'
   | 'LATER'

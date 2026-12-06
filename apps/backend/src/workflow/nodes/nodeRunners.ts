@@ -12,6 +12,7 @@ import { runSet } from './runSet';
 import { runMerge } from './runMerge';
 import { runSubworkflow } from './runSubworkflow';
 import { runProxmox } from './runProxmox';
+import { runHomeAssistant } from './runHomeAssistant';
 import { runDoc } from './runDoc';
 import { resumeUpdate, runUpdate } from './runUpdate';
 
@@ -35,6 +36,7 @@ export const NODE_RUNNERS: Record<NodeType, NodeRunner> = {
   merge: runMerge,
   subworkflow: runSubworkflow,
   proxmox: runProxmox,
+  homeassistant: runHomeAssistant,
   doc: runDoc,
   update: runUpdate,
 };

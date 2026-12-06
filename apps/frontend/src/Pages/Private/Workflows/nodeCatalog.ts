@@ -1,3 +1,4 @@
+import { HA_REQUIRED, haOperation } from './homeAssistantCatalog';
 import type { WorkflowEdge, WorkflowNode, WorkflowNodeConfig, WorkflowNodeType } from '../../../Hooks/Workflows/workflowTypes';
 
 export type NodeKind = 'trigger' | 'app' | 'ai' | 'agent' | 'flow' | 'homelab';
@@ -27,6 +28,7 @@ export const NODE_KIND: Record<string, NodeKind> = {
   todo: 'homelab',
   board: 'homelab',
   proxmox: 'app',
+  homeassistant: 'app',
   doc: 'homelab',
   update: 'homelab',
 };
@@ -83,14 +85,21 @@ export const PROXMOX_OPERATIONS = [
 ] as const;
 
 export const UPDATE_OPERATIONS = [
-  { op: 'update.next', ports: ['estudar', 'decidir', 'validar', 'nada'], outputs: ['updateId', 'label', 'task', 'status', 'phase', 'approved', 'question', 'recommendation'] },
-  { op: 'update.study', ports: ['pronto', 'precisaDeTi', 'maisTarde', 'cancelada', 'falhou'], outputs: ['status', 'risk', 'recommendation', 'question'] },
+  { op: 'update.open', ports: ['out'], outputs: ['opened', 'tasks', 'updates', 'text'] },
+  { op: 'update.next', ports: ['estudar', 'decidir', 'validar', 'nada'], outputs: ['updateId', 'taskId', 'label', 'task', 'status', 'phase', 'approved', 'question', 'recommendation'] },
+  { op: 'update.fromColumn', ports: ['encontrou', 'nada'], outputs: ['updateId', 'taskId', 'label', 'task', 'status'] },
+  { op: 'update.hasMore', ports: ['sim', 'nao'], outputs: ['count', 'more'] },
+  { op: 'update.study', ports: ['feito', 'cancelada', 'falhou'], outputs: ['status', 'risk', 'recommendation'] },
   { op: 'update.ask', ports: ['aprovou', 'recusou', 'maisTarde', 'semResposta', 'outro'], outputs: ['status', 'approved'] },
   { op: 'update.checks', ports: ['passou', 'falhou'], outputs: ['checks', 'failed', 'text'] },
   { op: 'update.install', ports: ['feito', 'falhou', 'precisaDeTi'], outputs: ['status'] },
 ] as const;
 
-export const updateOperation = (op: unknown) => UPDATE_OPERATIONS.find((item) => item.op === op) ?? UPDATE_OPERATIONS[0];
+export const updateOperation = (op: unknown) => UPDATE_OPERATIONS.find((item) => item.op === op) ?? UPDATE_OPERATIONS[1];
+
+export const UPDATE_PARTS = ['app', 'system', 'addons', 'hacs', 'firmware', 'other', 'apps'] as const;
+
+export const UPDATE_PROVIDERS = ['', 'HOME_ASSISTANT', 'NEXTCLOUD'] as const;
 
 export const proxmoxOperation = (op: unknown) => PROXMOX_OPERATIONS.find((item) => item.op === op) ?? PROXMOX_OPERATIONS[0];
 
@@ -221,6 +230,7 @@ export const portLabel = (node: Pick<WorkflowNode, 'type' | 'config'>, port: str
 export const nodeOutputs = (node: Pick<WorkflowNode, 'type' | 'config'>): string[] => {
   switch (node.type) {
     case 'trigger':
+      if (node.config.mode === 'column') return ['taskId', 'projectId', 'stateId', 'date', 'time'];
       if (node.config.mode !== 'gmail') return ['date', 'time'];
       return node.config.batch === true ? ['emails', 'count', 'text'] : ['email', 'from', 'subject', 'snippet', 'text', 'date', 'time'];
     case 'gmail':
@@ -250,9 +260,11 @@ export const nodeOutputs = (node: Pick<WorkflowNode, 'type' | 'config'>): string
     case 'stop':
       return [];
     case 'board':
-      return ['title', 'number'];
+      return node.config.operation === 'task.move' ? ['taskId', 'from', 'to'] : ['taskId', 'title', 'number'];
     case 'proxmox':
       return [...proxmoxOperation(node.config.operation).outputs];
+    case 'homeassistant':
+      return [...haOperation(node.config.operation).outputs];
     case 'doc':
       return ['docId', 'title'];
     case 'update':
@@ -265,6 +277,7 @@ export const nodeOutputs = (node: Pick<WorkflowNode, 'type' | 'config'>): string
 export const isWriteNode = (node: Pick<WorkflowNode, 'type' | 'config'>) =>
   (node.type === 'gmail' && gmailOperation(node.config.operation).write) ||
   (node.type === 'proxmox' && proxmoxOperation(node.config.operation).write) ||
+  (node.type === 'homeassistant' && haOperation(node.config.operation).write) ||
   ['notify', 'chat', 'todo', 'board', 'agent', 'subworkflow', 'doc', 'update'].includes(node.type);
 
 export const defaultTimeout = (type: WorkflowNodeType) => (type === 'agent' ? 15 : 5);
@@ -288,6 +301,8 @@ const ID_BASE: Record<string, string> = {
   todo: 'tarefa',
   board: 'quadro',
   update: 'atualizacao',
+  proxmox: 'proxmox',
+  homeassistant: 'ha',
 };
 
 export const nextNodeId = (type: WorkflowNodeType, nodes: WorkflowNode[], reserved: string[] = []) => {
@@ -398,6 +413,7 @@ export const nodeProblems = (node: WorkflowNode, context: Problems_Context): str
     case 'trigger':
       if (config.mode === 'schedule' && config.repeat === 'ONCE' && blank('runAt')) problems.push('problems.runAt');
       if (config.mode === 'schedule' && config.repeat !== 'ONCE' && blank('time')) problems.push('problems.time');
+      if (config.mode === 'column' && blank('stateId')) problems.push('problems.stateId');
       break;
     case 'gmail': {
       const fields = gmailOperation(config.operation).fields;
@@ -419,12 +435,21 @@ export const nodeProblems = (node: WorkflowNode, context: Problems_Context): str
       break;
     case 'board':
       if (blank('projectId')) problems.push('problems.projectId');
+      if (config.operation === 'task.move' && blank('stateId')) problems.push('problems.stateId');
+      if (config.operation === 'task.move' && blank('taskId')) problems.push('problems.taskId');
+      break;
+    case 'homeassistant':
+      haOperation(config.operation).fields.forEach((item) => {
+        const key = HA_REQUIRED[item];
+        if (key && blank(key)) problems.push(`problems.ha.${key}`);
+      });
       break;
     case 'proxmox':
       if (config.operation === 'disk.grow' && blank('target')) problems.push('problems.diskTarget');
       break;
     case 'update':
-      if (config.operation !== 'update.next' && blank('updateId')) problems.push('problems.updateId');
+      if (!['update.next', 'update.fromColumn', 'update.hasMore', 'update.open'].includes(String(config.operation)) && blank('updateId')) problems.push('problems.updateId');
+      if (['update.fromColumn', 'update.hasMore'].includes(String(config.operation)) && blank('stateId')) problems.push('problems.stateId');
       break;
     case 'doc':
       if (blank('title')) problems.push('problems.docTitle');

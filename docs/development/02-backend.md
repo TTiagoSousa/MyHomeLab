@@ -159,9 +159,9 @@ in-process lock: two workflow steps for the same account at once join the same r
 **Triggers** (`agent-schedule/`): `claim` is conditional too (`updateMany where { id, nextRunAt }`).
 On boot, `failInterrupted` fails what was running, notifies, and puts one-off triggers back in the
 queue once (`interruptRequeues`), except update studies and disk alerts. A one-off trigger that
-fires more than 6 hours late says so in its request and run result. `scheduleStudy` (the "Study …"
-trigger of an update) returns early when a run is running whatever `enabled` says, keeps one study
-per user at a time, and `pendingStudies` skips updates that already have a pending or running one.
+fires more than 6 hours late says so in its request and run result. Updates no longer get
+triggers: `reconcileUpdates` removes any pending "Study …" / "Recheck …" left from before; the
+study, the recheck and the install are steps of the update workflows.
 
 **AI budget**: with a monthly budget and "Stop at 100%" on (the default, `AiCredential.budgetHardStop`),
 automatic work is refused once the month's cost reaches it: `assertAutomaticBudget` (in
@@ -211,7 +211,11 @@ Text fields take `{{node.field}}` tokens with optional filters (`helpers/renderT
 `| date:"dd/MM HH:mm"` (Lisbon), `| first`, `| upper`, `| lower`.
 
 - `trigger`: mode `manual`, `interval` (every `everyMinutes`, 5–1440; `workflowNextRun` adds it
-  to the last time), `schedule`, `called` (only runs when another workflow calls it, or by hand)
+  to the last time), `schedule`, `called` (only runs when another workflow calls it, or by hand),
+  `column` ("When a task enters a column", `stateId`: `BoardService.onTaskEntered` fires when a
+  task is created in that column or moved there, and `WorkflowService.startColumnRuns` queues a
+  run of each enabled workflow watching it with `taskId`, `projectId` and `stateId` in `data`;
+  never the workflow that moved the task, and not when one of its runs is already queued)
   or `gmail` ("New email", `engine/pollGmailTrigger.ts`: checks the search every `pollMinutes`
   through `nextRunAt`; the first look only marks the existing emails, then at most 10 new ones
   per round, one run per email with `triggerData.email`, or one run with all of them when
@@ -265,14 +269,36 @@ Text fields take `{{node.field}}` tokens with optional filters (`helpers/renderT
   10 minutes read disks → filter ≥ 80% → for each: grown in the last 24 h? (then only notify) →
   storage has 25 GB? → grow +20 GB → agent checks
   with the "Discos — cuidados ao aumentar" guide → measure again → below 80%? → log, else notify.
-  **Atualizações do Proxmox** (`proxmox-updates`): every 6 hours check updates → any to open?
-  → open for study.
+- `homeassistant` (`nodes/runHomeAssistant.ts`, operations in `homeAssistantOperations.ts`, no AI):
+  one operation per Home Assistant API route the app knows, on the chosen HA (`accountId`; empty
+  when only one is connected). States and history (`states.list`, `state.get`, `history.get`,
+  `logbook.get`, `statistics.get`, `template.render`, `calendar.events`, `camera.snapshot`),
+  actions (`services.list`, `service.call`, `event.fire`), automations/scripts/scenes
+  (`config.get|save|delete`, `config.check`), registries and dashboards (`registries.list`,
+  `entity.update`, `device.update`, `dashboard.get`), updates (`updates.list` by group,
+  `updates.open` opens the new ones for study, `system` also takes Core), system (`info.get`,
+  `user.current`, `systemLog.list`, `errorLog.get` — the Supervisor core log, `/api/error_log` on
+  older HA), Supervisor (`addons.list`, `addon.info`, `addon.logs` through `/api/hassio`,
+  `host.info`) and backups (`backups.list`, `backupAgents.list`, `backup.generate` with the
+  automatic settings, `backup.delete`, `backup.restore`). Fields take `{{…}}`; JSON fields must be
+  an object; long lists and texts are capped. Write operations only run for real outside a
+  simulated test. The **Atualizar o Home Assistant** and **Atualizar as apps do Home Assistant**
+  templates start with *Check updates* → any new? → *Open for study*, like the Proxmox one.
+  **Atualizações das apps** (`apps-updates`) only detects: every 6 hours, one branch per HA update
+  group (system, apps/add-ons, HACS, firmware, other integrations) checks and open the new versions in *Waiting for study*, one task
+  per update; nothing is installed. Branches end without a `stop`, which would end the whole run.
 - `update` (`nodes/runUpdate.ts`, `app-update/update-workflow.service.ts`): the phases of an
-  update (`update.next` → ports estudar · decidir · validar · nada; `update.study`,
-  `update.ask` and `update.install` wait, polling every minute, and follow the outcome;
+  update (`update.next` → ports estudar · decidir · validar · nada; `update.fromColumn` → the first
+  update task of a chosen column, ports encontrou · nada; `update.hasMore` → whether
+  `update.fromColumn` would still take one, ports sim · nao, read only; `update.study` → feito · cancelada · falhou, the
+  study always ends in Study done (`STUDIED`);
+  `update.study`, `update.ask` and `update.install` wait, polling every minute, and follow the outcome;
   `update.checks` runs the fixed checks and waits for the install window). Templates
-  **Atualizar o Proxmox** (`proxmox-install`, brings the "Proxmox – atualizar pelo workflow"
-  rules linked to the servers) and **Atualizar uma app** (`app-install`). See
+  **Atualizar o Proxmox** (`proxmox-install`: every 6 hours check the host updates → open the
+  new ones for study → take the next one through study, decision, checks and install; brings the
+  "Proxmox – atualizar pelo workflow" rules linked to the servers), **Atualizar uma app** (`app-install`), **Atualizar o Home Assistant** (`ha-install`: Core,
+  Supervisor and OS) and **Atualizar as apps do Home Assistant** (`ha-apps-install`: add-ons); the
+  two HA ones start with `update.open`, which checks and opens the new versions. See
   [App updates](06-app-updates.md#updates-driven-by-a-workflow).
 - `notify` takes an optional `dedupeKey` (e.g. `{{cada.item.serverId}}-{{cada.item.vmid}}`):
   the same key updates the same notification instead of opening one per run.
@@ -301,7 +327,11 @@ Text fields take `{{node.field}}` tokens with optional filters (`helpers/renderT
   that can still arrive) or `first`; outputs the parents' fields merged plus `inputs` by id.
 - `filter`: keeps the list items whose field matches (ports `out` / `vazio`). `switch`: the first
   case that matches (`cases` with fixed ports, plus `outro`). `stop`: ends the run, done or
-  failed, with a message. `if` `empty` means empty text, `[]` or `{}` (`0` is a value).
+  failed, with a message; `restart` ("Restart the workflow") ends it done and queues an identical
+  run from the start (trigger `restart`, `triggerData.restarts` counts them; at `maxRestarts`,
+  default 50, it just stops; skipped when one of its runs is already queued; not inside a For
+  each or a called workflow). With `update.hasMore` it repeats a workflow until a column is empty
+  without cycles in the graph. `if` `empty` means empty text, `[]` or `{}` (`0` is a value).
 
 Each workflow has `settings` (`maxSendsPerDay`, `quietFrom` / `quietTo` in Lisbon time,
 `retentionDays`, `onError`); a save merges the settings sent with the current ones (`null`

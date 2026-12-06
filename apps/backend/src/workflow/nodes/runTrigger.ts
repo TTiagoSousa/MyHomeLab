@@ -12,6 +12,8 @@ const TRIGGER_LABEL: Record<string, string> = {
   forEach: 'uma volta de um «Para cada»',
   subworkflow: 'chamada por outro workflow',
   error: 'um workflow falhou',
+  column: 'uma tarefa entrou na coluna',
+  restart: 'recomeçou depois da anterior',
 };
 
 /** Os dados com que a execução começou (à mão "com dados", outro workflow, um erro). */

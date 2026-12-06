@@ -25,6 +25,7 @@ const STILL_OPEN: AppUpdateStatus[] = [
   AppUpdateStatus.NEW,
   AppUpdateStatus.STUDY,
   AppUpdateStatus.STUDYING,
+  AppUpdateStatus.STUDIED,
   AppUpdateStatus.READY,
   AppUpdateStatus.WAITING,
   AppUpdateStatus.LATER,

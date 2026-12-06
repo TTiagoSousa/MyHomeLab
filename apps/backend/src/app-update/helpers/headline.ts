@@ -13,6 +13,8 @@ export function headline(update: AppUpdate): string {
       return `${icon} O agente ainda vai estudar esta versão.`;
     case AppUpdateStatus.STUDYING:
       return `${icon} O agente está a estudar esta versão agora.`;
+    case AppUpdateStatus.STUDIED:
+      return `${icon} Estudada. Fica em Estudo feito até se decidir o que fazer.`;
     case AppUpdateStatus.READY:
       return `${icon} Pode atualizar-se${update.updateAfter && update.updateAfter > now() ? ` a partir de ${day(update.updateAfter)}` : ''} — é só pedires ao Jarvis.`;
     case AppUpdateStatus.WAITING:

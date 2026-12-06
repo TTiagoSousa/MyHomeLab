@@ -33,15 +33,21 @@ const Node_Icon = ({ node, agentColor, agentName }: Node_Icon_Props) => {
         if (node.config.mode === 'schedule') return <Icon.Clock />;
         if (node.config.mode === 'interval') return <Icon.Refresh />;
         if (node.config.mode === 'called') return <Icon.Flow />;
+        if (node.config.mode === 'column') return <Icon.Board />;
         return <Icon.Send />;
       case 'gmail':
         return <Icon.Gmail />;
       case 'proxmox':
         return <Icon.Proxmox />;
+      case 'homeassistant':
+        return <Icon.HomeAssistant />;
       case 'doc':
         return <Icon.Doc />;
       case 'update':
+        if (node.config.operation === 'update.open') return <Icon.Plus />;
         if (node.config.operation === 'update.study') return <Icon.Search />;
+        if (node.config.operation === 'update.fromColumn') return <Icon.Board />;
+        if (node.config.operation === 'update.hasMore') return <Icon.Branch />;
         if (node.config.operation === 'update.ask') return <Icon.Chat />;
         if (node.config.operation === 'update.checks') return <Icon.Shield />;
         if (node.config.operation === 'update.install') return <Icon.Server />;
@@ -59,7 +65,7 @@ const Node_Icon = ({ node, agentColor, agentName }: Node_Icon_Props) => {
       case 'switch':
         return <Icon.Flow />;
       case 'stop':
-        return <Icon.Close />;
+        return node.config.status === 'restart' ? <Icon.Refresh /> : <Icon.Close />;
       case 'set':
         return <Icon.Pencil />;
       case 'merge':

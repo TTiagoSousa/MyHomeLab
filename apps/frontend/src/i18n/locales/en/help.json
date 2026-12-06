@@ -350,12 +350,12 @@
     },
     "appUpdates": {
       "title": "App updates",
-      "summary": "Each new version of a connected app (or of Proxmox) is a task in the server project: an agent studies it, installs by itself whatever is not a major jump and only asks you the rest.",
+      "summary": "Each new version of a connected app (or of Proxmox) is a task in the server project. Workflows handle them: one opens them in Waiting for study, another asks the agent for the study, asks you what is needed, checks and installs.",
       "steps": [
-        "When a new version comes out, MyHomeLab opens the task by itself in Waiting for study, and updates are studied one at a time.",
-        "The agent studies it (Study → Study done). If it is not a major jump and the app rules pass, it installs it right away; otherwise it leaves it in Waiting for reply with the recommendation, or in Recheck later.",
+        "A workflow (e.g. \"Atualizações das apps\" or \"Atualizações do Proxmox\") checks the new versions and opens each one in Waiting for study. Without a workflow they wait there.",
+        "The study only happens when an update workflow (e.g. \"Atualizar o Home Assistant\") asks for it: the agent studies it (Study → Study done) and leaves it ready, in Waiting for reply with a recommendation, or in Recheck later. The \"recheck later\" is also done by the workflow, when the date comes.",
         "What needs you shows up in Notifications → Needs you (major, high risk or a question). Each update is a single card, with the new rules to approve and the answers as buttons (A, B, C, with the recommended one marked); decide right there or open the task. Approving the rules installs nothing. When it finishes, you get an \"Instalado\" or \"Falhou\" notice.",
-        "In Ready to update it installs right away, one at a time (if another is running, the task says it is queued): snapshot, the commands from the rules and the check. If it fails, it goes back to the snapshot and stays in Failed."
+        "In Ready to update it only installs when the workflow \"Install and verify\" step releases it, after its checks (window, approvals): snapshot, the commands from the rules and the check. If it fails, it goes back to the snapshot and ends in Failed."
       ],
       "notes": [
         "Each study and each preparation stays as an attempt (Documents → type \"Update attempt\"), with each point validated or not and the proof.",

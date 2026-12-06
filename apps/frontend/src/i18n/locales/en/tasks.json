@@ -171,7 +171,6 @@
     "remove": "Remove",
     "newState": "New column",
     "add": "Add",
-    "updatesStatesHint": "The update columns are used by MyHomeLab: you can rename and recolour them, but not delete them.",
     "modules": "Modules",
     "moduleName": "Module name",
     "noModules": "No modules yet.",
@@ -209,6 +208,23 @@
       "emptyFolder": "This folder is empty.",
       "loading": "Loading…",
       "more": "Show more"
+    },
+    "role": "Link",
+    "roleHint": "Link: what the column means for updates. New ones go into the column linked to \"Waiting for study\". Dragging a task into a linked column does that action (e.g. Approve install, Cancel); workflows move tasks without doing it. Each link is on one column only, and MyHomeLab never moves tasks between columns on its own.",
+    "roles": {
+      "none": "No link",
+      "new": "Intake",
+      "study": "Waiting for study",
+      "studying": "Studying",
+      "studied": "Study done",
+      "ready": "Approve install",
+      "waiting": "Waiting for you",
+      "later": "Recheck later",
+      "in_progress": "Installing",
+      "verifying": "Verifying",
+      "done": "Done",
+      "failed": "Failed",
+      "cancelled": "Cancel"
     }
   },
   "alerts": {
@@ -320,7 +336,7 @@
     },
     "decision": {
       "title": "Decision",
-      "hint": "The study ends in Waiting for reply with a recommendation. Drag it to Ready to update and it installs right away; if a check fails, you get a notification."
+      "hint": "The study ends in Waiting for reply with a recommendation. Drag it to Ready to update and the update workflow checks and installs it; if a check fails, you get a notification."
     },
     "install": {
       "title": "Update",

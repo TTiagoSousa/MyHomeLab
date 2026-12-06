@@ -171,7 +171,6 @@
     "remove": "Tirar",
     "newState": "Nova coluna",
     "add": "Juntar",
-    "updatesStatesHint": "As colunas das atualizações são usadas pelo MyHomeLab: podes mudar o nome e a cor, mas não apagá-las.",
     "modules": "Módulos",
     "moduleName": "Nome do módulo",
     "noModules": "Ainda não há módulos.",
@@ -209,6 +208,23 @@
       "emptyFolder": "Esta pasta está vazia.",
       "loading": "A carregar…",
       "more": "Mostrar mais"
+    },
+    "role": "Ligação",
+    "roleHint": "Ligação: o que a coluna quer dizer para as atualizações. As novas entram na coluna com \"Espera por estudo\". Arrastar uma tarefa para uma coluna com ligação faz essa ação (ex.: Aprovar instalação, Cancelar); os workflows mudam de coluna sem a fazer. Cada ligação está numa só coluna, e o MyHomeLab não muda as tarefas de coluna sozinho.",
+    "roles": {
+      "none": "Sem ligação",
+      "new": "Entrada",
+      "study": "Espera por estudo",
+      "studying": "Em estudo",
+      "studied": "Estudo feito",
+      "ready": "Aprovar instalação",
+      "waiting": "À tua espera",
+      "later": "Rever mais tarde",
+      "in_progress": "A instalar",
+      "verifying": "A verificar",
+      "done": "Feita",
+      "failed": "Falhou",
+      "cancelled": "Cancelar"
     }
   },
   "alerts": {
@@ -320,7 +336,7 @@
     },
     "decision": {
       "title": "Decisão",
-      "hint": "O estudo acaba em Waiting for reply com a recomendação. Arrastas para Ready to update e instala-se logo; se algum ponto falhar, recebes uma notificação."
+      "hint": "O estudo acaba em Waiting for reply com a recomendação. Arrastas para Ready to update e o workflow da atualização valida e instala; se algum ponto falhar, recebes uma notificação."
     },
     "install": {
       "title": "Atualização",

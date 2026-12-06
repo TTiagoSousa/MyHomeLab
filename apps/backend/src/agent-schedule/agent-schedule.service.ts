@@ -11,7 +11,6 @@ import {
   AgentSchedule,
   AgentScheduleRepeat,
   AgentScheduleRunStatus,
-  AppUpdateStatus,
   DocLinkType,
   Prisma,
 } from 'src/generated/prisma/client/client';
@@ -30,8 +29,6 @@ const TITLE_MAX = 120;
 const INSTRUCTION_MAX = 4000;
 const TAGS_MAX = 8;
 const TAG_MAX = 30;
-/** A etiqueta dos "rever mais tarde" das atualizações. */
-const UPDATE_TAG = 'atualizações';
 /** A etiqueta dos disparos dos avisos de disco (não voltam à fila depois de um reinício). */
 const DISK_TAG = 'disco';
 /** Um disparo de uma vez que corre com mais de 6 horas de atraso diz que correu atrasado. */
@@ -428,169 +425,16 @@ export class AgentScheduleService {
   }
 
   /**
-   * Cada atualização em "Rever mais tarde" com data tem o seu agendamento (o mesmo,
-   * reaproveitado se voltar a esperar). Os que já não fazem sentido saem, menos os que
-   * já correram (ficam como histórico).
+   * As atualizações já não têm disparos: o estudo, o "rever mais tarde" e a instalação
+   * são passos dos workflows. Os "Estudar …" e "Rever …" que ainda estejam por correr
+   * saem (os que já correram ficam como histórico).
    */
   async reconcileUpdates(): Promise<void> {
-    const later = await this.updates.laterWithDate();
-    const ids = later.map((update) => update.id);
     await this.prisma.agentSchedule.deleteMany({
       where: {
-        updateId: { not: null, notIn: ids },
-        enabled: true,
-        // Os estudos marcados (Espera por estudo, Study) ficam.
-        update: {
-          status: {
-            notIn: [AppUpdateStatus.STUDY, AppUpdateStatus.STUDYING],
-          },
-        },
-      },
-    });
-    if (!later.length) return;
-    const existing = await this.prisma.agentSchedule.findMany({
-      where: { updateId: { in: ids } },
-    });
-    const byUpdate = new Map(existing.map((item) => [item.updateId, item]));
-    for (const update of later) {
-      const schedule = byUpdate.get(update.id);
-      if (
-        schedule?.enabled &&
-        schedule.runAt?.getTime() === update.recheckAt.getTime()
-      ) {
-        continue;
-      }
-      const data = {
-        title: `Rever ${update.label}`,
-        repeat: AgentScheduleRepeat.ONCE,
-        runAt: update.recheckAt,
-        nextRunAt: update.recheckAt,
-        enabled: true,
-        linkType: update.link.type,
-        targetId: update.link.targetId,
-        targetLabel: update.label,
-      };
-      if (schedule) {
-        // O texto e as etiquetas ficam como ele os deixou.
-        await this.prisma.agentSchedule.update({
-          where: { id: schedule.id },
-          data,
-        });
-        continue;
-      }
-      const agent = await this.prisma.agent.findFirst({
-        where: {
-          userId: update.userId,
-          isActive: true,
-          tools: { has: 'update_save_study' },
-        },
-        select: { key: true },
-      });
-      await this.prisma.agentSchedule.create({
-        data: {
-          ...data,
-          instruction: `Voltar a estudar a atualização ${update.label} e ver se já é seguro atualizar (estava em "Recheck later").`,
-          tags: [UPDATE_TAG],
-          userId: update.userId,
-          agentKey: agent?.key ?? 'infra',
-          createdBy: agent?.key ?? 'infra',
-          updateId: update.id,
-        },
-      });
-    }
-  }
-
-  /**
-   * Uma atualização em Espera por estudo: o agendamento dela corre já ("Estudar …",
-   * nos Disparos). É o mesmo agendamento do "rever mais tarde", reaproveitado.
-   */
-  async scheduleStudy(update: {
-    id: string;
-    userId: string;
-    /** O alvo: a app (APP) ou o servidor, numa atualização do host (SERVER). */
-    link: { type: DocLinkType; targetId: string };
-    label: string;
-  }): Promise<void> {
-    const existing = await this.prisma.agentSchedule.findUnique({
-      where: { updateId: update.id },
-      include: { runs: { where: { status: AgentScheduleRunStatus.RUNNING } } },
-    });
-    // A correr (o claim desliga os de uma vez: o enabled já não diz nada) ou já à espera.
-    if (existing?.runs.length) return;
-    if (
-      existing?.enabled &&
-      existing.title.startsWith('Estudar') &&
-      existing.nextRunAt &&
-      existing.nextRunAt <= new Date()
-    ) {
-      return;
-    }
-    // Um estudo de cada vez por utilizador: outro à espera ou a correr, este espera.
-    const busy = await this.prisma.agentSchedule.count({
-      where: {
-        userId: update.userId,
         updateId: { not: null },
-        ...(existing ? { id: { not: existing.id } } : {}),
-        OR: [
-          {
-            enabled: true,
-            title: { startsWith: 'Estudar' },
-            nextRunAt: { lte: new Date() },
-          },
-          {
-            runs: {
-              some: {
-                status: AgentScheduleRunStatus.RUNNING,
-                startedAt: { gt: new Date(Date.now() - RUN_LIMIT_MS) },
-              },
-            },
-          },
-        ],
-      },
-    });
-    if (busy) return;
-    // Com o limite da IA atingido, não se marca (avisa uma vez; volta no mês seguinte).
-    try {
-      await this.assertBudget(update.userId);
-    } catch {
-      return;
-    }
-    const agent = await this.prisma.agent.findFirst({
-      where: {
-        userId: update.userId,
-        isActive: true,
-        tools: { has: 'update_save_study' },
-      },
-      select: { key: true },
-    });
-    const now = new Date();
-    const data = {
-      title: `Estudar ${update.label}`,
-      instruction: `Estudar a atualização ${update.label} (está em Espera por estudo) e gravar o estudo.`,
-      repeat: AgentScheduleRepeat.ONCE,
-      runAt: now,
-      nextRunAt: now,
-      enabled: true,
-      notify: false,
-      linkType: update.link.type,
-      targetId: update.link.targetId,
-      targetLabel: update.label,
-    };
-    if (existing) {
-      await this.prisma.agentSchedule.update({
-        where: { id: existing.id },
-        data,
-      });
-      return;
-    }
-    await this.prisma.agentSchedule.create({
-      data: {
-        ...data,
-        userId: update.userId,
-        agentKey: agent?.key ?? 'infra',
-        createdBy: 'MyHomeLab',
-        updateId: update.id,
-        tags: ['atualizações'],
+        enabled: true,
+        runs: { none: { status: AgentScheduleRunStatus.RUNNING } },
       },
     });
   }
