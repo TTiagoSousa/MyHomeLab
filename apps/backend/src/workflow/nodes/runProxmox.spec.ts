@@ -137,11 +137,11 @@ describe('Proxmox · Atualizações do host', () => {
   const server = { id: 's1', name: 'Homelab', userId: 'u1' };
   const checkHostNow = jest.fn();
   const openHostForStudy = jest.fn();
-  const updatesContext = (operation: string) =>
+  const updatesContext = (operation: string, kinds: string[] = []) =>
     ({
       userId: 'u1',
-      workflow: { name: 'Atualizações do Proxmox' },
-      node: { id: 'ver', type: 'proxmox', config: { operation } },
+      workflow: { name: 'Atualizações das apps' },
+      node: { id: 'ver', type: 'proxmox', config: { operation, kinds } },
       outputs: {},
       deps: {
         prisma: {
@@ -150,51 +150,71 @@ describe('Proxmox · Atualizações do host', () => {
         updates: { checkHostNow, openHostForStudy },
       },
     }) as unknown as NodeContext;
+  const available = { statusName: 'Disponível', task: null, available: true };
+  const result = {
+    total: 3,
+    pve: { from: '9.1.2', to: '9.1.4' },
+    packages: [
+      { name: 'pve-manager', from: '9.1.2', to: '9.1.4' },
+      { name: 'openssl', from: '3.5.9', to: '3.5.10' },
+      { name: 'proxmox-kernel-6.17', from: '6.17.2', to: '6.17.4' },
+    ],
+  };
 
   beforeEach(() => jest.clearAllMocks());
 
-  it('conta os pacotes e as que estão por abrir', async () => {
+  it('a versão e os pacotes contam à parte (o pve-manager não entra nos pacotes)', async () => {
     checkHostNow.mockResolvedValue({
-      result: {
-        total: 2,
-        pve: null,
-        packages: [
-          { name: 'openssl', from: '3.5.9', to: '3.5.10' },
-          { name: 'pve-cluster', from: '9.1.17', to: '9.1.18' },
-        ],
-      },
-      open: { statusName: 'Disponível', task: null, available: true },
+      result,
+      version: available,
+      packages: available,
     });
-    const result = await runProxmox(updatesContext('updates.list'));
-    expect(result.output).toMatchObject({ count: 2, pending: 1 });
-    expect(String((result.output as { text: string }).text)).toContain(
-      'openssl 3.5.9 → 3.5.10',
+    const both = await runProxmox(updatesContext('updates.list'));
+    expect(both.output).toMatchObject({ count: 3, pending: 2 });
+    const text = String((both.output as { text: string }).text);
+    expect(text).toContain('Proxmox VE 9.1.2 → 9.1.4');
+    expect(text).toContain('2 pacotes do sistema');
+    expect(text).not.toContain('- pve-manager');
+    const onlyPackages = await runProxmox(
+      updatesContext('updates.list', ['packages']),
     );
+    expect(onlyPackages.output).toMatchObject({ count: 2, pending: 1 });
+    expect(
+      String((onlyPackages.output as { text: string }).text),
+    ).not.toContain('Proxmox VE 9.1.2');
   });
 
   it('já no projeto: não fica por abrir', async () => {
     checkHostNow.mockResolvedValue({
-      result: { total: 2, pve: null, packages: [] },
-      open: {
+      result,
+      version: {
         statusName: 'Espera por estudo',
         task: 'SRV-4',
         available: false,
       },
+      packages: null,
     });
-    const result = await runProxmox(updatesContext('updates.list'));
-    expect(result.output).toMatchObject({ count: 2, pending: 0 });
+    const read = await runProxmox(updatesContext('updates.list', ['version']));
+    expect(read.output).toMatchObject({ count: 1, pending: 0 });
   });
 
-  it('abre para estudo numa só tarefa por servidor', async () => {
-    openHostForStudy.mockResolvedValue({
-      id: 'u-1',
-      task: 'SRV-5',
-      hostPackages: 18,
-      toVersion: '9.3.1',
-    });
-    const result = await runProxmox(updatesContext('updates.open'));
-    expect(openHostForStudy).toHaveBeenCalledTimes(1);
-    expect(result.output).toMatchObject({ opened: 1, tasks: ['SRV-5'] });
+  it('abre para estudo só o grupo do ramo', async () => {
+    openHostForStudy.mockResolvedValue([
+      {
+        id: 'u-1',
+        kind: 'packages',
+        task: 'SRV-5',
+        hostPackages: 18,
+        toVersion: '9.3.1',
+      },
+    ]);
+    const opened = await runProxmox(
+      updatesContext('updates.open', ['packages']),
+    );
+    expect(openHostForStudy).toHaveBeenCalledWith('s1', expect.any(String), [
+      'packages',
+    ]);
+    expect(opened.output).toMatchObject({ opened: 1, tasks: ['SRV-5'] });
   });
 
   it('abrir escreve, ver não', () => {

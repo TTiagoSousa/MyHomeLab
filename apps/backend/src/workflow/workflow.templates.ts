@@ -496,7 +496,7 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
         content: [
           '# Proxmox – atualizar pelo workflow',
           '',
-          'As atualizações do próprio Proxmox (os pacotes do sistema e as versões novas do Proxmox VE) passam pelo workflow **Atualizar o Proxmox**: de 6 em 6 horas vê se há novas e abre-as → estudo → a tua decisão (quando é preciso) → validações → instalar e verificar. Todos os pacotes de um servidor vão numa só tarefa.',
+          'As atualizações do próprio Proxmox (os pacotes do sistema e as versões novas do Proxmox VE) passam pelo workflow **Atualizar o Proxmox**: de 6 em 6 horas vê se há novas e abre-as → estudo → a tua decisão (quando é preciso) → validações → instalar e verificar. Cada servidor tem duas atualizações à parte, cada uma com a sua tarefa: a **versão nova do Proxmox VE** (pve-manager e proxmox-ve) e os **pacotes do sistema** (o kernel e o resto do Debian, sem o Proxmox VE).',
           '',
           '## O que o estudo decide',
           '- **Só pacotes do sistema, sem kernel novo, risco baixo** (correções de segurança, traduções, bibliotecas): pronta (*install*). O workflow ainda valida antes de instalar.',
@@ -513,7 +513,8 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
           '- Kernel novo e versão nova do PVE: só com a aprovação dele.',
           '',
           '## Instalar e verificar',
-          '- Sempre `apt update` e depois `apt dist-upgrade -y` (nunca `apt upgrade`: deixa pacotes do Proxmox para trás).',
+          '- **Versão nova do Proxmox VE:** `apt update` e depois `apt dist-upgrade -y` (nunca `apt upgrade`: deixa pacotes do Proxmox para trás). Os pacotes do sistema vão juntos e a atualização deles fecha-se sozinha.',
+          '- **Pacotes do sistema:** `apt update` e depois `apt-get install -y --only-upgrade` com os pacotes da lista (update_release_notes), nunca o `pve-manager` nem o `proxmox-ve`. Se o apt os quiser puxar, parar e passar para ele.',
           '- Depois: `pveversion -v`, os serviços `pve-cluster`, `pvedaemon`, `pveproxy` e `pvestatd` ativos, e as máquinas que estavam ligadas continuam ligadas.',
           '- Kernel novo: reiniciar o nó só com a aprovação dele e dentro da janela; depois confirmar `uname -r` e que os CTs e VMs com arranque automático voltaram.',
           '- Se algo falhar: parar, não tentar corrigir às cegas, e passar para ele (Waiting for reply) com o erro.',
@@ -1067,15 +1068,36 @@ const appInstall = WORKFLOW_TEMPLATES.find(
 
 /** Um ramo do "Atualizações das apps": ver → há novas? → abrir para estudo. */
 function haOpenBranch(id: string, name: string, y: number, groups: string[]) {
+  return openBranch(id, name, y, 'homeassistant', { accountId: '', groups });
+}
+
+/** O mesmo ramo no Proxmox: a versão do Proxmox VE ou os pacotes do sistema, à parte. */
+function proxmoxOpenBranch(
+  id: string,
+  name: string,
+  y: number,
+  kinds: string[],
+) {
+  return openBranch(id, name, y, 'proxmox', { serverIds: [], kinds });
+}
+
+/** Um ramo "Ver atualizações → Há novas? → Abrir para estudo" de uma app. */
+function openBranch(
+  id: string,
+  name: string,
+  y: number,
+  type: 'homeassistant' | 'proxmox',
+  filter: Record<string, unknown>,
+) {
   return {
     nodes: [
       {
         id: `ver${id}`,
         x: 300,
         y,
-        type: 'homeassistant',
+        type,
         name: `Ver atualizações · ${name}`,
-        config: { operation: 'updates.list', accountId: '', groups },
+        config: { operation: 'updates.list', ...filter },
       },
       {
         id: `novas${id}`,
@@ -1089,9 +1111,9 @@ function haOpenBranch(id: string, name: string, y: number, groups: string[]) {
         id: `abrir${id}`,
         x: 940,
         y,
-        type: 'homeassistant',
+        type,
         name: `Abrir para estudo · ${name}`,
-        config: { operation: 'updates.open', accountId: '', groups },
+        config: { operation: 'updates.open', ...filter },
       },
     ],
     edges: [
@@ -1102,13 +1124,15 @@ function haOpenBranch(id: string, name: string, y: number, groups: string[]) {
   };
 }
 
-/** Um ramo por grupo das atualizações do HA, cada um com as suas tarefas. */
+/** Um ramo por grupo das atualizações do HA e do Proxmox, cada um com as suas tarefas. */
 const haBranches = [
   haOpenBranch('Sistema', 'sistema do HA', -440, ['system']),
   haOpenBranch('Apps', 'apps do HA', -220, ['addons']),
   haOpenBranch('Hacs', 'HACS', 0, ['hacs']),
   haOpenBranch('Firmware', 'firmware', 220, ['firmware']),
   haOpenBranch('Outras', 'outras integrações', 440, ['other']),
+  proxmoxOpenBranch('Pve', 'versão do Proxmox', 660, ['version']),
+  proxmoxOpenBranch('Pacotes', 'pacotes do Proxmox', 880, ['packages']),
 ];
 
 WORKFLOW_TEMPLATES.splice(
@@ -1119,7 +1143,7 @@ WORKFLOW_TEMPLATES.splice(
     serverProject: true,
     name: 'Atualizações das apps',
     description:
-      'De 6 em 6 horas vê se há versão nova nas apps do homelab e abre as novas em Espera por estudo, no projeto do servidor, cada uma na sua tarefa. Por agora só o Home Assistant, com um ramo por grupo: o sistema (Core, Supervisor e OS), as apps (add-ons), o HACS, o firmware dos dispositivos e as outras integrações. Não instala nada.',
+      'De 6 em 6 horas vê se há versão nova nas apps do homelab e abre as novas em Espera por estudo, no projeto do servidor, cada uma na sua tarefa, com um ramo por grupo. No Home Assistant: o sistema (Core, Supervisor e OS), as apps (add-ons), o HACS, o firmware dos dispositivos e as outras integrações. No Proxmox: a versão nova do Proxmox VE e os pacotes do sistema (o kernel e o resto do Debian), cada um à parte. Não instala nada: o estudo é do workflow "Estudar as atualizações".',
     nodes: [
       {
         id: 'quando',

@@ -631,7 +631,79 @@
       "growGbHint": "De 1 a 50 GB. Só aumenta se o storage ficar com pelo menos 5 GB livres; numa VM falta alargar a partição lá dentro.",
       "writeWarning": "Este passo muda coisas a sério (no Proxmox ou no projeto). O \"Simular\" não muda nada.",
       "updatesHint": "Só o próprio Proxmox (o host), não as apps. Nenhum marcado: vê todos.",
-      "openHint": "Todos os pacotes de cada servidor vão numa só tarefa, no projeto do servidor, em Espera por estudo. Não instala nada."
+      "server": "Servidor",
+      "serverHint": "Com um só servidor ligado, fica esse.",
+      "onlyOne": "O único que houver",
+      "guest": "CT ou VM",
+      "guestHint": "O número (ex.: 101) ou o nome. Aceita fichas de passos anteriores.",
+      "search": "Procurar (opcional)",
+      "searchHint": "Parte do nome ou o número.",
+      "status": "Estado",
+      "statuses": {
+        "all": "Todos",
+        "running": "Ligados",
+        "stopped": "Desligados"
+      },
+      "snapshot": "Nome do snapshot",
+      "snapshotHint": "Começa por uma letra; só letras, números, \"_\" e \"-\".",
+      "description": "Descrição (opcional)",
+      "storage": "Storage (opcional)",
+      "storageHint": "Onde fica o backup. Vazio: o storage por omissão do Proxmox.",
+      "kinds": "Que atualizações",
+      "kindsHint": "Nenhuma marcada: as duas. Cada uma tem a sua tarefa e o seu estudo.",
+      "updateKinds": {
+        "version": "A versão do Proxmox VE",
+        "packages": "Os pacotes do sistema (kernel e Debian)"
+      },
+      "hints": {
+        "nodes": {
+          "list": "Os nós do servidor com CPU, memória, disco do sistema, versão e kernel."
+        },
+        "version": {
+          "get": "A versão do Proxmox VE instalada."
+        },
+        "tasks": {
+          "list": "O que está a correr agora em cada nó (backups, migrações…). Dá backupRunning."
+        },
+        "guests": {
+          "list": "Os CTs e VMs (sem os modelos), com estado, CPU, memória e disco."
+        },
+        "guest": {
+          "status": "O estado agora de um CT ou VM: ligado ou não, CPU e memória.",
+          "config": "A configuração de um CT ou VM (memória, discos, rede…).",
+          "start": "Liga o CT ou VM e espera que arranque.",
+          "shutdown": "Desliga o CT ou VM com calma (como carregar no botão).",
+          "reboot": "Reinicia o CT ou VM.",
+          "stop": "Pára à força, sem desligar com calma. Só quando o desligar normal não resulta.",
+          "backup": "Faz um backup (vzdump, em modo snapshot) e espera até 10 minutos."
+        },
+        "snapshots": {
+          "list": "Os snapshots de um CT ou VM, do mais antigo ao mais recente (latest)."
+        },
+        "snapshot": {
+          "create": "Faz um snapshot do CT ou VM e espera que fique feito.",
+          "delete": "Apaga um snapshot do CT ou VM."
+        },
+        "storage": {
+          "list": "Os storages com o espaço usado e livre, do mais cheio para o menos."
+        },
+        "disks": {
+          "list": "O uso do disco de cada CT e VM, com o espaço livre no storage."
+        },
+        "disk": {
+          "grow": "Aumenta o disco de um CT ou VM (um item do \"Ler discos\")."
+        },
+        "physicalDisks": {
+          "list": "Os discos físicos de cada nó, com a saúde (SMART)."
+        },
+        "zfs": {
+          "list": "As pools ZFS de cada nó, com o estado e o espaço."
+        },
+        "updates": {
+          "list": "Só o próprio Proxmox (o host), não as apps: a versão nova do Proxmox VE e os pacotes do sistema, cada um à parte.",
+          "open": "Põe em Espera por estudo, no projeto do servidor, a versão do Proxmox VE e/ou os pacotes, cada um na sua tarefa. Não instala nada."
+        }
+      }
     },
     "doc": {
       "hint": "Cria um registo nos Documentos, na pasta que escreveres (as pastas que faltam criam-se).",
@@ -906,8 +978,8 @@
       "doc": "Um registo numa pasta dos Documentos",
       "proxmox-list": "O uso do disco dos CTs e VMs. Sem IA",
       "proxmox-grow": "Aumenta o disco de um CT ou VM no Proxmox",
-      "proxmox-updates": "Pacotes do sistema e versão nova do Proxmox. Sem IA",
-      "proxmox-open": "Põe as atualizações do host no projeto, em Espera por estudo",
+      "proxmox-updates": "A versão do Proxmox e os pacotes do sistema, à parte. Sem IA",
+      "proxmox-open": "Põe a versão e/ou os pacotes do host em Espera por estudo",
       "update-next": "A próxima atualização do projeto do servidor (Proxmox ou apps)",
       "update-from-column": "A primeira atualização da coluna que escolheres",
       "update-study": "O agente estuda-a; a coluna fica como está",
@@ -918,9 +990,11 @@
       "haWrite": "Muda alguma coisa no Home Assistant",
       "board-move": "Passa uma tarefa para a coluna que escolheres",
       "update-has-more": "Sim se ainda houver atualizações na coluna",
-      "restart": "Acaba e começa outra vez do início"
+      "restart": "Acaba e começa outra vez do início",
+      "proxmoxRead": "Lê do Proxmox, sem mudar nada",
+      "proxmoxWrite": "Muda alguma coisa no Proxmox"
     },
-    "proxmoxHint": "{{count}} ações: discos e atualizações",
+    "proxmoxHint": "{{count}} ações: CTs e VMs, snapshots, storage, discos e atualizações",
     "homeassistantHint": "{{count}} ações: estados, serviços, automações, atualizações, backups…",
     "restart": "Recomeçar o workflow"
   },
@@ -1089,7 +1163,9 @@
       "agentId": "Falta o sítio do backup."
     },
     "stateId": "Escolhe a coluna",
-    "taskId": "Diz qual é a tarefa"
+    "taskId": "Diz qual é a tarefa",
+    "guestTarget": "Falta o CT ou VM.",
+    "snapshot": "Falta o nome do snapshot."
   },
   "warnings": {
     "notUpstream": "Usa um dado de um passo que não vem antes deste: fica vazio.",
@@ -1165,6 +1241,43 @@
     "updates": {
       "list": "Ver atualizações",
       "open": "Abrir para estudo"
+    },
+    "nodes": {
+      "list": "Ver os nós"
+    },
+    "version": {
+      "get": "Versão do Proxmox"
+    },
+    "tasks": {
+      "list": "Tarefas a correr"
+    },
+    "guests": {
+      "list": "Ver os CTs e VMs"
+    },
+    "guest": {
+      "status": "Estado de um CT ou VM",
+      "config": "Configuração de um CT ou VM",
+      "start": "Ligar",
+      "shutdown": "Desligar",
+      "reboot": "Reiniciar",
+      "stop": "Forçar a paragem",
+      "backup": "Fazer um backup"
+    },
+    "snapshots": {
+      "list": "Ver os snapshots"
+    },
+    "snapshot": {
+      "create": "Fazer um snapshot",
+      "delete": "Apagar um snapshot"
+    },
+    "storage": {
+      "list": "Ver o storage"
+    },
+    "physicalDisks": {
+      "list": "Discos físicos"
+    },
+    "zfs": {
+      "list": "Pools ZFS"
     }
   },
   "attachments": {
@@ -1287,5 +1400,13 @@
     "system": "Sistema",
     "supervisor": "Supervisor",
     "backups": "Backups"
+  },
+  "proxmoxGroups": {
+    "nodes": "Nós",
+    "guests": "CTs e VMs",
+    "snapshots": "Snapshots e backups",
+    "storage": "Storage",
+    "disks": "Discos",
+    "updates": "Atualizações"
   }
 }

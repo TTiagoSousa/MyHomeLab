@@ -10,6 +10,12 @@ export interface ServerUpdates {
 }
 
 const PVE_PACKAGE = 'pve-manager';
+/** O próprio Proxmox VE: vem na atualização da versão, não na dos pacotes do sistema. */
+export const PVE_CORE_PACKAGES = [PVE_PACKAGE, 'proxmox-ve'];
+
+/** Os pacotes do sistema por atualizar (o kernel e o resto do Debian), sem o Proxmox VE. */
+export const systemPackages = (result: Pick<ServerUpdates, 'packages'>) =>
+  result.packages.filter((item) => !PVE_CORE_PACKAGES.includes(item.name));
 
 /**
  * O que há para atualizar em cada nó, lido de /nodes/{node}/apt/update — a lista

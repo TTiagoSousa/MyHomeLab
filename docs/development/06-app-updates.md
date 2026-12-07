@@ -166,8 +166,13 @@ resumed only once, and attempts still validating are stopped.
 
 Host updates follow the same flow with differences: the commands run on the host itself,
 there is **no snapshot and no automatic rollback** (a failure ends in `FAILED`), and a
-reboot is always a separate step that needs the user's yes. Pending Debian packages
-without a new Proxmox VE version become their own "system packages" update.
+reboot is always a separate step that needs the user's yes. Each host has two updates, each
+with its own task and study: the new **Proxmox VE version** (`pve-manager`, installed with
+`apt dist-upgrade`, which also takes the packages) and the **system packages** (`hostPackages`:
+the kernel and the rest of Debian, without `pve-manager` and `proxmox-ve`, installed with
+`apt-get install --only-upgrade`). Both can be open at the same time (`updateTarget` is
+`server:<id>:version` or `server:<id>:packages`); one that is already installed closes on the
+next check.
 
 ### Updates driven by a workflow
 

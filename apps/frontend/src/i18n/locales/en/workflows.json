@@ -631,7 +631,79 @@
       "growGbHint": "1 to 50 GB. Only grows if the storage keeps at least 5 GB free; in a VM the partition still has to be grown inside.",
       "writeWarning": "This step really changes things (in Proxmox or in the project). \"Simulate\" changes nothing.",
       "updatesHint": "Only Proxmox itself (the host), not the apps. None ticked: checks all of them.",
-      "openHint": "All the packages of each server go in a single task, in the server project, in Waiting for study. Installs nothing."
+      "server": "Server",
+      "serverHint": "With a single server connected, that one is used.",
+      "onlyOne": "The only one there is",
+      "guest": "CT or VM",
+      "guestHint": "The number (e.g. 101) or the name. Takes tokens from earlier steps.",
+      "search": "Search (optional)",
+      "searchHint": "Part of the name or the number.",
+      "status": "Status",
+      "statuses": {
+        "all": "All",
+        "running": "Running",
+        "stopped": "Stopped"
+      },
+      "snapshot": "Snapshot name",
+      "snapshotHint": "Starts with a letter; only letters, numbers, \"_\" and \"-\".",
+      "description": "Description (optional)",
+      "storage": "Storage (optional)",
+      "storageHint": "Where the backup goes. Empty: the Proxmox default storage.",
+      "kinds": "Which updates",
+      "kindsHint": "None ticked: both. Each one has its own task and study.",
+      "updateKinds": {
+        "version": "The Proxmox VE version",
+        "packages": "The system packages (kernel and Debian)"
+      },
+      "hints": {
+        "nodes": {
+          "list": "The server nodes with CPU, memory, system disk, version and kernel."
+        },
+        "version": {
+          "get": "The installed Proxmox VE version."
+        },
+        "tasks": {
+          "list": "What is running now on each node (backups, migrations…). Gives backupRunning."
+        },
+        "guests": {
+          "list": "The CTs and VMs (without templates), with status, CPU, memory and disk."
+        },
+        "guest": {
+          "status": "The current state of a CT or VM: running or not, CPU and memory.",
+          "config": "The configuration of a CT or VM (memory, disks, network…).",
+          "start": "Starts the CT or VM and waits for it to boot.",
+          "shutdown": "Shuts the CT or VM down gracefully (like pressing the button).",
+          "reboot": "Reboots the CT or VM.",
+          "stop": "Stops it by force, without a graceful shutdown. Only when the normal shutdown does not work.",
+          "backup": "Takes a backup (vzdump, snapshot mode) and waits up to 10 minutes."
+        },
+        "snapshots": {
+          "list": "The snapshots of a CT or VM, oldest to newest (latest)."
+        },
+        "snapshot": {
+          "create": "Takes a snapshot of the CT or VM and waits for it to finish.",
+          "delete": "Deletes a snapshot of the CT or VM."
+        },
+        "storage": {
+          "list": "The storages with used and free space, fullest first."
+        },
+        "disks": {
+          "list": "The disk usage of each CT and VM, with the free space on the storage."
+        },
+        "disk": {
+          "grow": "Grows the disk of a CT or VM (an item from \"Read disks\")."
+        },
+        "physicalDisks": {
+          "list": "The physical disks of each node, with their health (SMART)."
+        },
+        "zfs": {
+          "list": "The ZFS pools of each node, with state and space."
+        },
+        "updates": {
+          "list": "Only Proxmox itself (the host), not the apps: the new Proxmox VE version and the system packages, each on its own.",
+          "open": "Puts the Proxmox VE version and/or the packages in Waiting for study, in the server project, each in its own task. Installs nothing."
+        }
+      }
     },
     "doc": {
       "hint": "Creates a log in Documents, in the folder you write (missing folders are created).",
@@ -906,8 +978,8 @@
       "doc": "A log in a Documents folder",
       "proxmox-list": "Disk usage of the CTs and VMs. No AI",
       "proxmox-grow": "Grows the disk of a CT or VM in Proxmox",
-      "proxmox-updates": "System packages and a new Proxmox version. No AI",
-      "proxmox-open": "Puts the host updates in the project, in Waiting for study",
+      "proxmox-updates": "The Proxmox version and the system packages, separately. No AI",
+      "proxmox-open": "Puts the host version and/or packages in Waiting for study",
       "update-next": "The next update in the server project (Proxmox or apps)",
       "update-from-column": "The first update in the column you choose",
       "update-study": "The agent studies it; the column stays as it is",
@@ -918,9 +990,11 @@
       "haWrite": "Changes something in Home Assistant",
       "board-move": "Moves a task to the column you choose",
       "update-has-more": "Yes if there are still updates in the column",
-      "restart": "Ends and starts again from the beginning"
+      "restart": "Ends and starts again from the beginning",
+      "proxmoxRead": "Reads from Proxmox, changes nothing",
+      "proxmoxWrite": "Changes something in Proxmox"
     },
-    "proxmoxHint": "{{count}} actions: disks and updates",
+    "proxmoxHint": "{{count}} actions: CTs and VMs, snapshots, storage, disks and updates",
     "homeassistantHint": "{{count}} actions: states, services, automations, updates, backups…",
     "restart": "Restart the workflow"
   },
@@ -1089,7 +1163,9 @@
       "agentId": "The backup location is missing."
     },
     "stateId": "Choose the column",
-    "taskId": "Say which task"
+    "taskId": "Say which task",
+    "guestTarget": "The CT or VM is missing.",
+    "snapshot": "The snapshot name is missing."
   },
   "warnings": {
     "notUpstream": "Uses data from a step that does not come before this one: it stays empty.",
@@ -1165,6 +1241,43 @@
     "updates": {
       "list": "Check updates",
       "open": "Open for study"
+    },
+    "nodes": {
+      "list": "List nodes"
+    },
+    "version": {
+      "get": "Proxmox version"
+    },
+    "tasks": {
+      "list": "Running tasks"
+    },
+    "guests": {
+      "list": "List CTs and VMs"
+    },
+    "guest": {
+      "status": "CT or VM status",
+      "config": "CT or VM configuration",
+      "start": "Start",
+      "shutdown": "Shut down",
+      "reboot": "Reboot",
+      "stop": "Force stop",
+      "backup": "Back up"
+    },
+    "snapshots": {
+      "list": "List snapshots"
+    },
+    "snapshot": {
+      "create": "Take a snapshot",
+      "delete": "Delete a snapshot"
+    },
+    "storage": {
+      "list": "List storage"
+    },
+    "physicalDisks": {
+      "list": "Physical disks"
+    },
+    "zfs": {
+      "list": "ZFS pools"
     }
   },
   "attachments": {
@@ -1287,5 +1400,13 @@
     "system": "System",
     "supervisor": "Supervisor",
     "backups": "Backups"
+  },
+  "proxmoxGroups": {
+    "nodes": "Nodes",
+    "guests": "CTs and VMs",
+    "snapshots": "Snapshots and backups",
+    "storage": "Storage",
+    "disks": "Disks",
+    "updates": "Updates"
   }
 }

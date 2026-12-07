@@ -9,10 +9,17 @@ import { renderTemplate } from '../helpers/renderTemplate';
 import { lastDiskGrowths } from '../helpers/lastDiskGrowths';
 import { NodeResult, asText } from '../workflow.types';
 import { NodeContext, NodeRunner, configList, configText } from './nodeContext';
+import { runProxmoxMore } from './runProxmoxMore';
+import { systemPackages } from 'src/server-connection/helpers/serverUpdates';
+import {
+  HOST_UPDATE_KINDS,
+  HostUpdateKind,
+} from 'src/app-update/helpers/hostUpdateKind';
 
 /**
  * O nó "Proxmox", sem IA: ler o disco dos CTs e VMs (com o espaço livre no storage de
- * cada um), aumentar um disco, ver as atualizações do host e abri-las para estudo. As regras (a partir de que %, quanto aumentar) ficam nos
+ * cada um), aumentar um disco, ver as atualizações do host (a versão e os pacotes) e
+ * abri-las para estudo; as outras rotas (nós, CTs e VMs, snapshots…) estão no runProxmoxMore. As regras (a partir de que %, quanto aumentar) ficam nos
  * passos do workflow; aqui só ficam os travões que nenhum workflow pode passar.
  */
 
@@ -278,65 +285,94 @@ async function connectionsOf(context: NodeContext) {
   });
 }
 
+/** Que atualizações do host: a versão do Proxmox VE e/ou os pacotes (vazio = as duas). */
+const kindsOf = (context: NodeContext): HostUpdateKind[] =>
+  configList(context, 'kinds').filter((kind): kind is HostUpdateKind =>
+    (HOST_UPDATE_KINDS as readonly string[]).includes(kind),
+  );
+
 /**
- * Só o host (o próprio Proxmox: pacotes do sistema e versão nova do PVE), não as apps.
- * `pending` conta os servidores com atualizações ainda por abrir no projeto.
+ * Só o host (o próprio Proxmox), não as apps: a versão nova do Proxmox VE e os pacotes do
+ * sistema (o kernel e o resto do Debian), cada um a sua atualização. `pending` conta as
+ * que ainda estão por abrir no projeto.
  */
 async function readUpdates(context: NodeContext): Promise<NodeResult> {
+  const kinds = kindsOf(context);
+  const wants = (kind: HostUpdateKind) => !kinds.length || kinds.includes(kind);
   const servers: Record<string, unknown>[] = [];
   const lines: string[] = [];
   let count = 0;
   let pending = 0;
   for (const server of await connectionsOf(context)) {
-    const { result, open } = await context.deps.updates.checkHostNow(server);
-    count += result.total;
-    if (open?.available) pending++;
-    const pve = result.pve ? `${result.pve.from} → ${result.pve.to}` : null;
+    const { result, version, packages } =
+      await context.deps.updates.checkHostNow(server);
+    const pve =
+      wants('version') && result.pve
+        ? `${result.pve.from} → ${result.pve.to}`
+        : null;
+    const list = wants('packages') ? systemPackages(result) : [];
+    count += list.length + (pve ? 1 : 0);
+    const shown = [
+      wants('version') ? version : null,
+      wants('packages') ? packages : null,
+    ];
+    pending += shown.filter((open) => open?.available).length;
     servers.push({
       serverId: server.id,
       server: server.name,
-      packages: result.total,
       pve,
-      status: open?.statusName ?? null,
-      task: open?.task ?? null,
-      available: open?.available ?? false,
-      list: result.packages,
+      packages: list.length,
+      version: wants('version') ? version : null,
+      packagesUpdate: wants('packages') ? packages : null,
+      list,
     });
+    const state = (open: typeof version) =>
+      open
+        ? ` (${open.available ? 'por abrir' : `${open.statusName}${open.task ? `, ${open.task}` : ''}`})`
+        : '';
     lines.push(
-      result.total
-        ? `${server.name}: ${result.total} pacotes${pve ? ` (Proxmox VE ${pve})` : ''}${open ? `, ${open.available ? 'por abrir' : `${open.statusName}${open.task ? ` (${open.task})` : ''}`}` : ''}\n` +
-            result.packages
+      [
+        pve ? `${server.name}: Proxmox VE ${pve}${state(version)}` : null,
+        list.length
+          ? `${server.name}: ${list.length} pacotes do sistema${state(packages)}\n` +
+            list
               .map((item) => `- ${item.name} ${item.from ?? '—'} → ${item.to}`)
               .join('\n')
-        : `${server.name}: em dia`,
+          : null,
+      ]
+        .filter(Boolean)
+        .join('\n') || `${server.name}: em dia`,
     );
   }
   return {
     output: { count, pending, servers, text: lines.join('\n\n') },
     summary: count
-      ? `${count} pacotes por atualizar${pending ? `, ${pending} por abrir` : ', já no projeto'}`
+      ? `${count} por atualizar${pending ? `, ${pending} por abrir` : ', já no projeto'}`
       : 'Tudo em dia',
   };
 }
 
-/** Abre a atualização do host de cada servidor (todos os pacotes numa só tarefa) para estudo. */
+/** Abre para estudo a versão do Proxmox VE e/ou os pacotes de cada servidor (cada uma a sua tarefa). */
 async function openUpdates(context: NodeContext): Promise<NodeResult> {
   const opened: {
     serverId: string;
     server: string;
+    kind: HostUpdateKind;
     task: string | null;
-    packages: number | null | undefined;
-    version: string | undefined;
+    packages: number | null;
+    version: string;
   }[] = [];
   for (const server of await connectionsOf(context)) {
-    const update = await context.deps.updates.openHostForStudy(
+    const updates = await context.deps.updates.openHostForStudy(
       server.id,
       `Pelo workflow "${context.workflow.name}".`,
+      kindsOf(context),
     );
-    if (update) {
+    for (const update of updates) {
       opened.push({
         serverId: server.id,
         server: server.name,
+        kind: update.kind,
         task: update.task,
         packages: update.hostPackages,
         version: update.toVersion,
@@ -350,7 +386,7 @@ async function openUpdates(context: NodeContext): Promise<NodeResult> {
       tasks: opened.map((item) => item.task).filter(Boolean),
     },
     summary: opened.length
-      ? `Em Espera por estudo: ${opened.map((item) => `${item.server}${item.task ? ` (${item.task})` : ''}`).join(', ')}`
+      ? `Em Espera por estudo: ${opened.map((item) => `${item.server} · ${item.kind === 'version' ? 'Proxmox VE' : 'pacotes'}${item.task ? ` (${item.task})` : ''}`).join(', ')}`
       : 'Nada por abrir',
   };
 }
@@ -362,12 +398,7 @@ export const runProxmox: NodeRunner = async (context) => {
   if (operation === 'disk.grow') return growDisk(context);
   if (operation === 'updates.list') return readUpdates(context);
   if (operation === 'updates.open') return openUpdates(context);
+  const more = runProxmoxMore(context, operation);
+  if (more) return more;
   throw new Error(`Escolhe a operação do Proxmox ("${operation}" não existe).`);
 };
-
-export const PROXMOX_OPERATIONS = {
-  'disks.list': { label: 'Ler discos', write: false },
-  'disk.grow': { label: 'Aumentar disco', write: true },
-  'updates.list': { label: 'Ver atualizações', write: false },
-  'updates.open': { label: 'Abrir para estudo', write: true },
-} as const;

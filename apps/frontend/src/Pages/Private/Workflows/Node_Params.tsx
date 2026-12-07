@@ -8,7 +8,10 @@ import {
   CONDITION_OPS,
   GMAIL_GROUPS,
   GMAIL_OPERATIONS,
+  PROXMOX_GROUPS,
+  PROXMOX_GUEST_STATUSES,
   PROXMOX_OPERATIONS,
+  PROXMOX_UPDATE_KINDS,
   UPDATE_OPERATIONS,
   UPDATE_PARTS,
   UPDATE_PROVIDERS,
@@ -391,30 +394,61 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
 
   const renderProxmox = () => {
     const operation = proxmoxOperation(config.operation);
+    const has = (name: (typeof operation.fields)[number]) => operation.fields.includes(name);
+    const serverOptions = options.servers.map((server) => ({ value: server.id, label: server.name }));
+    const kinds = configList(config, 'kinds');
+    const toggleKind = (kind: string, on: boolean) => set({ kinds: PROXMOX_UPDATE_KINDS.filter((item) => (item === kind ? on : kinds.includes(item))) });
     return (
       <>
         <Field label={t('panel.gmail.operation')}>
-          <Global_Dropdown value={operation.op} onChange={(value) => set({ operation: value })} options={PROXMOX_OPERATIONS.map((item) => ({ value: item.op, label: t(`proxmoxOps.${item.op}`) }))} />
+          <Global_Dropdown
+            value={operation.op}
+            onChange={(value) => set({ operation: value })}
+            options={PROXMOX_GROUPS.flatMap((group) => PROXMOX_OPERATIONS.filter((item) => item.group === group).map((item) => ({ value: item.op, label: `${t(`proxmoxGroups.${group}`)} · ${t(`proxmoxOps.${item.op}`)}` })))}
+            maxVisibleOptions={8}
+          />
         </Field>
-        {operation.op.startsWith('updates.') ? (
-          <Field label={t('panel.proxmox.servers')} hint={t(`panel.proxmox.${operation.op === 'updates.list' ? 'updatesHint' : 'openHint'}`)}>
-            <Account_Picker key={field('serverIds')} accounts={options.servers.map((server) => ({ value: server.id, label: server.name }))} selected={configList(config, 'serverIds')} onChange={(serverIds) => set({ serverIds })} textKeys='panel.proxmox' />
+        <p className='Workflow_Panel_Hint'>{t(`panel.proxmox.hints.${operation.op}`)}</p>
+        {has('server') && (
+          <Field label={t('panel.proxmox.server')} hint={t('panel.proxmox.serverHint')}>
+            <Global_Dropdown value={text('serverId')} onChange={(serverId) => set({ serverId })} options={[{ value: '', label: t('panel.proxmox.onlyOne') }, ...serverOptions]} />
           </Field>
-        ) : operation.op === 'disks.list' ? (
+        )}
+        {has('servers') && (
+          <Field label={t('panel.proxmox.servers')} hint={operation.group === 'updates' ? t('panel.proxmox.updatesHint') : undefined}>
+            <Account_Picker key={field('serverIds')} accounts={serverOptions} selected={configList(config, 'serverIds')} onChange={(serverIds) => set({ serverIds })} textKeys='panel.proxmox' />
+          </Field>
+        )}
+        {has('guest') && template('target', t('panel.proxmox.guest'), 1, t('panel.proxmox.guestHint'), '101')}
+        {has('search') && template('search', t('panel.proxmox.search'), 1, t('panel.proxmox.searchHint'))}
+        {has('status') && (
+          <Field label={t('panel.proxmox.status')}>
+            <Segmented options={PROXMOX_GUEST_STATUSES.map((value) => ({ value, label: t(`panel.proxmox.statuses.${value || 'all'}`) }))} value={text('status')} onChange={(status) => set({ status })} />
+          </Field>
+        )}
+        {has('snapshot') && template('snapshot', t('panel.proxmox.snapshot'), 1, t('panel.proxmox.snapshotHint'), 'antes_update')}
+        {has('description') && template('description', t('panel.proxmox.description'), 2)}
+        {has('storage') && template('storage', t('panel.proxmox.storage'), 1, t('panel.proxmox.storageHint'), 'local')}
+        {has('vmids') && (
           <>
-            <Field label={t('panel.proxmox.servers')}>
-              <Account_Picker key={field('serverIds')} accounts={options.servers.map((server) => ({ value: server.id, label: server.name }))} selected={configList(config, 'serverIds')} onChange={(serverIds) => set({ serverIds })} textKeys='panel.proxmox' />
-            </Field>
             {template('vmids', t('panel.proxmox.vmids'), 1, t('panel.proxmox.vmidsHint'), '101, 102')}
             {template('serverId', t('panel.proxmox.serverId'), 1, t('panel.proxmox.serverIdHint'), '{{cada.item.serverId}}')}
           </>
-        ) : (
-          <>
-            {template('target', t('panel.proxmox.target'), 1, t('panel.proxmox.targetHint'), '{{cada.item}}')}
-            <Field label={t('panel.proxmox.growGb')} hint={t('panel.proxmox.growGbHint')} id={field('growGb')}>
-              {numberInput('growGb', 20, 1, 50)}
-            </Field>
-          </>
+        )}
+        {has('disk') && template('target', t('panel.proxmox.target'), 1, t('panel.proxmox.targetHint'), '{{cada.item}}')}
+        {has('growGb') && (
+          <Field label={t('panel.proxmox.growGb')} hint={t('panel.proxmox.growGbHint')} id={field('growGb')}>
+            {numberInput('growGb', 20, 1, 50)}
+          </Field>
+        )}
+        {has('kinds') && (
+          <Field label={t('panel.proxmox.kinds')} hint={t('panel.proxmox.kindsHint')}>
+            <>
+              {PROXMOX_UPDATE_KINDS.map((kind) => (
+                <Check_Field key={kind} id={field(`kind-${kind}`)} label={t(`panel.proxmox.updateKinds.${kind}`)} checked={kinds.includes(kind)} onChange={(on) => toggleKind(kind, on)} />
+              ))}
+            </>
+          </Field>
         )}
         {operation.write && <p className='Workflow_Warning'>{t('panel.proxmox.writeWarning')}</p>}
       </>

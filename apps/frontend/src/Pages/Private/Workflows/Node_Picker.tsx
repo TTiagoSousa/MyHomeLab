@@ -27,12 +27,18 @@ const GMAIL_ENTRIES: Picker_Entry[] = GMAIL_OPERATIONS.map((operation) =>
 const PROXMOX_ENTRY_CONFIG: Record<string, { key: string; config: Record<string, unknown> }> = {
   'disks.list': { key: 'proxmox-list', config: { serverIds: [], vmids: '' } },
   'disk.grow': { key: 'proxmox-grow', config: { target: '', growGb: 20 } },
-  'updates.list': { key: 'proxmox-updates', config: { serverIds: [] } },
-  'updates.open': { key: 'proxmox-open', config: { serverIds: [] } },
+  'updates.list': { key: 'proxmox-updates', config: { serverIds: [], kinds: [] } },
+  'updates.open': { key: 'proxmox-open', config: { serverIds: [], kinds: [] } },
 };
 
+const proxmoxEntryConfig = (operation: (typeof PROXMOX_OPERATIONS)[number]) => ({
+  ...(operation.fields.includes('server') ? { serverId: '' } : {}),
+  ...(operation.fields.includes('guest') ? { target: '' } : {}),
+  ...(operation.fields.includes('snapshot') ? { snapshot: '' } : {}),
+});
+
 const PROXMOX_ENTRIES: Picker_Entry[] = PROXMOX_OPERATIONS.map((operation) =>
-  entry(PROXMOX_ENTRY_CONFIG[operation.op].key, 'proxmox', { operation: operation.op, ...PROXMOX_ENTRY_CONFIG[operation.op].config }, `proxmoxOps.${operation.op}`),
+  entry(PROXMOX_ENTRY_CONFIG[operation.op]?.key ?? `proxmox-${operation.op}`, 'proxmox', { operation: operation.op, ...(PROXMOX_ENTRY_CONFIG[operation.op]?.config ?? proxmoxEntryConfig(operation)) }, `proxmoxOps.${operation.op}`),
 );
 
 const HA_ENTRIES: Picker_Entry[] = HA_OPERATIONS.map((operation) =>
@@ -101,13 +107,14 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
   const words = query.trim().toLowerCase();
   const matches = words
     ? [...GMAIL_ENTRIES, ...PROXMOX_ENTRIES, ...HA_ENTRIES, ...sections.flatMap((section) => section.entries)].filter((item) =>
-        `${label(item)} ${item.type === 'gmail' ? 'gmail email' : item.type === 'homeassistant' ? 'home assistant ha' : ''}`.toLowerCase().includes(words),
+        `${label(item)} ${item.type === 'gmail' ? 'gmail email' : item.type === 'homeassistant' ? 'home assistant ha' : item.type === 'proxmox' ? 'proxmox pve' : ''}`.toLowerCase().includes(words),
       )
     : [];
 
   const hintKey = (item: Picker_Entry) => {
     if (item.type === 'gmail') return GMAIL_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'gmailWrite' : 'gmailRead';
     if (item.type === 'homeassistant') return HA_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'haWrite' : 'haRead';
+    if (item.type === 'proxmox' && !PROXMOX_ENTRY_CONFIG[String(item.config.operation)]) return PROXMOX_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'proxmoxWrite' : 'proxmoxRead';
     return item.key.startsWith('agent-') ? 'agent' : item.key;
   };
 

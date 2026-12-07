@@ -77,12 +77,47 @@ export const GMAIL_OPERATIONS: Gmail_Operation[] = [
   { op: 'rules.doc', group: 'rules', write: true, fields: ['accounts'], outputs: ['written'] },
 ];
 
-export const PROXMOX_OPERATIONS = [
-  { op: 'disks.list', write: false, outputs: ['disks', 'maxUsage', 'count', 'text'] },
-  { op: 'disk.grow', write: true, outputs: ['grown', 'disk', 'storage', 'storageFreeGb'] },
-  { op: 'updates.list', write: false, outputs: ['count', 'pending', 'servers', 'text'] },
-  { op: 'updates.open', write: true, outputs: ['opened', 'tasks', 'updates'] },
-] as const;
+export type Proxmox_Field = 'servers' | 'server' | 'guest' | 'search' | 'status' | 'snapshot' | 'description' | 'storage' | 'vmids' | 'disk' | 'growGb' | 'kinds';
+
+export type Proxmox_Group = 'nodes' | 'guests' | 'snapshots' | 'storage' | 'disks' | 'updates';
+
+interface Proxmox_Operation {
+  op: string;
+  group: Proxmox_Group;
+  write: boolean;
+  fields: Proxmox_Field[];
+  outputs: string[];
+}
+
+export const PROXMOX_GROUPS: Proxmox_Group[] = ['nodes', 'guests', 'snapshots', 'storage', 'disks', 'updates'];
+
+export const PROXMOX_UPDATE_KINDS = ['version', 'packages'] as const;
+
+export const PROXMOX_GUEST_STATUSES = ['', 'running', 'stopped'] as const;
+
+export const PROXMOX_OPERATIONS: Proxmox_Operation[] = [
+  { op: 'nodes.list', group: 'nodes', write: false, fields: ['server'], outputs: ['count', 'nodes', 'text'] },
+  { op: 'version.get', group: 'nodes', write: false, fields: ['server'], outputs: ['version', 'release'] },
+  { op: 'tasks.list', group: 'nodes', write: false, fields: ['server'], outputs: ['count', 'tasks', 'backupRunning', 'text'] },
+  { op: 'guests.list', group: 'guests', write: false, fields: ['server', 'search', 'status'], outputs: ['count', 'running', 'guests', 'text'] },
+  { op: 'guest.status', group: 'guests', write: false, fields: ['server', 'guest'], outputs: ['vmid', 'name', 'status', 'running', 'cpu', 'memGb'] },
+  { op: 'guest.config', group: 'guests', write: false, fields: ['server', 'guest'], outputs: ['config', 'text'] },
+  { op: 'guest.start', group: 'guests', write: true, fields: ['server', 'guest'], outputs: ['vmid', 'name', 'result'] },
+  { op: 'guest.shutdown', group: 'guests', write: true, fields: ['server', 'guest'], outputs: ['vmid', 'name', 'result'] },
+  { op: 'guest.reboot', group: 'guests', write: true, fields: ['server', 'guest'], outputs: ['vmid', 'name', 'result'] },
+  { op: 'guest.stop', group: 'guests', write: true, fields: ['server', 'guest'], outputs: ['vmid', 'name', 'result'] },
+  { op: 'snapshots.list', group: 'snapshots', write: false, fields: ['server', 'guest'], outputs: ['count', 'snapshots', 'latest', 'text'] },
+  { op: 'snapshot.create', group: 'snapshots', write: true, fields: ['server', 'guest', 'snapshot', 'description'], outputs: ['vmid', 'name', 'snapshot'] },
+  { op: 'snapshot.delete', group: 'snapshots', write: true, fields: ['server', 'guest', 'snapshot'], outputs: ['vmid', 'name', 'snapshot'] },
+  { op: 'guest.backup', group: 'snapshots', write: true, fields: ['server', 'guest', 'storage'], outputs: ['vmid', 'name', 'storage', 'result'] },
+  { op: 'storage.list', group: 'storage', write: false, fields: ['server'], outputs: ['count', 'storages', 'maxUsage', 'text'] },
+  { op: 'disks.list', group: 'disks', write: false, fields: ['servers', 'vmids'], outputs: ['disks', 'maxUsage', 'count', 'text'] },
+  { op: 'disk.grow', group: 'disks', write: true, fields: ['disk', 'growGb'], outputs: ['grown', 'disk', 'storage', 'storageFreeGb'] },
+  { op: 'physicalDisks.list', group: 'disks', write: false, fields: ['server'], outputs: ['count', 'failing', 'disks', 'text'] },
+  { op: 'zfs.list', group: 'disks', write: false, fields: ['server'], outputs: ['count', 'degraded', 'pools', 'text'] },
+  { op: 'updates.list', group: 'updates', write: false, fields: ['servers', 'kinds'], outputs: ['count', 'pending', 'servers', 'text'] },
+  { op: 'updates.open', group: 'updates', write: true, fields: ['servers', 'kinds'], outputs: ['opened', 'tasks', 'updates'] },
+];
 
 export const UPDATE_OPERATIONS = [
   { op: 'update.open', ports: ['out'], outputs: ['opened', 'tasks', 'updates', 'text'] },
@@ -101,7 +136,7 @@ export const UPDATE_PARTS = ['app', 'system', 'addons', 'hacs', 'firmware', 'oth
 
 export const UPDATE_PROVIDERS = ['', 'HOME_ASSISTANT', 'NEXTCLOUD'] as const;
 
-export const proxmoxOperation = (op: unknown) => PROXMOX_OPERATIONS.find((item) => item.op === op) ?? PROXMOX_OPERATIONS[0];
+export const proxmoxOperation = (op: unknown) => PROXMOX_OPERATIONS.find((item) => item.op === op) ?? PROXMOX_OPERATIONS.find((item) => item.op === 'disks.list')!;
 
 export const GMAIL_GROUPS: Gmail_Operation['group'][] = ['messages', 'threads', 'drafts', 'labels', 'rules'];
 
@@ -444,9 +479,13 @@ export const nodeProblems = (node: WorkflowNode, context: Problems_Context): str
         if (key && blank(key)) problems.push(`problems.ha.${key}`);
       });
       break;
-    case 'proxmox':
-      if (config.operation === 'disk.grow' && blank('target')) problems.push('problems.diskTarget');
+    case 'proxmox': {
+      const fields = proxmoxOperation(config.operation).fields;
+      if (fields.includes('disk') && blank('target')) problems.push('problems.diskTarget');
+      if (fields.includes('guest') && blank('target')) problems.push('problems.guestTarget');
+      if (fields.includes('snapshot') && blank('snapshot')) problems.push('problems.snapshot');
       break;
+    }
     case 'update':
       if (!['update.next', 'update.fromColumn', 'update.hasMore', 'update.open'].includes(String(config.operation)) && blank('updateId')) problems.push('problems.updateId');
       if (['update.fromColumn', 'update.hasMore'].includes(String(config.operation)) && blank('stateId')) problems.push('problems.stateId');

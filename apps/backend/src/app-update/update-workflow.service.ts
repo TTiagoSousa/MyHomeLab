@@ -562,7 +562,12 @@ export class UpdateWorkflowService {
           { status: AppUpdateStatus.NEW, boardTaskId: { not: null } },
         ],
       },
-      select: { accountId: true, hostServerId: true, component: true },
+      select: {
+        accountId: true,
+        hostServerId: true,
+        component: true,
+        hostPackages: true,
+      },
     });
     const busy = new Set(opened.map(updateTarget));
     const started: UpdateWithAccount[] = [];

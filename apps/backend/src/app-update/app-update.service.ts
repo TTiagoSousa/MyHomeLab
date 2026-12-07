@@ -30,7 +30,13 @@ import { createProxmoxClient } from 'src/proxmox/proxmox.client';
 import {
   ServerUpdates,
   serverUpdates,
+  systemPackages,
 } from 'src/server-connection/helpers/serverUpdates';
+import {
+  HOST_UPDATE_KINDS,
+  HostUpdateKind,
+  hostUpdateKind,
+} from './helpers/hostUpdateKind';
 import { NotificationService } from 'src/notification/notification.service';
 import { CheckState, UpdateAttemptService } from './update-attempt.service';
 import { cleanVersion } from 'src/integrations/releases';
@@ -465,12 +471,12 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
   }
 
   /**
-   * Chamado depois de se ver as atualizações de um servidor (de 6 em 6 horas). No
-   * host abre-se uma atualização de cada vez, como numa app (a tarefa no quadro e a
-   * espera do estudo):
-   * - uma versão nova do Proxmox VE (os pacotes do sistema vão juntos);
-   * - sem versão nova, os pacotes do sistema por atualizar (`hostPackages`).
-   * Se já estiver em dia (atualizado à mão), a em aberto fica feita.
+   * Chamado depois de se ver as atualizações de um servidor (de 6 em 6 horas). No host há
+   * duas atualizações à parte, cada uma com a sua tarefa e o seu estudo:
+   * - a versão nova do Proxmox VE (o pve-manager; instala-se com tudo o que vem com ela);
+   * - os pacotes do sistema por atualizar (`hostPackages`: o kernel e o resto do Debian,
+   *   sem o próprio Proxmox VE).
+   * Se uma já estiver em dia (atualizada à mão ou pela outra), a em aberto fica feita.
    */
   async onServerUpdatesChecked(
     server: ServerConnection,
@@ -478,35 +484,68 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
   ): Promise<void> {
     // Sem a lista de todos os nós não se sabe o que há por atualizar.
     if (!result.nodes.length || result.nodes.some((node) => node.error)) return;
-    let open = await this.prisma.appUpdate.findFirst({
+    const open = await this.prisma.appUpdate.findMany({
       where: { hostServerId: server.id, status: { in: OPEN } },
       orderBy: { createdAt: 'desc' },
     });
+    await this.checkHostVersion(
+      server,
+      result,
+      open.find((update) => update.hostPackages === null) ?? null,
+    );
+    await this.checkHostPackages(
+      server,
+      result,
+      open.find((update) => update.hostPackages !== null) ?? null,
+    );
+  }
+
+  /** A versão do Proxmox VE: abre a nova, ou fecha a em aberto se já está em dia. */
+  private async checkHostVersion(
+    server: ServerConnection,
+    result: ServerUpdates,
+    open: AppUpdate | null,
+  ) {
     // A correr ou por verificar, não se mexe (perdia-se o estudo e a instalação).
     if (open && HOST_BUSY.includes(open.status)) return;
     if (result.pve) {
       await this.openHostVersion(server, result, open);
       return;
     }
-    if (open && (open.hostPackages === null || !result.total)) {
+    if (!open) return;
+    const done = 'O Proxmox VE já está em dia (atualizado fora do MyHomeLab).';
+    await this.record.save(
+      open,
+      { status: AppUpdateStatus.DONE, result: done, finishedAt: now() },
+      done,
+    );
+  }
+
+  /** Os pacotes do sistema (sem o Proxmox VE): abre, acerta o número ou fecha. */
+  private async checkHostPackages(
+    server: ServerConnection,
+    result: ServerUpdates,
+    open: AppUpdate | null,
+  ) {
+    if (open && HOST_BUSY.includes(open.status)) return;
+    const total = systemPackages(result).length;
+    if (open && !total) {
       const done =
-        open.hostPackages === null
-          ? 'O Proxmox VE já está em dia (atualizado fora do MyHomeLab).'
-          : 'Os pacotes do sistema já estão instalados (fora do MyHomeLab).';
+        'Os pacotes do sistema já estão instalados (fora do MyHomeLab ou com a versão nova do Proxmox VE).';
       await this.record.save(
         open,
         { status: AppUpdateStatus.DONE, result: done, finishedAt: now() },
         done,
       );
-      open = null;
+      return;
     }
-    if (!result.total) return;
+    if (!total) return;
     if (open) {
-      if (open.hostPackages !== result.total) {
+      if (open.hostPackages !== total) {
         await this.record.save(
           open,
-          { hostPackages: result.total },
-          `Há agora ${result.total} pacotes do sistema por atualizar (eram ${open.hostPackages}).`,
+          { hostPackages: total },
+          `Há agora ${total} pacotes do sistema por atualizar (eram ${open.hostPackages}).`,
         );
       }
       return;
@@ -521,7 +560,7 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
       (
         [AppUpdateStatus.CANCELLED, AppUpdateStatus.FAILED] as AppUpdateStatus[]
       ).includes(last.status) &&
-      (last.hostPackages ?? 0) >= result.total
+      (last.hostPackages ?? 0) >= total
     ) {
       return;
     }
@@ -537,20 +576,20 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
         serverConnectionId: server.id,
         fromVersion: installed,
         toVersion: installed,
-        hostPackages: result.total,
+        hostPackages: total,
       },
     });
     await this.record.save(
       created,
       {},
-      `Há ${result.total} pacotes do sistema por atualizar no ${server.name}, sem versão nova do Proxmox VE (está na ${installed}). Fica disponível (um agente abre-a quando a tratar).`,
+      `Há ${total} pacotes do sistema por atualizar no ${server.name} (o Proxmox VE está na ${installed}${result.pve ? `; a versão nova ${cleanVersion(result.pve.to)} é outra atualização` : ''}). Fica disponível (um agente abre-a quando a tratar).`,
     );
   }
 
   /**
    * O passo "Ver atualizações" dos workflows: lê agora o que há por atualizar no host
-   * (o mesmo que a verificação de 6 em 6 horas, que cria a atualização disponível) e
-   * devolve a que está em aberto, com os pacotes. Um nó que não responda é erro.
+   * (o mesmo que a verificação de 6 em 6 horas, que cria as atualizações disponíveis) e
+   * devolve as que estão em aberto (a versão e os pacotes). Um nó que não responda é erro.
    */
   async checkHostNow(server: ServerConnection) {
     const result = await serverUpdates(
@@ -563,32 +602,40 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
       );
     }
     await this.onServerUpdatesChecked(server, result);
-    const open = await this.prisma.appUpdate.findFirst({
+    const open = await this.prisma.appUpdate.findMany({
       where: { hostServerId: server.id, status: { in: OPEN } },
       orderBy: { createdAt: 'desc' },
       include: UPDATE_INCLUDE,
     });
+    const view = (update: (typeof open)[number] | undefined) =>
+      update
+        ? {
+            id: update.id,
+            status: update.status,
+            statusName: STATUS_NAMES[update.status],
+            task: update.boardTaskKey,
+            available: isAvailable(update),
+          }
+        : null;
     return {
       result,
-      open: open
-        ? {
-            id: open.id,
-            status: open.status,
-            statusName: STATUS_NAMES[open.status],
-            task: open.boardTaskKey,
-            available: isAvailable(open),
-          }
-        : null,
+      version: view(open.find((update) => update.hostPackages === null)),
+      packages: view(open.find((update) => update.hostPackages !== null)),
     };
   }
 
   /**
-   * O passo "Abrir para estudo" dos workflows: a atualização disponível do host (todos
-   * os pacotes numa só) ganha a tarefa no projeto do servidor e passa para Espera por
-   * estudo. Sem nenhuma disponível devolve null.
+   * O passo "Abrir para estudo" dos workflows: as atualizações disponíveis do host (a
+   * versão do Proxmox VE e/ou os pacotes, conforme `kinds`; vazio = as duas) ganham a
+   * tarefa no projeto do servidor e passam para Espera por estudo.
    */
-  async openHostForStudy(serverId: string, reason: string) {
-    const update = await this.prisma.appUpdate.findFirst({
+  async openHostForStudy(
+    serverId: string,
+    reason: string,
+    kinds: HostUpdateKind[] = [],
+  ) {
+    const wanted = kinds.length ? kinds : HOST_UPDATE_KINDS;
+    const available = await this.prisma.appUpdate.findMany({
       where: {
         hostServerId: serverId,
         status: AppUpdateStatus.NEW,
@@ -597,16 +644,35 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
       orderBy: { createdAt: 'desc' },
       include: UPDATE_INCLUDE,
     });
-    if (!update) return null;
-    const text = await this.start(update, reason);
-    const saved = await this.prisma.appUpdate.findUnique({
-      where: { id: update.id },
-      select: { boardTaskKey: true, hostPackages: true, toVersion: true },
-    });
-    return { id: update.id, task: saved?.boardTaskKey ?? null, text, ...saved };
+    const opened: {
+      id: string;
+      kind: HostUpdateKind;
+      task: string | null;
+      text: string;
+      hostPackages: number | null;
+      toVersion: string;
+    }[] = [];
+    for (const kind of wanted) {
+      const update = available.find((item) => hostUpdateKind(item) === kind);
+      if (!update) continue;
+      const text = await this.start(update, reason);
+      const saved = await this.prisma.appUpdate.findUnique({
+        where: { id: update.id },
+        select: { boardTaskKey: true, hostPackages: true, toVersion: true },
+      });
+      opened.push({
+        id: update.id,
+        kind,
+        task: saved?.boardTaskKey ?? null,
+        text,
+        hostPackages: saved?.hostPackages ?? update.hostPackages,
+        toVersion: saved?.toVersion ?? update.toVersion,
+      });
+    }
+    return opened;
   }
 
-  /** Uma versão nova do Proxmox VE: abre-a, ou passa para ela a que está em aberto (dos pacotes ou de uma versão anterior). */
+  /** Uma versão nova do Proxmox VE: abre-a, ou passa para ela a que está em aberto (de uma versão anterior). */
   private async openHostVersion(
     server: ServerConnection,
     result: ServerUpdates,
@@ -615,25 +681,17 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
     const pve = result.pve!;
     const latest = cleanVersion(pve.to);
     if (open) {
-      if (
-        open.hostPackages === null &&
-        cleanVersion(open.toVersion) === latest
-      ) {
-        return;
-      }
+      if (cleanVersion(open.toVersion) === latest) return;
       const newer = newerVersion(open, `${latest} do Proxmox VE`);
       await this.record.save(
         open,
         {
           fromVersion: cleanVersion(pve.from),
           toVersion: latest,
-          hostPackages: null,
           releaseUrl: PVE_ROADMAP_URL,
           ...newer.data,
         },
-        open.hostPackages === null
-          ? newer.text
-          : `${newer.text} Os pacotes do sistema vão juntos.`,
+        newer.text,
       );
       return;
     }
@@ -657,7 +715,7 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
     await this.record.save(
       created,
       {},
-      `Saiu a versão ${latest} do Proxmox VE (está instalada a ${created.fromVersion}; ${result.total} pacotes por atualizar). Fica disponível (um agente abre-a quando a tratar).`,
+      `Saiu a versão ${latest} do Proxmox VE (está instalada a ${created.fromVersion}). Fica disponível (um agente abre-a quando a tratar).`,
     );
   }
 
@@ -1157,7 +1215,12 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
           { status: AppUpdateStatus.NEW, boardTaskId: { not: null } },
         ],
       },
-      select: { accountId: true, hostServerId: true, component: true },
+      select: {
+        accountId: true,
+        hostServerId: true,
+        component: true,
+        hostPackages: true,
+      },
     });
     const busy = new Set(opened.map(updateTarget));
     let placed = 0;

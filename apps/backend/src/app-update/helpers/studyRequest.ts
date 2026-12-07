@@ -20,7 +20,7 @@ export function studyRequest(update: UpdateWithAccount): string {
         'O que se resolve com segurança dentro das regras (limpar caches, aumentar o disco de um CT dentro de "Falta espaço") não é pergunta: fica no estudo como o que se faz no início da instalação. Passos à mão (manualSteps) só se forem reais na instalação.'
       : `. É o próprio servidor (o host Proxmox VE de ${update.hostServer?.name ?? 'servidor'}), não uma app: não há snapshot do host. ` +
         (update.hostPackages !== null
-          ? `Não há versão nova do Proxmox VE: são ${update.hostPackages} pacotes do sistema (Debian) por atualizar. ` +
+          ? `São os ${update.hostPackages} pacotes do sistema (o kernel e o resto do Debian) por atualizar, sem o Proxmox VE em si (pve-manager e proxmox-ve): a versão nova dele, se houver, é outra atualização com o seu estudo. Instalam-se só estes pacotes (apt-get install --only-upgrade), nunca o pve-manager; se o apt quiser puxar o Proxmox VE, é um ponto do estudo. ` +
             'Segue as regras do servidor (os documentos dele vêm no fim deste pedido), update_release_notes (a lista dos pacotes, de → para), ' +
             'quais são de segurança, se há kernel ou pacotes do Proxmox (pede reinício?), e no fim update_save_study. ' +
             'Propõe em next: install (só com risco baixo), recommend (a decisão é dele) ou later. ' +

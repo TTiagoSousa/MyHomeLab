@@ -252,12 +252,21 @@ Text fields take `{{node.field}}` tokens with optional filters (`helpers/renderT
   caps it at 50 GB, refuses when the storage would keep less than 5 GB and never grows the same
   disk twice within an hour. In a VM the partition
   still has to be grown inside (the agent does it).
-  `updates.list` reads what the Proxmox host itself has to update (system packages and a new
-  PVE version, not the apps) through `AppUpdateService.checkHostNow` (the same check as the
-  6-hourly one, which creates the available host update); it gives `count`, `pending` (servers
-  whose host update is not opened yet) and `servers` with the package list. `updates.open`
-  (`openHostForStudy`) opens each available host update (all packages in one task) in the
-  server project, in Waiting for study; it installs nothing.
+  `updates.list` reads what the Proxmox host itself has to update (not the apps) through
+  `AppUpdateService.checkHostNow` (the same check as the 6-hourly one, which creates the
+  available host updates); `kinds` picks `version` (a new Proxmox VE) and/or `packages` (the
+  system packages without Proxmox VE itself: kernel and Debian), empty = both; it gives `count`,
+  `pending` (updates not opened yet) and `servers` with the package list. `updates.open`
+  (`openHostForStudy`) opens the available ones of those kinds in the server project, in
+  Waiting for study, each in its own task; it installs nothing.
+  The other operations (`nodes/runProxmoxMore.ts`, `workflow/proxmoxOperations.ts`) work on one
+  server (`serverId`, or the only one): `nodes.list`, `version.get`, `tasks.list`,
+  `storage.list`, `physicalDisks.list` (SMART health), `zfs.list`, `guests.list` (`search`,
+  `status`; templates left out) and, for one CT or VM (`target`: the number or the name),
+  `guest.status`, `guest.config`, `guest.start` / `shutdown` / `reboot` / `stop`,
+  `snapshots.list`, `snapshot.create` / `snapshot.delete` (`snapshot`, a name Proxmox accepts)
+  and `guest.backup` (vzdump, snapshot mode). The ones that change something do not run in a
+  simulated test.
 - `doc` (`nodes/runDoc.ts`): writes a LOG document into a Documents folder path (`folder`,
   created as needed, e.g. `Servidores/<server>/Logs e registos/Disco cheio`); `mode: append` adds a timed
   entry to the log with the same title in that folder. LOG documents with a folder show in it in
@@ -285,8 +294,9 @@ Text fields take `{{node.field}}` tokens with optional filters (`helpers/renderT
   simulated test. The **Atualizar o Home Assistant** and **Atualizar as apps do Home Assistant**
   templates start with *Check updates* → any new? → *Open for study*, like the Proxmox one.
   **Atualizações das apps** (`apps-updates`) only detects: every 6 hours, one branch per HA update
-  group (system, apps/add-ons, HACS, firmware, other integrations) checks and open the new versions in *Waiting for study*, one task
-  per update; nothing is installed. Branches end without a `stop`, which would end the whole run.
+  group (system, apps/add-ons, HACS, firmware, other integrations) and two Proxmox branches (the
+  Proxmox VE version and the system packages) check and open the new versions in *Waiting for
+  study*, one task per update; nothing is installed. Branches end without a `stop`, which would end the whole run.
 - `update` (`nodes/runUpdate.ts`, `app-update/update-workflow.service.ts`): the phases of an
   update (`update.next` → ports estudar · decidir · validar · nada; `update.fromColumn` → the first
   update task of a chosen column, ports encontrou · nada; `update.hasMore` → whether

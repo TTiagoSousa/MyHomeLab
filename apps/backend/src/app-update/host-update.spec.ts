@@ -9,6 +9,7 @@ import { UpdateWithAccount } from './app-update.types';
 import { debianChangelogSince } from './helpers/releaseNotes';
 import { logTitle } from './helpers/logContent';
 import { updateDocs } from './helpers/updateDocs';
+import { updateTarget } from './helpers/updateTarget';
 import {
   isHostUpdate,
   targetLabel,
@@ -138,12 +139,20 @@ describe('o changelog do Proxmox', () => {
   });
 });
 
+/** n pacotes do sistema por atualizar (sem o Proxmox VE). */
+const systemList = (count: number) =>
+  Array.from({ length: count }, (_, index) => ({
+    name: `pacote-${index}`,
+    from: '1',
+    to: '2',
+  }));
+
 describe('a versão nova do Proxmox VE', () => {
   const pve = {
-    nodes: [{ node: 'proxmox', updates: 119 }],
-    total: 119,
+    nodes: [{ node: 'proxmox', updates: 1 }],
+    total: 1,
     pve: { from: '9.2.2', to: '9.2.3' },
-    packages: [],
+    packages: [{ name: 'pve-manager', from: '9.2.2', to: '9.2.3' }],
   };
 
   it('abre uma atualização do host, só disponível (sem estudo sozinho)', async () => {
@@ -152,7 +161,6 @@ describe('a versão nova do Proxmox VE', () => {
     );
     const { updates, record } = service({
       appUpdate: {
-        findFirst: jest.fn().mockResolvedValue(null),
         findMany: jest.fn().mockResolvedValue([]),
         create,
       },
@@ -177,8 +185,10 @@ describe('a versão nova do Proxmox VE', () => {
     const create = jest.fn();
     const { updates } = service({
       appUpdate: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        findMany: jest.fn().mockResolvedValue([{ toVersion: '9.2.3' }]),
+        findMany: jest
+          .fn()
+          .mockResolvedValueOnce([])
+          .mockResolvedValueOnce([{ toVersion: '9.2.3' }]),
         create,
       },
     });
@@ -189,12 +199,13 @@ describe('a versão nova do Proxmox VE', () => {
   it('em dia, a em aberto fica feita (atualizada à mão)', async () => {
     const open = hostUpdate({ status: AppUpdateStatus.READY });
     const { updates, record } = service({
-      appUpdate: { findFirst: jest.fn().mockResolvedValue(open) },
+      appUpdate: { findMany: jest.fn().mockResolvedValue([open]) },
     });
     await updates.onServerUpdatesChecked(server, {
       ...pve,
       pve: null,
       total: 0,
+      packages: [],
     });
     expect(record.save).toHaveBeenCalledWith(
       open,
@@ -206,7 +217,7 @@ describe('a versão nova do Proxmox VE', () => {
   it('sem resposta de um nó não fecha nada', async () => {
     const open = hostUpdate({ status: AppUpdateStatus.READY });
     const { updates, record } = service({
-      appUpdate: { findFirst: jest.fn().mockResolvedValue(open) },
+      appUpdate: { findMany: jest.fn().mockResolvedValue([open]) },
     });
     await updates.onServerUpdatesChecked(server, {
       ...pve,
@@ -222,7 +233,7 @@ describe('a versão nova do Proxmox VE', () => {
       toVersion: '9.2.2',
     });
     const { updates, record } = service({
-      appUpdate: { findFirst: jest.fn().mockResolvedValue(open) },
+      appUpdate: { findMany: jest.fn().mockResolvedValue([open]) },
     });
     await updates.onServerUpdatesChecked(server, pve);
     expect(record.save).not.toHaveBeenCalled();
@@ -266,7 +277,7 @@ describe('os pacotes do sistema do host', () => {
     nodes: [{ node: 'proxmox', updates: 119 }],
     total: 119,
     pve: null,
-    packages: [],
+    packages: systemList(119),
   };
 
   it('sem versão nova do Proxmox, abrem uma atualização dos pacotes', async () => {
@@ -274,7 +285,11 @@ describe('os pacotes do sistema do host', () => {
       Promise.resolve({ id: 'new', ...args.data }),
     );
     const { updates, record } = service({
-      appUpdate: { findFirst: jest.fn().mockResolvedValue(null), create },
+      appUpdate: {
+        findMany: jest.fn().mockResolvedValue([]),
+        findFirst: jest.fn().mockResolvedValue(null),
+        create,
+      },
     });
     await updates.onServerUpdatesChecked(server, packages);
     expect(create).toHaveBeenCalledWith({
@@ -295,7 +310,7 @@ describe('os pacotes do sistema do host', () => {
   it('mais pacotes atualizam o número da que está aberta', async () => {
     const open = hostUpdate({ hostPackages: 100 });
     const { updates, record } = service({
-      appUpdate: { findFirst: jest.fn().mockResolvedValue(open) },
+      appUpdate: { findMany: jest.fn().mockResolvedValue([open]) },
     });
     await updates.onServerUpdatesChecked(server, packages);
     expect(record.save).toHaveBeenCalledWith(
@@ -309,11 +324,16 @@ describe('os pacotes do sistema do host', () => {
     const create = jest.fn();
     const findFirst = jest
       .fn()
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce(
+      .mockResolvedValue(
         hostUpdate({ status: AppUpdateStatus.CANCELLED, hostPackages: 119 }),
       );
-    const { updates } = service({ appUpdate: { findFirst, create } });
+    const { updates } = service({
+      appUpdate: {
+        findMany: jest.fn().mockResolvedValue([]),
+        findFirst,
+        create,
+      },
+    });
     await updates.onServerUpdatesChecked(server, packages);
     expect(create).not.toHaveBeenCalled();
   });
@@ -321,11 +341,12 @@ describe('os pacotes do sistema do host', () => {
   it('instalados, a aberta fica feita', async () => {
     const open = hostUpdate({ hostPackages: 119 });
     const { updates, record } = service({
-      appUpdate: { findFirst: jest.fn().mockResolvedValue(open) },
+      appUpdate: { findMany: jest.fn().mockResolvedValue([open]) },
     });
     await updates.onServerUpdatesChecked(server, {
       ...packages,
       total: 0,
+      packages: [],
       nodes: [{ node: 'proxmox', updates: 0 }],
     });
     expect(record.save).toHaveBeenCalledWith(
@@ -335,23 +356,38 @@ describe('os pacotes do sistema do host', () => {
     );
   });
 
-  it('uma versão nova do Proxmox passa a aberta dos pacotes para a versão', async () => {
+  it('a versão nova do Proxmox é outra atualização: a dos pacotes fica, sem o Proxmox VE', async () => {
     const open = hostUpdate({ hostPackages: 119, toVersion: '9.2.2' });
+    const create = jest.fn((args: { data: Partial<AppUpdate> }) =>
+      Promise.resolve({ id: 'new', ...args.data }),
+    );
     const { updates, record } = service({
-      appUpdate: { findFirst: jest.fn().mockResolvedValue(open) },
+      appUpdate: { findMany: jest.fn().mockResolvedValue([open]), create },
     });
     await updates.onServerUpdatesChecked(server, {
       ...packages,
       pve: { from: '9.2.2', to: '9.2.3' },
+      packages: [
+        { name: 'pve-manager', from: '9.2.2', to: '9.2.3' },
+        { name: 'proxmox-ve', from: '9.2.2', to: '9.2.3' },
+        ...systemList(119),
+      ],
     });
-    expect(record.save).toHaveBeenCalledWith(
+    expect(create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ toVersion: '9.2.3' }) as unknown,
+    });
+    expect(create.mock.calls[0][0].data.hostPackages).toBeUndefined();
+    expect(record.save).not.toHaveBeenCalledWith(
       open,
-      expect.objectContaining({
-        toVersion: '9.2.3',
-        hostPackages: null,
-        status: AppUpdateStatus.STUDY,
-      }),
-      expect.any(String),
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+
+  it('cada uma tem o seu alvo (andam as duas ao mesmo tempo)', () => {
+    expect(updateTarget(hostUpdate())).toBe('server:s1:version');
+    expect(updateTarget(hostUpdate({ hostPackages: 3 }))).toBe(
+      'server:s1:packages',
     );
   });
 });

@@ -1,4 +1,5 @@
 import { haOperation } from './homeAssistantOperations';
+import { proxmoxOperation } from './proxmoxOperations';
 
 /**
  * Os tipos de nó dos workflows e as saídas de cada um. O desenho (nós e ligações) fica em
@@ -348,10 +349,7 @@ export function isWriteNode(node: Pick<WorkflowNode, 'type' | 'config'>) {
     return !operation || operation.write;
   }
   if (node.type === 'proxmox')
-    return (
-      node.config.operation === 'disk.grow' ||
-      node.config.operation === 'updates.open'
-    );
+    return proxmoxOperation(node.config.operation)?.write !== false;
   if (node.type === 'homeassistant')
     return haOperation(node.config.operation)?.write !== false;
   if (node.type === 'update') return node.config.operation !== 'update.hasMore';

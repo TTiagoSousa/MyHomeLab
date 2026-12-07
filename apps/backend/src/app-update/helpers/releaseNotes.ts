@@ -4,6 +4,7 @@ import {
   releaseHistory,
 } from 'src/integrations/releases';
 import { createProxmoxClient } from 'src/proxmox/proxmox.client';
+import { PVE_CORE_PACKAGES } from 'src/server-connection/helpers/serverUpdates';
 import { toProxmoxConnection } from 'src/server-connection/server-connection.service';
 import { PVE_ROADMAP_URL } from '../app-update.constants';
 import { UpdateWithAccount } from '../app-update.types';
@@ -51,9 +52,11 @@ async function hostReleaseNotes(update: UpdateWithAccount): Promise<string> {
   try {
     const [node] = await client.listNodes();
     if (update.hostPackages !== null) {
-      const packages = await client.aptUpdates(node.node);
+      const packages = (await client.aptUpdates(node.node)).filter(
+        (item) => !PVE_CORE_PACKAGES.includes(item.Package),
+      );
       return (
-        `${packages.length} pacotes do sistema por atualizar no nó ${node.node} (sem versão nova do Proxmox VE; está na ${update.toVersion}), de → para:\n` +
+        `${packages.length} pacotes do sistema por atualizar no nó ${node.node} (sem o Proxmox VE em si, que está na ${update.toVersion}: a versão nova dele, se houver, é outra atualização), de → para:\n` +
         packages
           .map(
             (item) =>
