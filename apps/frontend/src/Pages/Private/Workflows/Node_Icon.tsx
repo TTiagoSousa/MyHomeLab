@@ -41,6 +41,8 @@ const Node_Icon = ({ node, agentColor, agentName }: Node_Icon_Props) => {
         return <Icon.Proxmox />;
       case 'homeassistant':
         return <Icon.HomeAssistant />;
+      case 'opengym':
+        return <Icon.OpenGym />;
       case 'doc':
         return <Icon.Doc />;
       case 'update':

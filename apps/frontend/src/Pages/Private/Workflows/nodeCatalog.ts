@@ -1,4 +1,5 @@
 import { HA_REQUIRED, haOperation } from './homeAssistantCatalog';
+import { OPENGYM_REQUIRED, openGymOperation } from './openGymCatalog';
 import type { WorkflowEdge, WorkflowNode, WorkflowNodeConfig, WorkflowNodeType } from '../../../Hooks/Workflows/workflowTypes';
 
 export type NodeKind = 'trigger' | 'app' | 'ai' | 'agent' | 'flow' | 'homelab';
@@ -29,6 +30,7 @@ export const NODE_KIND: Record<string, NodeKind> = {
   board: 'homelab',
   proxmox: 'app',
   homeassistant: 'app',
+  opengym: 'app',
   doc: 'homelab',
   update: 'homelab',
 };
@@ -300,6 +302,8 @@ export const nodeOutputs = (node: Pick<WorkflowNode, 'type' | 'config'>): string
       return [...proxmoxOperation(node.config.operation).outputs];
     case 'homeassistant':
       return [...haOperation(node.config.operation).outputs];
+    case 'opengym':
+      return [...openGymOperation(node.config.operation).outputs];
     case 'doc':
       return ['docId', 'title'];
     case 'update':
@@ -313,6 +317,7 @@ export const isWriteNode = (node: Pick<WorkflowNode, 'type' | 'config'>) =>
   (node.type === 'gmail' && gmailOperation(node.config.operation).write) ||
   (node.type === 'proxmox' && proxmoxOperation(node.config.operation).write) ||
   (node.type === 'homeassistant' && haOperation(node.config.operation).write) ||
+  (node.type === 'opengym' && openGymOperation(node.config.operation).write) ||
   ['notify', 'chat', 'todo', 'board', 'agent', 'subworkflow', 'doc', 'update'].includes(node.type);
 
 export const defaultTimeout = (type: WorkflowNodeType) => (type === 'agent' ? 15 : 5);
@@ -338,6 +343,7 @@ const ID_BASE: Record<string, string> = {
   update: 'atualizacao',
   proxmox: 'proxmox',
   homeassistant: 'ha',
+  opengym: 'opengym',
 };
 
 export const nextNodeId = (type: WorkflowNodeType, nodes: WorkflowNode[], reserved: string[] = []) => {
@@ -478,6 +484,13 @@ export const nodeProblems = (node: WorkflowNode, context: Problems_Context): str
         const key = HA_REQUIRED[item];
         if (key && blank(key)) problems.push(`problems.ha.${key}`);
       });
+      break;
+    case 'opengym':
+      openGymOperation(config.operation).fields.forEach((item) => {
+        const key = OPENGYM_REQUIRED[item];
+        if (key && blank(key)) problems.push(`problems.opengym.${key}`);
+      });
+      if (config.operation === 'week.schedule' && blank('weekDays')) problems.push('problems.opengym.weekDays');
       break;
     case 'proxmox': {
       const fields = proxmoxOperation(config.operation).fields;

@@ -1,4 +1,5 @@
 import { haOperation } from './homeAssistantOperations';
+import { openGymOperation } from './openGymOperations';
 import { proxmoxOperation } from './proxmoxOperations';
 
 /**
@@ -26,6 +27,7 @@ export const NODE_TYPES = [
   'subworkflow',
   'proxmox',
   'homeassistant',
+  'opengym',
   'doc',
   'update',
 ] as const;
@@ -352,6 +354,8 @@ export function isWriteNode(node: Pick<WorkflowNode, 'type' | 'config'>) {
     return proxmoxOperation(node.config.operation)?.write !== false;
   if (node.type === 'homeassistant')
     return haOperation(node.config.operation)?.write !== false;
+  if (node.type === 'opengym')
+    return openGymOperation(node.config.operation)?.write !== false;
   if (node.type === 'update') return node.config.operation !== 'update.hasMore';
   if (node.type === 'doc') return true;
   return ['notify', 'chat', 'todo', 'board', 'agent', 'subworkflow'].includes(
@@ -380,6 +384,7 @@ export const NODE_LABELS: Record<NodeType, string> = {
   subworkflow: 'Correr workflow',
   proxmox: 'Proxmox',
   homeassistant: 'Home Assistant',
+  opengym: 'openGym',
   doc: 'Escrever registo',
   update: 'Atualização',
 };

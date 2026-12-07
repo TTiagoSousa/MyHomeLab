@@ -31,6 +31,7 @@ import {
   type Named_Entry,
   type Value_Entry,
 } from './nodeCatalog';
+import { OPENGYM_GROUPS, OPENGYM_OPERATIONS, openGymOperation } from './openGymCatalog';
 import { HA_CONFIG_KINDS, HA_GROUPS, HA_OPERATIONS, HA_PERIODS, HA_REGISTRIES, HA_UPDATE_GROUPS, haOperation } from './homeAssistantCatalog';
 import { Account_Picker, Check_Field, Docs_Picker, Field, Segmented, Template_Field, type Data_Source } from './Workflow_Fields';
 
@@ -536,6 +537,51 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
     );
   };
 
+  const renderOpenGym = () => {
+    const operation = openGymOperation(config.operation);
+    const has = (name: (typeof operation.fields)[number]) => operation.fields.includes(name);
+    const accounts = options.apps.filter((app) => app.provider === 'OPENGYM');
+    return (
+      <>
+        <Field label={t('panel.gmail.operation')}>
+          <Global_Dropdown
+            value={operation.op}
+            onChange={(value) => set({ operation: value })}
+            options={OPENGYM_GROUPS.flatMap((group) => OPENGYM_OPERATIONS.filter((item) => item.group === group).map((item) => ({ value: item.op, label: `${t(`openGymGroups.${group}`)} · ${t(`openGymOps.${item.op}`)}` })))}
+            maxVisibleOptions={8}
+          />
+        </Field>
+        <p className='Workflow_Panel_Hint'>{t(`panel.opengym.hints.${operation.op}`)}</p>
+        <Field label={t('panel.opengym.account')} hint={t('panel.opengym.accountHint')}>
+          <Global_Dropdown value={text('accountId')} onChange={(accountId) => set({ accountId })} options={[{ value: '', label: t('panel.opengym.onlyOne') }, ...accounts.map((app) => ({ value: app.id, label: app.label }))]} />
+        </Field>
+        {has('search') && template('search', t('panel.opengym.search'), 1, t('panel.opengym.searchHint'), 'bench press')}
+        {has('bodyPart') && template('bodyPart', t('panel.opengym.bodyPart'), 1, t('panel.opengym.bodyPartHint'), 'chest')}
+        {has('name') && template('name', t('panel.opengym.name'), 1, undefined, 'Peito e ombros')}
+        {has('emoji') && template('emoji', t('panel.opengym.emoji'), 1)}
+        {has('routine') && template('routine', t('panel.opengym.routine'), 1, t('panel.opengym.routineHint'))}
+        {has('optionalRoutine') && template('routine', t('panel.opengym.routine'), 1, t('panel.opengym.optionalRoutineHint'))}
+        {has('weekDays') && template('weekDays', t('panel.opengym.weekDays'), 1, t('panel.opengym.weekDaysHint'), '1, 4')}
+        {has('exercises') && template('exercises', t('panel.opengym.exercises'), 6, t('panel.opengym.exercisesHint'), '[{"id": "0025", "sets": 3, "reps": 10}]')}
+        {(has('days') || has('max')) && (
+          <div className='Workflow_Row'>
+            {has('days') && (
+              <Field label={t('panel.opengym.days')} id={field('days')}>
+                {numberInput('days', 30, 1, 3650)}
+              </Field>
+            )}
+            {has('max') && (
+              <Field label={t('panel.opengym.max')} id={field('max')}>
+                {numberInput('max', 20, 1, 50)}
+              </Field>
+            )}
+          </div>
+        )}
+        {operation.write && <p className='Workflow_Warning'>{t('panel.opengym.writeWarning')}</p>}
+      </>
+    );
+  };
+
   const renderUpdateApps = () => {
     const parts = configList(config, 'parts');
     const chosen = parts.length ? parts : ['app'];
@@ -664,6 +710,8 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
         return renderProxmox();
       case 'homeassistant':
         return renderHomeAssistant();
+      case 'opengym':
+        return renderOpenGym();
       case 'doc':
         return (
           <>

@@ -13,6 +13,7 @@ import { runMerge } from './runMerge';
 import { runSubworkflow } from './runSubworkflow';
 import { runProxmox } from './runProxmox';
 import { runHomeAssistant } from './runHomeAssistant';
+import { runOpenGym } from './runOpenGym';
 import { runDoc } from './runDoc';
 import { resumeUpdate, runUpdate } from './runUpdate';
 
@@ -37,6 +38,7 @@ export const NODE_RUNNERS: Record<NodeType, NodeRunner> = {
   subworkflow: runSubworkflow,
   proxmox: runProxmox,
   homeassistant: runHomeAssistant,
+  opengym: runOpenGym,
   doc: runDoc,
   update: runUpdate,
 };

@@ -940,6 +940,40 @@
       },
       "writeWarning": "Este paso cambia Home Assistant. En el \"Probar paso\" simulado no se ejecuta de verdad.",
       "restoreWarning": "Restaurar una copia sustituye la configuración y la base de datos de Home Assistant y lo reinicia. No se deshace."
+    },
+    "opengym": {
+      "hints": {
+        "health.get": "Comprueba que el servidor responde y que su disco acepta escrituras.",
+        "profile.get": "El perfil emparejado: cuántas rutinas y entrenamientos tiene, y el último entrenamiento.",
+        "routines.list": "Las rutinas, con cuántos ejercicios tiene cada una.",
+        "week.get": "Lo que está programado cada día de la semana, y el de hoy.",
+        "exercises.search": "Busca en el catálogo de ejercicios de openGym. Da los ids que necesita una rutina.",
+        "routine.create": "Crea una rutina nueva. Nunca toca las que ya existen.",
+        "routine.delete": "Borra la rutina y la quita del plan semanal. Los entrenamientos hechos con ella se quedan.",
+        "week.schedule": "Programa la rutina en los días elegidos y sustituye lo que tenían.",
+        "workouts.list": "Los entrenamientos registrados en los últimos días, del más reciente al más antiguo.",
+        "updates.list": "Compara la versión instalada con la última publicada. No guarda nada.",
+        "updates.open": "Si hay versión nueva, la abre en Espera de estudio en el proyecto del servidor."
+      },
+      "account": "openGym",
+      "accountHint": "El perfil openGym conectado en Apps conectadas.",
+      "onlyOne": "El único conectado",
+      "search": "Buscar",
+      "searchHint": "Palabras en inglés o portugués. Tienen que aparecer todas.",
+      "bodyPart": "Parte del cuerpo",
+      "bodyPartHint": "Opcional, en inglés: chest, back, upper legs…",
+      "name": "Nombre de la rutina",
+      "emoji": "Emoji",
+      "routine": "Rutina",
+      "routineHint": "El id o el nombre.",
+      "optionalRoutineHint": "El id o el nombre. Vacío marca esos días como descanso.",
+      "weekDays": "Días de la semana",
+      "weekDaysHint": "0 = domingo, 1 = lunes … 6 = sábado, separados por comas.",
+      "exercises": "Ejercicios",
+      "exercisesHint": "Una lista en JSON con el id de cada ejercicio (de Buscar ejercicios), series, repeticiones y, si quieres, peso y descanso.",
+      "days": "Últimos días",
+      "max": "Máximo",
+      "writeWarning": "Este paso cambia openGym. En el \"Probar paso\" simulado no se ejecuta de verdad."
     }
   },
   "picker": {
@@ -992,11 +1026,14 @@
       "update-has-more": "Sí si aún hay actualizaciones en la columna",
       "restart": "Termina y empieza otra vez desde el principio",
       "proxmoxRead": "Lee de Proxmox, sin cambiar nada",
-      "proxmoxWrite": "Cambia algo en Proxmox"
+      "proxmoxWrite": "Cambia algo en Proxmox",
+      "openGymRead": "Lee de openGym sin cambiar nada",
+      "openGymWrite": "Cambia algo en openGym"
     },
     "proxmoxHint": "{{count}} acciones: CT y VM, snapshots, storage, discos y actualizaciones",
     "homeassistantHint": "{{count}} acciones: estados, servicios, automatizaciones, actualizaciones, copias…",
-    "restart": "Reiniciar el workflow"
+    "restart": "Reiniciar el workflow",
+    "opengymHint": "{{count}} acciones: rutinas, plan semanal, entrenamientos, ejercicios, actualizaciones…"
   },
   "gmailGroups": {
     "messages": "Mensajes",
@@ -1072,7 +1109,8 @@
     "proxmox": "Proxmox",
     "doc": "Escribir registro",
     "update": "Actualización",
-    "homeassistant": "Home Assistant"
+    "homeassistant": "Home Assistant",
+    "opengym": "openGym"
   },
   "ndv": {
     "input": "Entrada",
@@ -1165,7 +1203,13 @@
     "stateId": "Elige la columna",
     "taskId": "Di qué tarea",
     "guestTarget": "Falta el CT o VM.",
-    "snapshot": "Falta el nombre del snapshot."
+    "snapshot": "Falta el nombre del snapshot.",
+    "opengym": {
+      "name": "Falta el nombre de la rutina.",
+      "exercises": "Faltan los ejercicios.",
+      "routine": "Falta la rutina.",
+      "weekDays": "Faltan los días de la semana."
+    }
   },
   "warnings": {
     "notUpstream": "Usa un dato de un paso que no va antes de este: queda vacío.",
@@ -1407,6 +1451,25 @@
     "snapshots": "Snapshots y copias",
     "storage": "Storage",
     "disks": "Discos",
+    "updates": "Actualizaciones"
+  },
+  "openGymOps": {
+    "health.get": "Estado del servidor",
+    "profile.get": "Resumen del perfil",
+    "routines.list": "Ver las rutinas",
+    "week.get": "Ver el plan semanal",
+    "exercises.search": "Buscar ejercicios",
+    "routine.create": "Crear una rutina",
+    "routine.delete": "Borrar una rutina",
+    "week.schedule": "Programar una rutina en días de la semana",
+    "workouts.list": "Ver los entrenamientos",
+    "updates.list": "Ver actualizaciones",
+    "updates.open": "Abrir para estudio"
+  },
+  "openGymGroups": {
+    "server": "Servidor y perfil",
+    "routines": "Rutinas y plan",
+    "workouts": "Entrenamientos",
     "updates": "Actualizaciones"
   }
 }
