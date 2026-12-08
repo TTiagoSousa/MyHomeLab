@@ -295,7 +295,7 @@ Text fields take `{{node.field}}` tokens with optional filters (`helpers/renderT
   templates start with *Check updates* → any new? → *Open for study*, like the Proxmox one.
   **Atualizações das apps** (`apps-updates`) only detects: every 6 hours, one branch per HA update
   group (system, apps/add-ons, HACS, firmware, other integrations) and two Proxmox branches (the
-  Proxmox VE version and the system packages) and one openGym branch check and open the new
+  Proxmox VE version and the system packages) and one openGym and one TREK branch check and open the new
   versions in *Waiting for study*, one task per update; nothing is installed. Branches end without a `stop`, which would end the whole run.
 - `opengym` (`nodes/runOpenGym.ts`, operations in `openGymOperations.ts`, no AI): the paired openGym
   profile (`accountId`; empty when only one is connected). Server and profile (`health.get`,
@@ -305,6 +305,12 @@ Text fields take `{{node.field}}` tokens with optional filters (`helpers/renderT
   (`updates.list` reads the installed and latest version without saving, `updates.open` checks the
   version and opens a new one in *Waiting for study*). Writes reuse the assistant's openGym tools
   and fail the step when they report an error.
+- `trek` (`nodes/runTrek.ts`, operations in `trekOperations.ts`, no AI): the connected TREK
+  (`accountId`; empty when only one is connected). `health.get` (the public app config: version,
+  open sign-up, time zone, MCP connected), `trips.list` (`list_trips` of the TREK MCP),
+  `tool.read` (any read-only TREK MCP tool with JSON arguments; tools that change things are
+  refused), `backups.list` and `backup.create` (the admin login) and updates (`updates.list`,
+  `updates.open`, as in openGym).
 - `update` (`nodes/runUpdate.ts`, `app-update/update-workflow.service.ts`): the phases of an
   update (`update.next` → ports estudar · decidir · validar · nada; `update.fromColumn` → the first
   update task of a chosen column, ports encontrou · nada; `update.hasMore` → whether

@@ -974,6 +974,25 @@
       "days": "Últimos días",
       "max": "Máximo",
       "writeWarning": "Este paso cambia openGym. En el \"Probar paso\" simulado no se ejecuta de verdad."
+    },
+    "trek": {
+      "hints": {
+        "health.get": "La versión y la configuración pública (si el registro está abierto, la zona horaria) y si el MCP está conectado.",
+        "trips.list": "Los viajes, por el list_trips del MCP de TREK.",
+        "tool.read": "Ejecuta una herramienta de lectura del MCP de TREK (ej.: get_trip). Las que cambian se rechazan: cambiar viajes es del agente de viajes.",
+        "backups.list": "Las copias que tiene TREK (Admin → Backup), de la más reciente a la más antigua.",
+        "backup.create": "Hace una copia en TREK. TREK solo deja hacer 3 por hora.",
+        "updates.list": "La versión instalada y la más reciente, leídas ahora. No guarda nada.",
+        "updates.open": "Mira si hay versión nueva y la abre en Espera de estudio, con tarea y registro."
+      },
+      "account": "TREK",
+      "accountHint": "El TREK conectado en Apps conectadas.",
+      "onlyOne": "El único conectado",
+      "tool": "Herramienta",
+      "toolHint": "El nombre de la herramienta de lectura del MCP de TREK.",
+      "arguments": "Argumentos (JSON)",
+      "argumentsHint": "Un objeto JSON; acepta {{…}}. Vacío = {}.",
+      "writeWarning": "Este paso cambia TREK. En un \"Probar paso\" simulado no se ejecuta de verdad."
     }
   },
   "picker": {
@@ -1028,12 +1047,15 @@
       "proxmoxRead": "Lee de Proxmox, sin cambiar nada",
       "proxmoxWrite": "Cambia algo en Proxmox",
       "openGymRead": "Lee de openGym sin cambiar nada",
-      "openGymWrite": "Cambia algo en openGym"
+      "openGymWrite": "Cambia algo en openGym",
+      "trekRead": "Lee de TREK, sin cambiar nada",
+      "trekWrite": "Cambia algo en TREK"
     },
     "proxmoxHint": "{{count}} acciones: CT y VM, snapshots, storage, discos y actualizaciones",
     "homeassistantHint": "{{count}} acciones: estados, servicios, automatizaciones, actualizaciones, copias…",
     "restart": "Reiniciar el workflow",
-    "opengymHint": "{{count}} acciones: rutinas, plan semanal, entrenamientos, ejercicios, actualizaciones…"
+    "opengymHint": "{{count}} acciones: rutinas, plan semanal, entrenamientos, ejercicios, actualizaciones…",
+    "trekHint": "{{count}} acciones: viajes, copias, actualizaciones…"
   },
   "gmailGroups": {
     "messages": "Mensajes",
@@ -1110,7 +1132,8 @@
     "doc": "Escribir registro",
     "update": "Actualización",
     "homeassistant": "Home Assistant",
-    "opengym": "openGym"
+    "opengym": "openGym",
+    "trek": "TREK"
   },
   "ndv": {
     "input": "Entrada",
@@ -1209,6 +1232,9 @@
       "exercises": "Faltan los ejercicios.",
       "routine": "Falta la rutina.",
       "weekDays": "Faltan los días de la semana."
+    },
+    "trek": {
+      "tool": "Falta la herramienta de TREK."
     }
   },
   "warnings": {
@@ -1470,6 +1496,21 @@
     "server": "Servidor y perfil",
     "routines": "Rutinas y plan",
     "workouts": "Entrenamientos",
+    "updates": "Actualizaciones"
+  },
+  "trekOps": {
+    "health.get": "Estado y versión",
+    "trips.list": "Ver los viajes",
+    "tool.read": "Leer por MCP",
+    "backups.list": "Ver las copias",
+    "backup.create": "Hacer una copia",
+    "updates.list": "Ver actualizaciones",
+    "updates.open": "Abrir para estudio"
+  },
+  "trekGroups": {
+    "server": "Servidor",
+    "trips": "Viajes",
+    "backups": "Copias",
     "updates": "Actualizaciones"
   }
 }

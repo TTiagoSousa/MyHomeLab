@@ -1,4 +1,4 @@
-export type WorkflowNodeType = 'trigger' | 'gmail' | 'ai' | 'agent' | 'if' | 'wait' | 'notify' | 'chat' | 'todo' | 'board' | 'forEach' | 'filter' | 'switch' | 'stop' | 'set' | 'merge' | 'subworkflow' | 'proxmox' | 'homeassistant' | 'opengym' | 'doc' | 'update';
+export type WorkflowNodeType = 'trigger' | 'gmail' | 'ai' | 'agent' | 'if' | 'wait' | 'notify' | 'chat' | 'todo' | 'board' | 'forEach' | 'filter' | 'switch' | 'stop' | 'set' | 'merge' | 'subworkflow' | 'proxmox' | 'homeassistant' | 'opengym' | 'trek' | 'doc' | 'update';
 
 export type WorkflowRunStatus = 'QUEUED' | 'RUNNING' | 'WAITING' | 'DONE' | 'FAILED' | 'CANCELLED';
 export type WorkflowStepStatus = 'RUNNING' | 'DONE' | 'FAILED' | 'SKIPPED' | 'WAITING';

@@ -1086,12 +1086,17 @@ function openGymOpenBranch(id: string, name: string, y: number) {
   return openBranch(id, name, y, 'opengym', { accountId: '' });
 }
 
+/** O mesmo ramo no TREK: a versão nova da app. */
+function trekOpenBranch(id: string, name: string, y: number) {
+  return openBranch(id, name, y, 'trek', { accountId: '' });
+}
+
 /** Um ramo "Ver atualizações → Há novas? → Abrir para estudo" de uma app. */
 function openBranch(
   id: string,
   name: string,
   y: number,
-  type: 'homeassistant' | 'proxmox' | 'opengym',
+  type: 'homeassistant' | 'proxmox' | 'opengym' | 'trek',
   filter: Record<string, unknown>,
 ) {
   return {
@@ -1139,6 +1144,7 @@ const haBranches = [
   proxmoxOpenBranch('Pve', 'versão do Proxmox', 660, ['version']),
   proxmoxOpenBranch('Pacotes', 'pacotes do Proxmox', 880, ['packages']),
   openGymOpenBranch('OpenGym', 'openGym', 1100),
+  trekOpenBranch('Trek', 'TREK', 1320),
 ];
 
 WORKFLOW_TEMPLATES.splice(
@@ -1149,7 +1155,7 @@ WORKFLOW_TEMPLATES.splice(
     serverProject: true,
     name: 'Atualizações das apps',
     description:
-      'De 6 em 6 horas vê se há versão nova nas apps do homelab e abre as novas em Espera por estudo, no projeto do servidor, cada uma na sua tarefa, com um ramo por grupo. No Home Assistant: o sistema (Core, Supervisor e OS), as apps (add-ons), o HACS, o firmware dos dispositivos e as outras integrações. No Proxmox: a versão nova do Proxmox VE e os pacotes do sistema (o kernel e o resto do Debian), cada um à parte. No openGym: a versão nova da app. Não instala nada: o estudo é do workflow "Estudar as atualizações".',
+      'De 6 em 6 horas vê se há versão nova nas apps do homelab e abre as novas em Espera por estudo, no projeto do servidor, cada uma na sua tarefa, com um ramo por grupo. No Home Assistant: o sistema (Core, Supervisor e OS), as apps (add-ons), o HACS, o firmware dos dispositivos e as outras integrações. No Proxmox: a versão nova do Proxmox VE e os pacotes do sistema (o kernel e o resto do Debian), cada um à parte. No openGym e no TREK: a versão nova da app. Não instala nada: o estudo é do workflow "Estudar as atualizações".',
     nodes: [
       {
         id: 'quando',

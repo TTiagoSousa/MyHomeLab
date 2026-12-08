@@ -7,6 +7,7 @@ import { GMAIL_GROUPS, GMAIL_OPERATIONS, PROXMOX_OPERATIONS, type Picker_Entry }
 import Node_Icon from './Node_Icon';
 import { HA_GROUPS, HA_OPERATIONS } from './homeAssistantCatalog';
 import { OPENGYM_GROUPS, OPENGYM_OPERATIONS } from './openGymCatalog';
+import { TREK_GROUPS, TREK_OPERATIONS } from './trekCatalog';
 
 interface Node_Picker_Props {
   agents: ScheduleAgent[];
@@ -50,10 +51,12 @@ const OPENGYM_ENTRIES: Picker_Entry[] = OPENGYM_OPERATIONS.map((operation) =>
   entry(`opengym-${operation.op}`, 'opengym', { operation: operation.op, accountId: '', ...(operation.fields.includes('days') ? { days: 30 } : {}) }, `openGymOps.${operation.op}`),
 );
 
+const TREK_ENTRIES: Picker_Entry[] = TREK_OPERATIONS.map((operation) => entry(`trek-${operation.op}`, 'trek', { operation: operation.op, accountId: '' }, `trekOps.${operation.op}`));
+
 const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
   const { t } = useTranslation('workflows');
   const [query, setQuery] = useState('');
-  const [view, setView] = useState<'root' | 'gmail' | 'proxmox' | 'homeassistant' | 'opengym'>('root');
+  const [view, setView] = useState<'root' | 'gmail' | 'proxmox' | 'homeassistant' | 'opengym' | 'trek'>('root');
 
   const sections: Section[] = [
     {
@@ -111,8 +114,8 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
   const label = (item: Picker_Entry) => t(item.nameKey, item.nameValues);
   const words = query.trim().toLowerCase();
   const matches = words
-    ? [...GMAIL_ENTRIES, ...PROXMOX_ENTRIES, ...HA_ENTRIES, ...OPENGYM_ENTRIES, ...sections.flatMap((section) => section.entries)].filter((item) =>
-        `${label(item)} ${item.type === 'gmail' ? 'gmail email' : item.type === 'homeassistant' ? 'home assistant ha' : item.type === 'proxmox' ? 'proxmox pve' : item.type === 'opengym' ? 'opengym gym ginásio treino' : ''}`.toLowerCase().includes(words),
+    ? [...GMAIL_ENTRIES, ...PROXMOX_ENTRIES, ...HA_ENTRIES, ...OPENGYM_ENTRIES, ...TREK_ENTRIES, ...sections.flatMap((section) => section.entries)].filter((item) =>
+        `${label(item)} ${item.type === 'gmail' ? 'gmail email' : item.type === 'homeassistant' ? 'home assistant ha' : item.type === 'proxmox' ? 'proxmox pve' : item.type === 'opengym' ? 'opengym gym ginásio treino' : item.type === 'trek' ? 'trek viagens travel' : ''}`.toLowerCase().includes(words),
       )
     : [];
 
@@ -120,6 +123,7 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
     if (item.type === 'gmail') return GMAIL_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'gmailWrite' : 'gmailRead';
     if (item.type === 'homeassistant') return HA_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'haWrite' : 'haRead';
     if (item.type === 'opengym') return OPENGYM_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'openGymWrite' : 'openGymRead';
+    if (item.type === 'trek') return TREK_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'trekWrite' : 'trekRead';
     if (item.type === 'proxmox' && !PROXMOX_ENTRY_CONFIG[String(item.config.operation)]) return PROXMOX_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'proxmoxWrite' : 'proxmoxRead';
     return item.key.startsWith('agent-') ? 'agent' : item.key;
   };
@@ -142,7 +146,7 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
         {view !== 'root' ? (
           <button type='button' className='Workflow_Drawer_back' onClick={() => setView('root')}>
             <Icon.Chevron />
-            <span>{view === 'gmail' ? 'Gmail' : view === 'homeassistant' ? 'Home Assistant' : view === 'opengym' ? 'openGym' : 'Proxmox'}</span>
+            <span>{view === 'gmail' ? 'Gmail' : view === 'homeassistant' ? 'Home Assistant' : view === 'opengym' ? 'openGym' : view === 'trek' ? 'TREK' : 'Proxmox'}</span>
           </button>
         ) : (
           <span className='Workflow_Drawer_title'>{t('picker.title')}</span>
@@ -169,6 +173,13 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
             <section key={group}>
               <span className='Workflow_Field_label'>{t(`openGymGroups.${group}`)}</span>
               <ul className='Node_Picker_list'>{OPENGYM_ENTRIES.filter((item) => OPENGYM_OPERATIONS.find((operation) => `opengym-${operation.op}` === item.key)?.group === group).map(renderEntry)}</ul>
+            </section>
+          ))
+        ) : view === 'trek' ? (
+          TREK_GROUPS.map((group) => (
+            <section key={group}>
+              <span className='Workflow_Field_label'>{t(`trekGroups.${group}`)}</span>
+              <ul className='Node_Picker_list'>{TREK_ENTRIES.filter((item) => TREK_OPERATIONS.find((operation) => `trek-${operation.op}` === item.key)?.group === group).map(renderEntry)}</ul>
             </section>
           ))
         ) : view === 'gmail' ? (
@@ -227,6 +238,18 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
                     <span className='Node_Picker_text'>
                       <b>openGym</b>
                       <small>{t('picker.opengymHint', { count: OPENGYM_ENTRIES.length })}</small>
+                    </span>
+                    <span className='Node_Picker_more'>
+                      <Icon.Chevron />
+                    </span>
+                  </button>
+                </li>
+                <li>
+                  <button type='button' onClick={() => setView('trek')}>
+                    <Node_Icon node={{ type: 'trek', config: {}, name: 'TREK' }} />
+                    <span className='Node_Picker_text'>
+                      <b>TREK</b>
+                      <small>{t('picker.trekHint', { count: TREK_ENTRIES.length })}</small>
                     </span>
                     <span className='Node_Picker_more'>
                       <Icon.Chevron />

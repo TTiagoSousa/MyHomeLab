@@ -32,6 +32,7 @@ import {
   type Value_Entry,
 } from './nodeCatalog';
 import { OPENGYM_GROUPS, OPENGYM_OPERATIONS, openGymOperation } from './openGymCatalog';
+import { TREK_GROUPS, TREK_OPERATIONS, trekOperation } from './trekCatalog';
 import { HA_CONFIG_KINDS, HA_GROUPS, HA_OPERATIONS, HA_PERIODS, HA_REGISTRIES, HA_UPDATE_GROUPS, haOperation } from './homeAssistantCatalog';
 import { Account_Picker, Check_Field, Docs_Picker, Field, Segmented, Template_Field, type Data_Source } from './Workflow_Fields';
 
@@ -537,6 +538,30 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
     );
   };
 
+  const renderTrek = () => {
+    const operation = trekOperation(config.operation);
+    const accounts = options.apps.filter((app) => app.provider === 'TREK');
+    return (
+      <>
+        <Field label={t('panel.gmail.operation')}>
+          <Global_Dropdown
+            value={operation.op}
+            onChange={(value) => set({ operation: value })}
+            options={TREK_GROUPS.flatMap((group) => TREK_OPERATIONS.filter((item) => item.group === group).map((item) => ({ value: item.op, label: `${t(`trekGroups.${group}`)} · ${t(`trekOps.${item.op}`)}` })))}
+            maxVisibleOptions={8}
+          />
+        </Field>
+        <p className='Workflow_Panel_Hint'>{t(`panel.trek.hints.${operation.op}`)}</p>
+        <Field label={t('panel.trek.account')} hint={t('panel.trek.accountHint')}>
+          <Global_Dropdown value={text('accountId')} onChange={(accountId) => set({ accountId })} options={[{ value: '', label: t('panel.trek.onlyOne') }, ...accounts.map((app) => ({ value: app.id, label: app.label }))]} />
+        </Field>
+        {operation.fields.includes('tool') && template('tool', t('panel.trek.tool'), 1, t('panel.trek.toolHint'), 'get_trip')}
+        {operation.fields.includes('arguments') && template('arguments', t('panel.trek.arguments'), 4, t('panel.trek.argumentsHint'), '{"trip_id": 1}')}
+        {operation.write && <p className='Workflow_Warning'>{t('panel.trek.writeWarning')}</p>}
+      </>
+    );
+  };
+
   const renderOpenGym = () => {
     const operation = openGymOperation(config.operation);
     const has = (name: (typeof operation.fields)[number]) => operation.fields.includes(name);
@@ -712,6 +737,8 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
         return renderHomeAssistant();
       case 'opengym':
         return renderOpenGym();
+      case 'trek':
+        return renderTrek();
       case 'doc':
         return (
           <>
