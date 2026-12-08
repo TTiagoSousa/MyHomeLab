@@ -19,6 +19,14 @@ export const menuGroups: MenuGroup[] = ['daily', 'lab', 'jarvis', 'personal', 's
 
 export const menuItems: MenuItem[] = [
   {
+    id: 'assistant',
+    labelKey: 'menu.assistant',
+    hintKey: 'hints.assistant',
+    group: 'daily',
+    icon: Icon.Chat,
+    path: '/MyHomeLab/Assistant'
+  },
+  {
     id: 'today',
     labelKey: 'menu.today',
     hintKey: 'hints.today',
@@ -66,14 +74,6 @@ export const menuItems: MenuItem[] = [
     group: 'lab',
     icon: Icon.World,
     path: '/MyHomeLab/Apps'
-  },
-  {
-    id: 'assistant',
-    labelKey: 'menu.assistant',
-    hintKey: 'hints.assistant',
-    group: 'jarvis',
-    icon: Icon.Chat,
-    path: '/MyHomeLab/Assistant'
   },
   {
     id: 'projects',
