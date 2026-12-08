@@ -224,11 +224,11 @@ to the model with a question (PDFs and images, files from earlier messages, dele
 the backend.
 
 **MyHomeLab MCP** (Connected apps → MCP tab, with its own search and group filter, `McpServer`, module `mcp-server`): MCP
-servers that do not belong to a connected app. Three come built in, created the first time the list is
+servers that do not belong to a connected app. Five come built in, created the first time the list is
 opened and given to the agents that have `trek_*` tools: Kiwi.com for flights
 (`https://mcp.kiwi.com`, only `search-flight`; `feedback-to-devs` stays off) Trivago for hotels
 (`https://mcp.trivago.com/mcp`) and Blue Pillow for any kind of stay with the price on each booking site
-(`https://mcp.b2a.bluepillow.com`, the five search tools; `get_anonymous_key` stays off); none needs an account or a key. The user can add any other
+(`https://mcp.b2a.bluepillow.com`, the five search tools; `get_anonymous_key` stays off), Direct Hotels for each hotel's own booking site (no prices; `suggest_hotel` stays off) and OKstays for hotels ranked by guest-reported comfort; none needs an account or a key. The user can add any other
 remote MCP by address, with an optional key (sent as Bearer, stored encrypted). Each server has the
 agents that use it, the allowed tools (read from the server with *Test connection*; only those run,
 because Claude Code runs with `--permission-mode dontAsk`) and a note for the agents.

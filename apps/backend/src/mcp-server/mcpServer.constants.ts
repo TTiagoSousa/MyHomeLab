@@ -53,6 +53,41 @@ export const BUILTIN_MCPS: BuiltinMcp[] = [
       'discover_destinations_near',
     ],
   },
+  {
+    builtin: 'directhotels',
+    key: 'directhotels',
+    name: 'Direct Hotels',
+    url: 'https://www.direct-hotels.com/api/mcp',
+    instructions:
+      'Hotéis de uma cidade ou zona com o link para reservar no site do próprio hotel, estrelas, nota e serviços (piscina, estacionamento, animais). Não dá preços: serve para achar o site oficial, onde às vezes fica mais barato, e completar o Trivago e o Blue Pillow.',
+    // O suggest_hotel manda-lhes uma sugestão de hotel: fica de fora.
+    allowedTools: [
+      'search_hotels',
+      'get_hotel',
+      'find_city',
+      'check_coverage',
+      'search_guides',
+      'directory_info',
+    ],
+  },
+  {
+    builtin: 'okstays',
+    key: 'okstays',
+    name: 'OKstays',
+    url: 'https://okstays.com/api/mcp',
+    instructions:
+      'Hotéis ordenados pelo conforto segundo as opiniões dos hóspedes (limpeza, camas, duche, barulho, segurança), comparação entre hotéis e parecidos. Só cobre algumas cidades (em Portugal, Lisboa e Porto: vê com list_cities). Serve para escolher o melhor, não para preços.',
+    allowedTools: [
+      'search_hotels',
+      'get_hotel',
+      'list_cities',
+      'get_filters',
+      'compare_hotels',
+      'find_similar_hotels',
+      'get_city_overview',
+      'plan_trip',
+    ],
+  },
 ];
 
 /** Os nomes que já são de outros MCP dos agentes (as apps e a ponte do MyHomeLab). */
