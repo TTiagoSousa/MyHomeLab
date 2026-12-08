@@ -66,6 +66,18 @@ export class WorkflowRunner implements OnApplicationBootstrap {
       .catch((error: unknown) =>
         this.logger.warn(`Execuções interrompidas: ${errorText(error)}`),
       );
+    // As tarefas que já estavam numa coluna com gatilho antes de arrancar.
+    await this.workflows
+      .catchUpColumnRuns()
+      .then((started) => {
+        if (started)
+          this.logger.log(
+            `${started} workflow(s) de coluna com tarefas à espera`,
+          );
+      })
+      .catch((error: unknown) =>
+        this.logger.warn(`Colunas à espera: ${errorText(error)}`),
+      );
   }
 
   @Interval('Workflows', 5000)

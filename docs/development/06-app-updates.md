@@ -40,6 +40,9 @@ agents. The code lives in `apps/backend/src/app-update/` and the agent tools in
   step (the template fills them from the links). `update_save_study` leaves the update in the
   internal state `STUDIED`; the agent's `next` (install, recommend, waiting, later) is only
   written down as a proposal in the log.
+- **Catch-up.** A column trigger only fires when a task enters the column, so on startup and
+  when such a workflow is switched on (or its trigger changes) `catchUpColumnRuns` queues one run
+  for each enabled column workflow with no open run and a task that changed after its last run.
 
 - **The agent decides; the user decides what matters.** When every point is validated, nothing
   breaks for us and it can be rolled back, the study proposes installing

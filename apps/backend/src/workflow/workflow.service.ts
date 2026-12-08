@@ -317,6 +317,10 @@ export class WorkflowService {
       include: { project: { select: { id: true, name: true } } },
     });
     await this.saveVersion(workflow, changedBy);
+    // Ligado agora (ou com o gatilho mudado): o que já está na coluna também conta.
+    if (enabled && (switchedOn || triggerChanged)) {
+      await this.catchUpColumnRuns(userId, workflow.id);
+    }
     return workflow;
   }
 
@@ -702,6 +706,78 @@ export class WorkflowService {
         }),
       });
     }
+  }
+
+  /**
+   * "Quando uma tarefa entra numa coluna" só dispara no momento em que ela entra: as que
+   * já lá estavam quando o MyHomeLab arrancou (ou quando o workflow se ligou) ficavam
+   * esquecidas. Aqui, cada workflow ligado com esse gatilho, sem nenhuma execução em
+   * aberto e com tarefas na coluna, ganha uma execução (que pega nelas uma a uma).
+   */
+  async catchUpColumnRuns(userId?: string, workflowId?: string) {
+    const workflows = await this.prisma.workflow.findMany({
+      where: {
+        enabled: true,
+        ...(userId ? { userId } : {}),
+        ...(workflowId ? { id: workflowId } : {}),
+      },
+    });
+    let started = 0;
+    for (const workflow of workflows) {
+      const trigger = (workflow.nodes as unknown as WorkflowNode[]).find(
+        (node) => node.type === 'trigger',
+      );
+      const stateId = trigger?.config.stateId;
+      if (
+        trigger?.config.mode !== COLUMN_TRIGGER ||
+        typeof stateId !== 'string' ||
+        !stateId
+      )
+        continue;
+      // Só as que entraram (ou mudaram) depois da última execução: as já tratadas que
+      // ficaram na coluna não disparam outra vez a cada arranque.
+      const last = await this.prisma.workflowRun.findFirst({
+        where: { workflowId: workflow.id },
+        orderBy: { startedAt: 'desc' },
+        select: { startedAt: true },
+      });
+      const [open, waiting] = await Promise.all([
+        this.prisma.workflowRun.count({
+          where: {
+            workflowId: workflow.id,
+            status: {
+              in: [
+                WorkflowRunStatus.QUEUED,
+                WorkflowRunStatus.RUNNING,
+                WorkflowRunStatus.WAITING,
+              ],
+            },
+          },
+        }),
+        this.prisma.boardTask.findFirst({
+          where: {
+            stateId,
+            project: { userId: workflow.userId },
+            ...(last?.startedAt ? { updatedAt: { gt: last.startedAt } } : {}),
+          },
+          orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+          select: { id: true, projectId: true },
+        }),
+      ]);
+      if (open || !waiting) continue;
+      await this.prisma.workflowRun.create({
+        data: this.runData(workflow, COLUMN_TRIGGER, {
+          data: {
+            taskId: waiting.id,
+            projectId: waiting.projectId,
+            stateId,
+            catchUp: true,
+          },
+        }),
+      });
+      started += 1;
+    }
+    return started;
   }
 
   /** O estado do "Email novo" (só se o gatilho não recomeçou entretanto). */
