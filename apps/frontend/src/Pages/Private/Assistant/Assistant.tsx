@@ -25,12 +25,6 @@ import { useChatApprovals } from '../../../Hooks/Assistant/useChatApprovals';
 import { useChatTurn } from '../../../Hooks/Assistant/useChatTurn';
 import '../Docs/Doc_Proposals.scss';
 
-const SUGGESTED_PROMPTS = [
-  'suggestedPrompts.todayEmails',
-  'suggestedPrompts.runningMachines',
-  'suggestedPrompts.nextcloudOnline',
-] as const;
-
 const shortName = (name: string) => name.replace(/^Agente d[eoa]s? /i, '');
 
 const actionLine = (action: string) => action.replace(/^([^:]+): /, '$1 → ');
@@ -142,6 +136,7 @@ const Assistant = () => {
 
   const working = agents.filter((agent) => agent.status === 'ACTIVE');
   const busyCount = working.length;
+  const mcpsInUse = [...new Set(working.map((agent) => agent.mcp).filter((name): name is string => Boolean(name)))];
 
   const thinkingText = (() => {
     if (stopping) return t('turn.stopping');
@@ -359,18 +354,13 @@ const Assistant = () => {
           </div>
 
           <div className='Assistant_Compose'>
-            <div className='Assistant_Chips'>
-              {SUGGESTED_PROMPTS.map((prompt) => (
-                <button
-                  key={prompt}
-                  type='button'
-                  disabled={loading || noKey}
-                  onClick={() => handleSend(t(prompt))}
-                >
-                  {t(prompt)}
-                </button>
-              ))}
-            </div>
+            {mcpsInUse.length > 0 && (
+              <div className='Assistant_Mcps' aria-live='polite'>
+                {mcpsInUse.map((name) => (
+                  <span key={name}>{t('mcpInUse', { name })}</span>
+                ))}
+              </div>
+            )}
 
             <Assistant_Pending_Files files={attached} onRemove={(index) => setAttached(attached.filter((_, at) => at !== index))} />
 

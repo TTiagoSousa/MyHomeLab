@@ -1,0 +1,85 @@
+/**
+ * Os MCP de origem do MyHomeLab (Apps ligadas → MCP do MyHomeLab): públicos, sem conta
+ * nem chave, só pesquisam. Criam-se na primeira vez que ele abre a lista, ligados ao
+ * agente de viagens (quem tem as trek_*). Não se apagam; desligam-se.
+ */
+export interface BuiltinMcp {
+  builtin: string;
+  key: string;
+  name: string;
+  url: string;
+  instructions: string;
+  /** As ferramentas autorizadas de início (as outras ficam bloqueadas). */
+  allowedTools: string[];
+}
+
+export const BUILTIN_MCPS: BuiltinMcp[] = [
+  {
+    builtin: 'kiwi',
+    key: 'kiwi',
+    name: 'Kiwi.com',
+    url: 'https://mcp.kiwi.com',
+    instructions:
+      'Voos de ida ou de ida e volta, com datas flexíveis (±3 dias), passageiros e classe. Cada resultado traz o link para reservar no Kiwi.com.',
+    // O feedback-to-devs manda mensagens à equipa deles: fica de fora.
+    allowedTools: ['search-flight'],
+  },
+  {
+    builtin: 'trivago',
+    key: 'trivago',
+    name: 'Trivago',
+    url: 'https://mcp.trivago.com/mcp',
+    instructions:
+      'Hotéis por destino ou perto de um ponto (coordenadas), com o preço do mesmo hotel em vários sites e o link; e a tendência dos preços por mês (uma previsão, não disponibilidade).',
+    allowedTools: [
+      'trivago-accommodation-search',
+      'trivago-accommodation-radius-search',
+      'trivago-destination-price-trends',
+    ],
+  },
+  {
+    builtin: 'bluepillow',
+    key: 'bluepillow',
+    name: 'Blue Pillow',
+    url: 'https://mcp.b2a.bluepillow.com',
+    instructions:
+      'Alojamento de todo o tipo (hotéis, apartamentos, B&B, alojamento local) com o preço de cada site de reservas para as datas, quartos que restam, pequeno-almoço e cancelamento grátis. A ordem de origem tem uma parte comercial: para o mais barato usa sort=price_asc. Os links passam pelo Blue Pillow.',
+    // O get_anonymous_key pede uma chave ao serviço: fica de fora.
+    allowedTools: [
+      'search_stays',
+      'get_property_details',
+      'check_property_availability',
+      'resolve_destination',
+      'discover_destinations_near',
+    ],
+  },
+];
+
+/** Os nomes que já são de outros MCP dos agentes (as apps e a ponte do MyHomeLab). */
+export const RESERVED_MCP_KEYS = [
+  'myhomelab',
+  'trek',
+  'opengym',
+  'stirling',
+  'gitea_mirror',
+  'coolify',
+  'gmail',
+  'drive',
+  'sheets',
+  'docs',
+];
+
+/** "Kiwi.com" → "kiwi_com": o nome no Claude Code (mcp__<key>__…). */
+export const mcpKeyOf = (name: string) =>
+  name
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 40) || 'mcp';
+
+export const isReservedMcpKey = (key: string) =>
+  RESERVED_MCP_KEYS.some(
+    (reserved) => key === reserved || key.startsWith(`${reserved}_`),
+  );

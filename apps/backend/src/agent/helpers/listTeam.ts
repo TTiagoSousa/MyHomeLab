@@ -42,6 +42,7 @@ export function listTeam(
       agent: agent.key,
       status: 'IDLE',
       action: null,
+      mcp: null,
       since: null,
       lastActiveAt: null,
       ...now.get(agent.key),

@@ -20,6 +20,8 @@ export interface AgentActivity {
   status: AgentStatus;
   /** O que está a fazer neste momento, em linguagem corrente. Null quando parado. */
   action: string | null;
+  /** O MCP ligado diretamente que está a usar agora ("Trivago", "TREK"). Null no resto. */
+  mcp: string | null;
   /** Quando começou o trabalho em curso. Null quando parado. */
   since: string | null;
   /** Fim do último trabalho, para a página poder dizer "há 3 minutos". */
@@ -152,6 +154,7 @@ export class AgentActivityService {
     this.write(userId, agent, {
       status: 'ACTIVE',
       action,
+      mcp: null,
       since: this.current(userId, agent).since ?? new Date().toISOString(),
     });
   }
@@ -161,7 +164,12 @@ export class AgentActivityService {
    * (ler 5 emails) não se perde: a linha diz "×N" e o registo guarda cada uma (a página
    * junta as iguais seguidas).
    */
-  update(userId: string, agent: AgentKey, action: string): void {
+  update(
+    userId: string,
+    agent: AgentKey,
+    action: string,
+    mcp: string | null = null,
+  ): void {
     const { running } = this.forUser(userId);
     if ((running.get(agent) ?? 0) === 0) return;
     const id = `${userId}:${agent}`;
@@ -171,6 +179,7 @@ export class AgentActivityService {
     if (SECRET_ACTIONS.has(action)) this.secretsSeen.add(userId);
     this.write(userId, agent, {
       action: count > 1 ? `${action} ×${count}` : action,
+      mcp,
     });
     this.log({ userId, agent, kind: 'ACTION', text: action });
   }
@@ -220,6 +229,7 @@ export class AgentActivityService {
     this.write(userId, agent, {
       status: 'IDLE',
       action: null,
+      mcp: null,
       since: null,
       lastActiveAt: new Date().toISOString(),
     });
@@ -343,6 +353,7 @@ export class AgentActivityService {
         agent,
         status: 'IDLE',
         action: null,
+        mcp: null,
         since: null,
         lastActiveAt: null,
       }

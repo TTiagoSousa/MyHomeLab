@@ -35,6 +35,7 @@ import { GoogleDriveModule } from './google-drive/google-drive.module';
 import { AppUpdateModule } from './app-update/app-update.module';
 import { AgentScheduleRunnerModule } from './agent-schedule/agent-schedule-runner.module';
 import { WorkflowRunnerModule } from './workflow/workflow-runner.module';
+import { McpServerModule } from './mcp-server/mcp-server.module';
 
 @Module({
   imports: [
@@ -75,6 +76,7 @@ import { WorkflowRunnerModule } from './workflow/workflow-runner.module';
     AppUpdateModule,
     AgentScheduleRunnerModule,
     WorkflowRunnerModule,
+    McpServerModule,
   ],
   controllers: [AppController],
   providers: [AppService],

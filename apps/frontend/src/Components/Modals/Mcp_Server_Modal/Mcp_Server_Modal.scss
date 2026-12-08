@@ -1,0 +1,260 @@
+@use '../../../Styles/Fonts.scss' as Font;
+@use '../../../Styles/Mixins.scss' as Mixin;
+
+.Mcp_Server_Modal_Overlay{
+  @include Mixin.Modal_Overlay;
+
+  .Mcp_Server_Modal{
+    @include Mixin.Modal_Panel;
+    width: 640px;
+    max-width: 96vw;
+    height: min(720px, 92vh);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+
+    .Mcp_Server_Modal_Head{
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 16px 20px;
+      border-bottom: var(--card-border);
+    }
+
+    .Mcp_Server_Modal_Title{
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    .Mcp_Server_Modal_Tag{
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      border: var(--card-border);
+      color: var(--text-soft);
+    }
+
+    .Mcp_Server_Modal_Body{
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      padding: 16px 20px;
+    }
+
+    .Mcp_Server_Modal_Row{
+      display: flex;
+      gap: 12px;
+
+      .Mcp_Server_Modal_Field{ width: 180px; }
+      .Mcp_Server_Modal_Field.grow{ flex: 1; width: auto; }
+    }
+
+    .Mcp_Server_Modal_Field{
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+
+      label{
+        font-size: 12px;
+        font-weight: 700;
+      }
+
+      .Global_Input{ height: 38px; }
+
+      textarea{
+        box-sizing: border-box;
+        width: 100%;
+        resize: vertical;
+        padding: 10px 12px;
+        border-radius: var(--ctrl-radius);
+        border: var(--card-border);
+        background-color: var(--card-global-header-background);
+        color: var(--card-global-header-title-color);
+        font-family: Font.$font_family_sans;
+        font-size: 13px;
+        line-height: 1.45;
+      }
+    }
+
+    .Mcp_Server_Modal_Hint{
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: var(--text-soft);
+      margin: 0;
+    }
+
+    .Mcp_Server_Modal_Link{
+      margin-left: 6px;
+      padding: 0;
+      border: none;
+      background: none;
+      color: var(--danger-color);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .Mcp_Server_Modal_Group{
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 12px;
+      border-top: var(--card-border);
+    }
+
+    .Mcp_Server_Modal_Group_Head{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .Mcp_Server_Modal_Group_Title{
+      font-size: 12.5px;
+      font-weight: 800;
+    }
+
+    .Mcp_Server_Modal_Test{
+      height: 32px;
+      padding: 0 12px;
+      border-radius: var(--ctrl-radius);
+      border: var(--card-border);
+      background-color: var(--card-global-header-background);
+      color: var(--card-global-header-title-color);
+      font-family: Font.$font_family_sans;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+
+      &:disabled{ opacity: 0.5; cursor: not-allowed; }
+    }
+
+    .Mcp_Server_Modal_Agents{
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 6px 14px;
+    }
+
+    .Mcp_Server_Modal_Check{
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      cursor: pointer;
+
+      input{
+        flex-shrink: 0;
+        width: 16px;
+        height: 16px;
+        accent-color: var(--simple-button-background-color);
+      }
+    }
+
+    .Mcp_Server_Modal_Tools{
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+
+      li{
+        padding: 8px 0;
+        border-bottom: var(--card-border);
+
+        &:last-child{ border-bottom: none; }
+      }
+    }
+
+    .Mcp_Server_Modal_Tool{
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+
+      b{
+        font-size: 12.5px;
+        font-family: Font.$font_family_mono;
+      }
+
+      small{
+        font-size: 11.5px;
+        color: var(--text-soft);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+
+    .Mcp_Server_Modal_Kind{
+      flex-shrink: 0;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      border: var(--card-border);
+      color: var(--danger-color);
+
+      &.read{ color: var(--stat-positive); }
+    }
+
+    .Mcp_Server_Modal_Error{
+      margin: 0;
+      font-size: 12px;
+      color: var(--danger-color);
+
+      &.footer{ padding: 0 20px 8px; }
+    }
+
+    .Mcp_Server_Modal_Actions{
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 14px 20px;
+      border-top: var(--card-border);
+
+      .Mcp_Server_Modal_Spacer{ flex: 1; }
+
+      button{
+        height: 40px;
+        padding: 0 16px;
+        border-radius: var(--ctrl-radius);
+        cursor: pointer;
+        font-family: Font.$font_family_sans;
+        font-size: 13px;
+        font-weight: 700;
+        border: none;
+
+        &:disabled{ opacity: 0.5; cursor: not-allowed; }
+      }
+
+      .Cancel_Button{
+        background-color: var(--card-global-header-background);
+        color: var(--card-global-header-title-color);
+        border: var(--card-border);
+      }
+
+      .Danger_Button{
+        background-color: var(--danger-color);
+        color: #fff;
+      }
+
+      .Save_Button{
+        background-color: var(--simple-button-background-color);
+        color: var(--simple-button-letter-color);
+      }
+    }
+  }
+}
+
+@media (max-width: 560px){
+  .Mcp_Server_Modal_Overlay .Mcp_Server_Modal .Mcp_Server_Modal_Row{
+    flex-direction: column;
+
+    .Mcp_Server_Modal_Field{ width: auto; }
+  }
+}

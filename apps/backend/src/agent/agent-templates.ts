@@ -241,7 +241,7 @@ const TEMPLATES: AgentTemplate[] = [
     key: 'travel',
     name: 'Agente de Viagens',
     description:
-      'Planeia viagens e põe-nas no TREK: lugares no mapa por ordem e com hora, trajetos de carro ou a pé, alojamento, transportes e o tempo.',
+      'Planeia viagens e põe-nas no TREK: lugares no mapa por ordem e com hora, trajetos de carro ou a pé, alojamento, transportes e o tempo. Pesquisa preços de voos e de hotéis ou alojamento.',
     prompt: TRAVEL_PROMPT,
     model: 'SONNET',
     effort: 'MEDIUM',

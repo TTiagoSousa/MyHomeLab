@@ -13,6 +13,7 @@ import {
   docsSection,
 } from 'src/agent/helpers/composeSystemPrompt';
 import { TOOL_CATALOG, toolAction } from 'src/agent/tool-catalog';
+import { directMcpName } from './directMcpName';
 import {
   AGENT_MODEL,
   AgentTool,
@@ -37,6 +38,11 @@ import { OPENGYM_SERVER, openGymDirect } from './openGymDirect';
 import { STIRLING_SERVER, stirlingDirect } from './stirlingDirect';
 import { GITEA_MIRROR_SERVER, giteaMirrorDirect } from './giteaMirrorDirect';
 import { COOLIFY_SERVER, coolifyDirect } from './coolifyDirect';
+import {
+  customMcpAction,
+  customMcpDirect,
+  loadCustomMcps,
+} from './customMcpDirect';
 import {
   googleMcpAction,
   googleMcpDirect,
@@ -244,9 +250,20 @@ async function runOnce(
         googleMcpDirect(agent.tools, context, agent.key),
       ).catch(() => null),
     ]);
-  const direct = [trek, openGym, stirling, giteaMirror, coolify, google].filter(
-    (entry): entry is NonNullable<typeof entry> => Boolean(entry),
+  const custom = customMcpDirect(
+    await loadCustomMcps(context),
+    agent.key,
+    context.source,
   );
+  const direct = [
+    trek,
+    openGym,
+    stirling,
+    giteaMirror,
+    coolify,
+    google,
+    custom,
+  ].filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
   const toolNames = agent.tools.filter(
     (tool) =>
       !(trek && TREK_PROXY_TOOLS.has(tool)) &&
@@ -324,7 +341,8 @@ O Coolify: o MCP do próprio Coolify também está ligado (mcp__${COOLIFY_SERVER
         ? `
 
 ${googleMcpPrompt(google.accounts)}`
-        : ''),
+        : '') +
+      (custom ? custom.prompt : ''),
     readFirst(
       guardTools(
         google ? mcpFirstTools(tools, google.accounts) : tools,
@@ -366,13 +384,19 @@ ${googleMcpPrompt(google.accounts)}`
             ? `no Stirling-PDF: ${toolName.slice(`mcp__${STIRLING_SERVER}__`.length)}`
             : null) ??
           (google ? googleMcpAction(toolName, google.accounts) : null) ??
+          customMcpAction(toolName, custom) ??
           delegationAction(toolName, members) ??
           `a usar ${toolName}`;
         const detail = actionDetail(input);
         context.actionsDone?.push(
           `${agent.name}: ${action}${detail ? ` (${detail})` : ''}`,
         );
-        context.activity.update(context.userId, agent.key, action);
+        context.activity.update(
+          context.userId,
+          agent.key,
+          action,
+          directMcpName(toolName, action),
+        );
       },
       mcpServers: direct.length
         ? direct.reduce<Record<string, unknown>>(

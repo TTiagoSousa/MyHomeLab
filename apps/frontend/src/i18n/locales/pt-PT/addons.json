@@ -26,6 +26,10 @@
     "catalog": {
       "title": "Ligar uma app",
       "description": "Os tipos de app que o MyHomeLab conhece. Abre um para ver as contas ou ligar uma nova."
+    },
+    "tabs": {
+      "apps": "Apps",
+      "mcp": "MCP"
     }
   },
   "relativeTime": {
@@ -2777,5 +2781,58 @@
     "locationHint": "O servidor é obrigatório: é por ele que o agente chega à app quando ela cair.",
     "save": "Guardar",
     "saveChanges": "Guardar o nome e o endereço"
+  },
+  "mcp": {
+    "title": "MCP do MyHomeLab",
+    "description": "Servidores MCP que não são de uma app tua: os agentes escolhidos usam-nos diretamente, só com as ferramentas marcadas.",
+    "add": "Adicionar MCP",
+    "loading": "A carregar…",
+    "groups": {
+      "builtin": "Do MyHomeLab",
+      "custom": "Acrescentados por ti",
+      "apps": "Das apps ligadas"
+    },
+    "noAgents": "Nenhum agente",
+    "builtinTag": "Do MyHomeLab",
+    "toolsCount": "{{count}} de {{total}} ferramentas",
+    "state": {
+      "on": "Ligado",
+      "disabled": "Desligado",
+      "error": "Com erro"
+    },
+    "appState": {
+      "on": "MCP ligado",
+      "off": "Sem MCP",
+      "auto": "Se o servidor o tiver"
+    },
+    "modal": {
+      "newTitle": "Adicionar MCP",
+      "name": "Nome",
+      "url": "Endereço",
+      "secret": "Chave",
+      "secretKept": "Guardada (escreve para trocar)",
+      "secretNone": "Sem chave",
+      "secretHint": "Opcional. Vai como Bearer e fica cifrada.",
+      "secretRemove": "Tirar a chave",
+      "instructions": "Para os agentes",
+      "instructionsPlaceholder": "Para que serve e como usar.",
+      "instructionsHint": "Vai nas instruções dos agentes escolhidos.",
+      "agents": "Agentes que o usam",
+      "tools": "Ferramentas",
+      "test": "Testar ligação",
+      "toolsHint": "Lidas do servidor. Só correm as marcadas; num disparo, só as marcadas que leem.",
+      "noTools": "Carrega em \"Testar ligação\" para ver as ferramentas.",
+      "reads": "Lê",
+      "changes": "Muda",
+      "required": "Falta o nome ou o endereço.",
+      "remove": "Remover",
+      "removeConfirm": "Remover de vez?",
+      "disable": "Desligar",
+      "enable": "Ligar",
+      "save": "Guardar"
+    },
+    "search": "Procurar um MCP",
+    "allGroups": "Todos os MCP",
+    "noResults": "Nenhum MCP com estes filtros."
   }
 }

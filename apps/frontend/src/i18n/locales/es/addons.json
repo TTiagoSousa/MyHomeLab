@@ -26,6 +26,10 @@
     "catalog": {
       "title": "Conectar una app",
       "description": "Los tipos de app que MyHomeLab conoce. Abre uno para ver las cuentas o conectar una nueva."
+    },
+    "tabs": {
+      "apps": "Apps",
+      "mcp": "MCP"
     }
   },
   "relativeTime": {
@@ -2777,5 +2781,58 @@
     "locationHint": "El servidor es obligatorio: es por donde el agente llega a la app cuando cae.",
     "save": "Guardar",
     "saveChanges": "Guardar el nombre y la dirección"
+  },
+  "mcp": {
+    "title": "MCP de MyHomeLab",
+    "description": "Servidores MCP que no son de una de tus apps: los agentes elegidos los usan directamente, solo con las herramientas marcadas.",
+    "add": "Añadir MCP",
+    "loading": "Cargando…",
+    "groups": {
+      "builtin": "De MyHomeLab",
+      "custom": "Añadidos por ti",
+      "apps": "De las apps conectadas"
+    },
+    "noAgents": "Ningún agente",
+    "builtinTag": "De MyHomeLab",
+    "toolsCount": "{{count}} de {{total}} herramientas",
+    "state": {
+      "on": "Activado",
+      "disabled": "Desactivado",
+      "error": "Con error"
+    },
+    "appState": {
+      "on": "MCP activado",
+      "off": "Sin MCP",
+      "auto": "Si el servidor lo tiene"
+    },
+    "modal": {
+      "newTitle": "Añadir MCP",
+      "name": "Nombre",
+      "url": "Dirección",
+      "secret": "Clave",
+      "secretKept": "Guardada (escribe para cambiarla)",
+      "secretNone": "Sin clave",
+      "secretHint": "Opcional. Va como Bearer y se guarda cifrada.",
+      "secretRemove": "Quitar la clave",
+      "instructions": "Para los agentes",
+      "instructionsPlaceholder": "Para qué sirve y cómo usarlo.",
+      "instructionsHint": "Va en las instrucciones de los agentes elegidos.",
+      "agents": "Agentes que lo usan",
+      "tools": "Herramientas",
+      "test": "Probar conexión",
+      "toolsHint": "Leídas del servidor. Solo se ejecutan las marcadas; en un disparo, solo las marcadas que leen.",
+      "noTools": "Pulsa \"Probar conexión\" para ver las herramientas.",
+      "reads": "Lee",
+      "changes": "Cambia",
+      "required": "Falta el nombre o la dirección.",
+      "remove": "Quitar",
+      "removeConfirm": "¿Quitar para siempre?",
+      "disable": "Desactivar",
+      "enable": "Activar",
+      "save": "Guardar"
+    },
+    "search": "Buscar un MCP",
+    "allGroups": "Todos los MCP",
+    "noResults": "Ningún MCP con estos filtros."
   }
 }

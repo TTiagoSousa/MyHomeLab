@@ -803,17 +803,13 @@
     gap: 9px;
   }
 
-  .Assistant_Chips{
+  .Assistant_Mcps{
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
-
-    button{
-      @include Mixin.Ghost_Button;
-      padding: 4px 10px;
-      font-size: 12px;
-      font-weight: 500;
-    }
+    gap: 4px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--stat-positive);
   }
 
   .Assistant_Bar{

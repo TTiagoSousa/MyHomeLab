@@ -186,8 +186,41 @@ model User {
   aiUsage             AiUsage[]
   docSeeds            DocSeed[]
   memories            UserMemory[]
+  mcpServers          McpServer[]
 
   @@index([username])
+}
+
+/// Um servidor MCP do MyHomeLab que não é de uma app ligada (Apps ligadas → MCP do
+/// MyHomeLab): os de origem (`builtin`: kiwi, trivago) e os que ele acrescenta. Liga-se
+/// diretamente aos agentes escolhidos, só com as ferramentas marcadas.
+model McpServer {
+  id           String    @id @default(uuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// O nome no Claude Code (mcp__<key>__<ferramenta>): minúsculas, números e _.
+  key          String
+  name         String
+  url          String
+  /// A chave (Bearer), cifrada; null = sem chave.
+  secret       String?
+  /// "kiwi" ou "trivago": os de origem (não se apagam, só se desligam).
+  builtin      String?
+  enabled      Boolean   @default(true)
+  /// O que o agente deve saber dele (vai nas instruções do agente).
+  instructions String    @default("") @db.Text
+  agentKeys    String[]  @default([])
+  /// As ferramentas que podem correr (as outras ficam bloqueadas).
+  allowedTools String[]  @default([])
+  /// [{ name, description, readOnly }] lidas do servidor no último teste.
+  tools        Json?
+  checkedAt    DateTime?
+  lastError    String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([userId, key])
+  @@index([userId])
 }
 
 enum MemoryKind {

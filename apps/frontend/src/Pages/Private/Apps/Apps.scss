@@ -1054,6 +1054,69 @@
 
   .Apps_apps .Apps_catalog_head{ padding: 10px 0 6px; }
 
+  .Apps_tabs{
+    display: flex;
+    gap: 2px;
+    border-bottom: 1px solid var(--hud-line);
+    overflow-x: auto;
+
+    button{
+      @include Mixin.Hud_Title(13px);
+      padding: 10px 14px;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      background: transparent;
+      color: var(--text-soft);
+      cursor: pointer;
+      white-space: nowrap;
+
+      &.active{
+        color: var(--accent);
+        border-bottom-color: var(--accent);
+      }
+    }
+  }
+
+  .Apps_mcp_filters{
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+
+    @media (max-width: 900px){ grid-template-columns: minmax(0, 1fr) auto; }
+
+    @media (max-width: 560px){ grid-template-columns: minmax(0, 1fr); }
+  }
+
+  .Apps_mcp_add{
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 38px;
+    padding: 0 14px;
+    border-radius: var(--ctrl-radius);
+    border: none;
+    background-color: var(--simple-button-background-color);
+    color: var(--simple-button-letter-color);
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+
+    svg{ width: 14px; height: 14px; }
+  }
+
+  .Apps_mcp{
+
+    .Apps_mcp_group{
+      padding: 14px 0 4px;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--text-soft);
+    }
+
+    .Apps_section_note.error{ color: var(--danger-color); }
+  }
+
   .Apps_details_version{
     display: flex;
     flex-wrap: wrap;

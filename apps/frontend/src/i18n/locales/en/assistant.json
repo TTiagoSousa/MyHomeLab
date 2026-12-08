@@ -1,9 +1,5 @@
 {
-  "suggestedPrompts": {
-    "todayEmails": "Summarise today's emails for me",
-    "runningMachines": "Which machines are running?",
-    "nextcloudOnline": "Is Nextcloud online?"
-  },
+  "mcpInUse": "MCP {{name}}",
   "header": {
     "status": "Status",
     "processing": "Processing",

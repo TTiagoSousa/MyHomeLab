@@ -31,6 +31,7 @@ export interface Agent extends AgentConfig {
   promptEdited: boolean;
   status: AgentStatus;
   action: string | null;
+  mcp?: string | null;
   since: string | null;
   lastActiveAt: string | null;
 }
@@ -72,7 +73,7 @@ export const useAgents = () => {
 
     source.onmessage = (event) => {
       try {
-        const activity: Pick<Agent, 'agent' | 'status' | 'action' | 'since' | 'lastActiveAt'>[] =
+        const activity: Pick<Agent, 'agent' | 'status' | 'action' | 'mcp' | 'since' | 'lastActiveAt'>[] =
           JSON.parse(event.data);
         setAgents((current) =>
           current.map((agent) => {

@@ -62,7 +62,7 @@ import { trekDirect } from './agents/trekDirect';
 import { PrismaAgentRepository } from 'src/agent/repositories/prisma/prisma-agent-repository';
 import { ensureTeam } from 'src/agent/helpers/ensureTeam';
 import { templatePrompt } from 'src/agent/agent-templates';
-import { Agent } from 'src/generated/prisma/client/client';
+import { Agent, McpServer } from 'src/generated/prisma/client/client';
 import { describePendingProposals } from './tools/manageAgentPrompts';
 import { runTeamAgent } from './agents/team-agent';
 import { DocsService } from 'src/docs/docs.service';
@@ -296,10 +296,15 @@ export class AssistantService {
   ): AgentContext {
     // Lidas uma vez por volta, quando a primeira ferramenta de uma app as pede.
     let targets: Promise<AccessTarget[]> | null = null;
+    let mcpServers: Promise<McpServer[]> | null = null;
     return {
       docsUsed: new Map(),
       actionsDone: [],
       appAccess: () => (targets ??= this.agentAccess.targets(user.id)),
+      mcpServers: () =>
+        (mcpServers ??= this.prisma.mcpServer.findMany({
+          where: { userId: user.id, enabled: true },
+        })),
       recordUsage: (agentKey, usage) =>
         void this.aiUsage.record(user.id, agentKey, source, usage),
       userId: user.id,

@@ -2,7 +2,7 @@ import type { AiClient } from 'src/ai-credential/ai-client';
 import { PrismaConnectedAccountRepository } from 'src/connected-account/repositories/prisma/prisma-connected-account-repository';
 import { PrismaEmailRuleRepository } from 'src/email-rule/repositories/prisma/prisma-email-rule-repository';
 import { PrismaAgentRepository } from 'src/agent/repositories/prisma/prisma-agent-repository';
-import { Agent } from 'src/generated/prisma/client/client';
+import { Agent, McpServer } from 'src/generated/prisma/client/client';
 import { AgentActivityService } from 'src/agent-activity/agent-activity.service';
 import { AgentPromptProposalService } from 'src/agent/agent-prompt-proposal.service';
 import { ServerConnectionService } from 'src/server-connection/server-connection.service';
@@ -106,6 +106,8 @@ export interface AgentContext {
   filesInTurn?: boolean;
   /** As apps e servidores com o que cada agente pode (a página da app → Agentes). */
   appAccess: () => Promise<AccessTarget[]>;
+  /** Os MCP do MyHomeLab que não são de apps (Apps ligadas → MCP do MyHomeLab). */
+  mcpServers?: () => Promise<McpServer[]>;
 
   /** Quem quer saber os tokens gastos (um agendamento); passa para os subagentes. */
   onUsage?: (usage: ModelUsage) => void;

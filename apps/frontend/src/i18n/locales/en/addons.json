@@ -26,6 +26,10 @@
     "catalog": {
       "title": "Connect an app",
       "description": "The app types MyHomeLab knows. Open one to see its accounts or connect a new one."
+    },
+    "tabs": {
+      "apps": "Apps",
+      "mcp": "MCP"
     }
   },
   "relativeTime": {
@@ -2777,5 +2781,58 @@
     "locationHint": "The server is required: it is how the agent reaches the app when it goes down.",
     "save": "Save",
     "saveChanges": "Save the name and address"
+  },
+  "mcp": {
+    "title": "MyHomeLab MCP",
+    "description": "MCP servers that do not belong to one of your apps: the chosen agents use them directly, only with the ticked tools.",
+    "add": "Add MCP",
+    "loading": "Loading…",
+    "groups": {
+      "builtin": "From MyHomeLab",
+      "custom": "Added by you",
+      "apps": "From connected apps"
+    },
+    "noAgents": "No agent",
+    "builtinTag": "From MyHomeLab",
+    "toolsCount": "{{count}} of {{total}} tools",
+    "state": {
+      "on": "On",
+      "disabled": "Off",
+      "error": "Error"
+    },
+    "appState": {
+      "on": "MCP on",
+      "off": "No MCP",
+      "auto": "If the server has it"
+    },
+    "modal": {
+      "newTitle": "Add MCP",
+      "name": "Name",
+      "url": "Address",
+      "secret": "Key",
+      "secretKept": "Saved (type to replace)",
+      "secretNone": "No key",
+      "secretHint": "Optional. Sent as Bearer and stored encrypted.",
+      "secretRemove": "Remove the key",
+      "instructions": "For the agents",
+      "instructionsPlaceholder": "What it is for and how to use it.",
+      "instructionsHint": "Goes into the instructions of the chosen agents.",
+      "agents": "Agents that use it",
+      "tools": "Tools",
+      "test": "Test connection",
+      "toolsHint": "Read from the server. Only the ticked ones run; in a trigger, only the ticked ones that read.",
+      "noTools": "Press \"Test connection\" to see the tools.",
+      "reads": "Reads",
+      "changes": "Changes",
+      "required": "The name or the address is missing.",
+      "remove": "Remove",
+      "removeConfirm": "Remove for good?",
+      "disable": "Turn off",
+      "enable": "Turn on",
+      "save": "Save"
+    },
+    "search": "Search an MCP",
+    "allGroups": "All MCP",
+    "noResults": "No MCP matches these filters."
   }
 }

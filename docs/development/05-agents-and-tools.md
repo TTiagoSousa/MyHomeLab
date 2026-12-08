@@ -223,6 +223,25 @@ to the model with a question (PDFs and images, files from earlier messages, dele
 `trekDirect`); when it cannot be attached, the MyHomeLab `trek_*` tools call the same MCP from
 the backend.
 
+**MyHomeLab MCP** (Connected apps → MCP tab, with its own search and group filter, `McpServer`, module `mcp-server`): MCP
+servers that do not belong to a connected app. Three come built in, created the first time the list is
+opened and given to the agents that have `trek_*` tools: Kiwi.com for flights
+(`https://mcp.kiwi.com`, only `search-flight`; `feedback-to-devs` stays off) Trivago for hotels
+(`https://mcp.trivago.com/mcp`) and Blue Pillow for any kind of stay with the price on each booking site
+(`https://mcp.b2a.bluepillow.com`, the five search tools; `get_anonymous_key` stays off); none needs an account or a key. The user can add any other
+remote MCP by address, with an optional key (sent as Bearer, stored encrypted). Each server has the
+agents that use it, the allowed tools (read from the server with *Test connection*; only those run,
+because Claude Code runs with `--permission-mode dontAsk`) and a note for the agents.
+`customMcpDirect` attaches them to the chosen agents (`mcp__<key>__<tool>`); in a trigger, without
+the user, only the allowed tools that the server marks read-only. The agent prompt lists them with their notes and tells the agent to check, for every question, which
+of them fit and use all that do (comparing two that give the same kind of data, even when the request
+names only one), and that they only search: give prices, times and links, never book or pay. The same page lists, read-only, the MCP
+servers of the connected apps (TREK, openGym, Coolify, Gitea Mirror, Stirling-PDF, Gmail, Drive)
+and which agents get them.
+While an agent calls a directly attached MCP (these and the app MCPs), its live activity carries the
+server name (`mcp`, from `directMcpName`), and the chat shows "MCP <name>" in green above the input
+until it moves on to something else.
+
 **openGym** works the same way: with an openGym API token (`ogt_…`, set in
 Apps → openGym → MCP) the agent gets openGym's own MCP server directly (`mcp__opengym__*`,
 `openGymDirect`) and none of the `opengym_*` tools; without the token or with the MCP down, it
