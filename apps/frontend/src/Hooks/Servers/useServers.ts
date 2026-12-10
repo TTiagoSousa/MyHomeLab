@@ -20,6 +20,7 @@ export interface ServerEntry {
   sshHostKey: string | null;
   sshHostKeyAt: string | null;
   houseId: string | null;
+  roomId: string | null;
 }
 
 export interface ServerPayload {
@@ -30,6 +31,7 @@ export interface ServerPayload {
   tokenSecret?: string;
   verifyTls: boolean;
   houseId?: string | null;
+  roomId?: string | null;
 }
 
 export interface ServerCheck {

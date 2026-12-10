@@ -11,7 +11,6 @@ import App_Location from './App_Location';
 import App_Summary from './App_Summary';
 import App_Updates from './App_Updates';
 import App_Settings_Menu from './App_Settings_Menu';
-import App_Cron_Button from './App_Cron_Button';
 import App_Modal from './App_Modal';
 import App_Linked_Cards from './App_Linked_Cards';
 import { appSettingsItems, type App_Panel } from './appSettingsItems';
@@ -79,7 +78,6 @@ const Trek_Account = () => {
               <button type='button' className='Apps_header_button compact' onClick={() => navigate(`/MyHomeLab/Apps/Trek/${accountId}/Connections`)}>
                 {t('apps.trek.connections.title')}
               </button>
-              <App_Cron_Button />
               <App_Settings_Menu items={menuItems} />
             </>
           )

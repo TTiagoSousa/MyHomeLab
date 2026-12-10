@@ -68,7 +68,6 @@ export const HomeAssistantAccount = lazy(() => import('../Pages/Private/Apps/Hom
 export const HomeAssistantConnections = lazy(() => import('../Pages/Private/Apps/Home_Assistant_Connections'));
 export const AdguardAccounts = lazy(() => import('../Pages/Private/Apps/Adguard_Accounts'));
 export const AdguardAccount = lazy(() => import('../Pages/Private/Apps/Adguard_Account'));
-export const AdguardCronJobs = lazy(() => import('../Pages/Private/Apps/Adguard_Cron_Jobs'));
 export const AppAccountCronJobs = lazy(() => import('../Pages/Private/Apps/App_Account_Cron_Jobs'));
 export const ProxmoxServers = lazy(() => import('../Pages/Private/Apps/Proxmox_Servers'));
 export const ProxmoxServer = lazy(() => import('../Pages/Private/Apps/Proxmox_Server'));
@@ -116,4 +115,5 @@ export const SystemStatus = lazy(() => import('../Pages/Private/Admin/Status/Sta
 export { default as Task } from '../Pages/Private/Tasks/Task_Detail';
 export { default as Schedule } from '../Pages/Private/Schedules/Schedule';
 export const Workflows = lazy(() => import('../Pages/Private/Workflows/Workflows'));
+export const Structure = lazy(() => import('../Pages/Private/Structure/Structure'));
 export const Workflow = lazy(() => import('../Pages/Private/Workflows/Workflow'));

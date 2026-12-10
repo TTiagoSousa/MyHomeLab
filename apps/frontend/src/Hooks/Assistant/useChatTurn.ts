@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { End_Points } from "../../Service/endPoints";
 import http from "../../Service/httpService";
 import { useAlert } from "../../Contexts/Alert_Context";
 import { aiErrorMessage } from "../Ai/useAiProviders";
+import { mergeSteps, type Chat_Step } from "./chatStepTypes";
 
 export interface Chat_Turn {
   running: boolean;
@@ -11,19 +12,30 @@ export interface Chat_Turn {
   busyWith?: string[];
   actions?: string[];
   stopping?: boolean;
+  messages?: { id: string; seenBy: string[] }[];
+  live?: { rev: number; steps: Chat_Step[] };
+  mode?: 'ask' | 'auto';
 }
 
-const POLL_MS = 2_500;
+const POLL_MS = 1_000;
 
 export const useChatTurn = (conversationId: string | null, active: boolean) => {
   const [turn, setTurn] = useState<Chat_Turn | null>(null);
+  const [steps, setSteps] = useState<Chat_Step[]>([]);
   const [stopping, setStopping] = useState(false);
+  const revRef = useRef(0);
   const { setAlert } = useAlert();
 
   const fetchTurn = async () => {
     if (!conversationId) return;
     try {
-      const response = await http.get<Chat_Turn>(End_Points.Assistant_Conversation_Turn_Endpoint(conversationId), { withCredentials: true });
+      const response = await http.get<Chat_Turn>(End_Points.Assistant_Conversation_Turn_Endpoint(conversationId, revRef.current), { withCredentials: true });
+      const live = response.data.live;
+      if (live) {
+        if (live.rev < revRef.current) setSteps(live.steps);
+        else setSteps((current) => mergeSteps(current, live.steps));
+        revRef.current = live.rev;
+      }
       setTurn(response.data);
     } catch {
       setTurn(null);
@@ -32,7 +44,9 @@ export const useChatTurn = (conversationId: string | null, active: boolean) => {
 
   useEffect(() => {
     setTurn(null);
+    setSteps([]);
     setStopping(false);
+    revRef.current = 0;
     if (!active || !conversationId) return;
     fetchTurn();
     const timer = setInterval(fetchTurn, POLL_MS);
@@ -50,5 +64,5 @@ export const useChatTurn = (conversationId: string | null, active: boolean) => {
     }
   };
 
-  return { turn, stopping: stopping || Boolean(turn?.stopping), stopTurn };
+  return { turn, steps, stopping: stopping || Boolean(turn?.stopping), stopTurn };
 };

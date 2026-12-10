@@ -4,6 +4,7 @@ import { TOOL_CATALOG } from '../tool-catalog';
 import { AccessTarget, appAccessBlock } from './appAccess';
 import type { ChatApprovalService } from 'src/chat-approval/chat-approval.service';
 import { chatCardNeeded, unattendedBlock } from './unattendedTools';
+import { ALWAYS_ASK, toolRuleFor } from './toolRule';
 
 /**
  * Para pôr num cartão do chat o que apaga ou não se desfaz: quem pede, a conversa e a
@@ -14,7 +15,21 @@ export interface ChatConfirm {
   agentKey?: string;
   conversationId?: string;
   turnId: string;
-  approvals: Pick<ChatApprovalService, 'proposeToolRun'>;
+  approvals: Pick<
+    ChatApprovalService,
+    'proposeToolRun' | 'runsWithoutAsking' | 'runTrusted'
+  >;
+  /** O Parar desta volta: a ferramenta à espera do sim deixa de esperar. */
+  signal?: AbortSignal;
+  /**
+   * O chat ao vivo: a ferramenta espera pelo sim dele (o cartão aparece no sítio dela,
+   * como o pedido de permissão do Claude Code). Sem isto, o cartão fica para depois.
+   */
+  live?: {
+    agent: string;
+    waiting: (agent: string, tool: string, approvalId: string) => void;
+    decided: (approvalId: string, approved: boolean) => void;
+  };
 }
 
 type Requirement = [area: string, access: AssistantAccess];
@@ -57,6 +72,9 @@ const FIXED: Record<string, Requirement> = {
   check_service_monitor: read('servers'),
   list_notifications: read('servers'),
   disk_health: read('servers'),
+  structure_get: read('servers'),
+  structure_save: write('servers'),
+  structure_generate: write('servers'),
   list_servers: read('servers'),
   list_proxmox_guests: read('servers'),
   get_guest_status: read('servers'),
@@ -479,6 +497,23 @@ export function guardTools(
         if (source !== 'chat' || !confirm?.conversationId) {
           return 'Recusado: isto apaga ou não se desfaz e só corre com o sim dele num cartão do chat do site. Diz-lhe para o pedir lá.';
         }
+        const rule = toolRuleFor(tool.name, input);
+        if (
+          !ALWAYS_ASK.has(tool.name) &&
+          (await confirm.approvals.runsWithoutAsking(
+            confirm.conversationId,
+            rule,
+          ))
+        ) {
+          return confirm.approvals.runTrusted(
+            confirm.userId,
+            confirm.agentKey ?? 'ceo',
+            tool.name,
+            card,
+            { conversationId: confirm.conversationId, turnId: confirm.turnId },
+            () => tool.handler(input),
+          );
+        }
         return confirm.approvals.proposeToolRun(
           confirm.userId,
           confirm.agentKey ?? 'ceo',
@@ -487,6 +522,18 @@ export function guardTools(
           card,
           { conversationId: confirm.conversationId, turnId: confirm.turnId },
           () => tool.handler(input),
+          {
+            rule,
+            wait: confirm.live
+              ? {
+                  signal: confirm.signal,
+                  onCard: (id) =>
+                    confirm.live!.waiting(confirm.live!.agent, tool.name, id),
+                  onDecided: (id, approved) =>
+                    confirm.live!.decided(id, approved),
+                }
+              : undefined,
+          },
         );
       }
       return tool.handler(input);

@@ -8,10 +8,12 @@ import {
   markExternalOutput,
 } from 'src/agent/helpers/externalData';
 import {
+  appendCustomPrompt,
   composeAgentPrompt,
   delegationToolName,
   docsSection,
 } from 'src/agent/helpers/composeSystemPrompt';
+import { templatePrompt } from 'src/agent/agent-templates';
 import { TOOL_CATALOG, toolAction } from 'src/agent/tool-catalog';
 import { directMcpName } from './directMcpName';
 import {
@@ -38,6 +40,7 @@ import { OPENGYM_SERVER, openGymDirect } from './openGymDirect';
 import { STIRLING_SERVER, stirlingDirect } from './stirlingDirect';
 import { GITEA_MIRROR_SERVER, giteaMirrorDirect } from './giteaMirrorDirect';
 import { COOLIFY_SERVER, coolifyDirect } from './coolifyDirect';
+import { withTurnMessages } from './turnMessages';
 import {
   customMcpAction,
   customMcpDirect,
@@ -54,6 +57,27 @@ import {
 const MAX_DEPTH = 5;
 
 const SERVER_SETS = new Set(['server', 'serverControl', 'serverShell']);
+
+/** No chat, o Jarvis faz ele próprio o trabalho destes (as ferramentas e as regras deles). */
+const FLAT_TEMPLATES = new Set(['infra', 'network']);
+
+/** As regras de quem o Jarvis absorve: ele faz o trabalho deles, como o Claude Code aberto. */
+function flatSection(absorbed: Agent[]): string {
+  if (!absorbed.length) return '';
+  const names = absorbed.map((member) => member.name.toUpperCase()).join(' E ');
+  const rules = absorbed
+    .map(
+      (member) =>
+        `## ${member.name}\n${appendCustomPrompt(member.prompt ?? templatePrompt(member.template) ?? '', member.extraPrompt)}`,
+    )
+    .join('\n\n');
+  return `
+
+FAZES TU O TRABALHO DE ${names}
+Nesta conversa tens as ferramentas deles e corres tu os comandos, como o Claude Code aberto num terminal: não lhes delegas isto. Entre os passos, diz numa frase curta o que vais fazer e o que viste. Segue as regras deles (onde dizem "relatório ao chefe", és tu que respondes ao utilizador):
+
+${rules}`;
+}
 
 /** Quem lê documentos ou mexe em servidores recebe o índice dos documentos. */
 const usesDocs = (agent: Agent) =>
@@ -221,6 +245,32 @@ async function runOnce(
           (member) => member.reportsToId === agent.id && member.isActive,
         )
       : [];
+  // No chat, o Jarvis faz ele próprio o trabalho da Infra e da Rede: as ferramentas deles
+  // juntam-se às dele (cada uma com as permissões do dono) e deixa de lhes delegar.
+  const absorbed =
+    depth === 0 && context.flat
+      ? members.filter((member) => FLAT_TEMPLATES.has(member.template ?? ''))
+      : [];
+  const delegates = members.filter((member) => !absorbed.includes(member));
+  const worker: Agent = absorbed.length
+    ? {
+        ...agent,
+        tools: [
+          ...new Set([
+            ...agent.tools,
+            ...absorbed.flatMap((member) => member.tools),
+          ]),
+        ],
+      }
+    : agent;
+  const ownerOf = new Map<string, string>();
+  for (const member of absorbed) {
+    for (const tool of member.tools) {
+      if (!agent.tools.includes(tool) && !ownerOf.has(tool)) {
+        ownerOf.set(tool, member.key);
+      }
+    }
+  }
   // O TREK, o openGym e os outros MCP ligados diretamente ao agente (mcp__trek__*,
   // mcp__opengym__*, …). Entra na fila do Claude Code só o de topo de cada cadeia: os
   // subagentes correm dentro da vez do chefe.
@@ -228,26 +278,26 @@ async function runOnce(
   const queued = depth === 0;
   // Os tokens e as listas de ferramentas guardam-se uns minutos (directCache), por
   // agente e por "ele está a falar" (que decide se as ferramentas mudam coisas).
-  const directKey = `${context.userId}|${agent.key}|${userWroteThisTurn(context.source)}|${agent.tools.join(',')}`;
+  const directKey = `${context.userId}|${agent.key}|${userWroteThisTurn(context.source)}|${worker.tools.join(',')}`;
   const [trek, openGym, stirling, giteaMirror, coolify, google] =
     await Promise.all([
       cachedDirect(`trek|${directKey}`, () =>
-        trekDirect(agent.tools, context, agent.key),
+        trekDirect(worker.tools, context, agent.key),
       ),
       cachedDirect(`opengym|${directKey}`, () =>
-        openGymDirect(agent.tools, context, agent.key),
+        openGymDirect(worker.tools, context, agent.key),
       ),
       cachedDirect(`stirling|${directKey}`, () =>
-        stirlingDirect(agent.tools, context, agent.key),
+        stirlingDirect(worker.tools, context, agent.key),
       ).catch(() => null),
       cachedDirect(`gitea|${directKey}`, () =>
-        giteaMirrorDirect(agent.tools, context, agent.key),
+        giteaMirrorDirect(worker.tools, context, agent.key),
       ).catch(() => null),
       cachedDirect(`coolify|${directKey}`, () =>
-        coolifyDirect(agent.tools, context, agent.key),
+        coolifyDirect(worker.tools, context, agent.key),
       ).catch(() => null),
       cachedDirect(`google|${directKey}`, () =>
-        googleMcpDirect(agent.tools, context, agent.key),
+        googleMcpDirect(worker.tools, context, agent.key),
       ).catch(() => null),
     ]);
   const custom = customMcpDirect(
@@ -264,7 +314,7 @@ async function runOnce(
     google,
     custom,
   ].filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
-  const toolNames = agent.tools.filter(
+  const toolNames = worker.tools.filter(
     (tool) =>
       !(trek && TREK_PROXY_TOOLS.has(tool)) &&
       !(openGym && tool.startsWith('opengym_')),
@@ -281,11 +331,11 @@ async function runOnce(
         depth,
       }),
     ),
-    ...members.map((member) =>
+    ...delegates.map((member) =>
       delegationTool(agent, member, context, depth, parallel),
     ),
   ];
-  const docs = usesDocs(agent)
+  const docs = usesDocs(worker)
     ? await context.docs.agentContext(context.userId, agent.key)
     : null;
   const chat = context.source === 'chat';
@@ -305,9 +355,47 @@ async function runOnce(
       ]
     : [];
 
+  const live = context.live;
+  const confirm = {
+    ...context,
+    agentKey: agent.key,
+    live: live
+      ? {
+          agent: agent.name,
+          waiting: (who: string, tool: string, id: string) =>
+            live.waiting(who, tool, id),
+          decided: (id: string, approved: boolean) =>
+            live.decided(id, approved),
+        }
+      : undefined,
+  };
+  // Cada ferramenta com as permissões de quem a tem: as que o Jarvis recebeu da Infra ou
+  // da Rede valem pelo acesso deles às apps.
+  const guarded = (
+    google ? mcpFirstTools(tools, google.accounts) : tools
+  ).flatMap((tool) =>
+    guardTools(
+      [tool],
+      context.deniedPermissions,
+      {
+        agentKey: ownerOf.get(tool.name) ?? agent.key,
+        targets: context.appAccess,
+      },
+      context.source,
+      confirm,
+    ),
+  );
+  // No chat ao vivo, as mensagens dele chegam ao Jarvis pelo stdin do Claude Code; os
+  // subagentes continuam a lê-las com o resultado da ferramenta seguinte.
+  const nativeInput = depth === 0 && Boolean(context.liveInput);
+
   return runAgent(
     ai,
-    composeAgentPrompt(agent, context.team) +
+    composeAgentPrompt(
+      worker,
+      context.team.filter((member) => !absorbed.includes(member)),
+    ) +
+      flatSection(absorbed) +
       (trek
         ? `
 
@@ -343,16 +431,11 @@ O Coolify: o MCP do próprio Coolify também está ligado (mcp__${COOLIFY_SERVER
 ${googleMcpPrompt(google.accounts)}`
         : '') +
       (custom ? custom.prompt : ''),
-    readFirst(
-      guardTools(
-        google ? mcpFirstTools(tools, google.accounts) : tools,
-        context.deniedPermissions,
-        { agentKey: agent.key, targets: context.appAccess },
-        context.source,
-        { ...context, agentKey: agent.key },
-      ),
-      toRead,
-      read,
+    withTurnMessages(
+      readFirst(guarded, toRead, read),
+      nativeInput ? undefined : context.turnMessages,
+      agent.name,
+      depth === 0,
     ),
     docs
       ? [
@@ -422,6 +505,9 @@ ${googleMcpPrompt(google.accounts)}`
       },
       signal: context.signal,
       timeoutMs: timeoutForDepth(depth),
+      session: depth === 0 ? context.session : undefined,
+      input: nativeInput ? context.liveInput : undefined,
+      onLive: live?.sink(agent.name, depth),
       model:
         agent.model === 'OPUS' && !smallTalk ? AGENT_MODEL : SUBAGENT_MODEL,
       // Com ficheiros na mensagem, o Jarvis pensa a sério: é para os analisar bem.

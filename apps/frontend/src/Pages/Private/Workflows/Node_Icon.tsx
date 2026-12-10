@@ -45,6 +45,8 @@ const Node_Icon = ({ node, agentColor, agentName }: Node_Icon_Props) => {
         return <Icon.OpenGym />;
       case 'trek':
         return <Icon.Trek />;
+      case 'adguard':
+        return <Icon.Adguard />;
       case 'doc':
         return <Icon.Doc />;
       case 'update':

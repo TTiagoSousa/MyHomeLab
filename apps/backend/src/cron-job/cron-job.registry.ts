@@ -1,6 +1,5 @@
 import { ConnectionProvider } from 'src/generated/prisma/client/client';
 import { PrismaConnectedAccountRepository } from 'src/connected-account/repositories/prisma/prisma-connected-account-repository';
-import { adguardClientFor } from 'src/connected-account/helpers/adguardClientFor';
 import {
   DISK_ALERT_JOB,
   DiskAlertService,
@@ -77,44 +76,22 @@ export interface CronJobDefinition {
   onEnable?: (context: CronJobContext) => Promise<void>;
 }
 
-/**
- * O AdGuard tem o seu próprio intervalo para as listas: com um cron job ligado fica em
- * "nunca", senão as listas descarregavam a dobrar.
- */
-async function stopAdguardOwnInterval(context: CronJobContext) {
-  const { client } = await adguardClientFor(
-    context.accountId!,
-    context.userId,
-    context.accounts,
-  );
-  const filtering = await client.filteringStatus();
-  if (filtering.interval) await client.setFilteringConfig(filtering.enabled, 0);
-}
-
-function adguardRefresh(allowlist: boolean) {
-  return async (context: CronJobContext): Promise<CronJobResult> => {
-    const { client } = await adguardClientFor(
-      context.accountId!,
-      context.userId,
-      context.accounts,
-    );
-    const { updated } = await client.refreshFilters(allowlist);
-    return { count: updated };
-  };
-}
-
-const ADGUARD = {
-  kind: 'account',
-  providers: [ConnectionProvider.ADGUARD],
-} as const;
-
 const GMAIL = {
   kind: 'account',
   providers: [ConnectionProvider.GMAIL],
 } as const;
 
-/** As apps self-hosted de que o MyHomeLab sabe ver a versão. */
-const VERSIONED = Object.keys(VERSION_SOURCES) as ConnectionProvider[];
+/** As apps cujas atualizações já são vistas pelo workflow "Atualizações das apps". */
+const UPDATED_BY_WORKFLOW: ConnectionProvider[] = [
+  ConnectionProvider.ADGUARD,
+  ConnectionProvider.TREK,
+  ConnectionProvider.OPENGYM,
+];
+
+/** As apps self-hosted de que o MyHomeLab sabe ver a versão (fora as dos workflows). */
+const VERSIONED = (Object.keys(VERSION_SOURCES) as ConnectionProvider[]).filter(
+  (provider) => !UPDATED_BY_WORKFLOW.includes(provider),
+);
 
 /** Vê as versões novas (da app ou das peças) e põe-nas no quadro, se as opções o pedem. */
 function updatesJob(
@@ -154,20 +131,6 @@ export const CRON_JOBS: CronJobDefinition[] = [
     [ConnectionProvider.NEXTCLOUD],
     'components',
   ),
-  {
-    key: 'adguard.refresh_blocklists',
-    label: 'Atualizar as listas de bloqueio',
-    target: ADGUARD,
-    run: adguardRefresh(false),
-    onEnable: stopAdguardOwnInterval,
-  },
-  {
-    key: 'adguard.refresh_allowlists',
-    label: 'Atualizar as listas de permissão',
-    target: ADGUARD,
-    run: adguardRefresh(true),
-    onEnable: stopAdguardOwnInterval,
-  },
   {
     key: EMAIL_CRON_JOBS.summary,
     label: 'Resumo do email',

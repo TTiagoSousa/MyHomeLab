@@ -169,6 +169,10 @@ runuser -u myhomelab -- env HOME=/var/lib/myhomelab claude auth login
 or by creating a token on a machine with a browser (`claude setup-token`) and pasting it in
 **Settings → AI**. **Verify** there must show "Connected".
 
+The machine login is the server owner's subscription, so only admins use it. Every other user
+saves their own token (`claude setup-token`) in **Settings → AI**; without one, their chat,
+workflows and jobs do not run.
+
 ## 4. Updating
 
 ### From the app (admin)

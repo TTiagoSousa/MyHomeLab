@@ -8,9 +8,10 @@ interface Chat_Approval_Card_Props {
   busy: boolean;
   onApprove: () => void;
   onReject: () => void;
+  onApproveAlways?: () => void;
 }
 
-const Chat_Approval_Card = ({ approval, busy, onApprove, onReject }: Chat_Approval_Card_Props) => {
+const Chat_Approval_Card = ({ approval, busy, onApprove, onReject, onApproveAlways }: Chat_Approval_Card_Props) => {
   const { t } = useTranslation('assistant');
   const [open, setOpen] = useState(false);
 
@@ -143,8 +144,13 @@ const Chat_Approval_Card = ({ approval, busy, onApprove, onReject }: Chat_Approv
           {t('approvals.reject')}
         </button>
         <div className='Doc_Proposal_Right'>
+          {onApproveAlways && approval.kind === 'TOOL_RUN' && approval.payload.rule && (
+            <button type='button' className='Doc_Proposal_Reject Chat_Approval_Always' onClick={onApproveAlways} disabled={busy}>
+              {t('approvals.always', { rule: approval.payload.rule.label })}
+            </button>
+          )}
           <button type='button' className='Doc_Proposal_Approve' onClick={onApprove} disabled={busy}>
-            {t(`approvals.approve.${approval.kind}`)}
+            {busy ? t('approvals.running') : t(`approvals.approve.${approval.kind}`)}
           </button>
         </div>
       </footer>

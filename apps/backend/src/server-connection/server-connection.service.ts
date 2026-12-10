@@ -31,6 +31,7 @@ import {
 } from './helpers/buildServerDashboard';
 import { ServerUpdates, serverUpdates } from './helpers/serverUpdates';
 import { findHouse } from 'src/house/helpers/findHouse';
+import { resolveRoomId } from 'src/house/helpers/resolveRoomId';
 
 const TIMEFRAMES: RrdTimeframe[] = ['hour', 'day', 'week', 'month'];
 
@@ -50,6 +51,7 @@ export interface ServerConnectionView {
   sshHostKey: string | null;
   sshHostKeyAt: Date | null;
   houseId: string | null;
+  roomId: string | null;
 }
 
 export interface ServerCheck {
@@ -77,6 +79,7 @@ const toView = (row: ServerConnection): ServerConnectionView => ({
   sshHostKey: row.sshHostKey,
   sshHostKeyAt: row.sshHostKeyAt,
   houseId: row.houseId,
+  roomId: row.roomId,
 });
 
 export const toProxmoxConnection = (
@@ -183,6 +186,7 @@ export class ServerConnectionService implements OnApplicationBootstrap {
     };
     await this.assertNameFree(userId, conn.name);
     const houseId = await this.houseIdFor(userId, dto.houseId);
+    const roomId = await this.roomIdFor(dto.roomId, houseId ?? null, false);
     await this.assertWorks(conn);
 
     const row = await this.prisma.serverConnection.create({
@@ -190,6 +194,7 @@ export class ServerConnectionService implements OnApplicationBootstrap {
         userId,
         ...conn,
         houseId: houseId ?? null,
+        roomId: roomId ?? null,
         tokenSecret: encryptToken(conn.tokenSecret),
       },
     });
@@ -214,6 +219,12 @@ export class ServerConnectionService implements OnApplicationBootstrap {
     };
     if (next.name !== before.name) await this.assertNameFree(userId, next.name);
     const houseId = await this.houseIdFor(userId, dto.houseId);
+    const finalHouseId = houseId === undefined ? current.houseId : houseId;
+    const roomId = await this.roomIdFor(
+      dto.roomId,
+      finalHouseId,
+      finalHouseId !== current.houseId,
+    );
 
     // Só se volta a testar quando muda algo da ligação — renomear não precisa.
     const connectionChanged =
@@ -235,6 +246,7 @@ export class ServerConnectionService implements OnApplicationBootstrap {
         tokenSecret: encryptToken(next.tokenSecret),
         ...hostKeyReset,
         ...(houseId !== undefined ? { houseId } : {}),
+        ...(roomId !== undefined ? { roomId } : {}),
       },
     });
     return toView(row);
@@ -443,6 +455,17 @@ export class ServerConnectionService implements OnApplicationBootstrap {
       findById: (id) => this.prisma.house.findUnique({ where: { id } }),
     });
     return houseId;
+  }
+
+  /** A divisão tem de ser da casa com que o servidor fica (resolveRoomId). */
+  private roomIdFor(
+    roomId: string | null | undefined,
+    houseId: string | null,
+    houseChanged: boolean,
+  ) {
+    return resolveRoomId({ roomId, houseId, houseChanged }, (id) =>
+      this.prisma.houseRoom.findUnique({ where: { id } }),
+    );
   }
 
   private async findOwned(userId: string, id: string) {

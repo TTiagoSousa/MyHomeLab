@@ -171,6 +171,7 @@ const CHAT_CARD = new Set([
 
 /** Os campos que o cartão mostra (sem segredos: um valor novo de um segredo não aparece). */
 const SHOWN_FIELDS = [
+  'reason',
   'command',
   'sql',
   'node',

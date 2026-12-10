@@ -1,10 +1,12 @@
 import { randomUUID } from 'crypto';
+import { StructureService } from 'src/structure/structure.service';
 import {
   BadRequestException,
   ConflictException,
   HttpException,
   Injectable,
   NotFoundException,
+  OnModuleInit,
 } from '@nestjs/common';
 import type { AiClient } from 'src/ai-credential/ai-client';
 import type { MessageParam } from '@anthropic-ai/sdk/resources/messages';
@@ -51,6 +53,7 @@ import {
 import { guardTools } from 'src/agent/helpers/assistantToolPermissions';
 import { replayedContent } from 'src/agent/helpers/externalData';
 import { ChatApprovalService } from 'src/chat-approval/chat-approval.service';
+import { trustIntent } from 'src/chat-approval/helpers/trustIntent';
 import { CronJobService } from 'src/cron-job/cron-job.service';
 import {
   BRIDGE_PREFIX,
@@ -91,6 +94,14 @@ import {
   UserMemoryService,
 } from 'src/user-memory/user-memory.service';
 import { TurnBusyError, turnState } from 'src/claude-code/claudeCodeQueue';
+import { ClaudeCodeError } from 'src/claude-code/claudeCode.runner';
+import {
+  dropSession,
+  readSession,
+  sessionDir,
+  writeSession,
+} from './chatSessions';
+import type { ChatStep } from './liveTranscript';
 import {
   ChatTurn,
   beginTurn,
@@ -119,6 +130,8 @@ export interface ChatEntry {
   files?: ChatFileInfo[];
   /** O que a memória aprendeu ou esqueceu com a pergunta desta resposta. */
   memoryNote?: MemoryNote;
+  /** Os passos da resposta (o texto, cada ferramenta e o resultado), como no Claude Code. */
+  steps?: ChatStep[];
 }
 
 /** A resposta a uma mensagem do chat. */
@@ -132,7 +145,24 @@ export interface AskResult {
   actions?: string[];
   /** Ele carregou em Parar a meio. */
   stopped?: boolean;
+  /** A mensagem entrou na volta que já corria (o id dela): a resposta vem com a dessa volta. */
+  received?: string;
+  /** Houve mensagens a meio: a resposta não é só esta, a página volta a ler a conversa. */
+  more?: boolean;
 }
+
+/** "Para", "stop": a mensagem a meio que é só isto carrega no Parar. */
+const STOP_MESSAGE =
+  /^\s*(para|pára|parar|stop|cancela|cancelar|chega|alto)[\s!.]*$/iu;
+
+/** Quantas rondas extra uma volta faz para responder ao que ele escreveu a meio. */
+const MAX_FOLLOW_UPS = 3;
+
+/** A mesma mensagem a meio repetida dentro disto conta uma vez. */
+const REPEAT_MS = 2 * 60_000;
+
+/** Ao arrancar, as conversas com pergunta sem resposta há menos disto recebem a nota. */
+const INTERRUPTED_WINDOW_MS = 2 * 60 * 60_000;
 
 /** Como vai a resposta de uma conversa (a página mostra "na fila" ou o que se faz). */
 export type TurnStatus =
@@ -145,6 +175,12 @@ export type TurnStatus =
       busyWith: string[];
       actions: string[];
       stopping: boolean;
+      /** O que ele escreveu a meio e quem da equipa já leu. */
+      messages: { id: string; seenBy: string[] }[];
+      /** Os passos que mudaram desde o `since` da página (ela junta-os pelos ids). */
+      live: { rev: number; steps: ChatStep[] };
+      /** O modo das permissões desta conversa. */
+      mode: 'ask' | 'auto';
     };
 
 /** O nome de um ficheiro como o browser o mandou (o multer lê-o em latin1). */
@@ -236,7 +272,40 @@ COMO TRABALHAS
 - Não tens terminal, ficheiros nem web: só estas ferramentas. Se o pedido precisar de mais (mexer num servidor, numa app, num email), diz que é com o Jarvis no site.`;
 
 @Injectable()
-export class AssistantService {
+export class AssistantService implements OnModuleInit {
+  /**
+   * As voltas do chat só existem em memória: as que corriam quando o MyHomeLab parou
+   * ficavam com a pergunta sem resposta e a página à espera. Ao arrancar, uma conversa
+   * recente cuja última mensagem é dele recebe a nota do que aconteceu.
+   */
+  async onModuleInit() {
+    const since = new Date(Date.now() - INTERRUPTED_WINDOW_MS);
+    const recent = await this.prisma.conversation
+      .findMany({
+        where: { lastMessageAt: { gte: since } },
+        select: { id: true, userId: true },
+      })
+      .catch(() => []);
+    for (const conversation of recent) {
+      const last = await this.prisma.chatMessage.findFirst({
+        where: { conversationId: conversation.id },
+        orderBy: { createdAt: 'desc' },
+      });
+      if (last?.role !== ChatRole.USER) continue;
+      await this.prisma.chatMessage
+        .create({
+          data: {
+            userId: conversation.userId,
+            conversationId: conversation.id,
+            role: ChatRole.ASSISTANT,
+            content:
+              '⏹️ O MyHomeLab reiniciou a meio desta resposta e ela perdeu-se. O que a equipa já tinha feito no servidor ficou feito; escreve "continua" e o Jarvis retoma daí.',
+          },
+        })
+        .catch(() => undefined);
+    }
+  }
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly connectedAccountRepository: PrismaConnectedAccountRepository,
@@ -274,6 +343,7 @@ export class AssistantService {
     private readonly updates: AppUpdateService,
     private readonly schedules: AgentScheduleService,
     private readonly workflows: WorkflowService,
+    private readonly structure: StructureService,
     private readonly projects: ProjectsService,
     private readonly board: BoardService,
     private readonly todos: TodoService,
@@ -331,6 +401,7 @@ export class AssistantService {
       updates: this.updates,
       schedules: this.schedules,
       workflows: this.workflows,
+      structure: this.structure,
       board: this.board,
       todos: this.todos,
       chatFiles: this.chatFiles,
@@ -429,6 +500,8 @@ export class AssistantService {
   async deleteConversation(userId: string, id: string): Promise<void> {
     await this.findConversation(userId, id);
     await this.prisma.conversation.delete({ where: { id } });
+    // A sessão do Claude Code desta conversa vai com ela.
+    await dropSession(id);
   }
 
   /** A resposta de um disparo com "para o chat": uma conversa nova com a data no título. */
@@ -531,6 +604,7 @@ ${reply.trim()}`,
         (row.docsUsed as { id: string; title: string }[] | null) ?? undefined,
       actions: (row.actions as string[] | null) ?? undefined,
       memoryNote: (row.memoryNote as MemoryNote | null) ?? undefined,
+      steps: (row.steps as ChatStep[] | null) ?? undefined,
       ...(row.files.length ? { files: row.files } : {}),
     }));
   }
@@ -583,10 +657,15 @@ ${reply.trim()}`,
    * Como vai a resposta desta conversa (a página pergunta enquanto espera): na fila do
    * Claude Code (e atrás de quê) ou a trabalhar, com as últimas ações da equipa.
    */
-  turnStatus(userId: string, conversationId: string): TurnStatus {
+  async turnStatus(
+    userId: string,
+    conversationId: string,
+    since = 0,
+  ): Promise<TurnStatus> {
     const turn = runningTurn(conversationId);
     if (!turn || turn.userId !== userId) return { running: false };
     const queued = (turn.queuePosition ?? 0) > 0;
+    const mode = await this.approvals.modeOf(conversationId);
     return {
       running: true,
       startedAt: turn.startedAt,
@@ -595,6 +674,12 @@ ${reply.trim()}`,
       busyWith: queued ? turnState(userId).busyWith : [],
       actions: turn.actions.slice(-5),
       stopping: turn.controller.signal.aborted,
+      messages: turn.inbox.map((entry) => ({
+        id: entry.id,
+        seenBy: [...entry.seenBy],
+      })),
+      live: turn.live.since(since),
+      mode,
     };
   }
 
@@ -636,25 +721,224 @@ ${reply.trim()}`,
     // baralhavam o histórico e as aprovações.
     const turn = beginTurn(user.id, thread.id, requestId);
     if (!turn) {
+      // A equipa está a trabalhar nesta conversa: o texto entra na volta que corre (os
+      // agentes leem-no no passo seguinte). Ficheiros a meio ainda não: esperam.
+      const busy = runningTurn(thread.id);
+      if (
+        busy &&
+        busy.userId === user.id &&
+        message.trim() &&
+        !uploads.length
+      ) {
+        return this.addToTurn(user.id, busy, message.trim());
+      }
       throw new ConflictException({
         code: 'CHAT_BUSY',
         message:
           'O Jarvis ainda está a responder nesta conversa. Espera pela resposta ou carrega em Parar.',
       });
     }
-    try {
-      return await this.runTurn(
-        user,
-        ai,
-        thread,
-        message,
-        uploads,
-        askedAt,
-        turn,
+    return this.withFollowUps(user, ai, thread, turn, () =>
+      this.runTurn(user, ai, thread, message, uploads, askedAt, turn),
+    );
+  }
+
+  /**
+   * Ele aprovou um cartão no botão: o Jarvis continua sozinho (diz o que ficou feito e
+   * avança para o passo seguinte do plano), sem ele ter de escrever "e agora?". Com a
+   * equipa a trabalhar nesta conversa, a notícia entra na volta que corre.
+   */
+  async continueAfterCard(
+    user: JwtPayload,
+    conversationId: string,
+    approvalId: string,
+    requestId?: string,
+  ): Promise<AskResult> {
+    const repeated = repeatedRequest(user.id, requestId);
+    if (repeated) return repeated as Promise<AskResult>;
+    const run = (async () => {
+      const ai = await this.aiCredentials.requireClient(user.id);
+      const thread = await this.findConversation(user.id, conversationId);
+      // A ferramenta estava à espera deste sim: a resposta que corre já continuou com ele.
+      if (this.approvals.wasAwaited(approvalId)) {
+        return { reply: '', conversationId: thread.id };
+      }
+      const card = await this.approvals.describeDecided(
+        user.id,
+        conversationId,
+        approvalId,
       );
+      if (!card) {
+        throw new BadRequestException(
+          'Este cartão não foi aprovado agora nesta conversa.',
+        );
+      }
+      const turn = beginTurn(user.id, thread.id, requestId);
+      if (!turn) {
+        const busy = runningTurn(thread.id);
+        if (!busy || busy.userId !== user.id) {
+          throw new ConflictException({
+            code: 'CHAT_BUSY',
+            message: 'O Jarvis ainda está a responder nesta conversa.',
+          });
+        }
+        const text = `[Aprovei no cartão: ${card}]`;
+        const native = busy.input.send(text);
+        busy.inbox.push({
+          id: `card-${approvalId}`,
+          text,
+          at: new Date(),
+          seenBy: [],
+          seenByTop: false,
+          handled: native,
+          native,
+        });
+        return { reply: '', conversationId: thread.id };
+      }
+      const prompt = `[Aprovei no cartão: ${card}]
+Continua sozinho: diz-me em poucas linhas o que ficou feito (ou porque falhou) e, se o plano tem mais passos, avança para o seguinte (com o cartão dele, se escrever). Se acabou, diz que acabou e o que falta de mim, se faltar.`;
+      return this.withFollowUps(user, ai, thread, turn, () =>
+        this.runTurn(user, ai, thread, '', [], new Date(), turn, prompt),
+      );
+    })();
+    if (requestId) rememberRequest(user.id, requestId, run);
+    return run;
+  }
+
+  /**
+   * Corre a volta e, depois, o que ele escreveu a meio: o que o Jarvis leu já teve
+   * resposta; o que chegou depois do último passo dele tem uma ronda a seguir, na mesma
+   * volta (até MAX_FOLLOW_UPS).
+   */
+  private async withFollowUps(
+    user: JwtPayload,
+    ai: AiClient,
+    thread: { id: string; boardTaskId: string | null },
+    turn: ChatTurn,
+    first: () => Promise<AskResult>,
+  ): Promise<AskResult> {
+    try {
+      let result = await first();
+      for (let round = 0; round < MAX_FOLLOW_UPS; round++) {
+        for (const entry of turn.inbox) {
+          if (entry.seenByTop) entry.handled = true;
+          // Foi pelo stdin mas o Jarvis acabou sem a ler (chegou no último instante): ronda.
+          else if (entry.native) entry.handled = false;
+        }
+        const unanswered = turn.inbox.filter((entry) => !entry.handled);
+        if (!unanswered.length || turn.controller.signal.aborted) break;
+        for (const entry of unanswered) {
+          entry.handled = true;
+          entry.native = false;
+        }
+        result = await this.runTurn(
+          user,
+          ai,
+          thread,
+          unanswered[unanswered.length - 1].text,
+          [],
+          new Date(),
+          turn,
+          `Escrevi-te isto enquanto a equipa trabalhava e ainda não me respondeste:
+${unanswered.map((entry) => `«${entry.text}»`).join('\n')}
+Responde-me agora a isto (o que a equipa já fez está na tua resposta anterior).`,
+        );
+      }
+      return turn.inbox.length ? { ...result, more: true } : result;
     } finally {
       finishTurn(turn);
     }
+  }
+
+  /**
+   * Uma mensagem dele enquanto a equipa trabalha: grava-se já (aparece no histórico) e
+   * entra na volta que corre. "Para" sozinho carrega no Parar.
+   */
+  private async addToTurn(
+    userId: string,
+    turn: ChatTurn,
+    message: string,
+  ): Promise<AskResult> {
+    // A mesma mensagem outra vez (ele achou que não tinha ido): não se grava nem se lê duas vezes.
+    const repeated = turn.inbox.find(
+      (entry) =>
+        !entry.handled &&
+        entry.text === message &&
+        Date.now() - entry.at.getTime() < REPEAT_MS,
+    );
+    if (repeated) {
+      return {
+        reply: '',
+        conversationId: turn.conversationId,
+        received: repeated.id,
+      };
+    }
+    const at = new Date();
+    const [saved] = await this.prisma.$transaction([
+      this.prisma.chatMessage.create({
+        data: {
+          userId,
+          conversationId: turn.conversationId,
+          role: ChatRole.USER,
+          content: message,
+          createdAt: at,
+        },
+      }),
+      this.prisma.conversation.update({
+        where: { id: turn.conversationId },
+        data: { lastMessageAt: at },
+      }),
+    ]);
+    if (trustIntent(message)) {
+      await this.approvals
+        .setMode(userId, turn.conversationId, 'auto')
+        .catch(() => undefined);
+    }
+    if (STOP_MESSAGE.test(message)) {
+      stopTurn(userId, turn.conversationId);
+      return {
+        reply: '',
+        conversationId: turn.conversationId,
+        received: saved.id,
+        stopped: true,
+      };
+    }
+    // Uma ferramenta está à espera do sim dele e ele respondeu "sim" (ou "não") aqui: o
+    // cartão decide-se já, e a ferramenta continua — o Jarvis está parado nela.
+    const decided = await this.approvals
+      .decideWaiting(userId, turn.conversationId, message)
+      .catch(() => 0);
+    if (decided) {
+      turn.inbox.push({
+        id: saved.id,
+        text: message,
+        at,
+        seenBy: ['Jarvis'],
+        seenByTop: true,
+        handled: true,
+      });
+      return {
+        reply: '',
+        conversationId: turn.conversationId,
+        received: saved.id,
+      };
+    }
+    // Pelo stdin do Claude Code do Jarvis: ele lê-a entre dois passos, como no terminal.
+    const native = turn.input.send(message);
+    turn.inbox.push({
+      id: saved.id,
+      text: message,
+      at,
+      seenBy: [],
+      seenByTop: false,
+      handled: native,
+      native,
+    });
+    return {
+      reply: '',
+      conversationId: turn.conversationId,
+      received: saved.id,
+    };
   }
 
   private async runTurn(
@@ -665,26 +949,38 @@ ${reply.trim()}`,
     uploads: UploadedChatFile[],
     askedAt: Date,
     turn: ChatTurn,
+    /**
+     * Uma ronda sem mensagem nova dele para gravar: responder ao que escreveu a meio (já
+     * gravado) ou continuar depois de um cartão aprovado. É o pedido que o Jarvis recebe.
+     */
+    followUp?: string,
   ): Promise<AskResult> {
     const previous = await this.contextMessages(thread.id);
+    // A sessão do Claude Code desta conversa: com ela, o Jarvis continua-a (--resume) e
+    // lembra-se do que leu e correu; sem ela (a primeira mensagem, ou perdida), começa uma
+    // com o histórico em texto, como antes.
+    const sessionMeta: { sessionId?: string; syncedAt?: string } =
+      await readSession(thread.id).catch(() => ({}));
     // A pergunta grava-se já: um pedido longo (o Jarvis a delegar) pode passar o tempo
     // de um proxy à frente do MyHomeLab, e a página volta a buscá-la ao histórico. Se a
     // equipa falhar, fica uma resposta a dizer porquê — nunca uma pergunta sem resposta.
-    const [question] = await this.prisma.$transaction([
-      this.prisma.chatMessage.create({
-        data: {
-          userId: user.id,
-          conversationId: thread.id,
-          role: ChatRole.USER,
-          content: message,
-          createdAt: askedAt,
-        },
-      }),
-      this.prisma.conversation.update({
-        where: { id: thread.id },
-        data: { lastMessageAt: askedAt },
-      }),
-    ]);
+    const [question] = followUp
+      ? [null]
+      : await this.prisma.$transaction([
+          this.prisma.chatMessage.create({
+            data: {
+              userId: user.id,
+              conversationId: thread.id,
+              role: ChatRole.USER,
+              content: message,
+              createdAt: askedAt,
+            },
+          }),
+          this.prisma.conversation.update({
+            where: { id: thread.id },
+            data: { lastMessageAt: askedAt },
+          }),
+        ]);
     const answer = (
       content: string,
       extra: {
@@ -692,8 +988,10 @@ ${reply.trim()}`,
         actions?: string[];
         memoryNote?: MemoryNote | null;
       } = {},
-    ) =>
-      this.prisma.$transaction([
+    ) => {
+      // Os passos desta resposta (o texto, as ferramentas e os resultados) ficam com ela.
+      const steps = turn.live.takeForAnswer();
+      return this.prisma.$transaction([
         this.prisma.chatMessage.create({
           data: {
             userId: user.id,
@@ -709,6 +1007,9 @@ ${reply.trim()}`,
                     extra.memoryNote as unknown as Prisma.InputJsonValue,
                 }
               : {}),
+            ...(steps.length
+              ? { steps: steps as unknown as Prisma.InputJsonValue }
+              : {}),
           },
         }),
         this.prisma.conversation.update({
@@ -716,6 +1017,13 @@ ${reply.trim()}`,
           data: { lastMessageAt: new Date() },
         }),
       ]);
+    };
+    // A sessão fica a saber até onde já tem a conversa (a resposta que se gravou agora).
+    const syncSession = (sessionId: string, at: Date) =>
+      writeSession(thread.id, {
+        sessionId,
+        syncedAt: at.toISOString(),
+      }).catch(() => undefined);
 
     // Daqui para baixo tudo o que falhe deixa uma resposta gravada (o porquê): a
     // pergunta já está no histórico e nunca fica sem resposta.
@@ -735,11 +1043,12 @@ ${reply.trim()}`,
 
       // Os ficheiros desta mensagem vão inteiros (ou lidos) no pedido; os das mensagens
       // anteriores vão só pelo nome e id, e os agentes voltam a eles pelas chat_file_*.
-      const files = uploads.length
-        ? await this.chatFiles.save(user.id, thread.id, question.id, uploads)
-        : [];
+      const files =
+        uploads.length && question
+          ? await this.chatFiles.save(user.id, thread.id, question.id, uploads)
+          : [];
       // O histórico com teto (por mensagem e no total), sem as respostas falhadas.
-      const conversation: MessageParam[] = boundHistory(
+      const fresh: MessageParam[] = boundHistory(
         previous.map((entry) => ({
           role: entry.role,
           content:
@@ -750,12 +1059,45 @@ ${reply.trim()}`,
                 : replayedContent(entry.role, entry.content),
         })),
       );
-      conversation.push({
+      const request: MessageParam = {
         role: 'user',
-        content: files.length
-          ? this.chatFiles.turnContent(files, message)
-          : message,
-      });
+        content: followUp
+          ? followUp
+          : files.length
+            ? this.chatFiles.turnContent(files, message)
+            : message,
+      };
+      fresh.push(request);
+      // Com a sessão, vai só o que ela ainda não tem: o que entrou na conversa por fora
+      // dela (uma nota de reinício, uma resposta que falhou) e o pedido desta volta.
+      const syncedAt = sessionMeta.syncedAt
+        ? new Date(sessionMeta.syncedAt)
+        : null;
+      const outside = syncedAt
+        ? previous.filter(
+            (entry) =>
+              entry.createdAt > syncedAt &&
+              !turn.inbox.some((sent) => sent.id === entry.id),
+          )
+        : [];
+      const resumed: MessageParam[] = [
+        ...(outside.length
+          ? [
+              {
+                role: 'system',
+                content: `Entretanto, fora desta sessão, a conversa teve isto:\n${outside
+                  .map(
+                    (entry) =>
+                      `[${entry.role === 'user' ? 'Ele' : 'Resposta gravada'}] ${entry.content.slice(0, 2000)}`,
+                  )
+                  .join('\n')}`,
+              } as unknown as MessageParam,
+            ]
+          : []),
+        request,
+      ];
+      const resume = Boolean(sessionMeta.sessionId);
+      const conversation = resume ? resumed : fresh;
 
       // Uma volta de conversa = uma mensagem dele e a resposta que se lhe segue.
       // As alterações de prompt que o agente proponha ficam presas a este id e não
@@ -775,11 +1117,23 @@ ${reply.trim()}`,
       context.sharedFiles = [];
       context.filesInTurn = files.length > 0;
       context.userMessage = message;
+      context.turnMessages = turn.inbox;
       // O "Parar" e o que a página mostra enquanto espera (a fila, as ações).
       context.signal = turn.controller.signal;
       context.actionsDone = turn.actions;
       context.onQueuePosition = (position) => {
         turn.queuePosition = position;
+      };
+      // Como o Claude Code aberto: os passos ao vivo, as mensagens dele a meio pelo stdin,
+      // a sessão contínua e o Jarvis a fazer ele próprio o trabalho de servidores e de rede.
+      context.live = turn.live;
+      context.liveInput = turn.input;
+      context.flat = true;
+      const cwd = sessionDir(thread.id);
+      context.session = {
+        id: sessionMeta.sessionId ?? randomUUID(),
+        resume: Boolean(sessionMeta.sessionId),
+        cwd,
       };
 
       // Estado que muda de volta para volta entra aqui, no fim das mensagens — e
@@ -790,18 +1144,30 @@ ${reply.trim()}`,
       // aprende-se quando a conversa ficar parada). A memória corre fora da fila e no
       // modelo mais barato: a resposta nunca espera por ela.
       const memory = await this.memory.block(user.id).catch(() => '');
-      learning = this.memory.learnNow(user.id, {
-        conversationId: thread.id,
-        message,
-        context: previous
-          .filter(
-            (entry) =>
-              !isFailedReply({ role: entry.role, content: entry.content }),
-          )
-          .slice(-4)
-          .map((entry) => ({ role: entry.role, content: entry.content })),
-      });
+      // Depois de um cartão não há palavras dele novas: não há nada para aprender.
+      learning = message.trim()
+        ? this.memory.learnNow(user.id, {
+            conversationId: thread.id,
+            message,
+            context: previous
+              .filter(
+                (entry) =>
+                  !isFailedReply({ role: entry.role, content: entry.content }),
+              )
+              .slice(-4)
+              .map((entry) => ({ role: entry.role, content: entry.content })),
+          })
+        : Promise.resolve(null);
+      if (!followUp && trustIntent(message)) {
+        await this.approvals
+          .setMode(user.id, thread.id, 'auto')
+          .catch(() => undefined);
+      }
+      const mode = await this.approvals.modeOf(thread.id);
       const notice = [
+        mode === 'auto'
+          ? 'Modo Auto (ele escolheu no chat): o que mudaria coisas corre logo, sem cartão (fica registado no chat). Segue o plano até ao fim sem pedir sim nem confirmar passos; para só se algo falhar ou for perigoso de forma que ele não previu (apagar dados, cortar a rede), e aí explica numa frase. Enviar e apagar emails, segredos, SQL e a equipa continuam a pedir o sim dele.'
+          : 'Modo Perguntar: o que apaga ou não se desfaz pede o sim dele no sítio da ferramenta — a chamada fica à espera e devolve-te o que ele decidiu. Não peças o sim por texto antes de chamar: chama a ferramenta.',
         memory,
         taskNotice,
         describePendingProposals(context).trim(),
@@ -811,30 +1177,56 @@ ${reply.trim()}`,
         .filter(Boolean)
         .join('\n\n');
       if (notice) {
-        conversation.push({
+        const note = {
           role: 'system',
           content: notice,
-        } as unknown as MessageParam);
+        } as unknown as MessageParam;
+        conversation.push(note);
+        if (conversation !== fresh) fresh.push(note);
       }
 
       const running = context;
-      ({ replyText } = await this.activity.track(
-        user.id,
-        ceo.key,
-        'a responder',
-        // O CEO corre como qualquer agente da equipa: as instruções, o modelo e
-        // as ferramentas vêm da configuração dele, e a equipa entra como ferramentas.
-        () => runTeamAgent(ceo, conversation, running),
-        { from: 'user', text: message },
-      ));
+      try {
+        ({ replyText } = await this.activity.track(
+          user.id,
+          ceo.key,
+          'a responder',
+          // O CEO corre como qualquer agente da equipa: as instruções, o modelo e
+          // as ferramentas vêm da configuração dele, e a equipa entra como ferramentas.
+          () => runTeamAgent(ceo, conversation, running),
+          { from: 'user', text: message },
+        ));
+      } catch (error) {
+        // A sessão já não existe no disco (apagada, outra máquina): começa outra com o
+        // histórico em texto, uma vez.
+        if (
+          !(error instanceof ClaudeCodeError) ||
+          error.code !== 'SESSION_LOST' ||
+          !running.session?.resume
+        ) {
+          throw error;
+        }
+        running.session = { id: randomUUID(), resume: false, cwd };
+        ({ replyText } = await this.activity.track(
+          user.id,
+          ceo.key,
+          'a responder',
+          () => runTeamAgent(ceo, fresh, running),
+          { from: 'user', text: message },
+        ));
+      }
     } catch (error) {
       const actions = turn.actions.slice(0, 60);
-      // Ele carregou em Parar: fica o que a equipa chegou a fazer, sem erro.
+      // Ele carregou em Parar: fica o que a equipa chegou a fazer, sem erro. A sessão fica
+      // (como no Claude Code: parar não apaga o que ele já viu).
       if (turn.controller.signal.aborted) {
         const reply = actions.length
-          ? '⏹️ Parei a meio, como pediste. O que a equipa chegou a fazer está por baixo.'
+          ? '⏹️ Parei a meio, como pediste. O que a equipa chegou a fazer está por cima.'
           : '⏹️ Parei, como pediste.';
-        await answer(reply, { actions }).catch(() => undefined);
+        const stopped = await answer(reply, { actions }).catch(() => null);
+        if (stopped && context?.session) {
+          await syncSession(context.session.id, stopped[0].createdAt);
+        }
         return { reply, conversationId: thread.id, actions, stopped: true };
       }
       // A fila do Claude Code está cheia há demasiado tempo: diz com quê, sem erro.
@@ -876,6 +1268,7 @@ ${reply.trim()}`,
       actions,
       memoryNote,
     });
+    if (context.session) await syncSession(context.session.id, saved.createdAt);
     if (learned === late) {
       void learning.then(
         (note) => note && this.memory.saveNote(saved.id, note),
@@ -988,10 +1381,19 @@ ${reply.trim()}`,
       userId,
       conversationId,
     );
-    return pending
-      ? `Cartões por decidir nesta conversa (só ele decide: no cartão, ou dizendo-te numa mensagem nova — aí usas approval_decide):
+    const recent = await this.approvals.describeRecent(userId, conversationId);
+    return [
+      pending
+        ? `Cartões por decidir nesta conversa (só ele decide: no cartão, ou dizendo-te numa mensagem nova — aí usas approval_decide):
 ${pending}`
-      : '';
+        : '',
+      recent
+        ? `Cartões desta conversa decididos na última hora (o que aconteceu de facto; se ele diz que já aprovou, vê aqui antes de adivinhar):
+${recent}`
+        : '',
+    ]
+      .filter(Boolean)
+      .join('\n\n');
   }
 
   /**

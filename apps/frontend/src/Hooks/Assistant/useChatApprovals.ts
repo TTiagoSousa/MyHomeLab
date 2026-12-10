@@ -28,10 +28,10 @@ export const useChatApprovals = (conversationId?: string | null) => {
     fetchApprovals();
   }, [conversationId]);
 
-  const approveApproval = async (id: string) => {
+  const approveApproval = async (id: string, remember = false): Promise<ChatApproval | null> => {
     setBusyId(id);
     try {
-      const response = await http.post(End_Points.Chat_Approval_Approve_Endpoint(id), {}, { withCredentials: true });
+      const response = await http.post(End_Points.Chat_Approval_Approve_Endpoint(id), remember ? { remember: true } : {}, { withCredentials: true });
       const done: ChatApproval = response.data;
       await fetchApprovals();
       if (done.status === 'FAILED') {
@@ -39,8 +39,10 @@ export const useChatApprovals = (conversationId?: string | null) => {
       } else {
         setAlert({ open: true, message: i18n.t(`assistant:approvals.done.${done.kind}`), type: 'success' });
       }
+      return done;
     } catch (error: any) {
       setAlert({ open: true, message: docErrorMessage(error), type: 'error' });
+      return null;
     } finally {
       setBusyId(null);
     }

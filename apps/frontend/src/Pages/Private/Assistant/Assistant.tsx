@@ -21,15 +21,23 @@ import { useDocProposals } from '../../../Hooks/Docs/useDocProposals';
 import Doc_Proposal_Card from '../Docs/Doc_Proposal_Card';
 import Chat_Approval_Card from './Chat_Approval_Card';
 import Assistant_Memory_Note from './Assistant_Memory_Note';
+import Assistant_Heard from './Assistant_Heard';
 import { useChatApprovals } from '../../../Hooks/Assistant/useChatApprovals';
 import { useChatTurn } from '../../../Hooks/Assistant/useChatTurn';
+import { useChatPermissions } from '../../../Hooks/Assistant/useChatPermissions';
+import type { Chat_Step } from '../../../Hooks/Assistant/chatStepTypes';
+import Assistant_Steps from './Assistant_Steps';
 import '../Docs/Doc_Proposals.scss';
 
-const shortName = (name: string) => name.replace(/^Agente d[eoa]s? /i, '');
 
 const actionLine = (action: string) => action.replace(/^([^:]+): /, '$1 → ');
 
 const NEW = 'new';
+
+const workingSteps = (steps: Chat_Step[]) => {
+  const lastTool = steps.map((step) => step.kind).lastIndexOf('tool');
+  return steps.filter((step, index) => step.kind === 'tool' || index < lastTool);
+};
 
 const Assistant = () => {
   const { t } = useTranslation('assistant');
@@ -49,14 +57,21 @@ const Assistant = () => {
     setSideOpen(false);
   };
 
-  const { messages, loading, sendMessage } = useAssistant(activeId, (id) => {
+  const { messages, loading, sendMessage, continueAfterCard } = useAssistant(activeId, (id) => {
     if (id !== activeId) setSearchParams({ c: id }, { replace: true });
     fetchConversations();
   });
 
   const { proposals, busyId, fetchProposals, approveProposal, rejectProposal } = useDocProposals(activeId);
   const { approvals, busyId: approvalBusyId, fetchApprovals, approveApproval, rejectApproval } = useChatApprovals(activeId);
-  const { turn, stopping, stopTurn } = useChatTurn(activeId, loading);
+  const { turn, steps, stopping, stopTurn } = useChatTurn(activeId, loading);
+  const { mode, allow, setMode, forgetRules } = useChatPermissions(activeId, messages.length + (turn?.mode === 'auto' ? 1000 : 0));
+
+  const waitingIds = steps.filter((step) => step.status === 'waiting' && step.approvalId).map((step) => step.approvalId as string);
+
+  useEffect(() => {
+    if (waitingIds.some((id) => !approvals.some((approval) => approval.id === id))) fetchApprovals();
+  }, [waitingIds.join(',')]);
 
   useEffect(() => {
     if (!loading) {
@@ -126,8 +141,32 @@ const Assistant = () => {
     convo.scrollTo({ top: convo.scrollHeight, behavior: growing ? 'smooth' : 'instant' });
   }, [messages, loading]);
 
+  useEffect(() => {
+    const convo = convoRef.current;
+    if (convo && convo.scrollHeight - convo.scrollTop - convo.clientHeight < 200) convo.scrollTo({ top: convo.scrollHeight });
+  }, [steps]);
+
+  const approveAndContinue = async (id: string, remember = false) => {
+    const done = await approveApproval(id, remember);
+    if (done && done.status !== 'REJECTED') continueAfterCard(id);
+  };
+
+  const approvalActions = {
+    approvals,
+    busyId: approvalBusyId,
+    onApprove: (id: string) => void approveAndContinue(id),
+    onApproveAlways: (id: string) => void approveAndContinue(id, true),
+    onReject: (id: string) => void rejectApproval(id),
+  };
+
+  const inlineApprovals = new Set(steps.map((step) => step.approvalId).filter(Boolean));
+
   const handleSend = (text: string) => {
-    if ((!text.trim() && !attached.length) || loading || noKey) return;
+    if ((!text.trim() && !attached.length) || noKey) return;
+    if (loading && attached.length) {
+      setAlert({ open: true, message: t('conversation.filesWhileWorking'), type: 'error' });
+      return;
+    }
     sendMessage(text, attached);
     setInput('');
     setAttached([]);
@@ -145,15 +184,9 @@ const Assistant = () => {
         ? t('turn.queuedBehind', { position: turn.position ?? 1, busyWith: turn.busyWith.join(', ') })
         : t('turn.queued', { position: turn.position ?? 1 });
     }
+    if (steps.length) return t('steps.working');
     const lastAction = turn?.actions?.[turn.actions.length - 1];
     if (lastAction) return t('turn.working', { action: actionLine(lastAction) });
-    if (working.length === 1) {
-      return t('thinking.single', {
-        agent: shortName(working[0].name).toLowerCase(),
-        action: working[0].action ?? t('core.working'),
-      });
-    }
-    if (working.length > 1) return t('thinking.multiple', { count: working.length });
     return t('now.thinking');
   })();
 
@@ -287,6 +320,7 @@ const Assistant = () => {
                   {message.role === 'user' ? (username ?? t('conversation.you')) : 'Jarvis'}
                 </span>
                 {message.role === 'user' && message.files && message.files.length > 0 && <Assistant_Message_Files files={message.files} />}
+                {message.role !== 'user' && message.steps && message.steps.length > 0 && <Assistant_Steps steps={workingSteps(message.steps)} />}
                 {message.role === 'user' ? (
                   message.text && <div className='Assistant_Msg_text'>{message.text}</div>
                 ) : (
@@ -294,9 +328,10 @@ const Assistant = () => {
                     <Doc_Editor value={chatMarkdown(message.text)} />
                   </div>
                 )}
+                {message.role === 'user' && loading && <Assistant_Heard seenBy={turn?.messages?.find((heard) => heard.id === message.id)?.seenBy} />}
                 {message.role !== 'user' && message.files && message.files.length > 0 && <Assistant_Message_Files files={message.files} />}
                 {message.memoryNote && <Assistant_Memory_Note note={message.memoryNote} />}
-                {message.role !== 'user' && message.actions && message.actions.length > 0 && (
+                {message.role !== 'user' && !message.steps?.length && message.actions && message.actions.length > 0 && (
                   <details className='Assistant_Msg_actions'>
                     <summary>{t('conversation.actionsDone', { count: message.actions.length })}</summary>
                     <ul>
@@ -332,18 +367,26 @@ const Assistant = () => {
               </section>
             ))}
 
-            {approvals.map((approval) => (
+            {approvals.filter((approval) => !inlineApprovals.has(approval.id)).map((approval) => (
               <section key={approval.id} className='Assistant_Proposal'>
                 <span className='Assistant_Proposal_label'>{t('approvals.label')}</span>
                 <Chat_Approval_Card
                   approval={approval}
                   busy={approvalBusyId === approval.id}
-                  onApprove={() => void approveApproval(approval.id)}
+                  onApprove={() => void approveAndContinue(approval.id)}
+                  onApproveAlways={() => void approveAndContinue(approval.id, true)}
                   onReject={() => void rejectApproval(approval.id)}
                 />
                 <span className='Assistant_Proposal_hint'>{t('conversation.approvalHint')}</span>
               </section>
             ))}
+
+            {loading && steps.length > 0 && (
+              <div className='Assistant_Msg ai Assistant_Live'>
+                <span className='Assistant_Msg_who'>Jarvis</span>
+                <Assistant_Steps steps={steps} live actions={approvalActions} />
+              </div>
+            )}
 
             {loading && (
               <div className='Assistant_Thinking'>
@@ -354,6 +397,28 @@ const Assistant = () => {
           </div>
 
           <div className='Assistant_Compose'>
+            {activeId && (
+              <div className='Assistant_Mode' role='group' aria-label={t('mode.label')}>
+                <span className='Assistant_Mode_label'>{t('mode.label')}</span>
+                {(['ask', 'auto'] as const).map((option) => (
+                  <button
+                    key={option}
+                    type='button'
+                    className={mode === option ? 'active' : undefined}
+                    aria-pressed={mode === option}
+                    title={t(`mode.${option}Hint`)}
+                    onClick={() => void setMode(option)}
+                  >
+                    {t(`mode.${option}`)}
+                  </button>
+                ))}
+                {allow.length > 0 && (
+                  <button type='button' className='Assistant_Mode_rules' title={t('mode.rulesHint')} onClick={() => void forgetRules()}>
+                    {t('mode.rules', { count: allow.length })}
+                  </button>
+                )}
+              </div>
+            )}
             {mcpsInUse.length > 0 && (
               <div className='Assistant_Mcps' aria-live='polite'>
                 {mcpsInUse.map((name) => (
@@ -391,7 +456,7 @@ const Assistant = () => {
                 rows={1}
                 value={input}
                 disabled={noKey}
-                placeholder={t('conversation.placeholder')}
+                placeholder={loading ? t('conversation.placeholderWorking') : t('conversation.placeholder')}
                 aria-label={t('conversation.inputLabel')}
                 onChange={(e) => {
                   setInput(e.target.value);
@@ -412,7 +477,7 @@ const Assistant = () => {
                 }}
               />
 
-              {loading ? (
+              {loading && !input.trim() ? (
                 <button
                   type='button'
                   className='Assistant_Send Assistant_Stop'

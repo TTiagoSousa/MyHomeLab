@@ -1,8 +1,16 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  PreconditionFailedException,
+} from '@nestjs/common';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { AiCredential, AiProvider } from 'src/generated/prisma/client/client';
+import {
+  AiCredential,
+  AiProvider,
+  Role,
+} from 'src/generated/prisma/client/client';
 import { encryptToken, decryptToken } from 'src/utils/crypto/token-cipher';
 import {
   ClaudeCodeError,
@@ -28,6 +36,8 @@ export interface AiCredentialView {
   /** Os últimos 4 do token guardado; vazio = nenhum (o login da máquina). */
   keyHint: string;
   usesMachineLogin: boolean;
+  /** Sem token e sem direito ao login da máquina (só o admin o usa): tem de guardar o seu. */
+  needsToken: boolean;
   /** Se dá para o usar: o Claude Code tem sempre o login da máquina. */
   configured: boolean;
   updatedAt: Date | null;
@@ -86,14 +96,31 @@ export class AiCredentialService {
     });
   }
 
+  /**
+   * O login da máquina é a subscrição do dono do servidor: só o admin o usa. Os outros
+   * utilizadores guardam o seu token, para não gastarem a subscrição dele.
+   */
+  private async mayUseMachineLogin(userId: string): Promise<boolean> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true },
+    });
+    return user?.role === Role.ADMIN;
+  }
+
   async list(userId: string): Promise<AiCredentialView[]> {
-    const code = await this.row(userId, AiProvider.CLAUDE_CODE);
+    const [code, machine] = await Promise.all([
+      this.row(userId, AiProvider.CLAUDE_CODE),
+      this.mayUseMachineLogin(userId),
+    ]);
+    const needsToken = !code?.apiKey && !machine;
     return [
       {
         provider: 'claude-code',
         keyHint: code?.keyHint ?? '',
-        usesMachineLogin: !code?.apiKey,
-        configured: true,
+        usesMachineLogin: !code?.apiKey && machine,
+        needsToken,
+        configured: !needsToken,
         updatedAt: code?.updatedAt ?? null,
         isActive: true,
         models: modelsOf(code),
@@ -107,11 +134,20 @@ export class AiCredentialService {
    * na fila (claudeCodeQueue).
    */
   async getClient(userId: string): Promise<AiClient> {
-    const [code, routing] = await Promise.all([
+    const [code, routing, machine] = await Promise.all([
       this.row(userId, AiProvider.CLAUDE_CODE),
       this.routingRow(userId),
+      this.mayUseMachineLogin(userId),
     ]);
-    return createAiClient(tokenOf(code), modelsOf(code), {
+    const token = tokenOf(code);
+    if (!token && !machine) {
+      throw new PreconditionFailedException({
+        code: AI_ERRORS.KEY_MISSING,
+        message:
+          'Sem token do Claude Code. Guarda o teu em Definições → IA (claude setup-token).',
+      });
+    }
+    return createAiClient(token, modelsOf(code), {
       key: userId,
       max: routing?.maxClaudeCodeRuns ?? DEFAULT_MAX_CLAUDE_CODE_RUNS,
     });
@@ -238,7 +274,11 @@ export class AiCredentialService {
 
   /** Se o Claude Code está instalado e com sessão (lido agora, sem gastar nada). */
   async status(userId: string): Promise<ClaudeCodeStatus> {
-    const token = tokenOf(await this.row(userId, AiProvider.CLAUDE_CODE));
+    const [code, machine] = await Promise.all([
+      this.row(userId, AiProvider.CLAUDE_CODE),
+      this.mayUseMachineLogin(userId),
+    ]);
+    const token = tokenOf(code);
     const env = {
       PATH: process.env.PATH,
       HOME: process.env.HOME,
@@ -270,6 +310,7 @@ export class AiCredentialService {
       status.error = 'O Claude Code não está instalado nesta máquina.';
       return status;
     }
+    if (!token && !machine) return status;
     try {
       const { stdout } = await run(claudeBin(), ['auth', 'status'], {
         env,

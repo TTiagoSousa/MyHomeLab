@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { StructureModule } from 'src/structure/structure.module';
 import { AssistantService } from './assistant.service';
 import { AssistantController } from './assistant.controller';
 import { TerminalController } from './terminal.controller';
@@ -45,6 +46,7 @@ import { UserMemoryModule } from 'src/user-memory/user-memory.module';
     AppUpdateModule,
     AgentScheduleModule,
     WorkflowModule,
+    StructureModule,
     BoardModule,
     TodoModule,
     ChatFileModule,

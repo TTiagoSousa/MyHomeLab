@@ -46,6 +46,12 @@ export class UpdateConnectedAccountDto {
   @IsString()
   houseId?: string | null;
 
+  /** A divisão dessa casa; null tira-a. Sem ela e com outra casa, a divisão antiga sai. */
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  roomId?: string | null;
+
   /** "Instalada em": o Coolify que a instalou; null volta a "Diretamente" e limpa o recurso. */
   @IsOptional()
   @ValidateIf((_, value) => value !== null)

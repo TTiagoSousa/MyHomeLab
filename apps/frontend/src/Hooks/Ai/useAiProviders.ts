@@ -15,6 +15,7 @@ export interface AiProviderEntry {
   provider: AiProviderId;
   keyHint: string;
   usesMachineLogin: boolean;
+  needsToken: boolean;
   configured: boolean;
   updatedAt: string | null;
   isActive: boolean;

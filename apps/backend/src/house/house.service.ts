@@ -6,6 +6,9 @@ import { findAllHouses } from './helpers/findAllHouses';
 import { createHouse } from './helpers/createHouse';
 import { updateHouse } from './helpers/updateHouse';
 import { deleteHouse } from './helpers/deleteHouse';
+import { createHouseRoom } from './helpers/createHouseRoom';
+import { updateHouseRoom } from './helpers/updateHouseRoom';
+import { deleteHouseRoom } from './helpers/deleteHouseRoom';
 
 @Injectable()
 export class HouseService {
@@ -25,5 +28,17 @@ export class HouseService {
 
   remove(id: string, userId: string) {
     return deleteHouse(id, userId, this.houseRepository);
+  }
+
+  createRoom(houseId: string, name: string, userId: string) {
+    return createHouseRoom(houseId, name, userId, this.houseRepository);
+  }
+
+  updateRoom(houseId: string, roomId: string, name: string, userId: string) {
+    return updateHouseRoom(houseId, roomId, name, userId, this.houseRepository);
+  }
+
+  removeRoom(houseId: string, roomId: string, userId: string) {
+    return deleteHouseRoom(houseId, roomId, userId, this.houseRepository);
   }
 }

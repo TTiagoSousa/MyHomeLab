@@ -14,7 +14,8 @@
     "tasks": "Tasks",
     "today": "Today",
     "projects": "Projects",
-    "workflows": "Workflows"
+    "workflows": "Workflows",
+    "structure": "Structure"
   },
   "sidebar": {
     "theme": "Theme",
@@ -44,7 +45,8 @@
     "health": "Sleep, activity, meals and health",
     "settings": "Language, theme and preferences",
     "admin": "Users and MyHomeLab versions",
-    "help": "How to connect and use each part"
+    "help": "How to connect and use each part",
+    "structure": "House diagram: network, servers and apps"
   },
   "openHelp": "Open help",
   "intros": {

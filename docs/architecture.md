@@ -138,8 +138,8 @@ and tools.
 - **Cron jobs**: fixed tasks written in code (`cron-job/cron-job.registry.ts`) that MyHomeLab runs
   on its own, without AI, at the interval each user picks on the app's Cron jobs page (off, hourly,
   every 6 or 12 hours, daily, weekly; daily can also take a Lisbon time to run at). A scheduler checks every minute and runs the due ones one at
-  a time, recording the result. AdGuard has two: refresh the blocklists and refresh the allowlists;
-  turning one on sets AdGuard's own refresh interval to "never" so lists are not fetched twice.
+  a time, recording the result. Refreshing the AdGuard lists is no longer a cron job: the
+  **Update the blocklists** and **Update the allowlists** workflows do it every day with the AdGuard step.
   Each Gmail account has two (Gmail account page → Cron jobs). Running the rules and writing
   them to a document are not cron jobs: a workflow decides when (Gmail steps **Run the rules**
   and **Write the rules to a document**; the rules page says which workflow runs them, and

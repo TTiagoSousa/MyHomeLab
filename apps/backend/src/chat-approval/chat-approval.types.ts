@@ -43,6 +43,14 @@ export interface ToolRunPayload {
   summary: string;
   /** Para reconhecer o mesmo pedido outra vez (substitui o cartão antigo). */
   inputKey: string;
+  /** O que o "Sim, e não perguntes mais isto" passa a deixar correr nesta conversa. */
+  rule?: ToolRule;
+}
+
+/** Uma regra "não perguntes mais": a chave e o que ele lê no botão. */
+export interface ToolRule {
+  key: string;
+  label: string;
 }
 
 /** Instalar uma atualização: passa a Ready to update com o comentário. */

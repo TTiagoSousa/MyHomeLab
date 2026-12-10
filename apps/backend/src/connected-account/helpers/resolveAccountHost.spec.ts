@@ -37,6 +37,12 @@ const repo = () => ({
   ownsHouse: jest.fn((_: string, houseId: string) =>
     Promise.resolve(houseId === 'house-1'),
   ),
+  findRoom: jest.fn((id: string) =>
+    Promise.resolve(
+      ({ 'room-1': { houseId: 'house-1' } } as Record<string, object>)[id] ??
+        null,
+    ),
+  ),
   update: jest.fn((id: string, data: object) =>
     Promise.resolve({ id, ...data }),
   ),
@@ -92,7 +98,23 @@ describe('updateConnectedAccount — instalada em e casa', () => {
     );
     await expect(run({ houseId: 'house-1' })).resolves.toEqual({
       houseId: 'house-1',
+      roomId: null,
     });
-    await expect(run({ houseId: null })).resolves.toEqual({ houseId: null });
+    await expect(run({ houseId: null })).resolves.toEqual({
+      houseId: null,
+      roomId: null,
+    });
+  });
+
+  it('a divisão tem de ser da casa com que fica', async () => {
+    await expect(
+      run({ houseId: 'house-1', roomId: 'room-1' }),
+    ).resolves.toEqual({ houseId: 'house-1', roomId: 'room-1' });
+    await expect(run({ roomId: 'room-1' })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    await expect(
+      run({ houseId: 'house-1', roomId: 'room-x' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 });

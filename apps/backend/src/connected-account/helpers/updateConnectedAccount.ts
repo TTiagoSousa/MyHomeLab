@@ -6,6 +6,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { ConnectionProvider } from 'src/generated/prisma/client/client';
 import { normalizeCustomAppUrl } from './createCustomAppAccount';
 import { resolveAccountHost } from './resolveAccountHost';
+import { resolveRoomId } from 'src/house/helpers/resolveRoomId';
 
 export async function updateConnectedAccount(
   id: string,
@@ -23,15 +24,30 @@ export async function updateConnectedAccount(
     hostAccountId,
     hostResourceUuid,
     hostResourceName,
+    roomId: wantedRoomId,
     ...location
   } = dto;
+  const finalHouseId =
+    dto.houseId === undefined ? account.houseId : dto.houseId;
+  const roomId = await resolveRoomId(
+    {
+      roomId: wantedRoomId,
+      houseId: finalHouseId,
+      houseChanged: finalHouseId !== account.houseId,
+    },
+    (id) => repository.findRoom(id),
+  );
   const host = await resolveAccountHost(
     account,
     userId,
     { hostAccountId, hostResourceUuid, hostResourceName },
     repository,
   );
-  const rest = { ...location, ...(host ?? {}) };
+  const rest = {
+    ...location,
+    ...(host ?? {}),
+    ...(roomId !== undefined ? { roomId } : {}),
+  };
   if (displayName === undefined && baseUrl === undefined)
     return repository.update(id, rest);
   // O nome e o endereço só mudam numa app personalizada (as outras vêm da ligação).

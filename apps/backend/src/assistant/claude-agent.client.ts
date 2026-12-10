@@ -8,6 +8,8 @@ import {
 } from 'src/ai-credential/ai-client';
 import type { ModelUsage } from 'src/ai-credential/ai-usage.service';
 import { runClaudeCode } from 'src/claude-code/claudeCode.runner';
+import type { LiveEvent } from 'src/claude-code/liveEvents';
+import type { LiveInput } from 'src/claude-code/liveInput';
 import { TurnOptions, inTurn } from 'src/claude-code/claudeCodeQueue';
 import {
   BRIDGE_PREFIX,
@@ -73,6 +75,13 @@ export interface RunAgentOptions {
 
   /** Quanto pode durar a corrida (os subagentes mais fundos têm menos). */
   timeoutMs?: number;
+
+  /** A sessão contínua do chat (o Claude Code lembra-se das mensagens anteriores). */
+  session?: { id: string; resume: boolean; cwd: string };
+  /** O que vai acontecendo, ao vivo (os nomes das ferramentas já sem o prefixo da ponte). */
+  onLive?: (event: LiveEvent) => void;
+  /** As mensagens dele a meio, pelo stdin do Claude Code. */
+  input?: LiveInput;
 }
 
 /**
@@ -121,6 +130,16 @@ export async function runAgent(
       token: client.token,
       signal: options.signal,
       timeoutMs: options.timeoutMs,
+      session: options.session,
+      input: options.input,
+      onLive: options.onLive
+        ? (event) =>
+            options.onLive!(
+              event.type === 'tool' && event.name.startsWith(BRIDGE_PREFIX)
+                ? { ...event, name: event.name.slice(BRIDGE_PREFIX.length) }
+                : event,
+            )
+        : undefined,
       onToolUse: (name, input) =>
         options.onToolUse?.(
           name.startsWith(BRIDGE_PREFIX)

@@ -1,0 +1,61 @@
+{
+  "title": "Estrutura",
+  "subtitle": "Como a casa está montada: rede, servidores, máquinas e apps.",
+  "tabs": "Casas",
+  "toolbar": {
+    "rules": "Regras do diagrama",
+    "addBox": "Adicionar caixa",
+    "ask": "Pedir à IA",
+    "generating": "A desenhar…"
+  },
+  "ask": {
+    "label": "O que queres no diagrama (opcional)",
+    "placeholder": "Ex.: põe os dispositivos da rede Wi-Fi",
+    "hint": "A IA lê o que está ligado nesta casa e segue as Regras do diagrama. O que puseste à mão fica.",
+    "submit": "Gerar"
+  },
+  "box": {
+    "label": "Nome da caixa",
+    "placeholder": "Ex.: Switch da sala",
+    "room": "Divisão",
+    "noRoom": "Sem divisão",
+    "submit": "Adicionar"
+  },
+  "status": {
+    "generating": "A IA está a desenhar a estrutura desta casa…"
+  },
+  "empty": {
+    "noHouses": {
+      "title": "Sem casas",
+      "text": "O diagrama faz-se por casa. Cria uma casa e diz onde estão os servidores e os routers.",
+      "action": "Ir a Definições → Casas"
+    },
+    "noDiagram": {
+      "title": "Ainda sem diagrama",
+      "text": "Pede à IA para desenhar como esta casa está montada: internet, routers, servidores, CT/VM e apps."
+    }
+  },
+  "footer": {
+    "generated": "Gerado pela IA · {{date}}",
+    "manual": "Feito à mão",
+    "count_one": "{{count}} elemento",
+    "count_other": "{{count}} elementos",
+    "saving": "a guardar…",
+    "hint": "Arrasta para arrumar · liga caixas pelos pontos · Delete apaga o que puseste à mão"
+  },
+  "canvas": {
+    "minimap": "Mapa do diagrama",
+    "manual": "à mão"
+  },
+  "kinds": {
+    "internet": "Internet",
+    "router": "Router",
+    "extender": "Extensor",
+    "switch": "Switch",
+    "server": "Servidor",
+    "guest": "CT / VM",
+    "app": "App",
+    "device": "Dispositivo",
+    "custom": "Caixa"
+  }
+}

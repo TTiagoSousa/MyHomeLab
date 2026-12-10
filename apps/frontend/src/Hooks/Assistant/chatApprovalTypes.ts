@@ -34,6 +34,8 @@ export interface UpdateInstallPayload {
 export interface ToolRunPayload {
   tool: string;
   summary: string;
+  rule?: { key: string; label: string };
+  trusted?: boolean;
 }
 
 interface ChatApprovalBase {

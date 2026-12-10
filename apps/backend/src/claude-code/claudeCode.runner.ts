@@ -4,6 +4,8 @@ import { mkdir, mkdtemp, rm, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
 import { readPermissions } from './readPermissions';
+import { LiveEvent, liveEventsOf } from './liveEvents';
+import { LiveInput, userLine } from './liveInput';
 
 /**
  * Quando falta memória, o kernel mata primeiro este processo do Claude Code em vez
@@ -49,6 +51,16 @@ export interface ClaudeCodeRunOptions {
   onToolUse?: (name: string, input: unknown) => void;
   /** O token da subscrição (CLAUDE_CODE_OAUTH_TOKEN); sem ele, o login da máquina. */
   token?: string | null;
+  /**
+   * Uma sessão contínua (o chat): o Claude Code guarda-a no disco e a mensagem seguinte
+   * continua-a com --resume — lembra-se do que leu e correu. `cwd` é a pasta da
+   * conversa (fica; o --resume procura a sessão pela pasta).
+   */
+  session?: { id: string; resume: boolean; cwd: string };
+  /** O que vai acontecendo (texto, ferramentas e resultados), para o chat mostrar ao vivo. */
+  onLive?: (event: LiveEvent) => void;
+  /** As mensagens dele a meio: o stdin fica aberto e o Claude Code lê-as entre passos. */
+  input?: LiveInput;
 }
 
 export interface ClaudeCodeResult {
@@ -65,6 +77,7 @@ export type ClaudeCodeErrorCode =
   | 'LIMIT'
   | 'TIMEOUT'
   | 'ABORTED'
+  | 'SESSION_LOST'
   | 'FAILED';
 
 export class ClaudeCodeError extends Error {
@@ -145,13 +158,20 @@ interface StreamUsage {
 
 interface StreamEvent {
   type?: string;
+  isReplay?: boolean;
+  queued_turn_count?: number;
+  event?: {
+    type?: string;
+    content_block?: { type?: string };
+    delta?: { type?: string; text?: string };
+  };
   status?: string;
   rate_limit_info?: { status?: string };
   message?: {
     id?: string;
     model?: string;
     usage?: StreamUsage;
-    content?: { type?: string; name?: string; input?: unknown }[];
+    content?: { type?: string; id?: string; name?: string; input?: unknown }[];
   };
   is_error?: boolean;
   subtype?: string;
@@ -159,6 +179,8 @@ interface StreamEvent {
   structured_output?: unknown;
   total_cost_usd?: number;
   modelUsage?: Record<string, ModelUsage>;
+  errors?: string[];
+  startup_failure_reason?: string;
 }
 
 interface ModelUsage {
@@ -188,6 +210,7 @@ const usageOf = (model: string, usage: StreamUsage) => ({
 });
 
 function classify(text: string): ClaudeCodeErrorCode {
+  if (/no conversation found/i.test(text)) return 'SESSION_LOST';
   if (
     /not logged in|please run \/login|invalid api key|oauth|authentication/i.test(
       text,
@@ -211,7 +234,11 @@ export async function runClaudeCode(
   if (options.signal?.aborted) throw abortedError();
   // Duas pastas: a de trabalho (o cwd, só com os ficheiros que ele pode ler) e a da
   // configuração (mcp.json com os tokens, as instruções), fora do alcance do Read.
-  const dir = await mkdtemp(join(tmpdir(), 'mhl-claude-'));
+  // Numa sessão, a pasta de trabalho é a da conversa e fica (o --resume procura por ela).
+  const session = options.session;
+  const dir = session
+    ? (await mkdir(session.cwd, { recursive: true }), session.cwd)
+    : await mkdtemp(join(tmpdir(), 'mhl-claude-'));
   const configDir = await mkdtemp(join(tmpdir(), 'mhl-claude-cfg-'));
   try {
     const systemFile = join(configDir, 'system.txt');
@@ -221,7 +248,15 @@ export async function runClaudeCode(
       '--output-format',
       'stream-json',
       '--verbose',
-      '--no-session-persistence',
+      ...(session
+        ? session.resume
+          ? ['--resume', session.id]
+          : ['--session-id', session.id]
+        : ['--no-session-persistence']),
+      ...(options.onLive ? ['--include-partial-messages'] : []),
+      ...(options.input
+        ? ['--input-format', 'stream-json', '--replay-user-messages']
+        : []),
       '--strict-mcp-config',
       '--setting-sources',
       '',
@@ -292,9 +327,20 @@ export async function runClaudeCode(
       let buffer = '';
       let stderr = '';
       let result: StreamEvent | null = null;
+      // Com mensagens a meio pode haver mais do que uma resposta (uma por mensagem que
+      // chegou depois de ele acabar): o texto final junta-as.
+      const texts: string[] = [];
       let limited = false;
+      let replays = 0;
+      const input = options.input;
+      const closeInput = () => {
+        if (!input?.isOpen) return;
+        input.close();
+        child.stdin.end();
+      };
 
       const timer = setTimeout(() => {
+        options.input?.close();
         child.kill();
         reject(
           new ClaudeCodeError('TIMEOUT', 'O Claude Code demorou demasiado.'),
@@ -303,6 +349,7 @@ export async function runClaudeCode(
       // Parado: mata o processo já (os subagentes dele param pelo sinal do chefe).
       const onAbort = () => {
         clearTimeout(timer);
+        options.input?.close();
         child.kill();
         reject(abortedError());
       };
@@ -320,8 +367,15 @@ export async function runClaudeCode(
             usage.push(usageOf(model, event.message.usage));
           }
           for (const block of event.message.content ?? []) {
-            if (block.type === 'tool_use' && block.name)
+            if (block.type === 'tool_use' && block.name) {
               options.onToolUse?.(block.name, block.input);
+              options.onLive?.({
+                type: 'tool',
+                id: block.id ?? '',
+                name: block.name,
+                input: block.input,
+              });
+            }
           }
         } else if (event.type === 'rate_limit_event') {
           const status = event.rate_limit_info?.status ?? event.status;
@@ -329,6 +383,18 @@ export async function runClaudeCode(
             limited = true;
         } else if (event.type === 'result') {
           result = event;
+          if (typeof event.result === 'string' && event.result.trim()) {
+            texts.push(event.result.trim());
+          }
+          // Acabou e não há mensagens dele à espera: fecha o stdin e o processo sai. O que
+          // ele escrever daqui em diante já não entra (send devolve false).
+          if (!event.queued_turn_count) closeInput();
+        } else if (options.onLive) {
+          for (const live of liveEventsOf(event)) {
+            // O primeiro eco é o próprio pedido; os outros são as mensagens a meio.
+            if (live.type === 'user_seen' && replays++ === 0) continue;
+            options.onLive(live);
+          }
         }
       };
 
@@ -366,10 +432,15 @@ export async function runClaudeCode(
       child.on('close', (exitCode) => {
         clearTimeout(timer);
         stopListening();
+        input?.close();
         const done = result;
         if (done && !done.is_error) {
           resolve({
-            text: typeof done.result === 'string' ? done.result : '',
+            text: texts.length
+              ? texts.join('\n\n')
+              : typeof done.result === 'string'
+                ? done.result
+                : '',
             structured: done.structured_output ?? null,
             usage:
               done.modelUsage && Object.keys(done.modelUsage).length
@@ -382,9 +453,15 @@ export async function runClaudeCode(
         const said =
           typeof done?.result === 'string' && done.result
             ? done.result
-            : (done?.subtype ?? '');
+            : done?.errors?.length
+              ? done.errors.join('; ')
+              : (done?.subtype ?? '');
         const detail = (said || stderr || `saiu com ${exitCode}`).slice(0, 500);
-        const code = limited ? 'LIMIT' : classify(detail);
+        const code = limited
+          ? 'LIMIT'
+          : done?.startup_failure_reason === 'resume_target_not_found'
+            ? 'SESSION_LOST'
+            : classify(detail);
         reject(
           new ClaudeCodeError(
             code,
@@ -397,10 +474,21 @@ export async function runClaudeCode(
         );
       });
 
-      child.stdin.end(prompt);
+      // Um stdin que fechou do outro lado (o processo morreu) não derruba o backend.
+      child.stdin.on('error', () => undefined);
+      if (input) {
+        // Fica aberto: o pedido é a primeira linha, as mensagens a meio as seguintes.
+        child.stdin.write(userLine(prompt));
+        input.open((text) => child.stdin.write(userLine(text)) || true);
+      } else {
+        child.stdin.end(prompt);
+      }
     });
   } finally {
-    await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+    options.input?.close();
+    if (!session) {
+      await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+    }
     await rm(configDir, { recursive: true, force: true }).catch(
       () => undefined,
     );

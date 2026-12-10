@@ -66,14 +66,29 @@ Session cookie only: a personal token cannot list, create or revoke tokens.
 
 ## Houses · `/houses`
 
-The places where the user has equipment. Proxmox servers and TP-Link routers can belong to a house; the Servers page groups servers by house.
+The places where the user has equipment, and the rooms inside them. Proxmox servers and TP-Link routers can belong to a house and to one of its rooms; the Servers page groups servers by house and shows the room.
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| GET | `/houses` | JWT | The user's houses by name `{ id, name, address, serverCount, routerCount }` |
+| GET | `/houses` | JWT | The user's houses by name `{ id, name, address, serverCount, routerCount, rooms: [{ id, name, serverCount, routerCount }] }` |
 | POST | `/houses` | JWT | Create `{ name, address? }` (409 if the name exists) |
 | PATCH | `/houses/:id` | JWT | Rename or change the address |
-| DELETE | `/houses/:id` | JWT | Delete (204); its servers and routers are only unlinked |
+| DELETE | `/houses/:id` | JWT | Delete (204); its servers and routers are only unlinked, its rooms are deleted |
+| POST | `/houses/:id/rooms` | JWT | Add a room `{ name }` (409 if the house already has it) |
+| PATCH | `/houses/:id/rooms/:roomId` | JWT | Rename a room |
+| DELETE | `/houses/:id/rooms/:roomId` | JWT | Delete a room (204); what was in it stays in the house |
+
+## Structure · `/structure`
+
+The diagram of how each house is put together (Home and lab → Structure): internet, routers and extenders, servers, their containers and VMs, and the apps, grouped by room. One diagram per house, drawn by the AI from what MyHomeLab knows and from the user's rules document "Como desenhar a estrutura" (created with default rules the first time). Boxes the user adds are marked `manual`, and the AI never removes them.
+
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| GET | `/structure/:houseId` | JWT | `{ diagram: { nodes, edges, generatedAt, updatedAt } \| null, generating, error, guideDocId }` |
+| PUT | `/structure/:houseId` | JWT | Save the diagram as it is `{ nodes, edges }` (positions, new boxes and links become `manual`; boxes pointing to something that is not in the house are dropped) |
+| POST | `/structure/:houseId/generate` | JWT | Ask the AI to redraw it `{ request? }` → 202 `{ generating: true }`; runs in the background (409 if already running), keeps positions and manual boxes |
+
+Nodes: `{ id, kind (internet|router|extender|switch|server|guest|app|device|custom), label, detail?, roomId?, ref?: { type: server|guest|router|app|device, id }, x?, y?, manual? }`; a node with `ref` gets a fixed id (`server:<id>`, `guest:<serverId>:<vmid>`…). Edges: `{ id, source, target, kind? (wan|lan|wifi|mesh|runs), label?, manual? }`.
 
 ## Users · `/user`
 
@@ -147,7 +162,7 @@ The places where the user has equipment. Proxmox servers and TP-Link routers can
 | GET | `/connected-account/:id/coolify-resources` | JWT | Read-only list of the Coolify's applications, services and databases `[{ uuid, name, kind }]`, for "Where it runs → Installed by" |
 | POST | `/connected-account/nginx-proxy-manager` | JWT | Connect a Nginx Proxy Manager (`baseUrl`, `email`, `password`, optional `displayName` and location) |
 | GET | `/connected-account/:id/nginx-proxy-manager-status` | JWT | Current state: user, host counts, disabled and nginx-error hosts, certificates and those expiring within 30 days, version |
-| POST | `/connected-account/tplink-router` | JWT | Connect a TP-Link router (Archer) with the local management password (`baseUrl`, optional `username` — default `admin` —, `password`, optional `displayName` and location); detects the login scheme and reads the model and firmware |
+| POST | `/connected-account/tplink-router` | JWT | Connect a TP-Link router (Archer) with the local management password (`baseUrl`, optional `username` — default `admin` —, `password`, optional `displayName`, location, `houseId` and `roomId`); detects the login scheme and reads the model and firmware |
 | GET | `/connected-account/:id/tplink-router-status` | JWT | `{ connection, router, version }` (`connection.kind` and `router.kind`: `router` or `extender`; `router.repeater` is an extender's backhaul to the main router, `null` on a router): `connection.state` is `connected`, `disconnected` (session interrupted or router unreachable — not an error, retried every 5 minutes, `nextRetryAt`) or `failed` (password refused); `router` has firmware, WAN/LAN, CPU and memory, Wi-Fi networks, devices, ports, mesh, DHCP leases and reservations, port forwards and access control (`null` when not connected). `?force=1` tries right away |
 | POST | `/connected-account/:id/tplink-router-action` | JWT | An action: `wifi`, `block`, `unblock`, `accessControl`, `reservationAdd`, `reservationDelete`, `portForwardAdd`, `portForwardDelete`, `wanRenew`, `reboot` → `{ ok, message, connection }` (`ok: false` = disconnected, not an error) |
 | POST | `/connected-account/clickhouse` | JWT | Connect a ClickHouse (`baseUrl`, `username`, `password`, optional `displayName`, `serverConnectionId`, `guestVmid`) |
@@ -179,7 +194,7 @@ The places where the user has equipment. Proxmox servers and TP-Link routers can
 | POST | `/connected-account/:id/mcp/check` | JWT | Refresh the token, list the tools (`tools/list`) of every granted MCP server in parallel and return the status with the new `toolCount` (sum of the working servers) and `lastError` (the failed servers' errors) |
 | DELETE | `/connected-account/:id/mcp` | JWT | 204. Revoke the MCP token at Google and remove the MCP connection; the API connection (rules, stats, sending) is untouched |
 | GET | `/connected-account/:id/updates` | JWT | All tracked new versions of this app |
-| PATCH | `/connected-account/:id` | JWT | Where the app runs (server / guest), the house (`houseId`, routers; `null` clears it) and "Installed by": `hostAccountId` (one of the user's Coolify accounts, never the account itself; `null` means installed directly and clears the resource) with `hostResourceUuid` / `hostResourceName`; `displayName` and `baseUrl` only for a custom app (400 for any other provider). When the Gmail rules run is the `gmail.rules_run` cron job; how often proposals are analysed, and whether they are applied straight away, is the `gmail.rule_proposals` cron job |
+| PATCH | `/connected-account/:id` | JWT | Where the app runs (server / guest), the house and room (`houseId`, `roomId`, routers; `null` clears them; the room must belong to the house, and changing the house without a room clears it) and "Installed by": `hostAccountId` (one of the user's Coolify accounts, never the account itself; `null` means installed directly and clears the resource) with `hostResourceUuid` / `hostResourceName`; `displayName` and `baseUrl` only for a custom app (400 for any other provider). When the Gmail rules run is the `gmail.rules_run` cron job; how often proposals are analysed, and whether they are applied straight away, is the `gmail.rule_proposals` cron job |
 | DELETE | `/connected-account/:id` | JWT | Disconnect (soft delete; reconnecting revives it) |
 
 ## Gmail rules · `/connected-account/:accountId/email-rule`
@@ -261,7 +276,7 @@ with that question; the same note is saved on the reply (`ChatMessage.memoryNote
 | GET | `/ai/providers` | The AI provider (`claude-code`, the only one): key hint and models |
 | GET | `/ai/providers/claude-code/status` | Whether the Claude CLI is installed and signed in |
 | PUT | `/ai/providers/claude-code` | Save a subscription token (tested first) |
-| DELETE | `/ai/providers/claude-code` | Remove the token (falls back to the machine login) |
+| DELETE | `/ai/providers/claude-code` | Remove the token (admins fall back to the machine login; other users have no AI until they save one) |
 | GET | `/ai/providers/claude-code/models` | Models available to the subscription |
 | PUT | `/ai/providers/claude-code/models` | Choose the main and agent models |
 | GET | `/ai/providers/routing` | The Claude Code concurrency limit and what is running or waiting now |
@@ -286,7 +301,7 @@ through nginx (`X-Forwarded-For` present).
 |---|---|---|
 | GET | `/servers` | List the user's Proxmox servers (secrets never returned) |
 | POST | `/servers` | Add a server (API token); tested before saving; optional `houseId` |
-| PATCH | `/servers/:id` | Update a server (re-tested if the connection changes); `houseId` puts it in one of the user's houses, `null` takes it out |
+| PATCH | `/servers/:id` | Update a server (re-tested if the connection changes); `houseId` puts it in one of the user's houses, `null` takes it out; `roomId` puts it in a room of that house (changing the house without a room clears it) |
 | DELETE | `/servers/:id` | Remove a server (`?force=true` if monitors use it) |
 | GET | `/servers/:id/check` | Connection check: version, nodes, guests |
 | GET | `/servers/:id/guests` | VMs and containers |

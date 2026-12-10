@@ -177,6 +177,14 @@ export class PrismaConnectedAccountRepository implements ConnectedAccountReposit
     return Boolean(server);
   }
 
+  /** Uma divisão (para ver de que casa é). */
+  findRoom(id: string) {
+    return this.prisma.houseRoom.findUnique({
+      where: { id },
+      select: { houseId: true },
+    });
+  }
+
   /** A casa é deste utilizador (para pôr um router nela). */
   async ownsHouse(userId: string, houseId: string): Promise<boolean> {
     const house = await this.prisma.house.findFirst({
@@ -260,6 +268,7 @@ export class PrismaConnectedAccountRepository implements ConnectedAccountReposit
       serverConnectionId: string | null;
       guestVmid: number | null;
       houseId: string | null;
+      roomId: string | null;
       hostAccountId: string | null;
       hostResourceUuid: string | null;
       hostResourceName: string | null;

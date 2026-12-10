@@ -1,12 +1,31 @@
 /**
  * As voltas do chat que estão a correr, por conversa (na memória do backend). Servem
  * para três coisas:
- * - uma conversa só tem uma volta de cada vez: a segunda mensagem enquanto a primeira
- *   corre é recusada (409), em vez de duas equipas a responder por cima uma da outra;
+ * - uma conversa só tem uma volta de cada vez: a mensagem que ele escreve enquanto a
+ *   equipa trabalha não abre outra volta, entra nesta (inbox) e os agentes leem-na no
+ *   passo seguinte, em vez de duas equipas a responder por cima uma da outra;
  * - o mesmo envio repetido (a mesma `requestId`, ex.: um duplo clique ou um reenvio do
  *   browser) não corre duas vezes: recebe a resposta do primeiro;
  * - o "Parar" e o estado que a página mostra ("na fila", o que a equipa está a fazer).
  */
+import { LiveInput } from 'src/claude-code/liveInput';
+import { LiveTranscript } from './liveTranscript';
+
+/** Uma mensagem dele escrita enquanto a volta corre. */
+export interface TurnMessage {
+  id: string;
+  text: string;
+  at: Date;
+  /** Os agentes que já a leram (a página mostra "lida por …"). */
+  seenBy: string[];
+  /** O Jarvis (o agente de topo) já a leu: responde-lhe na resposta desta volta. */
+  seenByTop: boolean;
+  /** Já teve resposta (ou foi entregue a uma ronda que lhe responde). */
+  handled: boolean;
+  /** Foi pelo stdin do Claude Code do Jarvis (ele lê-a entre dois passos, na mesma resposta). */
+  native?: boolean;
+}
+
 export interface ChatTurn<T = unknown> {
   userId: string;
   conversationId: string;
@@ -17,6 +36,12 @@ export interface ChatTurn<T = unknown> {
   queuePosition: number | null;
   /** O que a equipa já fez nesta volta (a mesma lista que fica gravada com a resposta). */
   actions: string[];
+  /** O que ele escreveu entretanto (os agentes leem-no com o resultado da ferramenta seguinte). */
+  inbox: TurnMessage[];
+  /** Os passos ao vivo (texto, ferramentas, resultados), como no Claude Code. */
+  live: LiveTranscript;
+  /** O stdin do Claude Code do Jarvis: as mensagens a meio entram por aqui. */
+  input: LiveInput;
   /** A resposta, quando acabar (para um envio repetido com a mesma requestId). */
   result?: Promise<T>;
 }
@@ -53,6 +78,18 @@ export function beginTurn(
     startedAt: new Date(),
     queuePosition: null,
     actions: [],
+    inbox: [],
+    live: new LiveTranscript(),
+    input: new LiveInput(),
+  };
+  // O eco de uma mensagem a meio: o Jarvis já a leu (a página mostra "lida").
+  turn.live.onHeard = (text) => {
+    const heard = turn.inbox.find(
+      (entry) => entry.native && !entry.seenByTop && entry.text === text,
+    );
+    if (!heard) return;
+    heard.seenByTop = true;
+    if (!heard.seenBy.includes('Jarvis')) heard.seenBy.push('Jarvis');
   };
   running.set(conversationId, turn);
   return turn;

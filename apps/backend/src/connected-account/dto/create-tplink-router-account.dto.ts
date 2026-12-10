@@ -24,4 +24,14 @@ export class CreateTplinkRouterAccountDto extends AppLocationDto {
   @MinLength(1)
   @MaxLength(125)
   password: string;
+
+  /** A casa onde está o router (Definições → Casas). */
+  @IsOptional()
+  @IsString()
+  houseId?: string;
+
+  /** A divisão dessa casa. */
+  @IsOptional()
+  @IsString()
+  roomId?: string;
 }

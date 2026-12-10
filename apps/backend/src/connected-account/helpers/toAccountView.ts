@@ -43,6 +43,7 @@ export function toAccountView(account: ConnectedAccount) {
     hostResourceName: account.hostResourceName,
     // A casa onde está (routers).
     houseId: account.houseId,
+    roomId: account.roomId,
     isActive: account.isActive,
     lastRunAt: account.lastRunAt,
     lastProposalRunAt: account.lastProposalRunAt,

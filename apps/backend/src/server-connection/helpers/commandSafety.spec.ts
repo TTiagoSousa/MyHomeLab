@@ -87,6 +87,55 @@ describe('classifyCommand', () => {
     expect(classifyCommand(command)).toBe('read');
   });
 
+  it.each([
+    'zpool events -v',
+    'zpool events zfs_pool',
+    'lvs',
+    'vgs -o +vg_free',
+    'pvs',
+    'pveam list local',
+    'fdisk -l /dev/sdd',
+    'sfdisk -l /dev/sdd',
+    'sgdisk -p /dev/sdd',
+    'parted -l',
+    'parted -s /dev/sdd print',
+    'ntfsls /dev/sdd1',
+    'hdparm -I /dev/sda',
+    'udevadm info --query=all --name=/dev/sdd',
+    'blockdev --getsize64 /dev/sdd',
+    'postconf -n',
+    'postconf relayhost',
+    'proxmox-backup-manager datastore list',
+    'pct exec 129 -- proxmox-backup-manager versions',
+    'pct exec 129 -- passwd -S root',
+    'chage -l root',
+    'curl -sk https://192.168.1.45:8007',
+    'curl -s -m 5 -H Accept:text/html -X GET http://192.0.2.1/',
+  ])('"%s" só lê (discos, LVM, PBS)', (command) => {
+    expect(classifyCommand(command)).toBe('read');
+  });
+
+  it.each([
+    'zpool events -c',
+    'fdisk /dev/sdd',
+    'sgdisk --zap-all /dev/sdd',
+    'sgdisk -n 1:0:0 /dev/sdd',
+    'parted -s /dev/sdd mklabel gpt',
+    'hdparm --security-erase x /dev/sda',
+    'blockdev --setro /dev/sdd',
+    'postconf -e relayhost=[smtp.example.com]:587',
+    'postconf relayhost=x',
+    'proxmox-backup-manager datastore create usb /mnt/usb',
+    'pveam download local debian-13',
+    'passwd root',
+    'curl -d x=1 http://192.0.2.1/',
+    'curl -X POST http://192.0.2.1/',
+    'curl -o /tmp/x http://192.0.2.1/',
+    'curl -sko /tmp/x http://192.0.2.1/',
+  ])('"%s" escreve (discos, LVM, PBS)', (command) => {
+    expect(classifyCommand(command)).toBe('write');
+  });
+
   it('2>&1 e 2>/dev/null não contam como redireção', () => {
     expect(classifyCommand('df -h 2>&1')).toBe('read');
     expect(classifyCommand('ls /root 2>/dev/null')).toBe('read');

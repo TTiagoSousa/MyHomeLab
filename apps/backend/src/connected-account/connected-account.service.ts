@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { resolveRoomId } from 'src/house/helpers/resolveRoomId';
 import { PrismaConnectedAccountRepository } from './repositories/prisma/prisma-connected-account-repository';
 import { listConnectedAccounts } from './helpers/listConnectedAccounts';
 import { toAccountView } from './helpers/toAccountView';
@@ -778,6 +779,15 @@ export class ConnectedAccountService {
       userId,
       dto.serverConnectionId,
       this.connectedAccountRepository,
+    );
+    if (
+      dto.houseId &&
+      !(await this.connectedAccountRepository.ownsHouse(userId, dto.houseId))
+    )
+      throw new NotFoundException('Essa casa já não existe.');
+    await resolveRoomId(
+      { roomId: dto.roomId, houseId: dto.houseId ?? null, houseChanged: false },
+      (id) => this.connectedAccountRepository.findRoom(id),
     );
     return this.connectView(
       await createTplinkRouterAccount(

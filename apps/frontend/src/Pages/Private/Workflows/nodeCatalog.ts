@@ -1,6 +1,7 @@
 import { HA_REQUIRED, haOperation } from './homeAssistantCatalog';
 import { OPENGYM_REQUIRED, openGymOperation } from './openGymCatalog';
 import { trekOperation } from './trekCatalog';
+import { adguardOperation } from './adguardCatalog';
 import type { WorkflowEdge, WorkflowNode, WorkflowNodeConfig, WorkflowNodeType } from '../../../Hooks/Workflows/workflowTypes';
 
 export type NodeKind = 'trigger' | 'app' | 'ai' | 'agent' | 'flow' | 'homelab';
@@ -33,6 +34,7 @@ export const NODE_KIND: Record<string, NodeKind> = {
   homeassistant: 'app',
   opengym: 'app',
   trek: 'app',
+  adguard: 'app',
   doc: 'homelab',
   update: 'homelab',
 };
@@ -308,6 +310,8 @@ export const nodeOutputs = (node: Pick<WorkflowNode, 'type' | 'config'>): string
       return [...openGymOperation(node.config.operation).outputs];
     case 'trek':
       return [...trekOperation(node.config.operation).outputs];
+    case 'adguard':
+      return [...adguardOperation(node.config.operation).outputs];
     case 'doc':
       return ['docId', 'title'];
     case 'update':
@@ -323,6 +327,7 @@ export const isWriteNode = (node: Pick<WorkflowNode, 'type' | 'config'>) =>
   (node.type === 'homeassistant' && haOperation(node.config.operation).write) ||
   (node.type === 'opengym' && openGymOperation(node.config.operation).write) ||
   (node.type === 'trek' && trekOperation(node.config.operation).write) ||
+  (node.type === 'adguard' && adguardOperation(node.config.operation).write) ||
   ['notify', 'chat', 'todo', 'board', 'agent', 'subworkflow', 'doc', 'update'].includes(node.type);
 
 export const defaultTimeout = (type: WorkflowNodeType) => (type === 'agent' ? 15 : 5);
@@ -350,6 +355,7 @@ const ID_BASE: Record<string, string> = {
   homeassistant: 'ha',
   opengym: 'opengym',
   trek: 'trek',
+  adguard: 'adguard',
 };
 
 export const nextNodeId = (type: WorkflowNodeType, nodes: WorkflowNode[], reserved: string[] = []) => {

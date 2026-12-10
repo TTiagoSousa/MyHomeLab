@@ -27,18 +27,17 @@
     "approvalHint": "Aprova ou recusa aqui, ou diz ao Jarvis.",
     "stop": "Parar",
     "actionsDone_one": "O que a equipa fez ({{count}} ação)",
-    "actionsDone_other": "O que a equipa fez ({{count}} ações)"
+    "actionsDone_other": "O que a equipa fez ({{count}} ações)",
+    "placeholderWorking": "Escreve à vontade: o Jarvis lê enquanto a equipa trabalha…",
+    "heard": "✓ Recebida: a equipa lê no próximo passo",
+    "heardBy": "✓✓ Lida por {{names}}",
+    "filesWhileWorking": "Os ficheiros esperam que a equipa acabe. Texto podes mandar já."
   },
   "core": {
     "working": "a trabalhar"
   },
   "now": {
     "thinking": "a pensar"
-  },
-  "thinking": {
-    "single": "núcleo → {{agent}} · {{action}}",
-    "multiple_one": "núcleo → {{count}} subagente",
-    "multiple_other": "núcleo → {{count}} subagentes"
   },
   "noKey": {
     "title": "Falta a chave",
@@ -861,7 +860,9 @@
         "docLinks": "Documentos",
         "projects": "Projetos"
       }
-    }
+    },
+    "running": "A correr…",
+    "always": "Sim, e não perguntes mais {{rule}}"
   },
   "memoryNote": {
     "saved": "Memória atualizada: {{items}}",
@@ -875,5 +876,29 @@
   },
   "errors": {
     "chatBusy": "O Jarvis ainda está a responder nesta conversa. Espera pela resposta ou carrega em Parar."
+  },
+  "steps": {
+    "working": "A trabalhar…",
+    "moreLines_one": "+{{count}} linha",
+    "moreLines_other": "+{{count}} linhas",
+    "status": {
+      "running": "a correr…",
+      "waiting": "à espera do teu sim",
+      "error": "falhou"
+    },
+    "show_one": "Mostrar {{count}} passo",
+    "show_other": "Mostrar {{count}} passos",
+    "hide_one": "Esconder {{count}} passo",
+    "hide_other": "Esconder {{count}} passos"
+  },
+  "mode": {
+    "label": "Permissões",
+    "ask": "Perguntar",
+    "auto": "Auto",
+    "askHint": "O que apaga ou não se desfaz pede o teu sim, no sítio do comando.",
+    "autoHint": "O Jarvis faz sem perguntar. Enviar e apagar emails, segredos, SQL e a equipa continuam a pedir.",
+    "rules_one": "{{count}} regra sem perguntar · esquecer",
+    "rules_other": "{{count}} regras sem perguntar · esquecer",
+    "rulesHint": "Esquece as respostas \"Sim, e não perguntes mais\" desta conversa."
   }
 }

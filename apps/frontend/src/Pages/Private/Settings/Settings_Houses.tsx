@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Global_Input from '../../../Components/Inputs/Global_Input/Global_Input';
 import { useHouses, type House } from '../../../Hooks/Settings/useHouses';
+import Settings_House_Rooms from './Settings_House_Rooms';
 import './Settings_Cards.scss';
 import './Settings_Houses.scss';
 
 const Settings_Houses = () => {
   const { t } = useTranslation('settings');
-  const { houses, loading, saving, error, createHouse, updateHouse, deleteHouse } = useHouses();
+  const { houses, loading, saving, error, createHouse, updateHouse, deleteHouse, createRoom, renameRoom, deleteRoom } = useHouses();
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -143,6 +144,14 @@ const Settings_Houses = () => {
                   </div>
                 </>
               )}
+
+              <Settings_House_Rooms
+                house={house}
+                saving={saving}
+                onCreate={(roomName) => createRoom(house.id, roomName)}
+                onRename={(roomId, roomName) => renameRoom(house.id, roomId, roomName)}
+                onDelete={(roomId) => deleteRoom(house.id, roomId)}
+              />
             </div>
           ))}
         </div>

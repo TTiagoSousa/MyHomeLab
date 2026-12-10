@@ -336,6 +336,9 @@ model ConnectedAccount {
   // A casa onde está (hoje só nos routers TP-Link).
   houseId            String?
   house              House?             @relation(fields: [houseId], references: [id], onDelete: SetNull)
+  // A divisão dentro dessa casa (routers).
+  roomId             String?
+  room               HouseRoom?         @relation(fields: [roomId], references: [id], onDelete: SetNull)
 
   isActive  Boolean   @default(true)
   // As regras de email correm pelo cron job gmail.rules_run; aqui fica a última corrida.
@@ -488,6 +491,8 @@ model ChatMessage {
   actions        Json?
   /// { saved: [...], forgotten: [...] } o que a memória aprendeu ou esqueceu com esta pergunta
   memoryNote     Json?
+  /// [{ id, kind, agent, tool, input, output, status, text }] os passos desta resposta, como no Claude Code (o texto, cada ferramenta e o resultado)
+  steps          Json?
   files          ChatFile[]
   createdAt      DateTime      @default(now())
 
@@ -789,6 +794,9 @@ model ServerConnection {
   // A casa onde está o servidor (Definições → Casas).
   houseId       String?
   house         House?     @relation(fields: [houseId], references: [id], onDelete: SetNull)
+  // A divisão dentro dessa casa (sala, escritório…).
+  roomId        String?
+  room          HouseRoom? @relation(fields: [roomId], references: [id], onDelete: SetNull)
 
   serviceMonitors ServiceMonitor[]
   diskReadings    DiskReading[]
@@ -816,10 +824,41 @@ model House {
   address   String?
   servers   ServerConnection[]
   accounts  ConnectedAccount[]
+  rooms     HouseRoom[]
+  diagram   StructureDiagram?
   createdAt DateTime           @default(now())
   updatedAt DateTime           @updatedAt
 
   @@unique([userId, name])
+}
+
+// O diagrama da estrutura de uma casa (Casa e lab → Estrutura): nós e ligações, como o
+// editor dos workflows. A IA gera-o; o que ele põe à mão (manual) fica quando a IA refaz.
+model StructureDiagram {
+  id          String    @id @default(uuid())
+  houseId     String    @unique
+  house       House     @relation(fields: [houseId], references: [id], onDelete: Cascade)
+  /// [{ id, kind, label, detail?, roomId?, ref?: { type, id }, x?, y?, manual? }]
+  nodes       Json      @default("[]")
+  /// [{ id, source, target, kind?, label?, manual? }]
+  edges       Json      @default("[]")
+  generatedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+// Uma divisão de uma casa: os servidores e os routers dizem em qual estão.
+model HouseRoom {
+  id        String             @id @default(uuid())
+  houseId   String
+  house     House              @relation(fields: [houseId], references: [id], onDelete: Cascade)
+  name      String
+  servers   ServerConnection[]
+  accounts  ConnectedAccount[]
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+
+  @@unique([houseId, name])
 }
 
 enum ServerCommandStatus {

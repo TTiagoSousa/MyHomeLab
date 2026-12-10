@@ -27,18 +27,17 @@
     "approvalHint": "Approve or reject here, or tell Jarvis.",
     "stop": "Stop",
     "actionsDone_one": "What the team did ({{count}} action)",
-    "actionsDone_other": "What the team did ({{count}} actions)"
+    "actionsDone_other": "What the team did ({{count}} actions)",
+    "placeholderWorking": "Go ahead: Jarvis reads while the team works…",
+    "heard": "✓ Received: the team reads it at the next step",
+    "heardBy": "✓✓ Read by {{names}}",
+    "filesWhileWorking": "Files wait until the team is done. You can send text now."
   },
   "core": {
     "working": "working"
   },
   "now": {
     "thinking": "thinking"
-  },
-  "thinking": {
-    "single": "core → {{agent}} · {{action}}",
-    "multiple_one": "core → {{count}} subagent",
-    "multiple_other": "core → {{count}} subagents"
   },
   "noKey": {
     "title": "Key missing",
@@ -861,7 +860,9 @@
         "docLinks": "Documents",
         "projects": "Projects"
       }
-    }
+    },
+    "running": "Running…",
+    "always": "Yes, and don’t ask again for {{rule}}"
   },
   "memoryNote": {
     "saved": "Memory updated: {{items}}",
@@ -875,5 +876,29 @@
   },
   "errors": {
     "chatBusy": "Jarvis is still answering in this conversation. Wait for the reply or press Stop."
+  },
+  "steps": {
+    "working": "Working…",
+    "moreLines_one": "+{{count}} line",
+    "moreLines_other": "+{{count}} lines",
+    "status": {
+      "running": "running…",
+      "waiting": "waiting for your yes",
+      "error": "failed"
+    },
+    "show_one": "Show {{count}} step",
+    "show_other": "Show {{count}} steps",
+    "hide_one": "Hide {{count}} step",
+    "hide_other": "Hide {{count}} steps"
+  },
+  "mode": {
+    "label": "Permissions",
+    "ask": "Ask",
+    "auto": "Auto",
+    "askHint": "Anything that deletes or cannot be undone asks for your yes, right where the command is.",
+    "autoHint": "Jarvis acts without asking. Sending and deleting emails, secrets, SQL and the team still ask.",
+    "rules_one": "{{count}} rule without asking · forget",
+    "rules_other": "{{count}} rules without asking · forget",
+    "rulesHint": "Forgets the \"Yes, and don’t ask again\" answers in this conversation."
   }
 }

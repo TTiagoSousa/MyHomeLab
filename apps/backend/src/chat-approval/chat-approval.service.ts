@@ -15,11 +15,17 @@ import { createHash } from 'crypto';
 import type {
   AgentChangePayload,
   EmailSendPayload,
+  ToolRule,
   ToolRunPayload,
   UpdateInstallPayload,
 } from './chat-approval.types';
 import { chatDecisionBlock } from './helpers/chatDecisionBlock';
 import { approvalIntent } from './helpers/approvalIntent';
+import {
+  PermissionMode,
+  readSession,
+  writeSession,
+} from 'src/assistant/chatSessions';
 
 type Payload =
   EmailSendPayload | AgentChangePayload | UpdateInstallPayload | ToolRunPayload;
@@ -29,6 +35,29 @@ const CARD_TTL_MS = 6 * 60 * 60_000;
 
 /** O resultado de uma ferramenta guardado no cartão (o resto fica no chat). */
 const RESULT_MAX = 4000;
+
+/** Os cartões decididos há menos disto aparecem ao Jarvis com o resultado. */
+const RECENT_MS = 60 * 60_000;
+
+/** Quanto uma ferramenta espera pelo sim dele antes de seguir sem ele (o cartão fica). */
+const WAIT_MS = 15 * 60_000;
+
+/** Até quando um cartão decidido com a ferramenta à espera conta como "já continuou". */
+const AWAITED_MS = 10 * 60_000;
+
+/** Como a ferramenta à espera fica a saber o que ele decidiu. */
+export interface ToolRunWait {
+  signal?: AbortSignal;
+  /** O cartão existe (o chat põe-no no sítio da ferramenta). */
+  onCard?: (approvalId: string) => void;
+  onDecided?: (approvalId: string, approved: boolean) => void;
+}
+
+/** Até quando, depois do clique, o Jarvis continua o plano por causa de um cartão. */
+const CONTINUE_MS = 10 * 60_000;
+
+/** O resultado do cartão que vai no pedido para o Jarvis continuar. */
+const CONTINUE_RESULT_MAX = 1500;
 
 /**
  * O que um agente quer fazer e só acontece com o sim do utilizador: enviar um email,
@@ -44,6 +73,18 @@ export class ChatApprovalService {
    * volta não se grava): com o servidor reiniciado, o cartão falha e ele pede outra vez.
    */
   private readonly toolRuns = new Map<string, () => Promise<string>>();
+
+  /** Os cartões de ferramenta por decidir de antes disto perderam o pedido. */
+  private readonly startedAt = new Date();
+
+  /**
+   * As ferramentas à espera do sim dele (como o pedido de permissão do Claude Code): a
+   * chamada fica parada até ele carregar no cartão, e o modelo recebe logo o resultado.
+   */
+  private readonly waiters = new Map<string, (row: ChatApproval) => void>();
+
+  /** Os cartões decididos com a ferramenta à espera (a volta já continuou sozinha). */
+  private readonly awaited = new Map<string, number>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -106,6 +147,7 @@ export class ChatApprovalService {
     summary: string,
     chat: { conversationId: string; turnId: string },
     run: () => Promise<string>,
+    options: { rule?: ToolRule | null; wait?: ToolRunWait } = {},
   ): Promise<string> {
     const inputKey = createHash('sha256')
       .update(`${tool}:${JSON.stringify(input ?? {})}`)
@@ -115,12 +157,198 @@ export class ChatApprovalService {
       userId,
       ChatApprovalKind.TOOL_RUN,
       proposedBy,
-      { tool, summary, inputKey },
+      {
+        tool,
+        summary,
+        inputKey,
+        ...(options.rule ? { rule: options.rule } : {}),
+      },
       chat,
       (payload) => (payload as unknown as ToolRunPayload).inputKey === inputKey,
     );
     this.toolRuns.set(approval.id, run);
-    return `Ainda não correu: isto apaga ou não se desfaz, por isso aparece-lhe um cartão no chat (${approval.id}) com o pedido. Só corre quando ele carrega em Aprovar (ou diz que sim numa mensagem nova e o Jarvis decide com approval_decide). Diz-lhe numa frase o que vai acontecer.`;
+    const later = `Ainda não correu: isto apaga ou não se desfaz, por isso aparece-lhe um cartão no chat (${approval.id}) com o pedido. Só corre quando ele carrega em Aprovar (ou diz que sim numa mensagem nova e o Jarvis decide com approval_decide). Diz-lhe numa frase o que vai acontecer.`;
+    if (!options.wait) return later;
+    const decided = await this.waitFor(approval.id, options.wait);
+    if (!decided) {
+      return `Ele não decidiu o cartão (${approval.id}) a tempo: ainda não correu e o cartão fica no chat. Continua com o que não depende disto e diz-lhe numa frase o que está à espera do sim dele.`;
+    }
+    if (decided.status === ChatApprovalStatus.REJECTED) {
+      return 'Ele recusou: não correu. Não voltes a pedir o mesmo; continua com o resto do plano ou pergunta-lhe como prefere, se fizer falta.';
+    }
+    if (decided.status === ChatApprovalStatus.FAILED) {
+      return `Ele aprovou, mas falhou: ${decided.result ?? ''}`;
+    }
+    return `Ele aprovou e correu. Resultado:\n${decided.result ?? ''}`;
+  }
+
+  /**
+   * A ferramenta fica à espera do sim dele (como o pedido de permissão do Claude Code).
+   * Null se o tempo acabar ou a volta parar: o cartão fica no chat para depois.
+   */
+  private waitFor(
+    approvalId: string,
+    wait: ToolRunWait,
+  ): Promise<ChatApproval | null> {
+    return new Promise((resolve) => {
+      const finish = (row: ChatApproval | null) => {
+        clearTimeout(timer);
+        wait.signal?.removeEventListener('abort', onAbort);
+        this.waiters.delete(approvalId);
+        resolve(row);
+      };
+      const onAbort = () => finish(null);
+      const timer = setTimeout(() => finish(null), WAIT_MS);
+      wait.signal?.addEventListener('abort', onAbort, { once: true });
+      this.waiters.set(approvalId, (row) => {
+        this.awaited.set(approvalId, Date.now());
+        wait.onDecided?.(
+          approvalId,
+          row.status !== ChatApprovalStatus.REJECTED,
+        );
+        finish(row);
+      });
+      wait.onCard?.(approvalId);
+      if (wait.signal?.aborted) onAbort();
+    });
+  }
+
+  /** Ele decidiu na hora (o botão): a ferramenta à espera volta a andar com o resultado. */
+  private wake(row: ChatApproval): void {
+    this.waiters.get(row.id)?.(row);
+  }
+
+  /** Este cartão foi decidido com a ferramenta à espera: a volta já continuou sozinha. */
+  wasAwaited(approvalId: string): boolean {
+    const at = this.awaited.get(approvalId);
+    if (!at) return false;
+    if (Date.now() - at > AWAITED_MS) {
+      this.awaited.delete(approvalId);
+      return false;
+    }
+    return true;
+  }
+
+  /** Há uma ferramenta à espera do sim dele nesta conversa (ele escreveu "sim" a meio). */
+  async decideWaiting(
+    userId: string,
+    conversationId: string,
+    message: string,
+  ): Promise<number> {
+    const open = (await this.pending(userId, conversationId)).filter((row) =>
+      this.waiters.has(row.id),
+    );
+    if (!open.length) return 0;
+    const intent = approvalIntent(
+      message,
+      open.map((row) => ({ id: row.id, text: describe(row) })),
+    );
+    if (typeof intent === 'string') return 0;
+    for (const id of intent.ids) {
+      if (intent.decision === 'approve') {
+        await this.approve(userId, id).catch(() => undefined);
+      } else {
+        await this.reject(userId, id).catch(() => undefined);
+      }
+    }
+    return intent.ids.length;
+  }
+
+  /** O modo das permissões desta conversa: "ask" (pede o sim) ou "auto" (faz sem perguntar). */
+  async modeOf(conversationId: string): Promise<PermissionMode> {
+    return (await readSession(conversationId)).mode ?? 'ask';
+  }
+
+  /** Muda o modo (o seletor do chat, o "faz tudo" dele, o Parar). Só nas conversas dele. */
+  async setMode(
+    userId: string,
+    conversationId: string,
+    mode: PermissionMode,
+  ): Promise<PermissionMode> {
+    const owned = await this.prisma.conversation.findFirst({
+      where: { id: conversationId, userId },
+      select: { id: true },
+    });
+    if (!owned) throw new NotFoundException('Conversa não encontrada');
+    await writeSession(conversationId, { mode });
+    return mode;
+  }
+
+  /** O modo e as regras "não perguntes mais" desta conversa (o seletor mostra-os). */
+  async permissions(userId: string, conversationId: string) {
+    const owned = await this.prisma.conversation.findFirst({
+      where: { id: conversationId, userId },
+      select: { id: true },
+    });
+    if (!owned) throw new NotFoundException('Conversa não encontrada');
+    const session = await readSession(conversationId);
+    return { mode: session.mode ?? 'ask', allow: session.allow ?? [] };
+  }
+
+  /** Esquece uma regra "não perguntes mais" (ou todas, sem chave). */
+  async forgetRule(userId: string, conversationId: string, key?: string) {
+    const current = await this.permissions(userId, conversationId);
+    const allow = key ? current.allow.filter((rule) => rule !== key) : [];
+    await writeSession(conversationId, { allow });
+    return { mode: current.mode, allow };
+  }
+
+  /**
+   * Corre sem perguntar nesta conversa: no modo Auto, ou porque ele já disse "Sim, e não
+   * perguntes mais isto" para esta regra.
+   */
+  async runsWithoutAsking(
+    conversationId: string,
+    rule: ToolRule | null,
+  ): Promise<boolean> {
+    const session = await readSession(conversationId);
+    if (session.mode === 'auto') return true;
+    return Boolean(rule && session.allow?.includes(rule.key));
+  }
+
+  /**
+   * Com carta branca: corre já, e fica um cartão aprovado com o resultado (o que correu
+   * fica à vista no chat, como se ele tivesse carregado em Aprovar).
+   */
+  async runTrusted(
+    userId: string,
+    proposedBy: string,
+    tool: string,
+    summary: string,
+    chat: { conversationId: string; turnId: string },
+    run: () => Promise<string>,
+  ): Promise<string> {
+    const approval = await this.prisma.chatApproval.create({
+      data: {
+        userId,
+        kind: ChatApprovalKind.TOOL_RUN,
+        proposedBy,
+        status: ChatApprovalStatus.APPROVED,
+        decidedAt: new Date(),
+        payload: {
+          tool,
+          summary,
+          inputKey: '',
+          trusted: true,
+        },
+        conversationId: chat.conversationId,
+        turnId: chat.turnId,
+      },
+    });
+    let status: ChatApprovalStatus = ChatApprovalStatus.APPROVED;
+    let result: string;
+    try {
+      result = await run();
+    } catch (error) {
+      status = ChatApprovalStatus.FAILED;
+      result = error instanceof Error ? error.message : String(error);
+    }
+    await this.prisma.chatApproval.update({
+      where: { id: approval.id },
+      data: { status, result: result.slice(0, RESULT_MAX) },
+    });
+    if (status === ChatApprovalStatus.FAILED) throw new Error(result);
+    return result;
   }
 
   /** Os cartões por decidir há mais de CARD_TTL_MS passam a recusados. */
@@ -146,6 +374,37 @@ export class ChatApprovalService {
       },
     });
     for (const row of old) this.toolRuns.delete(row.id);
+    await this.expireLost(userId);
+  }
+
+  /**
+   * Um cartão de ferramenta por decidir de antes de o servidor arrancar já não tem o
+   * pedido (só existia em memória): fica recusado, com o porquê, para o botão sumir e o
+   * Jarvis saber que tem de o propor outra vez.
+   */
+  private async expireLost(userId: string) {
+    const lost = await this.prisma.chatApproval.findMany({
+      where: {
+        userId,
+        kind: ChatApprovalKind.TOOL_RUN,
+        status: ChatApprovalStatus.PENDING,
+        createdAt: { lt: this.startedAt },
+      },
+      select: { id: true },
+    });
+    const ids = lost
+      .map((row) => row.id)
+      .filter((id) => !this.toolRuns.has(id));
+    if (!ids.length) return;
+    await this.prisma.chatApproval.updateMany({
+      where: { id: { in: ids }, status: ChatApprovalStatus.PENDING },
+      data: {
+        status: ChatApprovalStatus.REJECTED,
+        result:
+          'O MyHomeLab reiniciou antes de decidires e o pedido perdeu-se: não correu nada. O Jarvis tem de o propor outra vez.',
+        decidedAt: new Date(),
+      },
+    });
   }
 
   /** As por decidir (de uma conversa, para os cartões do chat). */
@@ -167,9 +426,77 @@ export class ChatApprovalService {
     return rows.map((row) => `- ${row.id}: ${describe(row)}`).join('\n');
   }
 
-  /** Ele carregou em Aprovar no cartão. */
-  async approve(userId: string, id: string) {
+  /**
+   * Os cartões desta conversa decididos na última hora, com o resultado, para o Jarvis
+   * saber o que aconteceu quando ele diz "já cliquei" (ou o cartão falhou).
+   */
+  async describeRecent(userId: string, conversationId: string) {
+    const rows = await this.prisma.chatApproval.findMany({
+      where: {
+        userId,
+        conversationId,
+        status: { not: ChatApprovalStatus.PENDING },
+        decidedAt: { gte: new Date(Date.now() - RECENT_MS) },
+      },
+      orderBy: { decidedAt: 'asc' },
+      take: 8,
+    });
+    const label: Record<ChatApprovalStatus, string> = {
+      PENDING: 'por decidir',
+      APPROVED: 'aprovado',
+      REJECTED: 'recusado',
+      FAILED: 'aprovado mas falhou',
+    };
+    return rows
+      .map(
+        (row) =>
+          `- ${row.id}: ${describe(row)} → ${label[row.status]}${row.decidedAt ? ` às ${row.decidedAt.toISOString().slice(11, 16)} UTC` : ''}: ${(row.result ?? '').replace(/\s+/g, ' ').slice(0, 300)}`,
+      )
+      .join('\n');
+  }
+
+  /**
+   * Um cartão desta conversa aprovado há pouco, numa linha com o resultado (o Jarvis
+   * continua o plano a partir daqui). Null se não for aprovado nos últimos 10 minutos.
+   */
+  async describeDecided(
+    userId: string,
+    conversationId: string,
+    id: string,
+  ): Promise<string | null> {
+    const approval = await this.prisma.chatApproval.findFirst({
+      where: {
+        id,
+        userId,
+        conversationId,
+        status: {
+          in: [ChatApprovalStatus.APPROVED, ChatApprovalStatus.FAILED],
+        },
+        decidedAt: { gte: new Date(Date.now() - CONTINUE_MS) },
+      },
+    });
+    if (!approval) return null;
+    const outcome =
+      approval.status === ChatApprovalStatus.FAILED ? 'falhou' : 'correu';
+    return `${describe(approval)} → ${outcome}: ${(approval.result ?? '').slice(0, CONTINUE_RESULT_MAX)}`;
+  }
+
+  /**
+   * Ele carregou em Aprovar no cartão. Com `remember` ("Sim, e não perguntes mais
+   * isto"), a regra do cartão passa a correr sem perguntar nesta conversa.
+   */
+  async approve(userId: string, id: string, remember = false) {
     const approval = await this.findPending(userId, id);
+    const rule =
+      approval.kind === ChatApprovalKind.TOOL_RUN
+        ? (approval.payload as unknown as ToolRunPayload).rule
+        : undefined;
+    if (remember && rule && approval.conversationId) {
+      const session = await readSession(approval.conversationId);
+      const allow = new Set(session.allow ?? []);
+      allow.add(rule.key);
+      await writeSession(approval.conversationId, { allow: [...allow] });
+    }
     return this.execute(approval);
   }
 
@@ -177,7 +504,7 @@ export class ChatApprovalService {
   async reject(userId: string, id: string) {
     const approval = await this.findPending(userId, id);
     this.toolRuns.delete(approval.id);
-    return this.prisma.chatApproval.update({
+    const row = await this.prisma.chatApproval.update({
       where: { id: approval.id },
       data: {
         status: ChatApprovalStatus.REJECTED,
@@ -185,6 +512,8 @@ export class ChatApprovalService {
         result: 'Recusada.',
       },
     });
+    this.wake(row);
+    return row;
   }
 
   /**
@@ -219,8 +548,8 @@ export class ChatApprovalService {
       open.map((row) => ({ id: row.id, text: describe(row) })),
     );
     if (typeof intent === 'string') return intent;
-    if (intent.id !== approval.id) {
-      return `Recusado: a mensagem dele aponta para outro cartão (${intent.id}), não para este.`;
+    if (!intent.ids.includes(approval.id)) {
+      return `Recusado: a mensagem dele aponta para outro cartão (${intent.ids.join(', ')}), não para este.`;
     }
     if (intent.decision !== decision) {
       return `Recusado: a mensagem dele diz ${intent.decision === 'approve' ? 'que sim' : 'que não'}, não o contrário.`;
@@ -266,10 +595,12 @@ export class ChatApprovalService {
       status = ChatApprovalStatus.FAILED;
       result = error instanceof Error ? error.message : String(error);
     }
-    return this.prisma.chatApproval.update({
+    const row = await this.prisma.chatApproval.update({
       where: { id: approval.id },
       data: { status, result },
     });
+    this.wake(row);
+    return row;
   }
 
   private async run(approval: ChatApproval): Promise<string> {

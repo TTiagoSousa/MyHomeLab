@@ -514,6 +514,14 @@
       letter-spacing: var(--label-tracking, .18em);
     }
 
+    .Assistant_Msg_heard{
+      margin-top: 4px;
+      font-size: 11.5px;
+      color: var(--text-faint);
+
+      &.seen{ color: var(--accent); }
+    }
+
     .Assistant_Msg_actions{
       margin-top: 4px;
       font-size: 11.5px;
@@ -803,6 +811,202 @@
     gap: 9px;
   }
 
+  .Assistant_Mode{
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    font-size: 12px;
+
+    .Assistant_Mode_label{
+      margin-right: 4px;
+      color: var(--text-faint);
+    }
+
+    button{
+      padding: 3px 10px;
+      border: 1px solid var(--hud-line);
+      border-radius: var(--ctrl-radius);
+      background: none;
+      font: inherit;
+      font-weight: 600;
+      color: var(--text-soft);
+      cursor: pointer;
+
+      &:hover{ color: var(--text-main); }
+      &.active{
+        border-color: var(--accent);
+        background: var(--accent-soft);
+        color: var(--accent-bright);
+      }
+      &:focus-visible{ outline: 2px solid var(--accent); outline-offset: 2px; }
+    }
+
+    .Assistant_Mode_rules{
+      margin-left: auto;
+      border: none;
+      font-weight: 500;
+      text-decoration: underline;
+    }
+  }
+
+  .Assistant_Steps_wrap{
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    margin: 2px 0 8px;
+    min-width: 0;
+
+    > .Assistant_Steps{ align-self: stretch; margin: 0; }
+  }
+
+  .Assistant_Steps_toggle{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 8px 2px 4px;
+    border: none;
+    border-radius: var(--ctrl-radius);
+    background: transparent;
+    color: var(--text-soft);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+
+    &:hover{ color: var(--text-main); background: var(--accent-soft); }
+    &:focus-visible{ outline: 2px solid var(--accent-bright); outline-offset: 1px; }
+  }
+
+  .Assistant_Steps_chevron{ width: 10px; font-size: 10px; }
+
+  .Assistant_Steps{
+    list-style: none;
+    margin: 2px 0 8px;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .Assistant_Step{
+    display: grid;
+    grid-template-columns: 10px minmax(0, 1fr);
+    gap: 8px;
+    align-items: start;
+    font-size: 13px;
+
+    &.nested{ padding-left: 18px; }
+
+    .Assistant_Step_dot{
+      width: 7px;
+      height: 7px;
+      margin-top: 6px;
+      border-radius: 50%;
+      background: var(--text-faint);
+    }
+
+    &.text .Assistant_Step_dot{ background: var(--text-soft); }
+    &.tool.done .Assistant_Step_dot{ background: var(--stat-positive); }
+    &.tool.error .Assistant_Step_dot{ background: var(--danger-color); }
+    &.tool.waiting .Assistant_Step_dot{ background: var(--accent-bright); }
+    &.tool.running .Assistant_Step_dot{
+      background: var(--accent);
+      animation: Assistant_Step_pulse 1.2s ease-in-out infinite;
+    }
+  }
+
+  .Assistant_Step_text{
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color: var(--text-main);
+    line-height: 1.5;
+  }
+
+  .Assistant_Step_body{
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .Assistant_Step_head{
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    min-width: 0;
+  }
+
+  .Assistant_Step_agent{
+    font-size: 11px;
+    color: var(--text-faint);
+  }
+
+  .Assistant_Step_tool{
+    font-weight: 600;
+    color: var(--text-main);
+  }
+
+  .Assistant_Step_input{
+    min-width: 0;
+    font-family: var(--font-data);
+    font-size: 12px;
+    color: var(--text-soft);
+    overflow-wrap: anywhere;
+  }
+
+  .Assistant_Step_status{
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-faint);
+
+    &.waiting{ color: var(--accent-bright); }
+    &.error{ color: var(--danger-color); }
+  }
+
+  .Assistant_Step_output{
+    margin: 0;
+    padding: 6px 10px;
+    border-left: 2px solid var(--hud-line);
+    font-family: var(--font-data);
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--text-soft);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 320px;
+    overflow: auto;
+  }
+
+  .Assistant_Step_more{
+    summary{
+      list-style: none;
+      cursor: pointer;
+
+      &::-webkit-details-marker{ display: none; }
+
+      span{
+        display: inline-block;
+        margin: 2px 0 0 12px;
+        font-size: 11px;
+        color: var(--text-faint);
+        text-decoration: underline;
+      }
+
+      &:focus-visible{ outline: 2px solid var(--accent); outline-offset: 2px; }
+    }
+
+    &[open] summary span{ display: none; }
+    &[open] > .Assistant_Step_output{ border-top: none; padding-top: 0; }
+  }
+
+  .Assistant_Step_card{ margin-top: 4px; }
+
+  .Chat_Approval_Always{ white-space: nowrap; }
+
   .Assistant_Mcps{
     display: flex;
     flex-wrap: wrap;
@@ -880,4 +1084,13 @@
   @media (max-width: 700px){
     .Assistant_Readout .Assistant_Stat:nth-child(3){ display: none; }
   }
+}
+
+@keyframes Assistant_Step_pulse{
+  0%, 100%{ opacity: 1; }
+  50%{ opacity: .35; }
+}
+
+@media (prefers-reduced-motion: reduce){
+  .Assistant .Assistant_Step.tool.running .Assistant_Step_dot{ animation: none; }
 }

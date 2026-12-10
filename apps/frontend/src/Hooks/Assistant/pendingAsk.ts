@@ -13,6 +13,8 @@ export interface Ask_Reply {
   files?: Chat_File[];
   actions?: string[];
   stopped?: boolean;
+  received?: string;
+  more?: boolean;
 }
 
 export interface Pending_Ask {

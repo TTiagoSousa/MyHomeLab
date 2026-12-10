@@ -316,7 +316,9 @@
         "noHouse": "Sin casa",
         "houseHint": "La casa donde está este router. Las casas se crean en Ajustes → Casas.",
         "save": "Guardar",
-        "saving": "Guardando…"
+        "saving": "Guardando…",
+        "room": "Estancia",
+        "noRoom": "Sin estancia"
       }
     },
     "seeMore": "Ver más",
@@ -2506,7 +2508,6 @@
     "button": "Cron jobs",
     "title": "Cron jobs",
     "description": "Tareas que MyHomeLab ejecuta solo, en código y sin IA, al intervalo que elijas.",
-    "adguardNote": "Al activar una de estas, el intervalo propio de AdGuard para las listas pasa a \"nunca\", para que no se actualicen dos veces.",
     "empty": "Esta app aún no tiene cron jobs.",
     "repeat": "Repetir",
     "intervals": {
@@ -2533,18 +2534,6 @@
     "saved": "Cron job guardado.",
     "failed": "No se ejecutó.",
     "jobs": {
-      "adguard_refresh_blocklists": {
-        "title": "Actualizar las listas de bloqueo",
-        "description": "Descarga las listas de DNS bloqueados de AdGuard y dice cuántas cambiaron.",
-        "result_one": "{{count}} lista actualizada",
-        "result_other": "{{count}} listas actualizadas"
-      },
-      "adguard_refresh_allowlists": {
-        "title": "Actualizar las listas de permitidos",
-        "description": "Descarga las listas de dominios permitidos de AdGuard y dice cuántas cambiaron.",
-        "result_one": "{{count}} lista actualizada",
-        "result_other": "{{count}} listas actualizadas"
-      },
       "proxmox_disk_alert": {
         "title": "Aviso de disco casi lleno",
         "description": "Mira el disco de cada CT y VM; por encima del límite avisa y, si quieres, el agente se encarga en el tablero.",

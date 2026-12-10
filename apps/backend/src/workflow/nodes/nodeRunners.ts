@@ -15,6 +15,7 @@ import { runProxmox } from './runProxmox';
 import { runHomeAssistant } from './runHomeAssistant';
 import { runOpenGym } from './runOpenGym';
 import { runTrek } from './runTrek';
+import { runAdguard } from './runAdguard';
 import { runDoc } from './runDoc';
 import { resumeUpdate, runUpdate } from './runUpdate';
 
@@ -41,6 +42,7 @@ export const NODE_RUNNERS: Record<NodeType, NodeRunner> = {
   homeassistant: runHomeAssistant,
   opengym: runOpenGym,
   trek: runTrek,
+  adguard: runAdguard,
   doc: runDoc,
   update: runUpdate,
 };

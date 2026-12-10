@@ -48,3 +48,13 @@ export class RenameConversationDto {
   @MaxLength(120)
   title: string;
 }
+
+/** Continuar depois de um cartão aprovado no botão. */
+export class ContinueAfterCardDto {
+  @IsUUID()
+  approvalId!: string;
+
+  @IsOptional()
+  @IsUUID()
+  requestId?: string;
+}

@@ -105,7 +105,7 @@ new version detected ──► available (no task yet)
 ```
 
 1. **Detection.** Version checks create an *available* update with no task. The app's
-   updates cron job (`updates.app`, plus `updates.ha_components` / `updates.nextcloud_apps`)
+   updates cron job (`updates.app`, plus `updates.ha_components` / `updates.nextcloud_apps`; AdGuard, TREK and openGym have no `updates.app`, their branch in the App updates workflow does it)
    puts it on the board in code: with "Put in a project" on, each available update goes to
    the chosen updates project, always in Waiting for study (it waits there until an update workflow asks for the study); one whose app or component
    already has an open update waits for the next run. The user turns the cron job on in the

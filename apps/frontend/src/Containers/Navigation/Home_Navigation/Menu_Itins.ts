@@ -68,6 +68,14 @@ export const menuItems: MenuItem[] = [
     serversOnly: true
   },
   {
+    id: 'structure',
+    labelKey: 'menu.structure',
+    hintKey: 'hints.structure',
+    group: 'lab',
+    icon: Icon.Branch,
+    path: '/MyHomeLab/Structure'
+  },
+  {
     id: 'apps',
     labelKey: 'menu.addons',
     hintKey: 'hints.addons',

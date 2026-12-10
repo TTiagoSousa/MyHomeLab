@@ -1,5 +1,6 @@
 /** O conjunto de ferramentas de onde vem cada uma: só se constrói o que um agente usa. */
 export type ToolSet =
+  | 'structure'
   | 'email'
   | 'server'
   | 'health'
@@ -243,6 +244,27 @@ export const TOOL_CATALOG: ToolDescriptor[] = [
     'a ver o estado de uma máquina',
   ),
   tool('disk_health', 'server', 'servers', 'read', 'a ver a saúde dos discos'),
+  tool(
+    'structure_get',
+    'structure',
+    'servers',
+    'read',
+    'a ler o diagrama da estrutura',
+  ),
+  tool(
+    'structure_save',
+    'structure',
+    'servers',
+    'write',
+    'a mudar o diagrama da estrutura',
+  ),
+  tool(
+    'structure_generate',
+    'structure',
+    'servers',
+    'write',
+    'a desenhar o diagrama da estrutura',
+  ),
   tool(
     'list_service_monitors',
     'server',

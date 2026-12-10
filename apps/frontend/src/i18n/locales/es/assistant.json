@@ -27,18 +27,17 @@
     "approvalHint": "Aprueba o rechaza aquí, o díselo a Jarvis.",
     "stop": "Detener",
     "actionsDone_one": "Lo que hizo el equipo ({{count}} acción)",
-    "actionsDone_other": "Lo que hizo el equipo ({{count}} acciones)"
+    "actionsDone_other": "Lo que hizo el equipo ({{count}} acciones)",
+    "placeholderWorking": "Escribe sin problema: Jarvis lee mientras el equipo trabaja…",
+    "heard": "✓ Recibido: el equipo lo lee en el siguiente paso",
+    "heardBy": "✓✓ Leído por {{names}}",
+    "filesWhileWorking": "Los archivos esperan a que el equipo termine. El texto puedes enviarlo ya."
   },
   "core": {
     "working": "trabajando"
   },
   "now": {
     "thinking": "pensando"
-  },
-  "thinking": {
-    "single": "núcleo → {{agent}} · {{action}}",
-    "multiple_one": "núcleo → {{count}} subagente",
-    "multiple_other": "núcleo → {{count}} subagentes"
   },
   "noKey": {
     "title": "Falta la clave",
@@ -861,7 +860,9 @@
         "docLinks": "Documentos",
         "projects": "Proyectos"
       }
-    }
+    },
+    "running": "Ejecutando…",
+    "always": "Sí, y no vuelvas a preguntar por {{rule}}"
   },
   "memoryNote": {
     "saved": "Memoria actualizada: {{items}}",
@@ -875,5 +876,29 @@
   },
   "errors": {
     "chatBusy": "Jarvis todavía está respondiendo en esta conversación. Espera la respuesta o pulsa Detener."
+  },
+  "steps": {
+    "working": "Trabajando…",
+    "moreLines_one": "+{{count}} línea",
+    "moreLines_other": "+{{count}} líneas",
+    "status": {
+      "running": "ejecutando…",
+      "waiting": "esperando tu sí",
+      "error": "falló"
+    },
+    "show_one": "Mostrar {{count}} paso",
+    "show_other": "Mostrar {{count}} pasos",
+    "hide_one": "Ocultar {{count}} paso",
+    "hide_other": "Ocultar {{count}} pasos"
+  },
+  "mode": {
+    "label": "Permisos",
+    "ask": "Preguntar",
+    "auto": "Auto",
+    "askHint": "Lo que borra o no se puede deshacer pide tu sí, en el sitio del comando.",
+    "autoHint": "Jarvis actúa sin preguntar. Enviar y borrar emails, secretos, SQL y el equipo siguen preguntando.",
+    "rules_one": "{{count}} regla sin preguntar · olvidar",
+    "rules_other": "{{count}} reglas sin preguntar · olvidar",
+    "rulesHint": "Olvida las respuestas \"Sí, y no vuelvas a preguntar\" de esta conversación."
   }
 }

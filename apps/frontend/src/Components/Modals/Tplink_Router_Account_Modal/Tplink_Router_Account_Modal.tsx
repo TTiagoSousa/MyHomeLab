@@ -4,6 +4,8 @@ import '../Forgejo_Account_Modal/Forgejo_Account_Modal.scss';
 import Global_Input from '../../Inputs/Global_Input/Global_Input';
 import { useConnectedAccount } from '../../../Hooks/ConnectedAccount/useConnectedAccount';
 import App_Location_Fields from '../../App_Location_Fields/App_Location_Fields';
+import Global_Dropdown from '../../Inputs/Global_Dropdown/Global_Dropdown';
+import { roomsOf, useHouses } from '../../../Hooks/Settings/useHouses';
 
 interface Tplink_Router_Account_Modal_Props {
   onClose: () => void;
@@ -18,7 +20,13 @@ const Tplink_Router_Account_Modal = ({ onClose, onSaved }: Tplink_Router_Account
   const [baseUrl, setBaseUrl] = useState('');
   const [username, setUsername] = useState('admin');
   const [password, setPassword] = useState('');
+  const [houseId, setHouseId] = useState('');
+  const [roomId, setRoomId] = useState('');
+  const { houses } = useHouses();
+  const rooms = roomsOf(houses, houseId);
   const { createTplinkRouterAccount, loading } = useConnectedAccount();
+
+  const houseOptions = [{ value: '', label: t('apps.account.location.noHouse') }, ...houses.map((house) => ({ value: house.id, label: house.name }))];
 
   const canSave = baseUrl.trim().length > 0 && password.length > 0;
 
@@ -31,6 +39,8 @@ const Tplink_Router_Account_Modal = ({ onClose, onSaved }: Tplink_Router_Account
       baseUrl: baseUrl.trim(),
       username: username.trim() || undefined,
       password,
+      houseId: houseId || undefined,
+      roomId: houseId && roomId ? roomId : undefined,
     });
     if (success) onSaved();
   };
@@ -78,6 +88,32 @@ const Tplink_Router_Account_Modal = ({ onClose, onSaved }: Tplink_Router_Account
           <span className='Forgejo_Account_Modal_Hint'>{t('tplinkRouterModal.passwordHint')}</span>
           <span className='Forgejo_Account_Modal_Hint'>{t('tplinkRouterModal.sessionHint')}</span>
         </div>
+
+        <div className='Forgejo_Account_Modal_Field'>
+          <label>{t('apps.account.location.house')}</label>
+          <Global_Dropdown
+            value={houseId}
+            options={houseOptions}
+            onChange={(value) => {
+              setHouseId(value);
+              setRoomId('');
+            }}
+            searchable={false}
+          />
+          <span className='Forgejo_Account_Modal_Hint'>{t('apps.account.location.houseHint')}</span>
+        </div>
+
+        {rooms.length > 0 && (
+          <div className='Forgejo_Account_Modal_Field'>
+            <label>{t('apps.account.location.room')}</label>
+            <Global_Dropdown
+              value={roomId}
+              options={[{ value: '', label: t('apps.account.location.noRoom') }, ...rooms.map((room) => ({ value: room.id, label: room.name }))]}
+              onChange={setRoomId}
+              searchable={false}
+            />
+          </div>
+        )}
 
         <div className='Forgejo_Account_Modal_Location'>
           <App_Location_Fields

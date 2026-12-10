@@ -311,6 +311,12 @@ Text fields take `{{node.field}}` tokens with optional filters (`helpers/renderT
   `tool.read` (any read-only TREK MCP tool with JSON arguments; tools that change things are
   refused), `backups.list` and `backup.create` (the admin login) and updates (`updates.list`,
   `updates.open`, as in openGym).
+- `adguard` (`nodes/runAdguard.ts`, operations in `adguardOperations.ts`, no AI): the connected
+  AdGuard Home (`accountId`; empty when only one is connected). `status.get` (version, running,
+  protection), `filters.list` (blocklists and allowlists with rules and last update), the writes
+  `blocklists.refresh` and `allowlists.refresh` (download the enabled lists now; `updated`) and
+  updates (`updates.list`, `updates.open`, as in openGym). It has a branch in App updates, and the
+  `adguard-blocklists` / `adguard-allowlists` templates run the refreshes every day (4:00 and 4:30).
 - `update` (`nodes/runUpdate.ts`, `app-update/update-workflow.service.ts`): the phases of an
   update (`update.next` → ports estudar · decidir · validar · nada; `update.fromColumn` → the first
   update task of a chosen column, ports encontrou · nada; `update.hasMore` → whether

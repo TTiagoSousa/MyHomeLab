@@ -249,6 +249,8 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
         return t(`openGymOps.${configString(config, 'operation') || 'profile.get'}`);
       case 'trek':
         return t(`trekOps.${configString(config, 'operation') || 'health.get'}`);
+      case 'adguard':
+        return t(`adguardOps.${configString(config, 'operation') || 'status.get'}`);
       case 'proxmox':
         return configString(config, 'operation') === 'disk.grow' ? t('subtitle.grow', { count: Number(config.growGb) || 20 }) : t(`proxmoxOps.${configString(config, 'operation') || 'disks.list'}`);
       case 'doc':

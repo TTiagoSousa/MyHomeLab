@@ -83,6 +83,8 @@ export interface CreateTplinkRouterAccountPayload extends AppLocationPayload {
   baseUrl: string;
   username?: string;
   password: string;
+  houseId?: string;
+  roomId?: string;
 }
 
 export interface CreateClickHouseAccountPayload extends AppLocationPayload {
@@ -166,6 +168,7 @@ export interface Account_Location_Update {
   serverConnectionId?: string | null;
   guestVmid?: number | null;
   houseId?: string | null;
+  roomId?: string | null;
   hostAccountId?: string | null;
   hostResourceUuid?: string | null;
   hostResourceName?: string | null;

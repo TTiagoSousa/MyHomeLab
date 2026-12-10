@@ -48,6 +48,11 @@ export class CreateServerConnectionDto {
   @IsOptional()
   @IsString()
   houseId?: string | null;
+
+  /** A divisão dessa casa. */
+  @IsOptional()
+  @IsString()
+  roomId?: string | null;
 }
 
 /** Na edição tudo é opcional; o segredo em branco mantém o que está guardado. */
@@ -92,4 +97,9 @@ export class UpdateServerConnectionDto {
   @IsOptional()
   @IsString()
   houseId?: string | null;
+
+  /** A divisão da casa; `null` tira-a. Sem ela e com outra casa, a divisão antiga sai. */
+  @IsOptional()
+  @IsString()
+  roomId?: string | null;
 }

@@ -8,6 +8,7 @@ import Node_Icon from './Node_Icon';
 import { HA_GROUPS, HA_OPERATIONS } from './homeAssistantCatalog';
 import { OPENGYM_GROUPS, OPENGYM_OPERATIONS } from './openGymCatalog';
 import { TREK_GROUPS, TREK_OPERATIONS } from './trekCatalog';
+import { ADGUARD_GROUPS, ADGUARD_OPERATIONS } from './adguardCatalog';
 
 interface Node_Picker_Props {
   agents: ScheduleAgent[];
@@ -53,10 +54,12 @@ const OPENGYM_ENTRIES: Picker_Entry[] = OPENGYM_OPERATIONS.map((operation) =>
 
 const TREK_ENTRIES: Picker_Entry[] = TREK_OPERATIONS.map((operation) => entry(`trek-${operation.op}`, 'trek', { operation: operation.op, accountId: '' }, `trekOps.${operation.op}`));
 
+const ADGUARD_ENTRIES: Picker_Entry[] = ADGUARD_OPERATIONS.map((operation) => entry(`adguard-${operation.op}`, 'adguard', { operation: operation.op, accountId: '' }, `adguardOps.${operation.op}`));
+
 const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
   const { t } = useTranslation('workflows');
   const [query, setQuery] = useState('');
-  const [view, setView] = useState<'root' | 'gmail' | 'proxmox' | 'homeassistant' | 'opengym' | 'trek'>('root');
+  const [view, setView] = useState<'root' | 'gmail' | 'proxmox' | 'homeassistant' | 'opengym' | 'trek' | 'adguard'>('root');
 
   const sections: Section[] = [
     {
@@ -114,8 +117,8 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
   const label = (item: Picker_Entry) => t(item.nameKey, item.nameValues);
   const words = query.trim().toLowerCase();
   const matches = words
-    ? [...GMAIL_ENTRIES, ...PROXMOX_ENTRIES, ...HA_ENTRIES, ...OPENGYM_ENTRIES, ...TREK_ENTRIES, ...sections.flatMap((section) => section.entries)].filter((item) =>
-        `${label(item)} ${item.type === 'gmail' ? 'gmail email' : item.type === 'homeassistant' ? 'home assistant ha' : item.type === 'proxmox' ? 'proxmox pve' : item.type === 'opengym' ? 'opengym gym ginásio treino' : item.type === 'trek' ? 'trek viagens travel' : ''}`.toLowerCase().includes(words),
+    ? [...GMAIL_ENTRIES, ...PROXMOX_ENTRIES, ...HA_ENTRIES, ...OPENGYM_ENTRIES, ...TREK_ENTRIES, ...ADGUARD_ENTRIES, ...sections.flatMap((section) => section.entries)].filter((item) =>
+        `${label(item)} ${item.type === 'gmail' ? 'gmail email' : item.type === 'homeassistant' ? 'home assistant ha' : item.type === 'proxmox' ? 'proxmox pve' : item.type === 'opengym' ? 'opengym gym ginásio treino' : item.type === 'trek' ? 'trek viagens travel' : item.type === 'adguard' ? 'adguard dns listas bloqueio' : ''}`.toLowerCase().includes(words),
       )
     : [];
 
@@ -124,6 +127,7 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
     if (item.type === 'homeassistant') return HA_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'haWrite' : 'haRead';
     if (item.type === 'opengym') return OPENGYM_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'openGymWrite' : 'openGymRead';
     if (item.type === 'trek') return TREK_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'trekWrite' : 'trekRead';
+    if (item.type === 'adguard') return ADGUARD_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'adguardWrite' : 'adguardRead';
     if (item.type === 'proxmox' && !PROXMOX_ENTRY_CONFIG[String(item.config.operation)]) return PROXMOX_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'proxmoxWrite' : 'proxmoxRead';
     return item.key.startsWith('agent-') ? 'agent' : item.key;
   };
@@ -146,7 +150,7 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
         {view !== 'root' ? (
           <button type='button' className='Workflow_Drawer_back' onClick={() => setView('root')}>
             <Icon.Chevron />
-            <span>{view === 'gmail' ? 'Gmail' : view === 'homeassistant' ? 'Home Assistant' : view === 'opengym' ? 'openGym' : view === 'trek' ? 'TREK' : 'Proxmox'}</span>
+            <span>{view === 'gmail' ? 'Gmail' : view === 'homeassistant' ? 'Home Assistant' : view === 'opengym' ? 'openGym' : view === 'trek' ? 'TREK' : view === 'adguard' ? 'AdGuard' : 'Proxmox'}</span>
           </button>
         ) : (
           <span className='Workflow_Drawer_title'>{t('picker.title')}</span>
@@ -180,6 +184,13 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
             <section key={group}>
               <span className='Workflow_Field_label'>{t(`trekGroups.${group}`)}</span>
               <ul className='Node_Picker_list'>{TREK_ENTRIES.filter((item) => TREK_OPERATIONS.find((operation) => `trek-${operation.op}` === item.key)?.group === group).map(renderEntry)}</ul>
+            </section>
+          ))
+        ) : view === 'adguard' ? (
+          ADGUARD_GROUPS.map((group) => (
+            <section key={group}>
+              <span className='Workflow_Field_label'>{t(`adguardGroups.${group}`)}</span>
+              <ul className='Node_Picker_list'>{ADGUARD_ENTRIES.filter((item) => ADGUARD_OPERATIONS.find((operation) => `adguard-${operation.op}` === item.key)?.group === group).map(renderEntry)}</ul>
             </section>
           ))
         ) : view === 'gmail' ? (
@@ -250,6 +261,18 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
                     <span className='Node_Picker_text'>
                       <b>TREK</b>
                       <small>{t('picker.trekHint', { count: TREK_ENTRIES.length })}</small>
+                    </span>
+                    <span className='Node_Picker_more'>
+                      <Icon.Chevron />
+                    </span>
+                  </button>
+                </li>
+                <li>
+                  <button type='button' onClick={() => setView('adguard')}>
+                    <Node_Icon node={{ type: 'adguard', config: {}, name: 'AdGuard' }} />
+                    <span className='Node_Picker_text'>
+                      <b>AdGuard</b>
+                      <small>{t('picker.adguardHint', { count: ADGUARD_ENTRIES.length })}</small>
                     </span>
                     <span className='Node_Picker_more'>
                       <Icon.Chevron />

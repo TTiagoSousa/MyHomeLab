@@ -18,7 +18,15 @@
     "save": "Guardar",
     "remove": "Eliminar",
     "confirmRemove": "Eliminar de verdad",
-    "removeHint": "Los servidores y los routers de esta casa se quedan sin casa; no se elimina nada más."
+    "removeHint": "Los servidores y los routers de esta casa se quedan sin casa; no se elimina nada más.",
+    "rooms": {
+      "title": "Estancias",
+      "empty": "Aún sin estancias.",
+      "placeholder": "Ej.: Despacho",
+      "add": "Añadir estancia",
+      "remove": "Borrar la estancia {{name}}",
+      "removeHint": "Borrar: lo que hay en ella se queda en la casa."
+    }
   },
   "language": {
     "title": "Idioma",
@@ -75,7 +83,9 @@
     "agentModelHint": "El de los agentes marcados como Sonnet y de las tareas simples (resúmenes, lectura de PDF).",
     "defaultModel": "{{model}} (de la app)",
     "saveModels": "Guardar modelos",
-    "modelsSaved": "Modelos guardados."
+    "modelsSaved": "Modelos guardados.",
+    "noToken": "Sin token guardado",
+    "tokenHint": "El inicio de sesión de esta máquina es solo del admin. Guarda el token de tu suscripción (claude setup-token) para usar Jarvis."
   },
   "servers": {
     "saved": "Servidor guardado.",
@@ -112,7 +122,9 @@
       "openProxmox": "Abrir Proxmox",
       "tokenIdPlaceholder": "p. ej.: root@pam!myhomelab",
       "secretPlaceholder": "Pega aquí el Secret del token",
-      "secretHint": "Proxmox solo lo muestra al crear el token. Se guarda cifrado y solo lo usa tu Jarvis."
+      "secretHint": "Proxmox solo lo muestra al crear el token. Se guarda cifrado y solo lo usa tu Jarvis.",
+      "room": "Estancia",
+      "noRoom": "Sin estancia"
     },
     "errors": {
       "SERVER_NAME_TAKEN": "Ya tienes un servidor con ese nombre."

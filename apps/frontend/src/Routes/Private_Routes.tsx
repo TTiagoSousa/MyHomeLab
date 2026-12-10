@@ -47,6 +47,7 @@ const Private_Routes = () => {
       <Route path='MyHomeLab/Health/Vitals' element={ <Private_Page.Vitals /> } />
       <Route path='MyHomeLab/Health/Devices' element={ <Private_Page.HealthDevices /> } />
       <Route path='MyHomeLab/Servers' element={ <Private_Page.Servers /> } />
+      <Route path='MyHomeLab/Structure' element={ <Private_Page.Structure /> } />
       <Route path='MyHomeLab/Docs' element={ <Private_Page.Docs /> } />
       <Route path='MyHomeLab/Docs/:docId' element={ <Private_Page.Docs /> } />
       <Route path='MyHomeLab/Docs/attempts/:attemptId' element={ <Private_Page.Docs /> } />
@@ -77,7 +78,6 @@ const Private_Routes = () => {
       <Route path='MyHomeLab/Apps/HomeAssistant/:accountId/Connections' element={ <Private_Page.HomeAssistantConnections /> } />
       <Route path='MyHomeLab/Apps/AdGuard' element={ <Private_Page.AdguardAccounts /> } />
       <Route path='MyHomeLab/Apps/AdGuard/:accountId' element={ <Private_Page.AdguardAccount /> } />
-      <Route path='MyHomeLab/Apps/AdGuard/:accountId/Cron' element={ <Private_Page.AdguardCronJobs /> } />
       <Route path='MyHomeLab/Apps/Proxmox' element={ <Private_Page.ProxmoxServers /> } />
       <Route path='MyHomeLab/Apps/Proxmox/:serverId' element={ <Private_Page.ProxmoxServer /> } />
       <Route path='MyHomeLab/Apps/Proxmox/:serverId/Connections' element={ <Private_Page.ProxmoxConnections /> } />

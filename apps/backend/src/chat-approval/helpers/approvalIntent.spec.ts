@@ -21,7 +21,7 @@ describe('o sim dele a um cartão do chat', () => {
     ]) {
       expect(approvalIntent(message, [email])).toEqual({
         decision: 'approve',
-        id: 'c-1',
+        ids: ['c-1'],
       });
     }
   });
@@ -36,7 +36,7 @@ describe('o sim dele a um cartão do chat', () => {
     ]) {
       expect(approvalIntent(message, [email])).toEqual({
         decision: 'reject',
-        id: 'c-1',
+        ids: ['c-1'],
       });
     }
   });
@@ -62,15 +62,65 @@ describe('o sim dele a um cartão do chat', () => {
     expect(approvalIntent('sim', [email, snapshot])).toMatch(/qual/);
     expect(approvalIntent('sim, apaga o snapshot', [email, snapshot])).toEqual({
       decision: 'approve',
-      id: 'c-2',
+      ids: ['c-2'],
     });
     expect(approvalIntent('envia a fatura', [email, snapshot])).toEqual({
       decision: 'approve',
-      id: 'c-1',
+      ids: ['c-1'],
     });
     expect(approvalIntent('ok c-2', [email, snapshot])).toEqual({
       decision: 'approve',
-      id: 'c-2',
+      ids: ['c-2'],
+    });
+  });
+
+  it('nomeia o cartão pelo porquê, com as palavras dele', () => {
+    const format = {
+      id: 'c-3',
+      text: 'server_run_command (reason: Formatar o disco USB em ext4; command: mkfs.ext4 -L pbs-usb /dev/sdd1)',
+    };
+    const read = {
+      id: 'c-4',
+      text: 'server_run_command (reason: Ver os eventos do pool; command: zpool events -v)',
+    };
+    expect(
+      approvalIntent('aprovo o cartão novo da formatação', [format, read]),
+    ).toEqual({ decision: 'approve', ids: ['c-3'] });
+  });
+
+  it('"podes avançar" aprova o único aberto', () => {
+    for (const message of ['podes avançar', 'Podes fazer', 'segue em frente']) {
+      expect(approvalIntent(message, [snapshot])).toEqual({
+        decision: 'approve',
+        ids: ['c-2'],
+      });
+    }
+  });
+
+  it('"aprovo os dois" ou "aprovo tudo" decide todos os abertos', () => {
+    for (const message of [
+      'aprovo os dois',
+      'Aprovo tudo',
+      'sim a todos',
+      'POdes fazer tudo',
+    ]) {
+      expect(approvalIntent(message, [email, snapshot])).toEqual({
+        decision: 'approve',
+        ids: ['c-1', 'c-2'],
+      });
+    }
+    expect(approvalIntent('recusa todos', [email, snapshot])).toEqual({
+      decision: 'reject',
+      ids: ['c-1', 'c-2'],
+    });
+  });
+
+  it('um sim com condições não aprova; um não ganha na mesma', () => {
+    expect(approvalIntent('sim, só depois', [email])).toMatch(/condições/);
+    expect(approvalIntent('aprovo mas antes', [email])).toMatch(/condições/);
+    expect(approvalIntent('não, só depois', [email])).toEqual({
+      decision: 'reject',
+      ids: ['c-1'],
     });
   });
 

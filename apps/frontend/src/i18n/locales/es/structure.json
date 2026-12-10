@@ -1,0 +1,61 @@
+{
+  "title": "Estructura",
+  "subtitle": "Cómo está montada la casa: red, servidores, máquinas y apps.",
+  "tabs": "Casas",
+  "toolbar": {
+    "rules": "Reglas del diagrama",
+    "addBox": "Añadir caja",
+    "ask": "Pedir a la IA",
+    "generating": "Dibujando…"
+  },
+  "ask": {
+    "label": "Qué quieres en el diagrama (opcional)",
+    "placeholder": "Ej.: pon los dispositivos de la red Wi-Fi",
+    "hint": "La IA lee lo que está conectado en esta casa y sigue las Reglas del diagrama. Lo que pusiste a mano se queda.",
+    "submit": "Generar"
+  },
+  "box": {
+    "label": "Nombre de la caja",
+    "placeholder": "Ej.: Switch del salón",
+    "room": "Estancia",
+    "noRoom": "Sin estancia",
+    "submit": "Añadir"
+  },
+  "status": {
+    "generating": "La IA está dibujando la estructura de esta casa…"
+  },
+  "empty": {
+    "noHouses": {
+      "title": "Sin casas",
+      "text": "El diagrama se hace por casa. Crea una casa y di dónde están los servidores y los routers.",
+      "action": "Ir a Ajustes → Casas"
+    },
+    "noDiagram": {
+      "title": "Aún sin diagrama",
+      "text": "Pide a la IA que dibuje cómo está montada esta casa: internet, routers, servidores, CT/VM y apps."
+    }
+  },
+  "footer": {
+    "generated": "Generado por la IA · {{date}}",
+    "manual": "Hecho a mano",
+    "count_one": "{{count}} elemento",
+    "count_other": "{{count}} elementos",
+    "saving": "guardando…",
+    "hint": "Arrastra para ordenar · conecta cajas por sus puntos · Supr borra lo que pusiste a mano"
+  },
+  "canvas": {
+    "minimap": "Mapa del diagrama",
+    "manual": "a mano"
+  },
+  "kinds": {
+    "internet": "Internet",
+    "router": "Router",
+    "extender": "Extensor",
+    "switch": "Switch",
+    "server": "Servidor",
+    "guest": "CT / VM",
+    "app": "App",
+    "device": "Dispositivo",
+    "custom": "Caja"
+  }
+}

@@ -65,11 +65,12 @@ const Settings_Ai = () => {
                 </span>
               )}
               <span className='Settings_card_key'>
-                {code.usesMachineLogin ? t('ai.machineLogin') : `${CLAUDE_CODE.keyPrefix}••••${code.keyHint}`}
+                {code.needsToken ? t('ai.noToken') : code.usesMachineLogin ? t('ai.machineLogin') : `${CLAUDE_CODE.keyPrefix}••••${code.keyHint}`}
               </span>
               <span className='Settings_card_detail'>{t('ai.modelsSummary', { main: code.models.main, agent: code.models.agent })}</span>
               {codeState === 'missing' && <span className='Settings_card_detail error'>{t('ai.missingHint')}</span>}
-              {codeState === 'off' && <span className='Settings_card_detail error'>{t('ai.loginHint')}</span>}
+              {code.needsToken && <span className='Settings_card_detail error'>{t('ai.tokenHint')}</span>}
+              {codeState === 'off' && !code.needsToken && <span className='Settings_card_detail error'>{t('ai.loginHint')}</span>}
             </div>
 
             <div className='Settings_card_actions'>
@@ -80,9 +81,9 @@ const Settings_Ai = () => {
                 {t('ai.models')}
               </button>
               <button type='button' onClick={() => setEditing(true)}>
-                {code.usesMachineLogin ? t('ai.useToken') : t('ai.replace')}
+                {code.keyHint ? t('ai.replace') : t('ai.useToken')}
               </button>
-              {!code.usesMachineLogin && (
+              {Boolean(code.keyHint) && (
                 <button type='button' className={`danger${confirmRemove ? ' confirm' : ''}`} onClick={() => void handleRemove()}>
                   {confirmRemove ? t('ai.confirmRemove') : t('ai.remove')}
                 </button>

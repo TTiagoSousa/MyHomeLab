@@ -14,7 +14,7 @@ import {
  * maneira de entrar (classic, v1_11 ou sg), lê o modelo e o firmware e sai logo (a página só
  * aceita uma sessão). Guarda o utilizador em username, a palavra-passe cifrada em appPassword e a
  * maneira de entrar em scopes ("tplink:<maneira>"), para não a voltar a adivinhar. O mesmo
- * endereço já ligado fica com a palavra-passe nova.
+ * endereço já ligado fica com a palavra-passe nova. Com casa escolhida, fica nessa casa.
  */
 export async function createTplinkRouterAccount(
   dto: CreateTplinkRouterAccountDto,
@@ -49,6 +49,9 @@ export async function createTplinkRouterAccount(
       scopes: tplinkScopes(probe.scheme, probe.kind),
       appVersion: probe.firmware.firmwareVersion || null,
       isActive: true,
+      ...(dto.houseId
+        ? { houseId: dto.houseId, roomId: dto.roomId ?? null }
+        : {}),
       ...(dto.displayName?.trim()
         ? { displayName: dto.displayName.trim() }
         : {}),
@@ -64,9 +67,15 @@ export async function createTplinkRouterAccount(
     scopes: tplinkScopes(probe.scheme, probe.kind),
     isAdmin: true,
   });
-  return probe.firmware.firmwareVersion
-    ? repository.update(created.id, {
-        appVersion: probe.firmware.firmwareVersion,
-      })
+  const later = {
+    ...(probe.firmware.firmwareVersion
+      ? { appVersion: probe.firmware.firmwareVersion }
+      : {}),
+    ...(dto.houseId
+      ? { houseId: dto.houseId, roomId: dto.roomId ?? null }
+      : {}),
+  };
+  return Object.keys(later).length
+    ? repository.update(created.id, later)
     : created;
 }

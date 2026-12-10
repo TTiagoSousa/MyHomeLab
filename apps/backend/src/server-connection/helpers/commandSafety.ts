@@ -71,6 +71,35 @@ const without =
 const hasShortFlag = (args: string[], flag: string): boolean =>
   args.some((arg) => /^-[a-zA-Z]+$/.test(arg) && arg.includes(flag));
 
+/** Só estas flags, e o resto são caminhos ou nomes ("fdisk -l /dev/sdd"). */
+const onlyFlags =
+  (...flags: string[]): ArgsCheck =>
+  (args) =>
+    args.every((arg) => !arg.startsWith('-') || flags.includes(arg));
+
+/** As flags do curl que só mudam como se pede ou mostra (nunca enviam nem gravam). */
+const CURL_FLAGS = new Set([
+  '--silent',
+  '--show-error',
+  '--insecure',
+  '--head',
+  '--location',
+  '--fail',
+  '--include',
+  '--verbose',
+]);
+
+/** As flags do curl que levam um valor a seguir (um cabeçalho, um tempo, o formato). */
+const CURL_VALUE_FLAGS = new Set([
+  '-H',
+  '--header',
+  '-m',
+  '--max-time',
+  '--connect-timeout',
+  '-w',
+  '--write-out',
+]);
+
 /** Os comandos que só leem, e com que argumentos. */
 const READ_COMMANDS: Record<string, ArgsCheck> = {
   cat: any,
@@ -199,7 +228,69 @@ const READ_COMMANDS: Record<string, ArgsCheck> = {
     (args[0] === 'guest' &&
       args[1] === 'cmd' &&
       GUEST_AGENT_READS.has(args[3] ?? '')),
-  zpool: first('status', 'list', 'iostat', 'get', 'history'),
+  // zpool events -c apaga os eventos.
+  zpool: (args) =>
+    first('status', 'list', 'iostat', 'get', 'history')(args) ||
+    (args[0] === 'events' && !hasShortFlag(args, 'c')),
+  lvs: any,
+  vgs: any,
+  pvs: any,
+  lvdisplay: any,
+  vgdisplay: any,
+  pvdisplay: any,
+  pveam: first('list', 'available'),
+  fdisk: (args) => args.includes('-l') && onlyFlags('-l')(args),
+  sfdisk: (args) =>
+    ['-l', '--list', '-d', '--dump'].includes(args[0] ?? '') &&
+    onlyFlags('-l', '--list', '-d', '--dump')(args),
+  sgdisk: (args) =>
+    args.some((arg) => ['-p', '--print'].includes(arg)) &&
+    onlyFlags('-p', '--print')(args),
+  parted: (args) =>
+    (args.includes('-l') && onlyFlags('-l', '-s', '-m')(args)) ||
+    (args[args.length - 1] === 'print' && onlyFlags('-s', '-m')(args)),
+  ntfsls: any,
+  ntfsinfo: any,
+  hdparm: (args) =>
+    args.some((arg) => arg.startsWith('-')) &&
+    onlyFlags('-I', '-i', '-C')(args),
+  udevadm: first('info'),
+  blockdev: (args) =>
+    args.every(
+      (arg) =>
+        !arg.startsWith('-') || arg.startsWith('--get') || arg === '--report',
+    ),
+  // passwd -S e chage -l só mostram o estado da conta; o resto muda a palavra-passe.
+  passwd: (args) => args[0] === '-S' || args[0] === '--status',
+  chage: (args) => args[0] === '-l' || args[0] === '--list',
+  // curl só a pedir (GET/HEAD): sem enviar dados, sem outro método nem gravar ficheiros.
+  curl: (args) => {
+    for (let index = 0; index < args.length; index++) {
+      const arg = args[index];
+      if (!arg.startsWith('-')) continue;
+      if (/^-[skILfvSi]+$/.test(arg) || CURL_FLAGS.has(arg)) continue;
+      if (CURL_VALUE_FLAGS.has(arg)) {
+        index++;
+        continue;
+      }
+      if (
+        (arg === '-X' || arg === '--request') &&
+        /^(GET|HEAD)$/i.test(args[index + 1] ?? '')
+      ) {
+        index++;
+        continue;
+      }
+      return false;
+    }
+    return true;
+  },
+  // postconf -e / -X / -# mudam o main.cf; "nome=valor" também.
+  postconf: (args) =>
+    onlyFlags('-n', '-d', '-h')(args) && !args.some((arg) => arg.includes('=')),
+  'proxmox-backup-manager': (args) =>
+    args[0] === 'versions' ||
+    args[1] === 'list' ||
+    (args[0] === 'cert' && args[1] === 'info'),
   zfs: first('list', 'get'),
   smartctl: (args) =>
     args.some((arg) =>

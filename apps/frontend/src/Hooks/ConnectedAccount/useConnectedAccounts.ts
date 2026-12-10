@@ -26,6 +26,7 @@ export interface ConnectedAccount {
   serverConnectionId?: string | null;
   guestVmid?: number | null;
   houseId?: string | null;
+  roomId?: string | null;
   hostAccountId?: string | null;
   hostResourceUuid?: string | null;
   hostResourceName?: string | null;

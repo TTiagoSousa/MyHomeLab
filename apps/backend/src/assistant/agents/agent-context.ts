@@ -1,3 +1,7 @@
+import type { TurnMessage } from '../chatTurns';
+import type { StructureService } from 'src/structure/structure.service';
+import type { LiveTranscript } from '../liveTranscript';
+import type { LiveInput } from 'src/claude-code/liveInput';
 import type { AiClient } from 'src/ai-credential/ai-client';
 import { PrismaConnectedAccountRepository } from 'src/connected-account/repositories/prisma/prisma-connected-account-repository';
 import { PrismaEmailRuleRepository } from 'src/email-rule/repositories/prisma/prisma-email-rule-repository';
@@ -81,6 +85,8 @@ export interface AgentContext {
   updates: AppUpdateService;
   /** Os trabalhos agendados dos agentes (Projetos → Disparos). */
   schedules: AgentScheduleService;
+  /** O diagrama da estrutura de cada casa (Casa e lab → Estrutura). */
+  structure: StructureService;
   /** Os workflows (Workflows): o desenho, correr e as execuções. */
   workflows: WorkflowService;
   /** O quadro de tarefas (Projetos). */
@@ -135,6 +141,20 @@ export interface AgentContext {
   depth?: number;
   /** No chat, o que ele escreveu nesta volta, tal e qual (os subagentes também o veem). */
   userMessage?: string;
+  /** No chat, o que ele escreve enquanto a equipa trabalha (cada agente lê no passo seguinte). */
+  turnMessages?: TurnMessage[];
+
+  /** O chat ao vivo: os passos de cada agente (texto, ferramentas, resultados) entram aqui. */
+  live?: LiveTranscript;
+  /** As mensagens dele a meio, pelo stdin do Claude Code do Jarvis (os subagentes leem a inbox). */
+  liveInput?: LiveInput;
+  /** A sessão contínua do Jarvis nesta conversa (o --resume do Claude Code). */
+  session?: { id: string; resume: boolean; cwd: string };
+  /**
+   * O Jarvis faz ele próprio o trabalho de servidores e de rede (as ferramentas e as
+   * regras da Infra e da Rede), em vez de o delegar: como o Claude Code aberto.
+   */
+  flat?: boolean;
 
   /**
    * De onde vem esta volta: "chat" (ele escreveu agora) ou um disparo (study,

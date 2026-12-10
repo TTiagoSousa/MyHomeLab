@@ -993,6 +993,20 @@
       "arguments": "Arguments (JSON)",
       "argumentsHint": "A JSON object; accepts {{…}}. Empty = {}.",
       "writeWarning": "This step changes TREK. In a simulated \"Test step\" it does not really run."
+    },
+    "adguard": {
+      "hints": {
+        "status.get": "The version, whether it is running and whether protection is on.",
+        "filters.list": "The blocklists and allowlists, with their rules and when they were updated.",
+        "blocklists.refresh": "Downloads the enabled blocklists now and says how many changed.",
+        "allowlists.refresh": "Downloads the enabled allowlists now and says how many changed.",
+        "updates.list": "The installed version and the latest one, read now. Saves nothing.",
+        "updates.open": "Checks for a new version and opens it in Waiting for study, with a task and a log."
+      },
+      "account": "AdGuard",
+      "accountHint": "The AdGuard connected in Connected apps.",
+      "onlyOne": "The only one connected",
+      "writeWarning": "This step changes AdGuard. In a simulated \"Test step\" it does not really run."
     }
   },
   "picker": {
@@ -1049,13 +1063,16 @@
       "openGymRead": "Reads from openGym without changing anything",
       "openGymWrite": "Changes something in openGym",
       "trekRead": "Reads from TREK, changes nothing",
-      "trekWrite": "Changes something in TREK"
+      "trekWrite": "Changes something in TREK",
+      "adguardRead": "Reads from AdGuard, without changing anything",
+      "adguardWrite": "Changes something in AdGuard"
     },
     "proxmoxHint": "{{count}} actions: CTs and VMs, snapshots, storage, disks and updates",
     "homeassistantHint": "{{count}} actions: states, services, automations, updates, backups…",
     "restart": "Restart the workflow",
     "opengymHint": "{{count}} actions: routines, weekly plan, workouts, exercises, updates…",
-    "trekHint": "{{count}} actions: trips, backups, updates…"
+    "trekHint": "{{count}} actions: trips, backups, updates…",
+    "adguardHint": "{{count}} actions: lists, updates…"
   },
   "gmailGroups": {
     "messages": "Messages",
@@ -1133,7 +1150,8 @@
     "update": "Update",
     "homeassistant": "Home Assistant",
     "opengym": "openGym",
-    "trek": "TREK"
+    "trek": "TREK",
+    "adguard": "AdGuard"
   },
   "ndv": {
     "input": "Input",
@@ -1511,6 +1529,19 @@
     "server": "Server",
     "trips": "Trips",
     "backups": "Backups",
+    "updates": "Updates"
+  },
+  "adguardOps": {
+    "status.get": "Status and version",
+    "filters.list": "See the lists",
+    "blocklists.refresh": "Update the blocklists",
+    "allowlists.refresh": "Update the allowlists",
+    "updates.list": "See updates",
+    "updates.open": "Open for study"
+  },
+  "adguardGroups": {
+    "server": "Server",
+    "lists": "Lists",
     "updates": "Updates"
   }
 }

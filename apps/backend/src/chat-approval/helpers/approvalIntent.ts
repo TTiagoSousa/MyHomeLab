@@ -6,7 +6,8 @@ export interface PendingCard {
 
 export interface ApprovalIntent {
   decision: 'approve' | 'reject';
-  id: string;
+  /** Os cartões que a mensagem decide: um, ou todos ("aprovo os dois", "aprovo tudo"). */
+  ids: string[];
 }
 
 /** Palavras de um sim (pt, en, es), já sem acentos. */
@@ -35,6 +36,10 @@ const APPROVE = new Set([
   'apaga',
   'corre',
   'executa',
+  'avancar',
+  'continua',
+  'continuar',
+  'prossegue',
   'reinicia',
   'instala',
   'yes',
@@ -118,10 +123,78 @@ const FILLER = new Set([
   'apagues',
   'corras',
   'cartao',
+  'cartoes',
   'card',
+  'cards',
   'tarjeta',
   'email',
+  'novo',
+  'nova',
+  'novos',
+  'novas',
+  'ultimo',
+  'ultima',
+  'da',
+  'do',
+  'de',
+  'das',
+  'dos',
+  'na',
+  'que',
+  'aberto',
+  'pedido',
+  'comando',
+  'fazer',
+  'em',
+  'frente',
 ]);
+
+/** Decidem todos os cartões abertos de uma vez. */
+const ALL = new Set([
+  'todos',
+  'todas',
+  'tudo',
+  'ambos',
+  'ambas',
+  'dois',
+  'duas',
+  'tres',
+  'all',
+  'both',
+  'everything',
+  'todo',
+]);
+
+/** Um "sim" com condições ("sim, mas…", "só depois de…") não é um sim. */
+const CONDITION = new Set([
+  'mas',
+  'antes',
+  'depois',
+  'so',
+  'quando',
+  'primeiro',
+  'se',
+  'but',
+  'only',
+  'after',
+  'before',
+  'if',
+  'pero',
+  'solo',
+]);
+
+/**
+ * As palavras de um cartão, com as que ele usaria para o nomear: o id, o texto e a raiz
+ * de cada palavra ("formatação" e "formatar" dão "forma"), para "aprova o da formatação"
+ * achar o cartão do mkfs que diz porquê.
+ */
+const STEM = 5;
+const stem = (word: string) =>
+  word.length > STEM ? word.slice(0, STEM) : word;
+
+function cardMatches(card: Set<string>, token: string): boolean {
+  return card.has(token) || card.has(stem(token));
+}
 
 /** A mensagem em palavras: minúsculas, sem acentos nem pontuação. */
 export function words(text: string): string[] {
@@ -157,18 +230,25 @@ export function approvalIntent(
   if (text.length > MAX_LENGTH || tokens.length > MAX_WORDS) {
     return 'Recusado: só uma resposta curta e explícita dele ("sim", "aprovo", "não") decide um cartão. Pergunta-lhe se aprova, ou ele carrega no cartão.';
   }
-  const cardWords = cards.map((card) => ({
-    id: card.id,
-    words: new Set([card.id.toLowerCase(), ...words(card.text)]),
-  }));
+  const cardWords = cards.map((card) => {
+    const text = words(card.text);
+    return {
+      id: card.id,
+      words: new Set([card.id.toLowerCase(), ...text, ...text.map(stem)]),
+    };
+  });
   const naming: string[] = [];
   let approve = false;
   let reject = false;
+  let all = false;
+  let condition = false;
   for (const token of tokens) {
     if (REJECT.has(token)) reject = true;
+    else if (CONDITION.has(token)) condition = true;
     else if (APPROVE.has(token)) approve = true;
+    else if (ALL.has(token)) all = true;
     else if (FILLER.has(token)) continue;
-    else if (cardWords.some((card) => card.words.has(token)))
+    else if (cardWords.some((card) => cardMatches(card.words, token)))
       naming.push(token);
     else
       return 'Recusado: a mensagem dele não é só um sim ou um não a um cartão. Pergunta-lhe se aprova, ou ele carrega no cartão.';
@@ -176,11 +256,20 @@ export function approvalIntent(
   if (!approve && !reject) {
     return 'Recusado: a mensagem dele não diz que aprova nem que recusa. Pergunta-lhe, ou ele carrega no cartão.';
   }
+  if (condition && !reject) {
+    return 'Recusado: a mensagem dele põe condições ("mas", "só", "depois"…). Faz primeiro o que ele pede e pergunta outra vez, ou ele carrega no cartão.';
+  }
+  const decision = reject ? 'reject' : 'approve';
+  if (all && !naming.length) {
+    return { decision, ids: cardWords.map((card) => card.id) };
+  }
   const matches = naming.length
-    ? cardWords.filter((card) => naming.every((token) => card.words.has(token)))
+    ? cardWords.filter((card) =>
+        naming.every((token) => cardMatches(card.words, token)),
+      )
     : cardWords;
   if (matches.length !== 1) {
-    return 'Recusado: há mais do que um cartão por decidir e a mensagem dele não diz qual. Pergunta-lhe qual, ou ele carrega no cartão.';
+    return 'Recusado: há mais do que um cartão por decidir e a mensagem dele não diz qual. Pergunta-lhe qual (ou se aprova todos), ou ele carrega no cartão.';
   }
-  return { decision: reject ? 'reject' : 'approve', id: matches[0].id };
+  return { decision, ids: [matches[0].id] };
 }

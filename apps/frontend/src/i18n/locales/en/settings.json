@@ -18,7 +18,15 @@
     "save": "Save",
     "remove": "Delete",
     "confirmRemove": "Really delete",
-    "removeHint": "The servers and routers in this house are left without a house; nothing else is deleted."
+    "removeHint": "The servers and routers in this house are left without a house; nothing else is deleted.",
+    "rooms": {
+      "title": "Rooms",
+      "empty": "No rooms yet.",
+      "placeholder": "E.g. Office",
+      "add": "Add room",
+      "remove": "Delete the room {{name}}",
+      "removeHint": "Delete: whatever is in it stays in the house."
+    }
   },
   "language": {
     "title": "Language",
@@ -75,7 +83,9 @@
     "agentModelHint": "Used by agents marked as Sonnet and simple tasks (summaries, reading PDFs).",
     "defaultModel": "{{model}} (app default)",
     "saveModels": "Save models",
-    "modelsSaved": "Models saved."
+    "modelsSaved": "Models saved.",
+    "noToken": "No token saved",
+    "tokenHint": "This machine's login is for the admin only. Save your own subscription token (claude setup-token) to use Jarvis."
   },
   "servers": {
     "saved": "Server saved.",
@@ -112,7 +122,9 @@
       "openProxmox": "Open Proxmox",
       "tokenIdPlaceholder": "e.g. root@pam!myhomelab",
       "secretPlaceholder": "Paste the token's Secret here",
-      "secretHint": "Proxmox only shows it when you create the token. It is stored encrypted and only your Jarvis uses it."
+      "secretHint": "Proxmox only shows it when you create the token. It is stored encrypted and only your Jarvis uses it.",
+      "room": "Room",
+      "noRoom": "No room"
     },
     "errors": {
       "SERVER_NAME_TAKEN": "You already have a server with that name."

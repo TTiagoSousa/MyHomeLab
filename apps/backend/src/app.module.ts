@@ -8,6 +8,7 @@ import { AuthModule } from './auth/auth.module';
 import { UserModule } from './user/user.module';
 import { CategoryModule } from './category/category.module';
 import { HouseModule } from './house/house.module';
+import { StructureModule } from './structure/structure.module';
 import { ServiceModule } from './service/service.module';
 import { ConnectedAccountModule } from './connected-account/connected-account.module';
 import { EmailRuleModule } from './email-rule/email-rule.module';
@@ -49,6 +50,7 @@ import { McpServerModule } from './mcp-server/mcp-server.module';
     UserModule,
     CategoryModule,
     HouseModule,
+    StructureModule,
     ServiceModule,
     ConnectedAccountModule,
     EmailRuleModule,

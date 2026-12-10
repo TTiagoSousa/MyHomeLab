@@ -3,13 +3,23 @@ import { End_Points } from "../../Service/endPoints";
 import http from "../../Service/httpService";
 import i18n from "../../i18n";
 
+export interface House_Room {
+  id: string;
+  name: string;
+  serverCount: number;
+  routerCount: number;
+}
+
 export interface House {
   id: string;
   name: string;
   address: string | null;
   serverCount: number;
   routerCount: number;
+  rooms: House_Room[];
 }
+
+export const roomsOf = (houses: House[], houseId: string) => houses.find((house) => house.id === houseId)?.rooms ?? [];
 
 export interface House_Input {
   name: string;
@@ -63,5 +73,14 @@ export const useHouses = () => {
   const deleteHouse = (id: string) =>
     save(() => http.delete(End_Points.House_Endpoint(id), { withCredentials: true }));
 
-  return { houses, loading, saving, error, createHouse, updateHouse, deleteHouse };
+  const createRoom = (houseId: string, name: string) =>
+    save(() => http.post(End_Points.House_Rooms_Endpoint(houseId), { name }, { withCredentials: true }));
+
+  const renameRoom = (houseId: string, roomId: string, name: string) =>
+    save(() => http.patch(End_Points.House_Room_Endpoint(houseId, roomId), { name }, { withCredentials: true }));
+
+  const deleteRoom = (houseId: string, roomId: string) =>
+    save(() => http.delete(End_Points.House_Room_Endpoint(houseId, roomId), { withCredentials: true }));
+
+  return { houses, loading, saving, error, createHouse, updateHouse, deleteHouse, createRoom, renameRoom, deleteRoom };
 };

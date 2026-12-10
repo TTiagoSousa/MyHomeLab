@@ -85,6 +85,27 @@ POST /assistant/chat
   finishes, fails or times out are killed too. The chat's Stop button calls
   `POST /assistant/conversations/:id/stop`; the reply saved is "⏹️ Parei…" with what the team
   had done.
+- **Messages during a turn.** A text message sent while the team works joins the running turn
+  (`ChatTurn.inbox`) instead of being refused: it is saved at once and each agent of the turn
+  reads it once, appended to its next tool result (`agents/turnMessages.ts`). Jarvis takes it
+  into account and answers it in the final reply; a subagent adapts its work. Messages Jarvis
+  never got to read get an extra round in the same turn (up to 3), and the reply carries
+  `more: true` so the page reloads the conversation. A bare "stop"/"para" presses Stop. The
+  page shows "Received" or "Read by …" under each one; files still wait for the turn to end.
+  The same text sent again within 2 minutes counts once. Turns live in memory: on startup, a
+  recent conversation whose last message is the user's gets a "⏹️ restarted mid-reply" note.
+  For Jarvis itself the message goes straight into Claude Code: the top-level run uses
+  `--input-format stream-json` with stdin kept open (`claude-code/liveInput.ts`), so Claude Code
+  reads it between two steps of the same reply, as in the terminal; its echo marks it read.
+- **The chat works like an open Claude Code.** Jarvis's chat runs keep a Claude Code session per
+  conversation (`assistant/chatSessions.ts`; the conversation's folder under `CHAT_SESSIONS_DIR` is
+  the working directory): the first message starts it with the history as text, later ones use
+  `--resume` and send only the new request, so Jarvis remembers what it read and ran. A lost
+  session starts again from the history once. The steps (text, each tool call with its input and
+  result) stream live (`--include-partial-messages`, `assistant/liveTranscript.ts`), the page polls
+  them every second (`GET …/turn?since=<rev>`) and they are saved with the reply
+  (`ChatMessage.steps`). In the chat Jarvis also has the infrastructure and network agents' tools
+  and rules itself instead of delegating to them; each tool keeps its owner's app access.
 - **The engine** is Claude Code (`AiCredentialService.getClient(userId)`): the Claude
   CLI (`claude -p`), run with a clean configuration: no user
   settings, plugins or built-in tools. The agent's tools are exposed through a local MCP
@@ -415,9 +436,26 @@ cannot stop a model that read an injected email or page:
   same conversation (`chatDecisionBlock`: chat, top-level agent, same conversation, earlier
   turn), and only when the user's own message of this turn is a short, explicit yes or no
   (pt/en/es: "sim", "aprovo", "envia", "ok", "yes", "não", "cancel"…, `approvalIntent`) and points at
-  exactly one card: the only one pending, or the one it names (its id or words from it). A refusal
-  word wins; any other request in the message ("sim, mas muda o assunto") decides nothing.
-  Pending cards expire after 6 hours (rejected with "Expirou sem decisão."). `docs_decide`
+  exactly one card: the only one pending, or the one it names (its id or words from it, also by a
+  5-letter stem, so "formatação" finds the card whose reason says "Formatar…"; command cards show
+  the reason). "Aprovo os dois" / "aprovo tudo" / "recusa todos" decide every pending card. A
+  refusal word wins; a condition ("mas", "só", "depois"…) or any other request in the message
+  ("sim, mas muda o assunto") decides nothing.
+  Approving with the button continues the conversation (`POST /assistant/conversations/:id/continue`):
+  Jarvis gets the card's result and moves on to the next step of the plan.
+  In the live chat a tool card works like Claude Code's permission prompt: the call waits (up to
+  15 minutes) where it is, the card shows on that step, and the decision returns to the model with
+  the result. Each conversation has a permission mode (`GET/PUT /chat-approvals/permissions`):
+  **Ask** (default) or **Auto**, where everything that would ask runs at once (recorded as approved
+  cards) except `ALWAYS_ASK` (sending and deleting email, email rules, the team and prompts,
+  schedules, secrets, writing SQL). A short "faz tudo" / "sem perguntar" (`trustIntent`) switches
+  to Auto. "Yes, and don't ask again" (`approve { remember: true }`) stores the card's rule for the
+  conversation: a server command by its program (`server_run_command:apt-get`; compound commands,
+  `rm`, `dd`, `mkfs`, `shutdown` and `reboot` never get one), other tools by name.
+  Pending cards expire after 6 hours (rejected with "Expirou sem decisão."). A tool-run card
+  keeps its request in memory only, so pending ones from before the backend started are
+  rejected with the reason (the button disappears instead of failing). Jarvis sees the cards
+  decided in the last hour with their result, so "I already clicked" is checked, not guessed. `docs_decide`
   follows the same rule.
 - **Destructive tools in chat** (`chatCardNeeded` in `unattendedTools.ts`, applied by
   `guardTools`): the never-unattended deletions (`trash_email`, `todo_delete`,
@@ -561,6 +599,8 @@ appears in two node types: **AI** (`ai`) is a cheap direct call without tools
 extracts fields; **Agent** (`agent`) runs a team agent with its tools (`runWorkflowAgent`). The
 workflow's general prompt, default agent and documents apply to both. Everything else (the
 Gmail operations, notify, chat, to-do, board task, wait, If) is fixed code without AI.
+
+The `structure` toolset (`assistant/toolsets/structure-tools.ts`, migration `20261215142300_structure_tools`) gives Jarvis the house diagrams (Home and lab → Structure): `structure_get` (read: rooms, what exists, the diagram and the rules document), `structure_save` (write: the whole diagram as it should be, for changes the user asks for; what is new becomes manual) and `structure_generate` (write: the same as the "Ask the AI" button, waits for the result). The drawing rules live in the user's document "Como desenhar a estrutura", so each person can have the diagram their way.
 
 The `workflows` toolset (`assistant/toolsets/workflow-tools.ts`) lets Jarvis manage them:
 

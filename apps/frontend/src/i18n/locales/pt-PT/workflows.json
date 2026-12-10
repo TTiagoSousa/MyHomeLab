@@ -993,6 +993,20 @@
       "arguments": "Argumentos (JSON)",
       "argumentsHint": "Um objeto JSON; aceita {{…}}. Vazio = {}.",
       "writeWarning": "Este passo muda o TREK. Num \"Testar passo\" simulado não corre a sério."
+    },
+    "adguard": {
+      "hints": {
+        "status.get": "A versão, se está a correr e se a proteção está ligada.",
+        "filters.list": "As listas de bloqueio e de permissão, com as regras e quando foram atualizadas.",
+        "blocklists.refresh": "Descarrega já as listas de bloqueio ligadas e diz quantas mudaram.",
+        "allowlists.refresh": "Descarrega já as listas de permissão ligadas e diz quantas mudaram.",
+        "updates.list": "A versão instalada e a mais recente, lidas agora. Não grava nada.",
+        "updates.open": "Vê se há versão nova e abre-a em Espera por estudo, com tarefa e registo."
+      },
+      "account": "AdGuard",
+      "accountHint": "O AdGuard ligado em Apps ligadas.",
+      "onlyOne": "O único ligado",
+      "writeWarning": "Este passo muda o AdGuard. Num \"Testar passo\" simulado não corre a sério."
     }
   },
   "picker": {
@@ -1049,13 +1063,16 @@
       "openGymRead": "Lê do openGym, sem mudar nada",
       "openGymWrite": "Muda alguma coisa no openGym",
       "trekRead": "Lê do TREK, sem mudar nada",
-      "trekWrite": "Muda alguma coisa no TREK"
+      "trekWrite": "Muda alguma coisa no TREK",
+      "adguardRead": "Lê do AdGuard, sem mudar nada",
+      "adguardWrite": "Muda alguma coisa no AdGuard"
     },
     "proxmoxHint": "{{count}} ações: CTs e VMs, snapshots, storage, discos e atualizações",
     "homeassistantHint": "{{count}} ações: estados, serviços, automações, atualizações, backups…",
     "restart": "Recomeçar o workflow",
     "opengymHint": "{{count}} ações: rotinas, plano da semana, treinos, exercícios, atualizações…",
-    "trekHint": "{{count}} ações: viagens, backups, atualizações…"
+    "trekHint": "{{count}} ações: viagens, backups, atualizações…",
+    "adguardHint": "{{count}} ações: listas, atualizações…"
   },
   "gmailGroups": {
     "messages": "Mensagens",
@@ -1133,7 +1150,8 @@
     "update": "Atualização",
     "homeassistant": "Home Assistant",
     "opengym": "openGym",
-    "trek": "TREK"
+    "trek": "TREK",
+    "adguard": "AdGuard"
   },
   "ndv": {
     "input": "Entrada",
@@ -1511,6 +1529,19 @@
     "server": "Servidor",
     "trips": "Viagens",
     "backups": "Backups",
+    "updates": "Atualizações"
+  },
+  "adguardOps": {
+    "status.get": "Estado e versão",
+    "filters.list": "Ver as listas",
+    "blocklists.refresh": "Atualizar as listas de bloqueio",
+    "allowlists.refresh": "Atualizar as listas de permissão",
+    "updates.list": "Ver atualizações",
+    "updates.open": "Abrir para estudo"
+  },
+  "adguardGroups": {
+    "server": "Servidor",
+    "lists": "Listas",
     "updates": "Atualizações"
   }
 }

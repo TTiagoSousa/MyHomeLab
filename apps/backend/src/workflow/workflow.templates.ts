@@ -960,6 +960,56 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
       { from: 'arquivar', to: 'aviso' },
     ],
   },
+  {
+    key: 'adguard-blocklists',
+    name: 'Atualizar as listas de bloqueio',
+    description:
+      'Todos os dias às 4h descarrega já as listas de bloqueio do AdGuard (as ligadas) e diz quantas mudaram. Se uma falhar, o passo falha e fica no registo.',
+    nodes: [
+      {
+        id: 'quando',
+        x: 0,
+        y: 0,
+        type: 'trigger',
+        name: 'Todos os dias às 4h',
+        config: { mode: 'schedule', repeat: 'DAILY', time: '04:00' },
+      },
+      {
+        id: 'atualizar',
+        x: 300,
+        y: 0,
+        type: 'adguard',
+        name: 'Atualizar as listas de bloqueio',
+        config: { operation: 'blocklists.refresh', accountId: '' },
+      },
+    ],
+    edges: [{ from: 'quando', to: 'atualizar' }],
+  },
+  {
+    key: 'adguard-allowlists',
+    name: 'Atualizar as listas de permissão',
+    description:
+      'Todos os dias às 4h30 descarrega já as listas de permissão do AdGuard (as ligadas) e diz quantas mudaram. Se uma falhar, o passo falha e fica no registo.',
+    nodes: [
+      {
+        id: 'quando',
+        x: 0,
+        y: 0,
+        type: 'trigger',
+        name: 'Todos os dias às 4h30',
+        config: { mode: 'schedule', repeat: 'DAILY', time: '04:30' },
+      },
+      {
+        id: 'atualizar',
+        x: 300,
+        y: 0,
+        type: 'adguard',
+        name: 'Atualizar as listas de permissão',
+        config: { operation: 'allowlists.refresh', accountId: '' },
+      },
+    ],
+    edges: [{ from: 'quando', to: 'atualizar' }],
+  },
 ];
 
 /**
@@ -1091,12 +1141,17 @@ function trekOpenBranch(id: string, name: string, y: number) {
   return openBranch(id, name, y, 'trek', { accountId: '' });
 }
 
+/** O mesmo ramo no AdGuard: a versão nova do AdGuard Home. */
+function adguardOpenBranch(id: string, name: string, y: number) {
+  return openBranch(id, name, y, 'adguard', { accountId: '' });
+}
+
 /** Um ramo "Ver atualizações → Há novas? → Abrir para estudo" de uma app. */
 function openBranch(
   id: string,
   name: string,
   y: number,
-  type: 'homeassistant' | 'proxmox' | 'opengym' | 'trek',
+  type: 'homeassistant' | 'proxmox' | 'opengym' | 'trek' | 'adguard',
   filter: Record<string, unknown>,
 ) {
   return {
@@ -1145,6 +1200,7 @@ const haBranches = [
   proxmoxOpenBranch('Pacotes', 'pacotes do Proxmox', 880, ['packages']),
   openGymOpenBranch('OpenGym', 'openGym', 1100),
   trekOpenBranch('Trek', 'TREK', 1320),
+  adguardOpenBranch('Adguard', 'AdGuard', 1540),
 ];
 
 WORKFLOW_TEMPLATES.splice(
@@ -1155,7 +1211,7 @@ WORKFLOW_TEMPLATES.splice(
     serverProject: true,
     name: 'Atualizações das apps',
     description:
-      'De 6 em 6 horas vê se há versão nova nas apps do homelab e abre as novas em Espera por estudo, no projeto do servidor, cada uma na sua tarefa, com um ramo por grupo. No Home Assistant: o sistema (Core, Supervisor e OS), as apps (add-ons), o HACS, o firmware dos dispositivos e as outras integrações. No Proxmox: a versão nova do Proxmox VE e os pacotes do sistema (o kernel e o resto do Debian), cada um à parte. No openGym e no TREK: a versão nova da app. Não instala nada: o estudo é do workflow "Estudar as atualizações".',
+      'De 6 em 6 horas vê se há versão nova nas apps do homelab e abre as novas em Espera por estudo, no projeto do servidor, cada uma na sua tarefa, com um ramo por grupo. No Home Assistant: o sistema (Core, Supervisor e OS), as apps (add-ons), o HACS, o firmware dos dispositivos e as outras integrações. No Proxmox: a versão nova do Proxmox VE e os pacotes do sistema (o kernel e o resto do Debian), cada um à parte. No openGym, no TREK e no AdGuard: a versão nova da app. Não instala nada: o estudo é do workflow "Estudar as atualizações".',
     nodes: [
       {
         id: 'quando',

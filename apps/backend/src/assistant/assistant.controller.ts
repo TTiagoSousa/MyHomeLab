@@ -26,6 +26,7 @@ import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import { AssistantService } from './assistant.service';
 import {
   AskAssistantDto,
+  ContinueAfterCardDto,
   CreateConversationDto,
   RenameConversationDto,
 } from './dto/ask-assistant.dto';
@@ -89,8 +90,31 @@ export class AssistantController {
   turnStatus(
     @Param('id') id: string,
     @Req() req: Request & { user: JwtPayload },
+    @Query('since') since?: string,
   ) {
-    return this.assistantService.turnStatus(req.user.id, id);
+    // Os passos ao vivo que mudaram desde este número (a página junta-os).
+    const from = Number(since);
+    return this.assistantService.turnStatus(
+      req.user.id,
+      id,
+      Number.isFinite(from) && from > 0 ? from : 0,
+    );
+  }
+
+  /** Ele aprovou um cartão no botão: o Jarvis continua o plano nesta conversa. */
+  @Post('conversations/:id/continue')
+  @HttpCode(200)
+  continueAfterCard(
+    @Param('id') id: string,
+    @Body() dto: ContinueAfterCardDto,
+    @Req() req: Request & { user: JwtPayload },
+  ) {
+    return this.assistantService.continueAfterCard(
+      req.user,
+      id,
+      dto.approvalId,
+      dto.requestId,
+    );
   }
 
   /** O "Parar": cancela a resposta que está a correr nesta conversa. */

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import './Servers.scss';
 import { useServers, type ServerEntry } from '../../../Hooks/Servers/useServers';
-import { useHouses } from '../../../Hooks/Settings/useHouses';
+import { roomsOf, useHouses } from '../../../Hooks/Settings/useHouses';
 import { useServerDashboard } from '../../../Hooks/Servers/useServerDashboard';
 import { dateLocale } from '../../../i18n';
 import * as Icon from '../../../Imports/icons';
@@ -35,6 +35,9 @@ const Servers = () => {
     { id: 'none', name: t('houses.none'), servers: servers.filter((server) => !server.houseId || !knownHouseIds.has(server.houseId)) },
   ].filter((group) => group.servers.length > 0);
 
+  const roomName = (server: ServerEntry) =>
+    server.houseId && server.roomId ? roomsOf(houses, server.houseId).find((room) => room.id === server.roomId)?.name : undefined;
+
   const renderTab = (server: ServerEntry) => (
     <button
       key={server.id}
@@ -44,7 +47,10 @@ const Servers = () => {
     >
       <Icon.Server />
       <span className='Servers_tab_name'>{server.name}</span>
-      <span className='Servers_tab_host'>{server.host}:{server.port}</span>
+      <span className='Servers_tab_host'>
+        {roomName(server) ? `${roomName(server)} · ` : ''}
+        {server.host}:{server.port}
+      </span>
     </button>
   );
 

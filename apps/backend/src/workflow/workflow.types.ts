@@ -1,6 +1,7 @@
 import { haOperation } from './homeAssistantOperations';
 import { openGymOperation } from './openGymOperations';
 import { trekOperation } from './trekOperations';
+import { adguardOperation } from './adguardOperations';
 import { proxmoxOperation } from './proxmoxOperations';
 
 /**
@@ -30,6 +31,7 @@ export const NODE_TYPES = [
   'homeassistant',
   'opengym',
   'trek',
+  'adguard',
   'doc',
   'update',
 ] as const;
@@ -360,6 +362,8 @@ export function isWriteNode(node: Pick<WorkflowNode, 'type' | 'config'>) {
     return openGymOperation(node.config.operation)?.write !== false;
   if (node.type === 'trek')
     return trekOperation(node.config.operation)?.write !== false;
+  if (node.type === 'adguard')
+    return adguardOperation(node.config.operation)?.write !== false;
   if (node.type === 'update') return node.config.operation !== 'update.hasMore';
   if (node.type === 'doc') return true;
   return ['notify', 'chat', 'todo', 'board', 'agent', 'subworkflow'].includes(
@@ -390,6 +394,7 @@ export const NODE_LABELS: Record<NodeType, string> = {
   homeassistant: 'Home Assistant',
   opengym: 'openGym',
   trek: 'TREK',
+  adguard: 'AdGuard',
   doc: 'Escrever registo',
   update: 'Atualização',
 };

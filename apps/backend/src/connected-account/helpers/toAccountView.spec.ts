@@ -37,6 +37,7 @@ const account: ConnectedAccount = {
   serverConnectionId: null,
   guestVmid: null,
   houseId: null,
+  roomId: null,
   hostAccountId: null,
   hostResourceUuid: null,
   hostResourceName: null,

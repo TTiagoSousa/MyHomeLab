@@ -40,6 +40,7 @@ import { buildTplinkRouterTools } from './tplink-router-tools';
 import { buildCoolifyTools } from './coolify-tools';
 import { buildDispatcharrTools } from './dispatcharr-tools';
 import { buildJellyfinTools } from './jellyfin-tools';
+import { buildStructureTools } from './structure-tools';
 
 const TOOL_SETS: Record<
   ToolSet,
@@ -81,6 +82,7 @@ const TOOL_SETS: Record<
   coolify: buildCoolifyTools,
   dispatcharr: buildDispatcharrTools,
   jellyfin: buildJellyfinTools,
+  structure: buildStructureTools,
   server: async (context) =>
     buildServerTools(
       await context.serverConnections.connectionsFor(context.userId),

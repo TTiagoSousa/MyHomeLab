@@ -33,6 +33,7 @@ import {
 } from './nodeCatalog';
 import { OPENGYM_GROUPS, OPENGYM_OPERATIONS, openGymOperation } from './openGymCatalog';
 import { TREK_GROUPS, TREK_OPERATIONS, trekOperation } from './trekCatalog';
+import { ADGUARD_GROUPS, ADGUARD_OPERATIONS, adguardOperation } from './adguardCatalog';
 import { HA_CONFIG_KINDS, HA_GROUPS, HA_OPERATIONS, HA_PERIODS, HA_REGISTRIES, HA_UPDATE_GROUPS, haOperation } from './homeAssistantCatalog';
 import { Account_Picker, Check_Field, Docs_Picker, Field, Segmented, Template_Field, type Data_Source } from './Workflow_Fields';
 
@@ -562,6 +563,28 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
     );
   };
 
+  const renderAdguard = () => {
+    const operation = adguardOperation(config.operation);
+    const accounts = options.apps.filter((app) => app.provider === 'ADGUARD');
+    return (
+      <>
+        <Field label={t('panel.gmail.operation')}>
+          <Global_Dropdown
+            value={operation.op}
+            onChange={(value) => set({ operation: value })}
+            options={ADGUARD_GROUPS.flatMap((group) => ADGUARD_OPERATIONS.filter((item) => item.group === group).map((item) => ({ value: item.op, label: `${t(`adguardGroups.${group}`)} · ${t(`adguardOps.${item.op}`)}` })))}
+            maxVisibleOptions={8}
+          />
+        </Field>
+        <p className='Workflow_Panel_Hint'>{t(`panel.adguard.hints.${operation.op}`)}</p>
+        <Field label={t('panel.adguard.account')} hint={t('panel.adguard.accountHint')}>
+          <Global_Dropdown value={text('accountId')} onChange={(accountId) => set({ accountId })} options={[{ value: '', label: t('panel.adguard.onlyOne') }, ...accounts.map((app) => ({ value: app.id, label: app.label }))]} />
+        </Field>
+        {operation.write && <p className='Workflow_Warning'>{t('panel.adguard.writeWarning')}</p>}
+      </>
+    );
+  };
+
   const renderOpenGym = () => {
     const operation = openGymOperation(config.operation);
     const has = (name: (typeof operation.fields)[number]) => operation.fields.includes(name);
@@ -739,6 +762,8 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
         return renderOpenGym();
       case 'trek':
         return renderTrek();
+      case 'adguard':
+        return renderAdguard();
       case 'doc':
         return (
           <>
