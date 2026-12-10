@@ -23,6 +23,8 @@ i18n.use(initReactI18next).init({
   interpolation: { escapeValue: false },
 });
 
+export const countKey = (key: string, count: number) => `${key}${count === 1 ? 'One' : 'Many'}`;
+
 export const dateLocale = () => (i18n.language === 'pt-PT' ? 'pt-PT' : i18n.language);
 
 export default i18n;

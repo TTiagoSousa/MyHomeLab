@@ -7,34 +7,45 @@ import { useColors } from '../theme/useColors';
 
 interface AppHeaderProps {
   title: string;
-  onBack?: () => void;
-  backIcon?: 'back' | 'close';
+  subtitle?: string;
   right?: ReactNode;
 }
 
-const AppHeader = ({ title, onBack, backIcon = 'back', right }: AppHeaderProps) => {
+const AppHeader = ({ title, subtitle, right }: AppHeaderProps) => {
   const { t } = useTranslation();
   const colors = useColors();
   const { openMenu } = useMenu();
 
   return (
-    <View style={styles.header}>
-      {onBack ? (
-        <IconButton name={backIcon} label={t('common.back')} onPress={onBack} />
-      ) : (
-        <IconButton name='menu' label={t('nav.openMenu')} onPress={openMenu} />
-      )}
-      <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
-        {title}
-      </Text>
+    <View style={[styles.header, { borderBottomColor: colors.border, backgroundColor: colors.background }]}>
+      <IconButton name='menu' label={t('nav.openMenu')} onPress={openMenu} color={colors.text} />
+      <View style={styles.titles}>
+        <Text style={[styles.title, { color: colors.textStrong }]} numberOfLines={1}>
+          {title}
+        </Text>
+        {subtitle && (
+          <Text style={[styles.subtitle, { color: colors.textFaint }]} numberOfLines={1}>
+            {subtitle}
+          </Text>
+        )}
+      </View>
       <View style={styles.right}>{right}</View>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', height: 56, paddingHorizontal: 6, gap: 6 },
-  title: { flex: 1, fontSize: 20, fontWeight: '600' },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 56,
+    paddingHorizontal: 8,
+    gap: 4,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  titles: { flex: 1, paddingHorizontal: 4 },
+  title: { fontSize: 16, fontWeight: '600' },
+  subtitle: { fontSize: 12, marginTop: 1 },
   right: { flexDirection: 'row', alignItems: 'center' },
 });
 

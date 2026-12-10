@@ -1,9 +1,8 @@
 # MyHomeLab — app Android (React Native + Expo)
 
-A app do MyHomeLab no telemóvel: o assistente (Jarvis) como página principal e o treino
-guiado, com cronómetro, pausas, séries por tempo e uma notificação quando a pausa acaba,
-mesmo com o ecrã bloqueado. Fala com a mesma API do site (`<servidor>/api`) e usa a mesma
-sessão (cookie `access_token`).
+A app do MyHomeLab no telemóvel: o chat com o Jarvis, com as conversas do site, os passos
+ao vivo, os cartões de aprovação e o modo das permissões, e um menu lateral com as conversas.
+Fala com a mesma API do site (`<servidor>/api`) e usa a mesma sessão (cookie `access_token`).
 
 TypeScript, Expo SDK 58, React Navigation (native-stack) e i18next (pt-PT, en, es em
 `src/i18n/locales`). Não é um workspace npm: tem o seu `package-lock.json` e instala-se

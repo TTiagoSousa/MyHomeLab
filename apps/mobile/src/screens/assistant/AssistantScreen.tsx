@@ -1,96 +1,157 @@
-import { useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect } from 'react';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import type { ChatTurn } from '../../api/types';
 import AppHeader from '../../components/AppHeader';
-import ErrorBanner from '../../components/ErrorBanner';
 import IconButton from '../../components/IconButton';
-import UpdateBanner from '../../components/UpdateBanner';
-import { useChat } from '../../hooks/useChat';
+import { useConversations } from '../../context/ConversationsContext';
+import { actionLine } from '../../hooks/chatSteps';
+import { useAssistant } from '../../hooks/useAssistant';
+import { useChatApprovals } from '../../hooks/useChatApprovals';
+import { useChatPermissions } from '../../hooks/useChatPermissions';
+import { useChatTurn } from '../../hooks/useChatTurn';
+import { useConversationActions } from '../../hooks/useConversationActions';
+import i18n from '../../i18n';
 import { useColors } from '../../theme/useColors';
-import ChatBubble from './ChatBubble';
+import type { ApprovalActions } from './ApprovalCard';
+import ApprovalCard from './ApprovalCard';
 import ChatEmpty from './ChatEmpty';
+import Composer from './Composer';
+import MessageItem from './MessageItem';
+import StepList from './StepList';
+
+const statusText = (turn: ChatTurn | null, hasSteps: boolean, stopping: boolean) => {
+  if (stopping) return i18n.t('turn.stopping');
+  if (turn?.running && turn.queued) {
+    return turn.busyWith?.length
+      ? i18n.t('turn.queuedBehind', { position: turn.position ?? 1, busyWith: turn.busyWith.join(', ') })
+      : i18n.t('turn.queued', { position: turn.position ?? 1 });
+  }
+  if (hasSteps) return i18n.t('turn.working');
+  const lastAction = turn?.actions?.[turn.actions.length - 1];
+  if (lastAction) return i18n.t('turn.workingOn', { action: actionLine(lastAction) });
+  return i18n.t('turn.thinking');
+};
 
 const AssistantScreen = () => {
   const { t } = useTranslation();
   const colors = useColors();
-  const { messages, loading, thinking, error, clearError, send, reset } = useChat();
-  const [input, setInput] = useState('');
-  const listRef = useRef<FlatList>(null);
+  const { conversations, activeId, openConversation, startConversation } = useConversations();
+  const { openActions, dialog } = useConversationActions();
 
-  const submit = (text: string) => {
-    if (!text.trim() || thinking) return;
-    send(text);
-    setInput('');
+  const { messages, busy, fetching, sendMessage, continueAfterCard, turnEnded } = useAssistant(activeId, openConversation);
+  const { approvals, busyId, fetchApprovals, approveApproval, rejectApproval } = useChatApprovals(activeId);
+  const { turn, steps, stopping, stopTurn } = useChatTurn(activeId, busy);
+  const { mode, allow, setMode, forgetRules } = useChatPermissions(activeId, messages.length + (turn?.mode === 'auto' ? 1000 : 0));
+
+  const activeConversation = conversations.find((conversation) => conversation.id === activeId);
+  const waitingIds = steps.filter((step) => step.status === 'waiting' && step.approvalId).map((step) => step.approvalId as string);
+
+  useEffect(() => {
+    if (waitingIds.some((id) => !approvals.some((approval) => approval.id === id))) fetchApprovals();
+  }, [waitingIds.join(',')]);
+
+  useEffect(() => {
+    if (!busy) fetchApprovals();
+  }, [messages.length, busy]);
+
+  useEffect(() => {
+    if (turn && !turn.running) turnEnded();
+  }, [turn?.running]);
+
+  const approveAndContinue = async (id: string, remember = false) => {
+    const done = await approveApproval(id, remember);
+    if (done && done.status !== 'REJECTED') continueAfterCard(id);
   };
 
-  const confirmReset = () =>
-    Alert.alert(t('assistant.newConfirmTitle'), t('assistant.newConfirmText'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      { text: t('assistant.newConfirm'), style: 'destructive', onPress: reset },
-    ]);
+  const approvalActions: ApprovalActions = {
+    approvals,
+    busyId,
+    onApprove: (id) => void approveAndContinue(id),
+    onApproveAlways: (id) => void approveAndContinue(id, true),
+    onReject: (id) => void rejectApproval(id),
+  };
+
+  const inlineApprovals = new Set(steps.map((step) => step.approvalId).filter(Boolean));
+  const looseApprovals = approvals.filter((approval) => approval.status === 'PENDING' && !inlineApprovals.has(approval.id));
+  const reversed = [...messages].reverse();
+  const empty = messages.length === 0 && !busy && !fetching;
+
+  const live = (
+    <View style={styles.live}>
+      {looseApprovals.map((approval) => (
+        <View key={approval.id} style={styles.loose}>
+          <Text style={[styles.looseLabel, { color: colors.attention }]}>{t('approvals.label')}</Text>
+          <ApprovalCard approval={approval} actions={approvalActions} />
+          <Text style={[styles.looseHint, { color: colors.textFaint }]}>{t('approvals.hint')}</Text>
+        </View>
+      ))}
+      {busy && steps.length > 0 && <StepList steps={steps} live actions={approvalActions} />}
+      {busy && (
+        <View style={styles.thinking}>
+          <ActivityIndicator size='small' color={colors.accent} />
+          <Text style={[styles.thinkingText, { color: colors.textSoft }]} numberOfLines={2}>
+            {statusText(turn, steps.length > 0, stopping)}
+          </Text>
+        </View>
+      )}
+    </View>
+  );
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
       <KeyboardAvoidingView style={styles.screen} behavior='padding'>
         <AppHeader
-          title={t('assistant.title')}
+          title={activeConversation?.title ?? t('conversation.new')}
+          subtitle={activeConversation?.taskKey ?? undefined}
           right={
-            <IconButton
-              name='newChat'
-              label={t('assistant.new')}
-              onPress={confirmReset}
-              disabled={!messages.length || thinking}
-              color={colors.textSoft}
-            />
+            <>
+              {activeConversation && (
+                <IconButton name='more' label={t('conversation.actions')} onPress={() => openActions(activeConversation)} />
+              )}
+              <IconButton name='newChat' label={t('conversation.new')} onPress={startConversation} disabled={!activeId} />
+            </>
           }
         />
-        <UpdateBanner />
-        {error && <ErrorBanner message={error} onClose={clearError} />}
 
-        {loading ? (
+        {fetching && messages.length === 0 ? (
           <View style={styles.center}>
             <ActivityIndicator color={colors.accent} />
           </View>
-        ) : messages.length === 0 && !thinking ? (
-          <ChatEmpty onSuggestion={submit} />
+        ) : empty && looseApprovals.length === 0 ? (
+          <ChatEmpty onSuggestion={(text) => void sendMessage(text)} />
         ) : (
           <FlatList
-            ref={listRef}
-            data={messages}
-            keyExtractor={(entry) => entry.id}
-            renderItem={({ item }) => <ChatBubble entry={item} />}
+            inverted
+            data={reversed}
+            keyExtractor={(message) => message.id}
+            renderItem={({ item }) => (
+              <MessageItem
+                message={item}
+                seenBy={item.role === 'user' && busy ? turn?.messages?.find((heard) => heard.id === item.id)?.seenBy : undefined}
+              />
+            )}
+            ListHeaderComponent={live}
             contentContainerStyle={styles.list}
-            onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
-            ListFooterComponent={
-              thinking ? (
-                <View style={styles.thinking}>
-                  <ActivityIndicator size='small' color={colors.accent} />
-                  <Text style={[styles.thinkingText, { color: colors.textSoft }]}>{t('assistant.thinking')}</Text>
-                </View>
-              ) : undefined
-            }
+            keyboardShouldPersistTaps='handled'
           />
         )}
 
-        <View style={[styles.composer, { borderTopColor: colors.border }]}>
-          <TextInput
-            value={input}
-            onChangeText={setInput}
-            placeholder={t('assistant.placeholder')}
-            placeholderTextColor={colors.textSoft}
-            multiline
-            style={[styles.input, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border }]}
-          />
-          <IconButton
-            name='send'
-            label={t('assistant.send')}
-            onPress={() => submit(input)}
-            disabled={!input.trim() || thinking}
-            color={colors.accent}
-          />
-        </View>
+        <Composer
+          busy={busy}
+          canSendWhileBusy={Boolean(activeId)}
+          stopping={stopping}
+          showMode={Boolean(activeId)}
+          mode={mode}
+          rulesCount={allow.length}
+          onSend={(text) => void sendMessage(text)}
+          onStop={() => void stopTurn()}
+          onMode={(option) => void setMode(option)}
+          onForgetRules={() => void forgetRules()}
+        />
       </KeyboardAvoidingView>
+      {dialog}
     </SafeAreaView>
   );
 };
@@ -98,11 +159,13 @@ const AssistantScreen = () => {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  list: { paddingHorizontal: 14, paddingVertical: 8 },
-  thinking: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 6 },
-  thinkingText: { fontSize: 15, fontStyle: 'italic' },
-  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, padding: 10, borderTopWidth: StyleSheet.hairlineWidth },
-  input: { flex: 1, minHeight: 48, maxHeight: 140, borderWidth: 1, borderRadius: 24, paddingHorizontal: 16, paddingVertical: 12, fontSize: 16 },
+  list: { paddingHorizontal: 16, paddingVertical: 12 },
+  live: { gap: 12 },
+  loose: { gap: 6, marginVertical: 6 },
+  looseLabel: { fontSize: 12, fontWeight: '600' },
+  looseHint: { fontSize: 12 },
+  thinking: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
+  thinkingText: { flex: 1, fontSize: 14 },
 });
 
 export default AssistantScreen;

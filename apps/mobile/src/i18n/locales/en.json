@@ -1,15 +1,17 @@
 {
   "common": {
     "cancel": "Cancel",
-    "back": "Back",
-    "close": "Close"
+    "save": "Save"
   },
   "error": {
     "network": "Could not reach the server. Check the address and your connection.",
-    "generic": "Something went wrong. Try again."
+    "generic": "Something went wrong. Try again.",
+    "chatBusy": "Jarvis is still answering in this conversation. Wait for the reply or tap Stop.",
+    "keyMissing": "The AI key is missing. Set it up on the website, in Assistant → Settings → AI.",
+    "replyTimeout": "The reply is taking too long. Open the conversation again in a little while."
   },
   "login": {
-    "title": "Sign in to MyHomeLab",
+    "title": "Sign in",
     "subtitle": "Use the same account as the website.",
     "server": "Server",
     "serverHint": "https://myhomelab.example.com",
@@ -19,15 +21,25 @@
     "hidePassword": "Hide password",
     "submit": "Sign in",
     "errorCredentials": "Wrong username or password.",
-    "errorMissing": "Fill in the username and password.",
-    "insecureServer": "No padlock (http://) and outside your home network: your password is sent in the clear. Use https://."
+    "errorMissing": "Enter your username and password.",
+    "errorServer": "Enter the server address.",
+    "insecureServer": "No padlock (http://) and outside your home network: the password travels in plain text. Use https://."
   },
   "nav": {
     "openMenu": "Open menu",
-    "assistant": "Assistant",
-    "quickLog": "Quick logs",
-    "logout": "Sign out",
+    "closeMenu": "Close menu",
     "signedInAs": "Signed in as {{name}}",
+    "noConversations": "No conversations yet. Write to Jarvis to start one.",
+    "answering": "answering…",
+    "groups": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "week": "Last 7 days",
+      "older": "Older"
+    },
+    "openSite": "Open MyHomeLab in the browser",
+    "logout": "Sign out",
+    "noServer": "No server",
     "version": "Version {{version}}"
   },
   "update": {
@@ -35,41 +47,122 @@
     "download": "Download",
     "dismiss": "Not now"
   },
-  "assistant": {
-    "title": "Jarvis",
+  "conversation": {
     "new": "New conversation",
-    "newConfirmTitle": "Start a new conversation?",
-    "newConfirmText": "This conversation's history is deleted, also on the website and Telegram.",
-    "newConfirm": "Delete and start",
-    "placeholder": "Talk to Jarvis…",
-    "send": "Send",
-    "thinking": "Jarvis is thinking…",
-    "emptyTitle": "At your service.",
-    "emptyHint": "Ask about your emails, the server, your health or your tasks.",
-    "you": "You",
-    "keyMissing": "The AI key is missing. Set it on the website, under Settings → AI.",
-    "suggestionEmails": "What emails did I get today?",
-    "suggestionServers": "Which machines are running?",
-    "suggestionSleep": "How did I sleep last night?",
-    "suggestionTasks": "What tasks do I have today?"
+    "actions": "Conversation options",
+    "rename": "Rename",
+    "renameTitle": "Rename conversation",
+    "delete": "Delete",
+    "deleteTitle": "Delete this conversation?",
+    "deleteText": "“{{title}}” and its messages are deleted, on the website too.",
+    "deleteConfirm": "Delete"
   },
-  "quick": {
-    "title": "Quick logs",
-    "add": "Add",
-    "removed": "Entry deleted.",
-    "water": {
-      "title": "Water",
-      "total": "{{ml}} ml",
-      "totalGoal": "{{ml}} / {{goal}} ml",
-      "todayLabel": "Today",
-      "yesterdayLabel": "Yesterday",
-      "previousDay": "Previous day",
-      "nextDay": "Next day",
-      "backToToday": "Tap to go back to today",
-      "custom": "Other amount (ml)",
-      "undo": "Undo the last glass",
-      "added": "+{{ml}} ml of water.",
-      "addedOn": "+{{ml}} ml of water on {{day}}."
+  "chat": {
+    "jarvis": "Jarvis",
+    "placeholder": "Talk to Jarvis…",
+    "placeholderWorking": "Keep writing: Jarvis reads while it works…",
+    "inputLabel": "Message to Jarvis",
+    "send": "Send",
+    "stop": "Stop",
+    "emptyTitle": "At your service.",
+    "emptyHint": "Ask about your emails, the server, your tasks or whatever you need.",
+    "suggestionEmails": "Which emails did I get today?",
+    "suggestionServers": "Which machines are running?",
+    "suggestionTasks": "What tasks do I have today?",
+    "suggestionUpdates": "Are there updates to install?",
+    "heard": "✓ Received: Jarvis reads it at the next step",
+    "heardBy": "✓✓ Read by {{names}}",
+    "actionsDoneOne": "What the team did ({{count}} action)",
+    "actionsDoneMany": "What the team did ({{count}} actions)"
+  },
+  "turn": {
+    "thinking": "Thinking…",
+    "working": "Working…",
+    "workingOn": "Working: {{action}}",
+    "queued": "Queued (#{{position}}), waiting for its turn",
+    "queuedBehind": "Queued (#{{position}}), behind: {{busyWith}}",
+    "stopping": "Stopping…"
+  },
+  "steps": {
+    "showOne": "Show {{count}} step",
+    "showMany": "Show {{count}} steps",
+    "hideOne": "Hide {{count}} step",
+    "hideMany": "Hide {{count}} steps",
+    "moreLinesOne": "+{{count}} line",
+    "moreLinesMany": "+{{count}} lines",
+    "lessLines": "Show less",
+    "status": {
+      "running": "running…",
+      "waiting": "waiting for your yes",
+      "error": "failed"
+    }
+  },
+  "mode": {
+    "label": "Permissions",
+    "ask": "Ask",
+    "auto": "Auto",
+    "askHint": "Anything that deletes or can't be undone asks for your yes.",
+    "autoHint": "Jarvis acts without asking. Sending and deleting emails, secrets, SQL and the team still ask.",
+    "rulesOne": "{{count}} rule · forget",
+    "rulesMany": "{{count}} rules · forget"
+  },
+  "approvals": {
+    "label": "Needs your yes",
+    "hint": "Answer here or tell Jarvis.",
+    "by": "by {{agent}}",
+    "approve": "Yes",
+    "always": "Yes, and don't ask again ({{rule}})",
+    "reject": "No",
+    "running": "Running…",
+    "rejected": "Rejected.",
+    "failed": "It didn't work: {{reason}}",
+    "action": {
+      "EMAIL_SEND": "Send email",
+      "UPDATE_INSTALL": "Install update",
+      "TOOL_RUN": "Run action",
+      "AGENT_CHANGE": {
+        "create": "Create agent",
+        "update": "Change agent",
+        "delete": "Delete agent"
+      }
+    },
+    "done": {
+      "EMAIL_SEND": "Email sent.",
+      "AGENT_CHANGE": "Team updated.",
+      "UPDATE_INSTALL": "The update is ready to install.",
+      "TOOL_RUN": "Done."
+    },
+    "tool": {
+      "warning": "This deletes or can't be undone. It runs exactly as shown above."
+    },
+    "email": {
+      "to": "To",
+      "cc": "Cc",
+      "attachments": "Attachments",
+      "newRecipient": "New address: you have never exchanged emails with {{addresses}}."
+    },
+    "agent": {
+      "addedTools": "New tools",
+      "removedTools": "Removed tools",
+      "writes": "changes things",
+      "showPrompt": "Show the instructions",
+      "hidePrompt": "Hide the instructions",
+      "siteDefault": "(the website's)",
+      "deleteWarning": "Whoever reports to it will report to its manager.",
+      "fields": {
+        "name": "Name",
+        "description": "Description",
+        "model": "Model",
+        "effort": "Effort",
+        "reportsTo": "Reports to",
+        "active": "Enabled",
+        "schedules": "Triggers",
+        "workflows": "Workflows",
+        "workflowNodes": "Workflow steps",
+        "appAccess": "Per-app permissions",
+        "docLinks": "Documents",
+        "projects": "Projects"
+      }
     }
   }
 }

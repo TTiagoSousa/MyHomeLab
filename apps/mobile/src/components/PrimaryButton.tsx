@@ -9,13 +9,13 @@ interface PrimaryButtonProps {
   loading?: boolean;
   disabled?: boolean;
   variant?: 'solid' | 'outline' | 'text' | 'danger';
+  compact?: boolean;
 }
 
-const PrimaryButton = ({ label, onPress, icon, loading, disabled, variant = 'solid' }: PrimaryButtonProps) => {
+const PrimaryButton = ({ label, onPress, icon, loading, disabled, variant = 'solid', compact }: PrimaryButtonProps) => {
   const colors = useColors();
-  const solid = variant === 'solid';
   const foreground =
-    variant === 'solid' ? colors.onAccent : variant === 'danger' ? colors.danger : colors.accent;
+    variant === 'solid' ? colors.onAccent : variant === 'danger' ? colors.danger : variant === 'outline' ? colors.text : colors.accent;
 
   return (
     <Pressable
@@ -24,30 +24,28 @@ const PrimaryButton = ({ label, onPress, icon, loading, disabled, variant = 'sol
       disabled={disabled || loading}
       style={({ pressed }) => [
         styles.button,
-        solid && { backgroundColor: colors.accent },
-        variant === 'outline' && { borderWidth: 1, borderColor: colors.border },
-        variant !== 'solid' && variant !== 'outline' && styles.flat,
+        compact && styles.compact,
+        variant === 'solid' && { backgroundColor: colors.accent },
+        variant === 'outline' && { borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surface },
+        variant === 'danger' && { borderWidth: 1, borderColor: colors.border },
         (disabled || loading) && styles.disabled,
         pressed && styles.pressed,
       ]}
     >
       <View style={styles.content}>
-        {loading ? (
-          <ActivityIndicator color={foreground} />
-        ) : (
-          icon && <Icon name={icon} color={foreground} size={22} />
-        )}
-        <Text style={[styles.label, { color: foreground }]}>{label}</Text>
+        {loading ? <ActivityIndicator size='small' color={foreground} /> : icon && <Icon name={icon} color={foreground} size={18} />}
+        <Text style={[styles.label, compact && styles.compactLabel, { color: foreground }]}>{label}</Text>
       </View>
     </Pressable>
   );
 };
 
 const styles = StyleSheet.create({
-  button: { minHeight: 52, borderRadius: 26, paddingHorizontal: 22, justifyContent: 'center' },
-  flat: { minHeight: 44, paddingHorizontal: 12 },
-  content: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
-  label: { fontSize: 16, fontWeight: '600' },
+  button: { minHeight: 48, borderRadius: 8, paddingHorizontal: 18, justifyContent: 'center' },
+  compact: { minHeight: 40, paddingHorizontal: 14 },
+  content: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  label: { fontSize: 15, fontWeight: '600' },
+  compactLabel: { fontSize: 14 },
   disabled: { opacity: 0.45 },
   pressed: { opacity: 0.8 },
 });

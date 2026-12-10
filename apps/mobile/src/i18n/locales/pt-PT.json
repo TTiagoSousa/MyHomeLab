@@ -1,15 +1,17 @@
 {
   "common": {
     "cancel": "Cancelar",
-    "back": "Voltar",
-    "close": "Fechar"
+    "save": "Guardar"
   },
   "error": {
     "network": "Não foi possível ligar ao servidor. Confirma o endereço e a ligação.",
-    "generic": "Algo correu mal. Tenta outra vez."
+    "generic": "Algo correu mal. Tenta outra vez.",
+    "chatBusy": "O Jarvis ainda está a responder nesta conversa. Espera pela resposta ou carrega em Parar.",
+    "keyMissing": "Falta a chave de IA. Configura-a no site, em Assistente → Definições → IA.",
+    "replyTimeout": "A resposta está a demorar demasiado. Abre a conversa outra vez daqui a pouco."
   },
   "login": {
-    "title": "Entrar no MyHomeLab",
+    "title": "Entrar",
     "subtitle": "Usa a mesma conta do site.",
     "server": "Servidor",
     "serverHint": "https://myhomelab.example.com",
@@ -20,14 +22,24 @@
     "submit": "Entrar",
     "errorCredentials": "Utilizador ou palavra-passe errados.",
     "errorMissing": "Preenche o utilizador e a palavra-passe.",
+    "errorServer": "Escreve o endereço do servidor.",
     "insecureServer": "Sem cadeado (http://) e fora da rede de casa: a palavra-passe vai à vista. Usa https://."
   },
   "nav": {
     "openMenu": "Abrir o menu",
-    "assistant": "Assistente",
-    "quickLog": "Registos rápidos",
-    "logout": "Terminar sessão",
+    "closeMenu": "Fechar o menu",
     "signedInAs": "Sessão de {{name}}",
+    "noConversations": "Ainda não há conversas. Escreve ao Jarvis para começar uma.",
+    "answering": "a responder…",
+    "groups": {
+      "today": "Hoje",
+      "yesterday": "Ontem",
+      "week": "Últimos 7 dias",
+      "older": "Mais antigas"
+    },
+    "openSite": "Abrir o MyHomeLab no browser",
+    "logout": "Terminar sessão",
+    "noServer": "Sem servidor",
     "version": "Versão {{version}}"
   },
   "update": {
@@ -35,41 +47,122 @@
     "download": "Descarregar",
     "dismiss": "Agora não"
   },
-  "assistant": {
-    "title": "Jarvis",
+  "conversation": {
     "new": "Nova conversa",
-    "newConfirmTitle": "Começar uma conversa nova?",
-    "newConfirmText": "O histórico desta conversa é apagado, também no site e no Telegram.",
-    "newConfirm": "Apagar e começar",
+    "actions": "Opções da conversa",
+    "rename": "Mudar o nome",
+    "renameTitle": "Mudar o nome da conversa",
+    "delete": "Apagar",
+    "deleteTitle": "Apagar esta conversa?",
+    "deleteText": "«{{title}}» e as mensagens dela são apagadas, também no site.",
+    "deleteConfirm": "Apagar"
+  },
+  "chat": {
+    "jarvis": "Jarvis",
     "placeholder": "Fala com o Jarvis…",
+    "placeholderWorking": "Escreve à vontade: o Jarvis lê enquanto trabalha…",
+    "inputLabel": "Mensagem para o Jarvis",
     "send": "Enviar",
-    "thinking": "Jarvis a pensar…",
+    "stop": "Parar",
     "emptyTitle": "Às ordens.",
-    "emptyHint": "Pergunta sobre os emails, o servidor, a saúde ou as tarefas.",
-    "you": "Tu",
-    "keyMissing": "Falta a chave de IA. Configura-a no site, em Definições → IA.",
+    "emptyHint": "Pergunta sobre os emails, o servidor, as tarefas ou o que precisares.",
     "suggestionEmails": "Que emails recebi hoje?",
     "suggestionServers": "Que máquinas estão a correr?",
-    "suggestionSleep": "Como dormi esta noite?",
-    "suggestionTasks": "Que tarefas tenho para hoje?"
+    "suggestionTasks": "Que tarefas tenho para hoje?",
+    "suggestionUpdates": "Há atualizações por instalar?",
+    "heard": "✓ Recebida: o Jarvis lê no próximo passo",
+    "heardBy": "✓✓ Lida por {{names}}",
+    "actionsDoneOne": "O que a equipa fez ({{count}} ação)",
+    "actionsDoneMany": "O que a equipa fez ({{count}} ações)"
   },
-  "quick": {
-    "title": "Registos rápidos",
-    "add": "Adicionar",
-    "removed": "Registo apagado.",
-    "water": {
-      "title": "Água",
-      "total": "{{ml}} ml",
-      "totalGoal": "{{ml}} / {{goal}} ml",
-      "todayLabel": "Hoje",
-      "yesterdayLabel": "Ontem",
-      "previousDay": "Dia anterior",
-      "nextDay": "Dia seguinte",
-      "backToToday": "Toca para voltar a hoje",
-      "custom": "Outra quantidade (ml)",
-      "undo": "Desfazer o último copo",
-      "added": "+{{ml}} ml de água.",
-      "addedOn": "+{{ml}} ml de água em {{day}}."
+  "turn": {
+    "thinking": "A pensar…",
+    "working": "A trabalhar…",
+    "workingOn": "A trabalhar: {{action}}",
+    "queued": "Na fila ({{position}}.º), à espera de vez",
+    "queuedBehind": "Na fila ({{position}}.º), atrás de: {{busyWith}}",
+    "stopping": "A parar…"
+  },
+  "steps": {
+    "showOne": "Mostrar {{count}} passo",
+    "showMany": "Mostrar {{count}} passos",
+    "hideOne": "Esconder {{count}} passo",
+    "hideMany": "Esconder {{count}} passos",
+    "moreLinesOne": "+{{count}} linha",
+    "moreLinesMany": "+{{count}} linhas",
+    "lessLines": "Mostrar menos",
+    "status": {
+      "running": "a correr…",
+      "waiting": "à espera do teu sim",
+      "error": "falhou"
+    }
+  },
+  "mode": {
+    "label": "Permissões",
+    "ask": "Perguntar",
+    "auto": "Auto",
+    "askHint": "O que apaga ou não se desfaz pede o teu sim.",
+    "autoHint": "O Jarvis faz sem perguntar. Enviar e apagar emails, segredos, SQL e a equipa continuam a pedir.",
+    "rulesOne": "{{count}} regra · esquecer",
+    "rulesMany": "{{count}} regras · esquecer"
+  },
+  "approvals": {
+    "label": "Precisa do teu sim",
+    "hint": "Responde aqui ou diz ao Jarvis.",
+    "by": "por {{agent}}",
+    "approve": "Sim",
+    "always": "Sim, e não perguntes mais ({{rule}})",
+    "reject": "Não",
+    "running": "A correr…",
+    "rejected": "Recusado.",
+    "failed": "Não deu: {{reason}}",
+    "action": {
+      "EMAIL_SEND": "Enviar email",
+      "UPDATE_INSTALL": "Instalar atualização",
+      "TOOL_RUN": "Correr ação",
+      "AGENT_CHANGE": {
+        "create": "Criar agente",
+        "update": "Mudar agente",
+        "delete": "Apagar agente"
+      }
+    },
+    "done": {
+      "EMAIL_SEND": "Email enviado.",
+      "AGENT_CHANGE": "Equipa atualizada.",
+      "UPDATE_INSTALL": "A atualização ficou pronta a instalar.",
+      "TOOL_RUN": "Feito."
+    },
+    "tool": {
+      "warning": "Isto apaga ou não se desfaz. Corre tal e qual como está acima."
+    },
+    "email": {
+      "to": "Para",
+      "cc": "Cc",
+      "attachments": "Anexos",
+      "newRecipient": "Endereço novo: nunca trocaste emails com {{addresses}}."
+    },
+    "agent": {
+      "addedTools": "Ferramentas novas",
+      "removedTools": "Ferramentas retiradas",
+      "writes": "altera coisas",
+      "showPrompt": "Ver as instruções",
+      "hidePrompt": "Esconder as instruções",
+      "siteDefault": "(as do site)",
+      "deleteWarning": "Quem lhe responde passa a responder ao chefe dele.",
+      "fields": {
+        "name": "Nome",
+        "description": "Descrição",
+        "model": "Modelo",
+        "effort": "Esforço",
+        "reportsTo": "Responde a",
+        "active": "Ligado",
+        "schedules": "Disparos",
+        "workflows": "Workflows",
+        "workflowNodes": "Passos de workflows",
+        "appAccess": "Permissões por app",
+        "docLinks": "Documentos",
+        "projects": "Projetos"
+      }
     }
   }
 }

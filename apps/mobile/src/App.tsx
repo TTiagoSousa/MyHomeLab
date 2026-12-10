@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useColorScheme } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from './context/AuthContext';
+import { NoticeProvider } from './context/NoticeContext';
 import RootNavigator from './navigation/RootNavigator';
 
 const App = () => {
@@ -10,9 +11,11 @@ const App = () => {
   return (
     <SafeAreaProvider>
       <StatusBar style={scheme === 'light' ? 'dark' : 'light'} />
-      <AuthProvider>
-        <RootNavigator />
-      </AuthProvider>
+      <NoticeProvider>
+        <AuthProvider>
+          <RootNavigator />
+        </AuthProvider>
+      </NoticeProvider>
     </SafeAreaProvider>
   );
 };

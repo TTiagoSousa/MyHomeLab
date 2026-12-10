@@ -11,7 +11,7 @@ const UpdateBanner = () => {
   const downloadUrl = release.downloadUrl;
 
   return (
-    <View style={[styles.banner, { backgroundColor: colors.accentSoft }]}>
+    <View style={[styles.banner, { backgroundColor: colors.accentSoft, borderColor: colors.border }]}>
       <Text style={[styles.text, { color: colors.text }]}>
         {t('update.available', { version: release.version.replace(/^v/, '') })}
       </Text>
@@ -28,10 +28,10 @@ const UpdateBanner = () => {
 };
 
 const styles = StyleSheet.create({
-  banner: { borderRadius: 12, padding: 14, marginHorizontal: 12, marginVertical: 6, gap: 8 },
-  text: { fontSize: 15, lineHeight: 21 },
-  actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 24 },
-  action: { fontSize: 15, fontWeight: '600' },
+  banner: { borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, padding: 12, gap: 8 },
+  text: { fontSize: 14, lineHeight: 20 },
+  actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 20 },
+  action: { fontSize: 14, fontWeight: '600' },
 });
 
 export default UpdateBanner;
