@@ -6,6 +6,12 @@ import i18n from "../../i18n";
 export type Diagram_Node_Kind = 'internet' | 'router' | 'extender' | 'switch' | 'server' | 'guest' | 'app' | 'device' | 'custom';
 export type Diagram_Edge_Kind = 'wan' | 'lan' | 'wifi' | 'mesh' | 'runs';
 
+export interface Diagram_Status_From {
+  workflowId: string;
+  nodeId: string;
+  key: string;
+}
+
 export interface Diagram_Node {
   id: string;
   kind: Diagram_Node_Kind;
@@ -16,6 +22,7 @@ export interface Diagram_Node {
   x?: number;
   y?: number;
   manual?: boolean;
+  statusFrom?: Diagram_Status_From | null;
 }
 
 export interface Diagram_Edge {

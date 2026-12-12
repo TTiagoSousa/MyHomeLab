@@ -75,6 +75,46 @@ describe('mergeDiagram', () => {
     expect(server).toMatchObject({ x: 400, y: 120 });
   });
 
+  it('a origem do estado fica quando não vem (IA, Jarvis) e sai com null', () => {
+    const statusFrom = { workflowId: 'w1', nodeId: 'ping', key: '1.1.1.1:53' };
+    const linked: Diagram = {
+      ...previous,
+      nodes: [{ ...previous.nodes[0], statusFrom }, previous.nodes[1]],
+    };
+    const { statusFrom: _drop, ...plain } = linked.nodes[0];
+    const kept = mergeDiagram(
+      linked,
+      { nodes: [plain], edges: [] },
+      inventory,
+      { from: 'user' },
+    );
+    expect(kept.nodes[0].statusFrom).toEqual(statusFrom);
+    const parsed = parseDiagram({ nodes: [{ ...plain, statusFrom: null }] });
+    const removed = mergeDiagram(linked, parsed, inventory, { from: 'user' });
+    expect(removed.nodes[0].statusFrom).toBeUndefined();
+  });
+
+  it('a IA não desenha a casa nem as divisões como caixas (são molduras)', () => {
+    const merged = mergeDiagram(
+      { nodes: [], edges: [] },
+      {
+        nodes: [
+          { id: 'casa', kind: 'custom', label: 'Lisboa' },
+          { id: 'sala', kind: 'custom', label: ' escritório ' },
+          { id: 'sw', kind: 'switch', label: 'Switch' },
+        ],
+        edges: [
+          { id: 'e1', source: 'casa', target: 'sala' },
+          { id: 'e2', source: 'casa', target: 'sw' },
+        ],
+      },
+      inventory,
+      { from: 'ai' },
+    );
+    expect(merged.nodes.map((node) => node.id)).toEqual(['sw']);
+    expect(merged.edges).toEqual([]);
+  });
+
   it('a página pode mudar a posição de uma caixa', () => {
     const merged = mergeDiagram(
       previous,

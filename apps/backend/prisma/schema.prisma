@@ -467,22 +467,25 @@ model EmailRuleLabelPath {
 // Uma conversa com o assistente (a barra lateral da página do Jarvis). A app continua
 // a mais recente; o resumo da manhã abre uma própria.
 model Conversation {
-  id              String         @id @default(uuid())
-  userId          String
-  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  title           String
+  id               String         @id @default(uuid())
+  userId           String
+  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title            String
   /// A tarefa do quadro desta conversa ("Falar com o Jarvis" numa tarefa): uma por tarefa.
-  boardTaskId     String?        @unique
-  boardTask       BoardTask?     @relation(fields: [boardTaskId], references: [id], onDelete: SetNull)
-  messages        ChatMessage[]
-  files           ChatFile[]
-  docProposals    DocProposal[]
-  approvals       ChatApproval[]
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
-  lastMessageAt   DateTime       @default(now())
+  boardTaskId      String?        @unique
+  boardTask        BoardTask?     @relation(fields: [boardTaskId], references: [id], onDelete: SetNull)
+  /// A casa desta conversa (o chat do diagrama em Casa e lab → Estrutura): uma por casa.
+  structureHouseId String?        @unique
+  structureHouse   House?         @relation(fields: [structureHouseId], references: [id], onDelete: SetNull)
+  messages         ChatMessage[]
+  files            ChatFile[]
+  docProposals     DocProposal[]
+  approvals        ChatApproval[]
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  lastMessageAt    DateTime       @default(now())
   /// Até onde a memória já estudou esta conversa (estuda-a quando fica parada).
-  memoryLearnedAt DateTime?
+  memoryLearnedAt  DateTime?
 
   @@index([userId, lastMessageAt])
 }
@@ -827,17 +830,18 @@ model ServerConnection {
 
 // Uma casa do utilizador: os servidores e os routers dizem em qual estão.
 model House {
-  id        String             @id @default(uuid())
-  userId    String
-  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name      String
-  address   String?
-  servers   ServerConnection[]
-  accounts  ConnectedAccount[]
-  rooms     HouseRoom[]
-  diagram   StructureDiagram?
-  createdAt DateTime           @default(now())
-  updatedAt DateTime           @updatedAt
+  id           String             @id @default(uuid())
+  userId       String
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name         String
+  address      String?
+  servers      ServerConnection[]
+  accounts     ConnectedAccount[]
+  rooms        HouseRoom[]
+  diagram      StructureDiagram?
+  conversation Conversation?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
 
   @@unique([userId, name])
 }
@@ -3090,12 +3094,39 @@ model Workflow {
   runs           WorkflowRun[]
   versions       WorkflowVersion[]
   sendCounts     WorkflowSendCount[]
+  pingResults    PingResult[]
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
 
   @@index([enabled, nextRunAt])
   @@index([userId])
   @@index([projectId])
+}
+
+/// O último resultado de cada alvo de um passo "Ping" (a app ou o endereço). O diagrama da
+/// Estrutura lê daqui o estado das caixas e das ligações; cada execução do passo atualiza-o.
+model PingResult {
+  id                 String   @id @default(uuid())
+  userId             String
+  workflowId         String
+  workflow           Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  nodeId             String
+  /// A chave do alvo no passo: o id da app ou o endereço.
+  key                String
+  name               String
+  url                String
+  /// O host do endereço, em minúsculas (é por aqui que o diagrama reconhece routers e servidores).
+  host               String
+  accountId          String?
+  serverConnectionId String?
+  vmid               Int?
+  up                 Boolean
+  latencyMs          Int?
+  error              String?
+  checkedAt          DateTime
+
+  @@unique([workflowId, nodeId, key])
+  @@index([userId])
 }
 
 /// Uma execução de um workflow. Leva a cópia do desenho do momento em que começou;

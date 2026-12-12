@@ -78,6 +78,15 @@ export class AssistantController {
     return this.assistantService.taskConversation(req.user.id, taskId);
   }
 
+  /** O chat do diagrama de uma casa (cria-o na primeira vez). */
+  @Post('conversations/structure/:houseId')
+  structureConversation(
+    @Param('houseId') houseId: string,
+    @Req() req: Request & { user: JwtPayload },
+  ) {
+    return this.assistantService.structureConversation(req.user.id, houseId);
+  }
+
   @Get('conversations/:id/messages')
   conversationMessages(
     @Param('id') id: string,

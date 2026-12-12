@@ -29,6 +29,14 @@ export class StructureController {
     return this.structure.view(req.user.id, houseId);
   }
 
+  @Get(':houseId/status')
+  status(
+    @Param('houseId') houseId: string,
+    @Req() req: Request & { user: JwtPayload },
+  ) {
+    return this.structure.status(req.user.id, houseId);
+  }
+
   @Put(':houseId')
   async save(
     @Param('houseId') houseId: string,

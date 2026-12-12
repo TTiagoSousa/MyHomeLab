@@ -53,6 +53,8 @@ let previous: { output: unknown } | null = null;
 const openUserSubject = jest.fn(() => Promise.resolve());
 const openSubject = jest.fn(() => Promise.resolve({ id: 't1' }));
 const saveMonitor = jest.fn(() => Promise.resolve({ count: 1 }));
+const savePing = jest.fn(() => Promise.resolve({}));
+const prunePing = jest.fn(() => Promise.resolve({ count: 0 }));
 
 const context = (config: Record<string, unknown>) =>
   ({
@@ -71,6 +73,7 @@ const context = (config: Record<string, unknown>) =>
         todo: { findMany: () => Promise.resolve(openTodos) },
         workflowRunStep: { findFirst: () => Promise.resolve(previous) },
         serviceMonitor: { updateMany: saveMonitor },
+        pingResult: { upsert: savePing, deleteMany: prunePing },
       },
       accounts: { findAllByUser: () => Promise.resolve(accounts) },
       notifications: { openUserSubject },
@@ -229,6 +232,42 @@ describe('Ping', () => {
     await runPing(context({ mode: 'server', serverId: 's1' }));
     expect(openUserSubject).toHaveBeenCalledTimes(1);
     expect(openSubject).not.toHaveBeenCalled();
+  });
+
+  it('guarda o último resultado de cada alvo (com o host) e apaga os que saíram do passo', async () => {
+    down.add('192.168.1.1:53');
+    await runPing(
+      context({
+        mode: 'urls',
+        urls: 'https://192.168.1.1\n192.168.1.1:53',
+        notify: false,
+        todo: false,
+      }),
+    );
+    expect(prunePing).toHaveBeenCalledWith({
+      where: {
+        workflowId: 'w1',
+        nodeId: 'ping',
+        key: { notIn: ['https://192.168.1.1', '192.168.1.1:53'] },
+      },
+    });
+    const saved = (
+      savePing.mock.calls as unknown as [
+        { create: { key: string; host: string; up: boolean } },
+      ][]
+    ).map(([call]) => call.create);
+    expect(saved).toEqual([
+      expect.objectContaining({
+        key: 'https://192.168.1.1',
+        host: '192.168.1.1',
+        up: true,
+      }),
+      expect.objectContaining({
+        key: '192.168.1.1:53',
+        host: '192.168.1.1',
+        up: false,
+      }),
+    ]);
   });
 
   it('sem endereço explica', async () => {

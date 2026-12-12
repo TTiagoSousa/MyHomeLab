@@ -4,17 +4,22 @@ import { useNavigate } from 'react-router-dom';
 import { ReactFlowProvider } from '@xyflow/react';
 import { useHouses } from '../../../Hooks/Settings/useHouses';
 import { useStructure, type Diagram_Edge, type Diagram_Node } from '../../../Hooks/Structure/useStructure';
+import { useStructureStatus, type Target_Status } from '../../../Hooks/Structure/useStructureStatus';
 import Global_Input from '../../../Components/Inputs/Global_Input/Global_Input';
 import Global_Dropdown from '../../../Components/Inputs/Global_Dropdown/Global_Dropdown';
 import { dateLocale } from '../../../i18n';
 import * as Icon from '../../../Imports/icons';
 import Structure_Canvas from './Structure_Canvas';
-import { layoutDiagram, nextBoxPosition } from './structureLayout';
+import Structure_Pings from './Structure_Pings';
+import Structure_Chat from './Structure_Chat';
+import { arrangeDiagram, layoutDiagram, nextBoxPosition } from './structureLayout';
 import './Structure.scss';
 
 const SELECTED_HOUSE_KEY = 'structure.house';
 
-type Panel = 'ask' | 'box' | null;
+type Panel = 'ask' | 'box' | 'pings' | null;
+
+const FLOW_LEGEND = ['up', 'down', 'stale', 'cut'] as const;
 
 const Structure = () => {
   const { t } = useTranslation('structure');
@@ -22,7 +27,8 @@ const Structure = () => {
   const { houses, loading: loadingHouses } = useHouses();
   const [selectedId, setSelectedId] = useState(localStorage.getItem(SELECTED_HOUSE_KEY));
   const house = houses.find((item) => item.id === selectedId) ?? houses[0];
-  const { state, loading, saving, error, saveDiagram, generate } = useStructure(house?.id ?? null);
+  const { state, loading, saving, error, fetchStructure, saveDiagram, generate } = useStructure(house?.id ?? null);
+  const { status } = useStructureStatus(house?.id ?? null, state?.diagram?.updatedAt ?? '');
   const [panel, setPanel] = useState<Panel>(null);
   const [request, setRequest] = useState('');
   const [boxLabel, setBoxLabel] = useState('');
@@ -33,9 +39,11 @@ const Structure = () => {
   const rooms = house?.rooms ?? [];
   const diagram = state?.diagram ?? null;
   const generating = Boolean(state?.generating);
-  const nodes = diagram ? layoutDiagram(diagram.nodes, diagram.edges, rooms.map((room) => room.id)) : [];
+  const nodes = diagram ? layoutDiagram(diagram.nodes, diagram.edges) : [];
   const edges = diagram?.edges ?? [];
   const fitToken = `${house?.id ?? ''}|${diagram?.generatedAt ?? ''}`;
+  const targets = status?.targets ?? [];
+  const unlinkedCount = targets.filter((target) => !target.boxId).length;
 
   if (diagram && fitToken !== fittedFor) {
     setFittedFor(fitToken);
@@ -71,6 +79,26 @@ const Structure = () => {
     }
   };
 
+  const statusFromOf = (target: Target_Status) => ({ workflowId: target.workflowId, nodeId: target.nodeId, key: target.key });
+
+  const handleLink = (target: Target_Status, boxId: string) => {
+    void saveDiagram(nodes.map((node) => (node.id === boxId ? { ...node, statusFrom: statusFromOf(target) } : node)), edges);
+  };
+
+  const handleUnlink = (boxId: string) => {
+    void saveDiagram(nodes.map((node) => (node.id === boxId ? { ...node, statusFrom: null } : node)), edges);
+  };
+
+  const handleCreateStatusBox = (target: Target_Status) => {
+    const position = nextBoxPosition(nodes);
+    const box: Diagram_Node = { id: `custom-${Date.now()}`, kind: 'custom', label: target.name.slice(0, 80), roomId: null, x: position.x, y: position.y, manual: true, statusFrom: statusFromOf(target) };
+    void saveDiagram([...nodes, box], edges);
+  };
+
+  const handleArrange = async () => {
+    if (await saveDiagram(arrangeDiagram(nodes, edges), edges)) setFitKey((key) => key + 1);
+  };
+
   const togglePanel = (next: Panel) => setPanel(panel === next ? null : next);
 
   const generatedAt = diagram?.generatedAt
@@ -95,13 +123,22 @@ const Structure = () => {
                 {t('toolbar.rules')}
               </button>
             )}
+            {diagram && (
+              <button type='button' className={`Structure_ghost${panel === 'pings' ? ' active' : ''}`} onClick={() => togglePanel('pings')}>
+                <Icon.Flow />
+                {t('toolbar.pings')}
+                {unlinkedCount > 0 && <span className='Structure_badge'>{t('pings.unlinked', { count: unlinkedCount })}</span>}
+              </button>
+            )}
+            {diagram && (
+              <button type='button' className='Structure_ghost' onClick={() => void handleArrange()} disabled={saving || generating}>
+                <Icon.Grid />
+                {t('toolbar.arrange')}
+              </button>
+            )}
             <button type='button' className={`Structure_ghost${panel === 'box' ? ' active' : ''}`} onClick={() => togglePanel('box')} disabled={generating}>
               <Icon.Plus />
               {t('toolbar.addBox')}
-            </button>
-            <button type='button' className='Structure_solid' onClick={() => togglePanel('ask')} disabled={generating}>
-              <Icon.Spark />
-              {generating ? t('toolbar.generating') : t('toolbar.ask')}
             </button>
           </div>
         )}
@@ -186,6 +223,16 @@ const Structure = () => {
         </form>
       )}
 
+      {panel === 'pings' && diagram && (
+        <section className='Structure_panel Structure_panel_pings' aria-label={t('pings.title')}>
+          <div className='Structure_panel_head'>
+            <span className='Structure_panel_title'>{t('pings.title')}</span>
+            <span className='Structure_hint'>{t('pings.hint')}</span>
+          </div>
+          <Structure_Pings targets={targets} nodes={nodes} disabled={saving || generating} onLink={handleLink} onUnlink={handleUnlink} onCreateBox={handleCreateStatusBox} />
+        </section>
+      )}
+
       {generating && (
         <p className='Structure_status' role='status'>
           <span className='Structure_status_dot' aria-hidden='true' />
@@ -212,15 +259,26 @@ const Structure = () => {
       {house && diagram && (
         <div className='Structure_board'>
           <ReactFlowProvider>
-            <Structure_Canvas key={house.id} nodes={nodes} edges={edges} rooms={rooms} fitKey={fitKey} onChange={handleChange} />
+            <Structure_Canvas key={house.id} nodes={nodes} edges={edges} rooms={rooms} houseName={house.name} fitKey={fitKey} status={status} onChange={handleChange} />
           </ReactFlowProvider>
         </div>
       )}
+
+      {house && diagram && <Structure_Chat houseId={house.id} onReply={() => void fetchStructure()} />}
 
       {house && diagram && (
         <p className='Structure_footer'>
           {generatedAt ? t('footer.generated', { date: generatedAt }) : t('footer.manual')} · {t('footer.count', { count: nodes.length })}
           {saving && ` · ${t('footer.saving')}`}
+          {targets.length > 0 && (
+            <span className='Structure_legend' aria-label={t('flow.legend')}>
+              {FLOW_LEGEND.map((flow) => (
+                <span key={flow} className={`Structure_legend_item flow-${flow}`}>
+                  {t(`flow.${flow}`)}
+                </span>
+              ))}
+            </span>
+          )}
           <span className='Structure_footer_hint'>{t('footer.hint')}</span>
         </p>
       )}

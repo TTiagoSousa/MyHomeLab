@@ -25,6 +25,10 @@ import {
   GENERATION_SYSTEM,
 } from './helpers/generationPrompt';
 import { jsonFromReply } from './helpers/jsonFromReply';
+import { diagramStatus, DiagramStatus } from './helpers/diagramStatus';
+import { pingFreshUntil } from './helpers/pingFreshUntil';
+import { targetHost } from 'src/workflow/helpers/targetHost';
+import { WorkflowNode } from 'src/workflow/workflow.types';
 
 export interface StructureView {
   diagram: {
@@ -217,6 +221,61 @@ export class StructureService {
           vmid: account.guestVmid,
         })),
     };
+  }
+
+  /**
+   * O estado de cada caixa e de cada alvo de ping, para pintar o diagrama. Lê só a base de
+   * dados (os resultados que os workflows guardaram), sem falar com o Proxmox nem os routers.
+   */
+  async status(userId: string, houseId: string): Promise<DiagramStatus> {
+    const house = await this.house(userId, houseId);
+    const [diagram, results, servers, routers] = await Promise.all([
+      this.diagram(house.id),
+      this.prisma.pingResult.findMany({
+        where: { userId },
+        include: {
+          workflow: { select: { name: true, enabled: true, nodes: true } },
+        },
+        orderBy: [{ workflowId: 'asc' }, { name: 'asc' }],
+      }),
+      this.prisma.serverConnection.findMany({
+        where: { userId, houseId: house.id },
+        select: { id: true, host: true },
+      }),
+      this.prisma.connectedAccount.findMany({
+        where: {
+          userId,
+          houseId: house.id,
+          provider: ConnectionProvider.TPLINK_ROUTER,
+          disconnectedAt: null,
+        },
+        select: { id: true, baseUrl: true },
+      }),
+    ]);
+    const now = Date.now();
+    return diagramStatus(
+      diagram,
+      results.map(({ workflow, ...result }) => ({
+        ...result,
+        workflowName: workflow.name,
+        fresh:
+          workflow.enabled &&
+          pingFreshUntil(
+            (workflow.nodes as unknown as WorkflowNode[]) ?? [],
+            result.checkedAt,
+          ).getTime() >= now,
+      })),
+      {
+        servers: new Map(
+          servers.map((server) => [server.id, targetHost(server.host)]),
+        ),
+        routers: new Map(
+          routers
+            .filter((router) => router.baseUrl)
+            .map((router) => [router.id, targetHost(router.baseUrl ?? '')]),
+        ),
+      },
+    );
   }
 
   async diagram(houseId: string): Promise<Diagram> {

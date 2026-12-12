@@ -18,6 +18,9 @@ import type { Diagram_Edge, Diagram_Node } from '../../../Hooks/Structure/useStr
 import type { House_Room } from '../../../Hooks/Settings/useHouses';
 import { Structure_Node, Structure_Room, type Structure_Flow_Node, type Structure_Room_Node } from './Structure_Node';
 import { NODE_HEIGHT, NODE_WIDTH } from './structureLayout';
+import type { Structure_Status } from '../../../Hooks/Structure/useStructureStatus';
+import { edgeFlowState, nodeFlowStates, type Flow_State } from './structureStatus';
+import { statusText } from './structureStatusText';
 
 const NODE_TYPES = { item: Structure_Node, room: Structure_Room };
 const FIT_OPTIONS = { padding: 0.2, maxZoom: 1 };
@@ -25,6 +28,11 @@ const FIT_DELAY_MS = 30;
 const ROOM_PADDING = 28;
 const ROOM_LABEL_SPACE = 22;
 const ROOM_PREFIX = 'room:';
+const HOUSE_FRAME_ID = `${ROOM_PREFIX}house`;
+const EMPTY_ROOM_GAP = 40;
+const EMPTY_ROOM_HEIGHT = NODE_HEIGHT + 2 * ROOM_PADDING + ROOM_LABEL_SPACE;
+const EMPTY_ROOM_WIDTH = NODE_WIDTH + 2 * ROOM_PADDING;
+const OUTSIDE_KINDS = new Set(['internet']);
 
 const MINIMAP_COLORS: Record<string, string> = {
   internet: 'var(--accent)',
@@ -40,11 +48,18 @@ interface Structure_Canvas_Props {
   nodes: Diagram_Node[];
   edges: Diagram_Edge[];
   rooms: House_Room[];
+  houseName: string;
   fitKey: number;
+  status: Structure_Status | null;
   onChange: (nodes: Diagram_Node[], edges: Diagram_Edge[]) => void;
 }
 
-const toFlowNodes = (nodes: Diagram_Node[], current: Structure_Flow_Node[]): Structure_Flow_Node[] =>
+interface Node_Flow {
+  flow: Flow_State;
+  text: string;
+}
+
+const toFlowNodes = (nodes: Diagram_Node[], current: Structure_Flow_Node[], flows: Map<string, Node_Flow>): Structure_Flow_Node[] =>
   nodes.map((node) => {
     const previous = current.find((item) => item.id === node.id);
     return {
@@ -53,34 +68,79 @@ const toFlowNodes = (nodes: Diagram_Node[], current: Structure_Flow_Node[]): Str
       type: 'item',
       position: previous?.dragging ? previous.position : { x: node.x ?? 0, y: node.y ?? 0 },
       deletable: Boolean(node.manual),
-      data: { node },
+      data: { node, flow: flows.get(node.id)?.flow, flowText: flows.get(node.id)?.text },
     };
   });
 
-const roomNodes = (flowNodes: Structure_Flow_Node[], rooms: House_Room[]): Structure_Room_Node[] =>
-  rooms.flatMap((room) => {
-    const members = flowNodes.filter((item) => item.data.node.roomId === room.id);
-    if (!members.length) return [];
-    const left = Math.min(...members.map((item) => item.position.x)) - ROOM_PADDING;
-    const top = Math.min(...members.map((item) => item.position.y)) - ROOM_PADDING - ROOM_LABEL_SPACE;
-    const right = Math.max(...members.map((item) => item.position.x + (item.measured?.width ?? NODE_WIDTH))) + ROOM_PADDING;
-    const bottom = Math.max(...members.map((item) => item.position.y + (item.measured?.height ?? NODE_HEIGHT))) + ROOM_PADDING;
-    return [
-      {
-        id: `${ROOM_PREFIX}${room.id}`,
-        type: 'room',
-        position: { x: left, y: top },
-        data: { name: room.name },
-        draggable: false,
-        selectable: false,
-        deletable: false,
-        connectable: false,
-        focusable: false,
-        zIndex: -1,
-        style: { width: right - left, height: bottom - top },
-      },
-    ];
+interface Frame_Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+const boxOf = (items: Structure_Flow_Node[]): Frame_Box => ({
+  left: Math.min(...items.map((item) => item.position.x)) - ROOM_PADDING,
+  top: Math.min(...items.map((item) => item.position.y)) - ROOM_PADDING - ROOM_LABEL_SPACE,
+  right: Math.max(...items.map((item) => item.position.x + (item.measured?.width ?? NODE_WIDTH))) + ROOM_PADDING,
+  bottom: Math.max(...items.map((item) => item.position.y + (item.measured?.height ?? NODE_HEIGHT))) + ROOM_PADDING,
+});
+
+const frameNode = (id: string, box: Frame_Box, data: Structure_Room_Node['data'], zIndex: number): Structure_Room_Node => ({
+  id,
+  type: 'room',
+  position: { x: box.left, y: box.top },
+  data,
+  draggable: false,
+  selectable: false,
+  deletable: false,
+  connectable: false,
+  focusable: false,
+  zIndex,
+  width: box.right - box.left,
+  height: box.bottom - box.top,
+  measured: { width: box.right - box.left, height: box.bottom - box.top },
+  style: { width: box.right - box.left, height: box.bottom - box.top },
+});
+
+const frameNodes = (flowNodes: Structure_Flow_Node[], rooms: House_Room[], houseName: string): Structure_Room_Node[] => {
+  const inside = flowNodes.filter((item) => !OUTSIDE_KINDS.has(item.data.node.kind) || item.data.node.roomId);
+  const roomBoxes = rooms.flatMap((room) => {
+    const members = inside.filter((item) => item.data.node.roomId === room.id);
+    return members.length ? [{ room, box: boxOf(members) }] : [];
   });
+  const emptyRooms = rooms.filter((room) => !roomBoxes.some((item) => item.room.id === room.id));
+  const anchor = roomBoxes.length
+    ? { left: Math.max(...roomBoxes.map((item) => item.box.right)) + EMPTY_ROOM_GAP, top: Math.min(...roomBoxes.map((item) => item.box.top)) }
+    : inside.length
+      ? { left: boxOf(inside).left, top: boxOf(inside).top - EMPTY_ROOM_HEIGHT - EMPTY_ROOM_GAP }
+      : { left: 0, top: 0 };
+  const emptyBoxes = emptyRooms.map((room, index) => {
+    const left = anchor.left + index * (EMPTY_ROOM_WIDTH + EMPTY_ROOM_GAP);
+    return { room, box: { left, top: anchor.top, right: left + EMPTY_ROOM_WIDTH, bottom: anchor.top + EMPTY_ROOM_HEIGHT } };
+  });
+  const allRooms = [...roomBoxes, ...emptyBoxes];
+  const boxes = [...(inside.length ? [boxOf(inside)] : []), ...allRooms.map((item) => item.box)];
+  const houseFrame = boxes.length
+    ? [
+        frameNode(
+          HOUSE_FRAME_ID,
+          {
+            left: Math.min(...boxes.map((box) => box.left)) - ROOM_PADDING,
+            top: Math.min(...boxes.map((box) => box.top)) - ROOM_PADDING - ROOM_LABEL_SPACE,
+            right: Math.max(...boxes.map((box) => box.right)) + ROOM_PADDING,
+            bottom: Math.max(...boxes.map((box) => box.bottom)) + ROOM_PADDING,
+          },
+          { name: houseName, variant: 'house' },
+          -2,
+        ),
+      ]
+    : [];
+  return [
+    ...houseFrame,
+    ...allRooms.map(({ room, box }) => frameNode(`${ROOM_PREFIX}${room.id}`, box, { name: room.name, variant: 'room', empty: emptyRooms.includes(room) }, -1)),
+  ];
+};
 
 const Fit_On_Change = ({ fitKey }: { fitKey: number }) => {
   const { fitView } = useReactFlow();
@@ -94,26 +154,32 @@ const Fit_On_Change = ({ fitKey }: { fitKey: number }) => {
   return null;
 };
 
-const Structure_Canvas = ({ nodes, edges, rooms, fitKey, onChange }: Structure_Canvas_Props) => {
+const Structure_Canvas = ({ nodes, edges, rooms, houseName, fitKey, status, onChange }: Structure_Canvas_Props) => {
   const { t } = useTranslation('structure');
-  const [flowNodes, setFlowNodes] = useState<Structure_Flow_Node[]>(() => toFlowNodes(nodes, []));
+  const states = nodeFlowStates(nodes, edges, status);
+  const flows = new Map<string, Node_Flow>([...states].map(([id, flow]) => [id, { flow, text: statusText(flow, status?.nodes[id], t) }]));
+  const flowKey = [...flows].map(([id, item]) => `${id}=${item.text}`).join('|');
+  const [flowNodes, setFlowNodes] = useState<Structure_Flow_Node[]>(() => toFlowNodes(nodes, [], flows));
   const [selectedEdge, setSelectedEdge] = useState<string | null>(null);
 
   useEffect(() => {
-    setFlowNodes((current) => toFlowNodes(nodes, current));
-  }, [nodes]);
+    setFlowNodes((current) => toFlowNodes(nodes, current, flows));
+  }, [nodes, flowKey]);
 
-  const flowEdges: Edge[] = edges.map((edge) => ({
-    id: edge.id,
-    source: edge.source,
-    sourceHandle: 'out',
-    target: edge.target,
-    targetHandle: 'in',
-    label: edge.label,
-    className: `kind-${edge.kind ?? 'lan'}${edge.manual ? ' manual' : ''}`,
-    selected: edge.id === selectedEdge,
-    deletable: Boolean(edge.manual),
-  }));
+  const flowEdges: Edge[] = edges.map((edge) => {
+    const flow = edgeFlowState(edge, states);
+    return {
+      id: edge.id,
+      source: edge.source,
+      sourceHandle: 'out',
+      target: edge.target,
+      targetHandle: 'in',
+      label: edge.label,
+      className: `kind-${edge.kind ?? 'lan'}${edge.manual ? ' manual' : ''}${flow ? ` flow-${flow}` : ''}`,
+      selected: edge.id === selectedEdge,
+      deletable: Boolean(edge.manual),
+    };
+  });
 
   const handleNodesChange = (changes: NodeChange[]) => {
     const itemChanges = changes.filter((change) => !('id' in change) || !String(change.id).startsWith(ROOM_PREFIX)) as NodeChange<Structure_Flow_Node>[];
@@ -149,7 +215,7 @@ const Structure_Canvas = ({ nodes, edges, rooms, fitKey, onChange }: Structure_C
   return (
     <div className='Structure_Canvas'>
       <ReactFlow
-        nodes={[...roomNodes(flowNodes, rooms), ...flowNodes]}
+        nodes={[...frameNodes(flowNodes, rooms, houseName), ...flowNodes]}
         edges={flowEdges}
         nodeTypes={NODE_TYPES}
         onNodesChange={handleNodesChange}

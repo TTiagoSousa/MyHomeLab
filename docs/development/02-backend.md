@@ -396,6 +396,8 @@ and spaces, so `{{set.Ação}}` reads the `Acao` that **Set values** writes.
   (`todo`), in the `todoList` ("Servidores") and in the `todoParent` sub-list ("Serviços em baixo"), both created
   when missing (`TodoService.ensureList` / `ensureSubList`). The title takes
   `{serviço}`, `{servidor}`, `{url}`, `{erro}` and `{vmid}` (default "{serviço} em baixo · {servidor}").
+  Every target's last result (with its host) is kept in `PingResult` (`savePingResults`; targets
+  that left the step are removed), which colours the structure diagram.
   The notification and the task share the subject `ping:<workflow>:<node>:<app or address>`. A
   service counts as already down while it has an open notification or task: from this workflow
   (any step: `ping:<workflow>:…` or `workflow:<workflow>:<node>:<key>` from Notify / Tasks, matched

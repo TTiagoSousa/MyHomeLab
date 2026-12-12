@@ -4,9 +4,11 @@
   "tabs": "Houses",
   "toolbar": {
     "rules": "Diagram rules",
+    "pings": "Pings",
     "addBox": "Add box",
     "ask": "Ask the AI",
-    "generating": "Drawing…"
+    "generating": "Drawing…",
+    "arrange": "Tidy up"
   },
   "ask": {
     "label": "What you want in the diagram (optional)",
@@ -20,6 +22,30 @@
     "room": "Room",
     "noRoom": "No room",
     "submit": "Add"
+  },
+  "pings": {
+    "title": "Workflow pings",
+    "hint": "Every target of the Ping steps. Anything no box recognises on its own waits to be linked.",
+    "empty": "No workflow has pinged yet. Create a workflow with a Ping step (for example to the routers) and the result shows up here.",
+    "shownIn": "In {{box}}",
+    "auto": "automatic",
+    "manual": "by hand",
+    "link": "Link to a box",
+    "unlink": "Unlink",
+    "createBox": "Create box",
+    "unlinked_one": "{{count}} to link",
+    "unlinked_other": "{{count}} to link"
+  },
+  "flow": {
+    "legend": "Status",
+    "up": "Responding",
+    "down": "Down",
+    "stale": "No recent data",
+    "cut": "No path",
+    "cutHint": "something above this box is down",
+    "ms": "{{ms}} ms",
+    "derived": "{{up}} of {{total}} responding",
+    "from": "Workflow {{workflow}} › {{target}}"
   },
   "status": {
     "generating": "The AI is drawing this house's structure…"
@@ -45,7 +71,8 @@
   },
   "canvas": {
     "minimap": "Diagram map",
-    "manual": "by hand"
+    "manual": "by hand",
+    "emptyRoom": "Empty"
   },
   "kinds": {
     "internet": "Internet",
@@ -57,5 +84,16 @@
     "app": "App",
     "device": "Device",
     "custom": "Box"
+  },
+  "chat": {
+    "title": "Diagram chat",
+    "open": "Open the diagram chat",
+    "close": "Close the chat",
+    "openInAssistant": "Open in Assistant",
+    "opening": "Opening…",
+    "empty": "Say what you want to change, for example “put the switch in the living room” or “add the NAS under the router”. Changes show up on the diagram right away.",
+    "thinking": "Changing the diagram…",
+    "placeholder": "Ask for a change to the diagram…",
+    "send": "Send"
   }
 }

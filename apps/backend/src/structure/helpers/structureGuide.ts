@@ -24,12 +24,21 @@ A IA segue estas regras sempre que desenha ou muda o diagrama de uma casa (Casa 
 - Internet → router principal (ligação "wan").
 - Router → extensores (ligação "mesh"; "lan" se estiverem por cabo).
 - Router → servidores (ligação "lan").
-- Servidor → CT/VM e CT/VM → app (ligação "runs").
+- Servidor → cada CT/VM (ligação "runs"): um ramo por CT/VM.
+- CT/VM → cada app ligada que corre lá (ligação "runs"), com o endereço da app no detalhe.
 - Dispositivos ao router ou ao extensor onde estão (ligação "wifi" ou "lan").
 
+## Casa e divisões
+- A casa e as divisões não são caixas: a página desenha-as como molduras. A da casa fica à volta de tudo menos a Internet; as das divisões ficam dentro dela.
+- Nunca cries caixas para a casa nem para as divisões, nem setas para elas.
+- Cada coisa fica na divisão onde está. O que não tem divisão (o servidor, por exemplo) fica só na casa, por baixo das divisões, com os CT/VM e as apps.
+- Uma divisão sem nada aparece na mesma, vazia.
+
 ## Como se arruma
-- Cada coisa fica na divisão onde está; o que não tem divisão fica fora das divisões.
-- De cima para baixo: Internet, rede, servidores, máquinas, apps.
+- A rede numa coluna, de cima para baixo: Internet, router principal, extensores.
+- Cada servidor fica à direita dessa coluna, à altura do que está por baixo do router onde liga.
+- Os CT/VM de um servidor ficam todos numa só fila por baixo dele, centrada nele.
+- As apps de cada CT/VM ficam empilhadas logo por baixo dele.
 - Nomes curtos: o nome da coisa; o IP ou o número do CT/VM vai no detalhe.
 - CT/VM desligados entram na mesma, com "desligado" no detalhe.
 `,

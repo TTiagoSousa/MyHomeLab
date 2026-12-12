@@ -3,6 +3,7 @@ import {
   Diagram,
   DiagramEdge,
   DiagramNode,
+  DiagramStatusFrom,
   EDGE_KINDS,
   NODE_KINDS,
   REF_TYPES,
@@ -20,6 +21,17 @@ const number = (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value)
     ? Math.round(value)
     : undefined;
+
+/** { workflowId, nodeId, key } → o alvo; null → tirar; outra coisa → não mexer. */
+const statusFromOf = (value: unknown): DiagramStatusFrom | null | undefined => {
+  if (value === null) return null;
+  if (typeof value !== 'object') return undefined;
+  const raw = value as Record<string, unknown>;
+  const workflowId = text(raw.workflowId, 60);
+  const nodeId = text(raw.nodeId, 120);
+  const key = text(raw.key, 250);
+  return workflowId && nodeId && key ? { workflowId, nodeId, key } : undefined;
+};
 
 const oneOf = <T extends string>(list: readonly T[], value: unknown) =>
   list.includes(value as T) ? (value as T) : undefined;
@@ -52,6 +64,7 @@ export function parseDiagram(input: {
     const refRaw = raw.ref as Record<string, unknown> | undefined;
     const refType = refRaw ? oneOf(REF_TYPES, refRaw.type) : undefined;
     const refId = refRaw ? text(refRaw.id, 120) : undefined;
+    const statusFrom = statusFromOf(raw.statusFrom);
     nodes.push({
       id,
       kind: oneOf(NODE_KINDS, raw.kind) ?? 'custom',
@@ -63,6 +76,7 @@ export function parseDiagram(input: {
         ? { x: number(raw.x), y: number(raw.y) }
         : {}),
       ...(raw.manual === true ? { manual: true } : {}),
+      ...(statusFrom !== undefined ? { statusFrom } : {}),
     });
   }
   const edges: DiagramEdge[] = [];

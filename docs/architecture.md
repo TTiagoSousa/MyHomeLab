@@ -307,7 +307,10 @@ stores no credentials and checks no version for them; the app simply gets the sa
 service monitor as the other connected apps, and the "Services down" workflow pings it like the rest. Documents linked to the app (its page → Documents) are how the agent learns its rules.
 
 Service outages are handled only by workflows. Service monitors have no scheduler of their own: their
-status comes from the workflows' Ping step (per app) and from "Check now", and they never notify. The
+status comes from the workflows' Ping step (per app) and from "Check now", and they never notify. Every
+Ping step also keeps each target's last result, and the house structure diagram paints itself from it:
+green moving links when the target answers, red when it is down, grey when the data is old or something
+upstream is down (apps by id, routers and servers by address, anything else linked by hand). The
 "Services down" workflow pings the server's apps every 5 minutes. For each one that is down it first asks
 Proxmox whether the app's CT/VM was shut down by hand (the Proxmox step "Shut down manually?": stopped, and
 the last stop task was requested by a person, not by an API token); if so it does nothing. Otherwise it

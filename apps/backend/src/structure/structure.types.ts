@@ -23,6 +23,13 @@ export type DiagramRefType = (typeof REF_TYPES)[number];
 export const EDGE_KINDS = ['wan', 'lan', 'wifi', 'mesh', 'runs'] as const;
 export type DiagramEdgeKind = (typeof EDGE_KINDS)[number];
 
+/** O alvo de um passo "Ping" de onde vem o estado de uma caixa, escolhido à mão. */
+export interface DiagramStatusFrom {
+  workflowId: string;
+  nodeId: string;
+  key: string;
+}
+
 /**
  * Uma caixa do diagrama. As que vêm do MyHomeLab têm `ref` (o servidor, o CT/VM, o router,
  * a app ou o dispositivo) e um id fixo tirado dele, para as posições sobreviverem a cada
@@ -38,6 +45,8 @@ export interface DiagramNode {
   x?: number;
   y?: number;
   manual?: boolean;
+  /** null = tirar a ligação (num gravar); sem o campo, fica a que havia. */
+  statusFrom?: DiagramStatusFrom | null;
 }
 
 export interface DiagramEdge {

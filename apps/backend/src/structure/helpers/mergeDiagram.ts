@@ -21,8 +21,13 @@ export interface MergeOptions {
  * - quem não traz posição fica com a que tinha; num 'ai', quem já tinha posição fica nela;
  * - num 'ai', o que ele pôs à mão (manual) fica sempre, igual, e caixas novas da IA nunca
  *   são manuais; num 'user', o que é novo passa a manual;
+ * - a origem do estado (statusFrom) fica a que havia, a não ser que venha outra ou null;
+ * - num 'ai', caixas sem ref com o nome da casa ou de uma divisão saem: a página já as
+ *   desenha como molduras;
  * - ligações sem uma das pontas, de uma caixa para si própria ou repetidas saem.
  */
+const nameKey = (name: string) => name.trim().toLowerCase();
+
 export function mergeDiagram(
   previous: Diagram,
   incoming: Diagram,
@@ -34,8 +39,20 @@ export function mergeDiagram(
   const removed = new Set(options.removeManual ?? []);
   const idMap = new Map<string, string>();
   const nodes = new Map<string, DiagramNode>();
+  const frameNames = new Set(
+    [inventory.house.name, ...inventory.rooms.map((room) => room.name)].map(
+      nameKey,
+    ),
+  );
 
   for (const node of incoming.nodes) {
+    if (
+      options.from === 'ai' &&
+      !node.ref &&
+      node.kind === 'custom' &&
+      frameNames.has(nameKey(node.label))
+    )
+      continue;
     let id = node.id;
     if (node.ref) {
       const refId = refNodeId(node.ref.type, node.ref.id);
@@ -68,13 +85,22 @@ export function mergeDiagram(
         : (newPosition ?? oldPosition)) ?? {};
     const manual =
       options.from === 'user' ? (old ? Boolean(old.manual) : true) : false;
-    const { x: _x, y: _y, manual: _manual, ...rest } = node;
+    const statusFrom =
+      node.statusFrom === undefined ? old?.statusFrom : node.statusFrom;
+    const {
+      x: _x,
+      y: _y,
+      manual: _manual,
+      statusFrom: _statusFrom,
+      ...rest
+    } = node;
     nodes.set(id, {
       ...rest,
       id,
       roomId: node.roomId && rooms.has(node.roomId) ? node.roomId : null,
       ...position,
       ...(manual ? { manual: true } : {}),
+      ...(statusFrom ? { statusFrom } : {}),
     });
   }
 

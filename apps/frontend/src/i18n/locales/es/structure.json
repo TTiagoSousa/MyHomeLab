@@ -4,9 +4,11 @@
   "tabs": "Casas",
   "toolbar": {
     "rules": "Reglas del diagrama",
+    "pings": "Pings",
     "addBox": "Añadir caja",
     "ask": "Pedir a la IA",
-    "generating": "Dibujando…"
+    "generating": "Dibujando…",
+    "arrange": "Ordenar"
   },
   "ask": {
     "label": "Qué quieres en el diagrama (opcional)",
@@ -20,6 +22,30 @@
     "room": "Estancia",
     "noRoom": "Sin estancia",
     "submit": "Añadir"
+  },
+  "pings": {
+    "title": "Pings de los workflows",
+    "hint": "Cada objetivo de los pasos Ping. Lo que ninguna caja reconoce sola queda por vincular.",
+    "empty": "Ningún workflow ha hecho ping todavía. Crea un workflow con un paso Ping (por ejemplo a los routers) y el resultado aparece aquí.",
+    "shownIn": "En {{box}}",
+    "auto": "automático",
+    "manual": "a mano",
+    "link": "Vincular a una caja",
+    "unlink": "Desvincular",
+    "createBox": "Crear caja",
+    "unlinked_one": "{{count}} por vincular",
+    "unlinked_other": "{{count}} por vincular"
+  },
+  "flow": {
+    "legend": "Estado",
+    "up": "Respondiendo",
+    "down": "Caído",
+    "stale": "Sin datos recientes",
+    "cut": "Sin camino",
+    "cutHint": "algo por encima de esta caja está caído",
+    "ms": "{{ms}} ms",
+    "derived": "{{up}} de {{total}} responden",
+    "from": "Workflow {{workflow}} › {{target}}"
   },
   "status": {
     "generating": "La IA está dibujando la estructura de esta casa…"
@@ -45,7 +71,8 @@
   },
   "canvas": {
     "minimap": "Mapa del diagrama",
-    "manual": "a mano"
+    "manual": "a mano",
+    "emptyRoom": "Vacía"
   },
   "kinds": {
     "internet": "Internet",
@@ -57,5 +84,16 @@
     "app": "App",
     "device": "Dispositivo",
     "custom": "Caja"
+  },
+  "chat": {
+    "title": "Chat del diagrama",
+    "open": "Abrir el chat del diagrama",
+    "close": "Cerrar el chat",
+    "openInAssistant": "Abrir en el Asistente",
+    "opening": "Abriendo…",
+    "empty": "Di lo que quieres cambiar, por ejemplo «pon el switch en el salón» o «añade el NAS debajo del router». Los cambios aparecen enseguida en el diagrama.",
+    "thinking": "Cambiando el diagrama…",
+    "placeholder": "Pide un cambio en el diagrama…",
+    "send": "Enviar"
   }
 }

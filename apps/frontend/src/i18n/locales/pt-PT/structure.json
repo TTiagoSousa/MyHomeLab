@@ -4,9 +4,11 @@
   "tabs": "Casas",
   "toolbar": {
     "rules": "Regras do diagrama",
+    "pings": "Pings",
     "addBox": "Adicionar caixa",
     "ask": "Pedir à IA",
-    "generating": "A desenhar…"
+    "generating": "A desenhar…",
+    "arrange": "Arrumar"
   },
   "ask": {
     "label": "O que queres no diagrama (opcional)",
@@ -20,6 +22,30 @@
     "room": "Divisão",
     "noRoom": "Sem divisão",
     "submit": "Adicionar"
+  },
+  "pings": {
+    "title": "Pings dos workflows",
+    "hint": "Cada alvo dos passos Ping. O que nenhuma caixa reconhece sozinha fica por ligar.",
+    "empty": "Ainda nenhum workflow fez ping. Cria um workflow com um passo Ping (por exemplo aos routers) e o resultado aparece aqui.",
+    "shownIn": "Em {{box}}",
+    "auto": "automático",
+    "manual": "à mão",
+    "link": "Ligar a uma caixa",
+    "unlink": "Desligar",
+    "createBox": "Criar caixa",
+    "unlinked_one": "{{count}} por ligar",
+    "unlinked_other": "{{count}} por ligar"
+  },
+  "flow": {
+    "legend": "Estado",
+    "up": "A responder",
+    "down": "Em baixo",
+    "stale": "Sem dados recentes",
+    "cut": "Sem caminho",
+    "cutHint": "algo acima desta caixa está em baixo",
+    "ms": "{{ms}} ms",
+    "derived": "{{up}} de {{total}} respondem",
+    "from": "Workflow {{workflow}} › {{target}}"
   },
   "status": {
     "generating": "A IA está a desenhar a estrutura desta casa…"
@@ -45,7 +71,8 @@
   },
   "canvas": {
     "minimap": "Mapa do diagrama",
-    "manual": "à mão"
+    "manual": "à mão",
+    "emptyRoom": "Vazia"
   },
   "kinds": {
     "internet": "Internet",
@@ -57,5 +84,16 @@
     "app": "App",
     "device": "Dispositivo",
     "custom": "Caixa"
+  },
+  "chat": {
+    "title": "Chat do diagrama",
+    "open": "Abrir o chat do diagrama",
+    "close": "Fechar o chat",
+    "openInAssistant": "Abrir no Assistente",
+    "opening": "A abrir…",
+    "empty": "Diz o que queres mudar, por exemplo «põe o switch na sala» ou «junta o NAS por baixo do router». As mudanças aparecem logo no diagrama.",
+    "thinking": "A mudar o diagrama…",
+    "placeholder": "Pede uma mudança ao diagrama…",
+    "send": "Enviar"
   }
 }

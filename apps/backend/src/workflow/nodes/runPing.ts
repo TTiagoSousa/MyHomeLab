@@ -11,13 +11,15 @@ import {
 import { lisbonTime } from 'src/service-monitor/helpers/lisbonTime';
 import { PingTarget, pingTargets } from '../helpers/pingTargets';
 import { pingTitle } from '../helpers/pingTitle';
+import { savePingResults } from '../helpers/savePingResults';
 import { renderTemplate } from '../helpers/renderTemplate';
 import { NodeContext, NodeRunner, configText } from './nodeContext';
 
 /**
  * O passo "Ping", sem IA: testa um endereço, uma lista ou as apps ligadas de um servidor,
  * uma a uma (com nova tentativa antes de dar como em baixo). O resultado de cada app fica
- * também no estado do serviço dela (página dos Serviços), que não tem vigia próprio.
+ * também no estado do serviço dela (página dos Serviços), que não tem vigia próprio, e o
+ * de cada alvo no PingResult (o diagrama da Estrutura pinta-se daí).
  * Por cada uma em baixo pode abrir uma notificação e uma tarefa nas Tarefas, na lista e
  * na sub-lista escolhidas (criadas se não existirem) — ou deixar isso para os passos
  * seguintes (Para cada → Notificar / Tarefas). "Já em baixo" = o serviço ainda tem uma
@@ -223,6 +225,7 @@ export const runPing: NodeRunner = async (context) => {
 
   const results = await checkAll(targets, attempts, pauseMs);
   await saveMonitorStatus(context, targets, results);
+  await savePingResults(context, targets, results);
   const subjects = targets.map((target) => subjectOf(context, target));
   const [open, before] = await Promise.all([
     openFor(context, targets),

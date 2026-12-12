@@ -55,7 +55,7 @@ export function buildStructureTools(context: AgentContext): AgentTool[] {
     {
       name: 'structure_save',
       description:
-        'Grava o diagrama de uma casa tal como fica, a pedido dele (mover, renomear, juntar uma caixa ou uma ligação, tirar algo). Manda o diagrama TODO (o de structure_get, com as mudanças): o que deixares de fora sai. Caixas: { id, kind (internet|router|extender|switch|server|guest|app|device|custom), label, detail?, roomId?, ref?: { type: server|guest|router|app|device, id }, x?, y? }; ligações: { id?, source, target, kind? (wan|lan|wifi|mesh|runs), label? }. O que é novo fica marcado como dele (a IA não o tira quando refaz). Um ref que não existe na casa é ignorado.',
+        'Grava o diagrama de uma casa tal como fica, a pedido dele (mover, renomear, juntar uma caixa ou uma ligação, tirar algo). Manda o diagrama TODO (o de structure_get, com as mudanças): o que deixares de fora sai. Caixas: { id, kind (internet|router|extender|switch|server|guest|app|device|custom), label, detail?, roomId?, ref?: { type: server|guest|router|app|device, id }, x?, y?, statusFrom? (de onde vem o estado verde/vermelho: manda como veio) }; ligações: { id?, source, target, kind? (wan|lan|wifi|mesh|runs), label? }. O que é novo fica marcado como dele (a IA não o tira quando refaz). Um ref que não existe na casa é ignorado.',
       inputSchema: {
         type: 'object',
         properties: {
