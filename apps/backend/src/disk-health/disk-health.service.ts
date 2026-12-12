@@ -19,6 +19,7 @@ import {
 } from 'src/proxmox/proxmox.client';
 import { parseSmart } from './helpers/parseSmart';
 import { DiskIssue, DiskSnapshot, evaluateDisk } from './helpers/evaluateDisk';
+import { lisbonToday } from 'src/utils/lisbonTime';
 
 /** Quantos dias para trás contam para dizer que um contador "subiu". */
 const TREND_DAYS = 7;
@@ -86,9 +87,9 @@ interface Alert {
   issues: DiskIssue[];
 }
 
+/** O dia (guardado à meia-noite UTC) é o de Portugal: no verão a 00:30 já é amanhã. */
 const startOfDay = (offsetDays = 0) => {
-  const date = new Date();
-  date.setUTCHours(0, 0, 0, 0);
+  const date = new Date(`${lisbonToday()}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() - offsetDays);
   return date;
 };

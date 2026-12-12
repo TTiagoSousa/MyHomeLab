@@ -1,7 +1,7 @@
 import { renderTemplate } from './renderTemplate';
 import { RunOutputs, TOKEN_SOURCE, resolveToken } from './templateToken';
 
-const ONLY_TOKEN = new RegExp(String.raw`^\s*${TOKEN_SOURCE}\s*$`);
+const ONLY_TOKEN = new RegExp(String.raw`^\s*${TOKEN_SOURCE}\s*$`, 'u');
 
 /**
  * Como o renderTemplate, mas um campo que é só uma ficha ("{{ler.emails}}") fica com o

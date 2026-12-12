@@ -190,3 +190,113 @@ describe('no chat, o que apaga ou não se desfaz pede um cartão', () => {
     ).not.toContain('hunter2');
   });
 });
+
+describe('cartões por ação (auditoria: apagar, desligar e expor sem sim)', () => {
+  it.each([
+    [
+      'vaultwarden_user_action',
+      { user: 'a@example.com', action: 'remove_2fa' },
+    ],
+    ['jellyfin_user_manage', { user: 'x', action: 'delete' }],
+    ['dispatcharr_recordings', { action: 'delete', id: 3 }],
+    ['adguard_set_domain_rule', { domain: 'example.com', action: 'remove' }],
+    ['adguard_manage_filter', { action: 'disable', url: 'x' }],
+    ['adguard_manage_rewrite', { action: 'delete', domain: 'a.test' }],
+    ['adguard_set_protection', { enabled: false }],
+    ['tplink_router_reservation', { action: 'delete', device: 'x' }],
+    ['tplink_router_port_forward', { action: 'add', external_port: '22' }],
+    ['tplink_router_access_control', { mode: 'whitelist' }],
+    ['tplink_router_wifi_set', { network: 'main', band: '5g', enabled: false }],
+    ['health_change', { action: 'delete', kind: 'workout', id: 'w1' }],
+    ['pve_guest_power', { guest: '101', action: 'stop' }],
+    ['pve_guest_power', { guest: '101', action: 'shutdown' }],
+    ['pve_set_resources', { guest: '101', disk_grow_gb: 10 }],
+    ['nginx_proxy_manager_update_host', { host: '3' }],
+    ['nginx_proxy_manager_toggle_host', { host: '3', enabled: false }],
+    ['ha_call_service', { domain: 'hassio', service: 'addon_uninstall' }],
+    ['ha_call_service', { domain: 'homeassistant', service: 'stop' }],
+    ['ha_call_service', { domain: 'recorder', service: 'purge' }],
+    ['ha_call_service', { domain: 'lock', service: 'unlock' }],
+    ['postgres_cancel', { pid: 1, terminate: true }],
+    ['clickhouse_kill', { queryId: 'q' }],
+    ['trek_write', { tool: 'delete_trip', confirm: true }],
+    ['immich_set_settings', { changes: {}, confirm: true }],
+    ['paperless_bulk_edit', { documents: [1], confirm: true }],
+    ['paperless_set_settings', { changes: {}, confirm: true }],
+    ['stirling_set_settings', { settings: {}, confirm: true }],
+    ['update_run', { update: 'forgejo' }],
+    ['workflow_run', { workflow: 'w' }],
+    ['workflow_create_from_template', { template: 'proxmox-install' }],
+    ['workflow_update', { workflow: 'w', enabled: true }],
+  ])('%s %j pede cartão no chat', (tool, input) => {
+    expect(chatCardNeeded(tool, input, 'chat')).toContain(tool);
+  });
+
+  it.each([
+    ['vaultwarden_user_action', { user: 'a', action: 'enable' }],
+    ['adguard_set_domain_rule', { domain: 'example.com', action: 'block' }],
+    ['pve_guest_power', { guest: '101', action: 'start' }],
+    ['pve_set_resources', { guest: '101', cores: 2 }],
+    ['ha_call_service', { domain: 'light', service: 'turn_on' }],
+    ['ha_call_service', { domain: 'hassio', service: 'addon_restart' }],
+    ['postgres_cancel', { pid: 1 }],
+    ['immich_set_settings', { changes: {} }],
+    ['trek_write', { tool: 'create_trip' }],
+    ['workflow_update', { workflow: 'w', name: 'x' }],
+  ])('%s %j corre sem cartão', (tool, input) => {
+    expect(chatCardNeeded(tool, input, 'chat')).toBeNull();
+  });
+
+  it('um workflow que envia ou apaga emails pede cartão e diz que passos', () => {
+    const nodes = [
+      { id: 'q', type: 'trigger', name: 'Quando', config: { mode: 'manual' } },
+      {
+        id: 'e',
+        type: 'gmail',
+        name: 'Enviar',
+        config: { operation: 'message.send' },
+      },
+      {
+        id: 'l',
+        type: 'gmail',
+        name: 'Lixo',
+        config: { operation: 'message.trash' },
+      },
+    ];
+    const card = chatCardNeeded(
+      'workflow_create',
+      { name: 'x', nodes },
+      'chat',
+    );
+    expect(card).toContain('Enviar (gmail message.send)');
+    expect(card).toContain('Lixo (gmail message.trash)');
+    expect(
+      chatCardNeeded(
+        'workflow_create',
+        {
+          name: 'x',
+          nodes: [
+            nodes[0],
+            {
+              id: 'r',
+              type: 'gmail',
+              name: 'Ler',
+              config: { operation: 'message.getMany' },
+            },
+          ],
+        },
+        'chat',
+      ),
+    ).toBeNull();
+  });
+
+  it('o cartão tira segredos do que mostra', () => {
+    expect(
+      chatCardNeeded(
+        'nginx_proxy_manager_update_host',
+        { host: '3', changes: { password: 'hunter2hunter2' } },
+        'chat',
+      ),
+    ).not.toContain('hunter2');
+  });
+});

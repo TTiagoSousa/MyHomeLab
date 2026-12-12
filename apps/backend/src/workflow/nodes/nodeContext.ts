@@ -36,6 +36,8 @@ export interface NodeContext {
   /** Os nomes dos nós que já correram, por id (para o pedido ao agente). */
   names: Record<string, string>;
   triggerData: Record<string, unknown>;
+  /** Abortado quando o passo passa do tempo máximo (os nós que o usam param a meio). */
+  signal?: AbortSignal;
   deps: {
     prisma: PrismaService;
     assistant: AssistantService;

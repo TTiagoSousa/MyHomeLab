@@ -27,7 +27,7 @@ const Workflows = () => {
   const navigate = useNavigate();
   const { setAlert } = useAlert();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { workflows, loading, error, createWorkflow, importWorkflow } = useWorkflows();
+  const { workflows, loading, error, startingId, createWorkflow, importWorkflow, runWorkflow } = useWorkflows();
   const { templates, loading: loadingTemplates, error: templatesError, createFromTemplate } = useWorkflowTemplates();
   const [starting, setStarting] = useState(false);
   const importInput = useRef<HTMLInputElement>(null);
@@ -219,19 +219,22 @@ const Workflows = () => {
             {visibleWorkflows.length > 0 && (
               <ul className='Workflows_Rows Workflows_Table'>
                 <li className='Workflows_Table_Head' aria-hidden='true'>
-                  <span />
-                  <span>{t('list.name')}</span>
-                  <span>{t('list.trigger')}</span>
-                  <span>{t('list.steps')}</span>
-                  <span>{t('list.last')}</span>
+                  <span className='Workflows_Table_Cols'>
+                    <span>{t('list.state')}</span>
+                    <span>{t('list.name')}</span>
+                    <span>{t('list.trigger')}</span>
+                    <span>{t('list.steps')}</span>
+                    <span>{t('list.last')}</span>
+                  </span>
+                  <span className='Workflows_Run_Space' />
                 </li>
                 {visibleWorkflows.map((workflow) => {
                   const trigger = workflow.nodes.find((node) => node.type === 'trigger');
                   const steps = workflow.nodes.filter((node) => node.type !== 'trigger');
                   return (
                   <li key={workflow.id}>
-                    <button type='button' onClick={() => navigate(`/MyHomeLab/Workflows/${workflow.id}${workflow.openRuns > 0 ? '?mode=runs' : ''}`)}>
-                      <span className={`Workflows_Dot${workflow.enabled ? ' on' : ''}`} role='img' aria-label={t(workflow.enabled ? 'state.on' : 'state.off')} />
+                    <button type='button' className='Workflows_Row_Open' onClick={() => navigate(`/MyHomeLab/Workflows/${workflow.id}${workflow.openRuns > 0 ? '?mode=runs' : ''}`)}>
+                      <span className={`Workflow_Status Workflows_State${workflow.enabled ? ' on' : ''}`}>{t(workflow.enabled ? 'state.on' : 'state.off')}</span>
                       <span className='Workflows_Row_Main'>
                         <b>{workflow.name}</b>
                         <span className='Workflow_Muted'>{workflow.project?.name ?? t('filters.none')}</span>
@@ -264,6 +267,10 @@ const Workflows = () => {
                           <span className='Workflow_Muted'>{workflow.createdBy !== 'user' ? t('draftBy', { name: workflow.createdBy }) : t('neverRan')}</span>
                         )}
                       </span>
+                    </button>
+                    <button type='button' className='Workflows_Run' onClick={() => runWorkflow(workflow.id)} disabled={Boolean(startingId)} aria-label={`${t('actions.runNow')} · ${workflow.name}`}>
+                      <Icon.Send />
+                      <span>{startingId === workflow.id ? t('actions.starting') : t('actions.runNow')}</span>
                     </button>
                   </li>
                   );

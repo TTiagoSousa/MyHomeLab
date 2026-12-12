@@ -3,7 +3,6 @@ import type { Rule_Form } from './ruleForm';
 
 const quoted = (values: string[]) => values.map((value) => `"${value}"`).join(', ');
 
-/** A regra numa frase: "emails de … com … no assunto → etiqueta …, arquiva e marca como lido." */
 export const ruleSummary = (form: Rule_Form, t: TFunction): string => {
   const conditions = [
     form.fromContains.length ? t('summary.from', { values: quoted(form.fromContains) }) : null,

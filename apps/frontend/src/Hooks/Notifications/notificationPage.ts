@@ -15,7 +15,8 @@ export const emailProposalsAccount = (notification: AppNotification) =>
   notification.subject?.slice(EMAIL_PROPOSALS_PREFIX.length) || null;
 
 export const askPage = (notification: AppNotification) => {
-  const [, , taskId] = notification.subject?.split(':') ?? [];
+  const [prefix, first, second] = notification.subject?.split(':') ?? [];
+  const taskId = prefix === 'board-question' ? first : second;
   return taskId ? `/MyHomeLab/Projects/${taskId}` : '/MyHomeLab/Docs';
 };
 

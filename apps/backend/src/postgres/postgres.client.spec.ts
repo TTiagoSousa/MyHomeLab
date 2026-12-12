@@ -1,6 +1,8 @@
 const queries: { text: unknown }[] = [];
 let connectError: unknown = null;
 let queryResult: unknown = { rows: [], fields: [] };
+let roleFails = false;
+let superuser = 'on';
 
 jest.mock('pg', () => ({
   Client: jest.fn().mockImplementation((config: unknown) => ({
@@ -12,6 +14,12 @@ jest.mock('pg', () => ({
     end: jest.fn(() => Promise.resolve()),
     query: jest.fn((text: unknown) => {
       queries.push({ text });
+      if (roleFails && text === 'SET LOCAL ROLE pg_read_all_data') {
+        return Promise.reject(new Error('permission denied to set role'));
+      }
+      if (typeof text === 'string' && text.includes('is_superuser')) {
+        return Promise.resolve({ rows: [{ superuser }], fields: [] });
+      }
       return Promise.resolve(
         typeof text === 'string' ? { rows: [], fields: [] } : queryResult,
       );
@@ -34,6 +42,24 @@ describe('postgres client', () => {
   beforeEach(() => {
     queries.length = 0;
     connectError = null;
+    roleFails = false;
+    superuser = 'on';
+  });
+
+  it('refuses the query when a superuser cannot drop to pg_read_all_data', async () => {
+    roleFails = true;
+    await expect(
+      readOnlyQuery(new Client(), 'SELECT a FROM t', 2),
+    ).rejects.toThrow(/superutilizador/);
+    expect(queries.map((query) => query.text)).toContain('ROLLBACK');
+  });
+
+  it('runs as the login itself when it is not a superuser', async () => {
+    roleFails = true;
+    superuser = 'off';
+    queryResult = { rows: [{ a: 1 }], fields: [{ name: 'a' }] };
+    const { result } = await readOnlyQuery(new Client(), 'SELECT a FROM t', 2);
+    expect(result.rows).toEqual([{ a: 1 }]);
   });
 
   it('keeps the location in the url without the password', () => {

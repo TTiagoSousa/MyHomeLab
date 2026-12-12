@@ -7,7 +7,10 @@ import {
   GOOGLE_MCP_APPS,
   grantedServers,
 } from 'src/connected-account/google/googleMcp.client';
-import { appMcpAccessToken } from 'src/connected-account/helpers/appMcp';
+import {
+  appMcpAccessToken,
+  recordAppMcpTokenFailure,
+} from 'src/connected-account/helpers/appMcp';
 import { AgentContext } from './agent-context';
 import { DirectMcp } from './trekDirect';
 import { AgentTool } from '../claude-agent.client';
@@ -133,7 +136,16 @@ export async function googleMcpDirect(
           usable,
           token: await appMcpAccessToken(mcp.refreshToken),
         };
-      } catch {
+      } catch (error) {
+        // Não desaparece em silêncio: o erro fica na conta (a página mostra-o).
+        if (mcpApp) {
+          await recordAppMcpTokenFailure(
+            context.connectedAccountRepository,
+            mcpApp,
+            mcp,
+            error,
+          ).catch(() => undefined);
+        }
         return null;
       }
     }),

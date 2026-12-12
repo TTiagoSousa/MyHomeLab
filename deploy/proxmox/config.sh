@@ -45,6 +45,8 @@ SETTINGS=(
   "GOOGLE_CLIENT_SECRET|Google OAuth client secret.|secret"
   "FRONTEND_URL|Address the app is opened at, e.g. https://myhomelab.example.com|url"
   "GOOGLE_OAUTH_REDIRECT_URI|Google OAuth redirect URI — must be registered in the Google Cloud console.|url"
+  "TRUSTED_PROXIES|Reverse proxy in front of MyHomeLab (e.g. Nginx Proxy Manager): IPs or CIDRs, comma-separated. Without it every visitor looks like the proxy and the login limit blocks everyone at once.|proxies"
+  "BACKUP_OFFSITE_DIR|Folder mounted from another machine (NFS, SMB…) that gets a copy of the daily database dump. Empty: the backups stay only in this container.|path"
 )
 
 # --- reading and writing the env file --------------------------------------------------
@@ -107,8 +109,17 @@ edit_setting() { # edit_setting KEY description kind
       "$(H 12)" "$W" "$(value_of "$key")")" || rc=$?
     [ "$rc" -eq 0 ] || return 0          # Cancel/Esc keeps the previous value
     value="$(printf '%s' "$value" | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
-    if [[ "$value" == *'"'* ]]; then
-      wt --title "Invalid value" --msgbox "Values cannot contain double quotes." "$(H 8)" "$W" || true
+    # O ficheiro é lido como root (load_env) e pelo systemd: nada que a shell expanda.
+    if ! env_value_ok "$value"; then
+      wt --title "Invalid value" --msgbox "Values cannot contain \", \$, \` or \\." "$(H 8)" "$W" || true
+      continue
+    fi
+    if [ "$kind" = proxies ] && [ -n "$value" ] && ! [[ "$value" =~ ^[0-9A-Fa-f:./]+([[:space:]]*,[[:space:]]*[0-9A-Fa-f:./]+)*$ ]]; then
+      wt --title "Invalid value" --msgbox "Use IP addresses or CIDRs separated by commas\ne.g. 192.0.2.10 or 192.0.2.0/24" "$(H 9)" "$W" || true
+      continue
+    fi
+    if [ "$kind" = path ] && [ -n "$value" ] && ! [[ "$value" =~ ^/[A-Za-z0-9._/-]+$ ]]; then
+      wt --title "Invalid value" --msgbox "Use an absolute path, e.g. /mnt/backups/myhomelab" "$(H 8)" "$W" || true
       continue
     fi
     if [ "$kind" = url ] && [ -n "$value" ]; then

@@ -1,5 +1,6 @@
 @use '../../../Styles/Fonts.scss' as Font;
 @use '../../../Styles/Mixins.scss' as Mixin;
+@use '../../../Styles/Breakpoints.scss' as Breakpoint;
 
 .Tplink_Router{
   .Tplink_Router_Connection{
@@ -315,7 +316,7 @@
     .Dropdown_Field{ height: 38px; }
   }
 
-  @media (max-width: 900px){
+  @media (max-width: Breakpoint.$tablet){
     .Tplink_Router_Boxes{ grid-template-columns: minmax(0, 1fr); }
 
     .Tplink_Router_Tab_Body{ min-height: 0; padding: 12px; }

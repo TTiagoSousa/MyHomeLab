@@ -49,7 +49,8 @@
     "close": "Close",
     "settings": "Settings",
     "back": "Back to workflows",
-    "runWithData": "Run with data"
+    "runWithData": "Run with data",
+    "starting": "Starting…"
   },
   "alerts": {
     "saved": "Workflow saved.",
@@ -203,7 +204,11 @@
     "backupId": "backup",
     "more": "more left",
     "taskId": "task",
-    "restarts": "restarts"
+    "restarts": "restarts",
+    "manual": "shut down by hand",
+    "reason": "reason",
+    "user": "who shut it down",
+    "when": "when it was shut down"
   },
   "stepStatus": {
     "PENDING": "Not run yet",
@@ -338,6 +343,8 @@
     "duplicate": "Duplicate workflow",
     "maxSendsPerDay": "Maximum emails sent per day",
     "maxSendsPerDayHint": "Sends, replies and drafts of this workflow. Empty = 30; 0 = no limit.",
+    "maxTokensPerDay": "AI token cap per day",
+    "maxTokensPerDayHint": "AI and agent steps stop running once the workflow spends this in a day. Empty or 0 = no cap.",
     "quiet": "Quiet hours",
     "quietFrom": "From",
     "quietTo": "To",
@@ -358,6 +365,7 @@
     "retries": "Retry on failure",
     "retriesHint": "How many times (0 = no retry).",
     "retryMinutes": "Minutes between tries",
+    "retryMinutesHint": "Each new try waits twice as long as the previous one (at most 1 day).",
     "deleteNode": "Delete step",
     "docs": "Documents",
     "insertData": "Insert data from another step",
@@ -381,7 +389,7 @@
       "pollMinutesHint": "From 1 to 60.",
       "interval": "Every X time",
       "every": "How often",
-      "everyHint": "Counts from when you turn it on or save.",
+      "everyHint": "Counts from when you turn it on or save. If the previous round has not finished yet, this one is skipped.",
       "gmailQueryPlaceholder": "in:inbox from:bank",
       "batch": "In batch",
       "batchHint": "One run per check, with all the new emails (instead of one per email).",
@@ -487,12 +495,29 @@
       "title": "Title",
       "message": "Message",
       "dedupeKey": "One notice per (optional)",
-      "dedupeKeyHint": "With a token (e.g. the server and machine number), each run updates the same notice instead of creating another. Empty: a new notice every time."
+      "dedupeKeyHint": "With a token (e.g. the server and machine number), each run updates the same notice instead of creating another. Empty: a new notice every time.",
+      "kind": "Type",
+      "kindHint": "\"Service down\" shows up like the monitor's outages, in the Android app and in Notifications.",
+      "kinds": {
+        "notice": "Notice",
+        "serviceDown": "Service down"
+      }
     },
     "todo": {
       "list": "List",
       "chooseList": "Pick the list",
-      "notes": "Notes"
+      "notes": "Notes",
+      "listMode": "List",
+      "listModes": {
+        "choose": "Choose",
+        "name": "By name"
+      },
+      "listName": "List name",
+      "listNameHint": "Created if it does not exist. Accepts fields from earlier steps.",
+      "parent": "Sub-list (optional)",
+      "parentHint": "A sub-list of the list with this name, created if it does not exist; the task goes in it. Empty: straight in the list.",
+      "dedupeKey": "One task per (optional)",
+      "dedupeKeyHint": "With a field (e.g. the service), the same key updates the same task instead of creating another, and reopens it if it was done. Empty: a new task every time."
     },
     "board": {
       "project": "Project",
@@ -671,6 +696,7 @@
         "guest": {
           "status": "The current state of a CT or VM: running or not, CPU and memory.",
           "config": "The configuration of a CT or VM (memory, disks, network…).",
+          "manualStop": "Checks whether someone shut the CT or VM down in Proxmox: goes through \"yes\" if the last stop was requested by a person; \"no\" if it is running, crashed, was stopped by MyHomeLab or could not be checked. Read only.",
           "start": "Starts the CT or VM and waits for it to boot.",
           "shutdown": "Shuts the CT or VM down gracefully (like pressing the button).",
           "reboot": "Reboots the CT or VM.",
@@ -762,7 +788,10 @@
       "providers": {
         "all": "All apps",
         "HOME_ASSISTANT": "Home Assistant",
-        "NEXTCLOUD": "Nextcloud"
+        "NEXTCLOUD": "Nextcloud",
+        "FORGEJO": "Forgejo",
+        "DISPATCHARR": "Dispatcharr",
+        "GAMETRACKER": "GamesTracker"
       },
       "partsLabel": "Parts",
       "partsHint": "None ticked means the app itself.",
@@ -1007,6 +1036,98 @@
       "accountHint": "The AdGuard connected in Connected apps.",
       "onlyOne": "The only one connected",
       "writeWarning": "This step changes AdGuard. In a simulated \"Test step\" it does not really run."
+    },
+    "nextcloud": {
+      "hints": {
+        "status.get": "The version, whether it is in maintenance or needs occ upgrade, and whether the account is an admin.",
+        "apps.list": "The enabled apps, with the installed version and the latest one in the App Store (needs an admin account).",
+        "updates.list": "Nextcloud itself and each app with a new version, as separate items, read now. Saves nothing.",
+        "updates.open": "Checks for new versions and opens them in Waiting for study: Nextcloud and each app in its own task. Installing is done by the update workflows (occ on the Nextcloud machine, with a snapshot)."
+      },
+      "account": "Nextcloud",
+      "accountHint": "The Nextcloud connected in Connected apps.",
+      "onlyOne": "The only one connected",
+      "groups": "Parts",
+      "groupsHint": "None ticked: both.",
+      "updateGroups": {
+        "server": "Nextcloud itself",
+        "apps": "The apps (each one separately)"
+      },
+      "writeWarning": "This step opens updates in Waiting for study. In a simulated \"Test step\" it does not really run."
+    },
+    "forgejo": {
+      "hints": {
+        "status.get": "The Forgejo version and the token's account (and whether it is an admin).",
+        "updates.list": "The installed version and the latest one (the releases on Codeberg), read now, just like the app's \"See updates\". Saves nothing.",
+        "updates.open": "Checks for a new version and opens it in Waiting for study, in its own task. Installing is done by the update workflows (on the Forgejo machine, with a snapshot)."
+      },
+      "account": "Forgejo",
+      "accountHint": "The Forgejo connected in Connected apps.",
+      "onlyOne": "The only one connected",
+      "writeWarning": "This step opens updates in Waiting for study. In a simulated \"Test step\" it does not really run."
+    },
+    "dispatcharr": {
+      "hints": {
+        "status.get": "The Dispatcharr version, the API key's account (and whether it is an admin) and how many channels it has.",
+        "updates.list": "The installed version and the latest one (the releases on GitHub), read now, just like the app's \"See updates\". Saves nothing.",
+        "updates.open": "Checks for a new version and opens it in Waiting for study, in its own task. Installing is done by the update workflows (docker compose on the Dispatcharr machine, with a snapshot)."
+      },
+      "account": "Dispatcharr",
+      "accountHint": "The Dispatcharr connected in Connected apps.",
+      "onlyOne": "The only one connected",
+      "writeWarning": "This step opens updates in Waiting for study. In a simulated \"Test step\" it does not really run."
+    },
+    "gametracker": {
+      "hints": {
+        "status.get": "The GamesTracker version, the token's account (and whether it is an admin) and how many games are on the shelf.",
+        "updates.list": "The installed version and the latest one (the releases on GitHub), read now, just like the app's \"See updates\". Saves nothing.",
+        "updates.open": "Checks for a new version and opens it in Waiting for study, in its own task. Installing is done by the update workflows (on the GamesTracker machine, with a snapshot)."
+      },
+      "account": "GamesTracker",
+      "accountHint": "The GamesTracker connected in Connected apps.",
+      "onlyOne": "The only one connected",
+      "writeWarning": "This step opens updates in Waiting for study. In a simulated \"Test step\" it does not really run."
+    },
+    "ping": {
+      "mode": "What to test",
+      "modes": {
+        "server": "A server's apps",
+        "url": "One address",
+        "urls": "List of addresses"
+      },
+      "server": "Server",
+      "chooseServer": "Choose the server",
+      "apps": "Apps",
+      "appsHint": "The connected apps running on this server (Connected apps → Where it runs).",
+      "allAccounts": "All ({{count}})",
+      "onlyThese": "Only these",
+      "chosenCount": "{{count}} of {{total}} apps",
+      "noneChosen": "None ticked: it tests them all.",
+      "url": "Address",
+      "urlHint": "https://… or host:port. Accepts fields from earlier steps.",
+      "urls": "Addresses",
+      "urlsHint": "One per line (https://… or host:port). Accepts fields from earlier steps.",
+      "attempts": "Attempts",
+      "attemptsHint": "Before calling it down, it tries again.",
+      "retrySeconds": "Seconds between attempts",
+      "title": "Title",
+      "titleHint": "Of the notification and the task. Placeholders: {serviço}, {servidor}, {url}, {erro}, {vmid}. Empty: \"{serviço} em baixo · {servidor}\".",
+      "notify": "Create a notification",
+      "notifyHint": "One per service that is down, in Notifications and in the Android app.",
+      "todo": "Create a task in Tasks",
+      "todoHint": "One per service that is down.",
+      "todoList": "List",
+      "todoListHint": "The list name; created if it does not exist.",
+      "todoParent": "Sub-list",
+      "todoParentHint": "A sub-list of the list with this name, created if it does not exist; the tasks go in it. Empty: straight in the list.",
+      "onlyNew": "Only new outages",
+      "onlyNewHint": "A service whose notification or task is still open is already down: it is not repeated. Whoever fixes it closes them."
+    },
+    "skipIfExists": {
+      "label": "Only if it does not exist",
+      "notify": "Does not create the notice if an open one with the same title already exists.",
+      "todo": "Does not create the task if an open one with the same title already exists.",
+      "board": "Does not create the task if an open one with the same title already exists in this project."
     }
   },
   "picker": {
@@ -1026,6 +1147,7 @@
       "todo": "A task in one of your Tasks lists",
       "board": "A task in a project, in the column you pick",
       "notify": "An alert in Notifications",
+      "ping": "Tests services and warns about the ones that are down",
       "chat": "A new Jarvis conversation",
       "ai-text": "Summarises, writes or answers yes/no. Cheap, no tools",
       "ai-classify": "Picks a category and follows its output",
@@ -1065,14 +1187,26 @@
       "trekRead": "Reads from TREK, changes nothing",
       "trekWrite": "Changes something in TREK",
       "adguardRead": "Reads from AdGuard, without changing anything",
-      "adguardWrite": "Changes something in AdGuard"
+      "adguardWrite": "Changes something in AdGuard",
+      "nextcloudRead": "Reads from Nextcloud, without changing anything",
+      "nextcloudWrite": "Opens Nextcloud updates for study",
+      "forgejoRead": "Reads from Forgejo, without changing anything",
+      "forgejoWrite": "Opens the Forgejo update for study",
+      "dispatcharrRead": "Reads from Dispatcharr, without changing anything",
+      "dispatcharrWrite": "Opens the Dispatcharr update for study",
+      "gametrackerRead": "Reads from GamesTracker, without changing anything",
+      "gametrackerWrite": "Opens the GamesTracker update for study"
     },
     "proxmoxHint": "{{count}} actions: CTs and VMs, snapshots, storage, disks and updates",
     "homeassistantHint": "{{count}} actions: states, services, automations, updates, backups…",
     "restart": "Restart the workflow",
     "opengymHint": "{{count}} actions: routines, weekly plan, workouts, exercises, updates…",
     "trekHint": "{{count}} actions: trips, backups, updates…",
-    "adguardHint": "{{count}} actions: lists, updates…"
+    "adguardHint": "{{count}} actions: lists, updates…",
+    "nextcloudHint": "{{count}} actions: apps, updates…",
+    "forgejoHint": "{{count}} actions: version, updates…",
+    "dispatcharrHint": "{{count}} actions: version, updates…",
+    "gametrackerHint": "{{count}} actions: version, updates…"
   },
   "gmailGroups": {
     "messages": "Messages",
@@ -1135,6 +1269,7 @@
     "if": "If",
     "wait": "Wait",
     "notify": "Notify",
+    "ping": "Ping",
     "chat": "Post to chat",
     "todo": "Task",
     "board": "Board task",
@@ -1151,7 +1286,11 @@
     "homeassistant": "Home Assistant",
     "opengym": "openGym",
     "trek": "TREK",
-    "adguard": "AdGuard"
+    "adguard": "AdGuard",
+    "nextcloud": "Nextcloud",
+    "forgejo": "Forgejo",
+    "dispatcharr": "Dispatcharr",
+    "gametracker": "GamesTracker"
   },
   "ndv": {
     "input": "Input",
@@ -1176,7 +1315,8 @@
     "name": "Workflow",
     "trigger": "When it starts",
     "steps": "Steps",
-    "last": "Last run"
+    "last": "Last run",
+    "state": "Status"
   },
   "liveBanner": "Running now · view",
   "copyName": "{{name}} (copy)",
@@ -1253,11 +1393,14 @@
     },
     "trek": {
       "tool": "The TREK tool is missing."
-    }
+    },
+    "listName": "The list name is missing."
   },
   "warnings": {
     "notUpstream": "Uses data from a step that does not come before this one: it stays empty.",
-    "unknownStep": "Uses data from a step that does not exist: it stays empty."
+    "unknownStep": "Uses data from a step that does not exist: it stays empty.",
+    "runAtPast": "This date has already passed: the workflow will not run on its own.",
+    "lostLink": "Points to an account, server, list, project, column, document or workflow that no longer exists."
   },
   "runData": {
     "title": "Input data (JSON)",
@@ -1345,6 +1488,7 @@
     "guest": {
       "status": "CT or VM status",
       "config": "CT or VM configuration",
+      "manualStop": "Shut down manually?",
       "start": "Start",
       "shutdown": "Shut down",
       "reboot": "Reboot",
@@ -1542,6 +1686,44 @@
   "adguardGroups": {
     "server": "Server",
     "lists": "Lists",
+    "updates": "Updates"
+  },
+  "nextcloudOps": {
+    "status.get": "Status and version",
+    "apps.list": "See the apps",
+    "updates.list": "See updates",
+    "updates.open": "Open for study"
+  },
+  "nextcloudGroups": {
+    "server": "Server",
+    "apps": "Apps",
+    "updates": "Updates"
+  },
+  "forgejoOps": {
+    "status.get": "Status and version",
+    "updates.list": "See updates",
+    "updates.open": "Open for study"
+  },
+  "forgejoGroups": {
+    "server": "Server",
+    "updates": "Updates"
+  },
+  "dispatcharrOps": {
+    "status.get": "Status and version",
+    "updates.list": "See updates",
+    "updates.open": "Open for study"
+  },
+  "gametrackerOps": {
+    "status.get": "Status and version",
+    "updates.list": "See updates",
+    "updates.open": "Open for study"
+  },
+  "dispatcharrGroups": {
+    "server": "Server",
+    "updates": "Updates"
+  },
+  "gametrackerGroups": {
+    "server": "Server",
     "updates": "Updates"
   }
 }

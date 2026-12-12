@@ -8,6 +8,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { NotInFuture } from './notInFuture';
 
 export class SaveManualWorkoutDto {
   /** Um tipo de treino (desporto): treino de força, alongamentos, corrida… */
@@ -17,11 +18,13 @@ export class SaveManualWorkoutDto {
 
   /** O início, como instante ISO (UTC). */
   @IsISO8601()
+  @NotInFuture()
   startAt!: string;
 
   /** O fim, como instante ISO (UTC). Se vier, a duração sai daqui. */
   @IsOptional()
   @IsISO8601()
+  @NotInFuture()
   endAt?: string | null;
 
   /** O fuso do browser no formato da Huawei ("+0100"), para o dia e a hora local. */

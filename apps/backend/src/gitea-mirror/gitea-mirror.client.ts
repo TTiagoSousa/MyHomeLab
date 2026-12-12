@@ -1,5 +1,6 @@
 import { AppIntegrationError } from 'src/integrations/app-integration.error';
 import { describeFetchError, parseAppJson } from 'src/integrations/app-fetch';
+import { fetchSameOrigin } from 'src/integrations/fetchSameOrigin';
 
 // O Gitea Mirror (espelha repositórios do GitHub no Gitea/Forgejo): a API JSON em
 // <endereço>/api/…, com a chave de API (Configuração → Autenticação → Chaves de API, "gm_…")
@@ -67,7 +68,7 @@ async function request<T>(
 ): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(url, {
+    response = await fetchSameOrigin(url, {
       ...init,
       signal: AbortSignal.timeout(30_000),
     });

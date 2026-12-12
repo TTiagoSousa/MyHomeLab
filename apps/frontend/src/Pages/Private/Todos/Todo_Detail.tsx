@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import Global_Input from '../../../Components/Inputs/Global_Input/Global_Input';
 import Global_Dropdown from '../../../Components/Inputs/Global_Dropdown/Global_Dropdown';
-import { TODO_PRIORITIES, TODO_STATUSES, isOpenTodo, type Todo, type TodoList, type TodoPayload, type TodoPriority } from '../../../Hooks/Todos/todoTypes';
+import { TODO_PRIORITIES, TODO_STATUSES, isOpenTodo, listLabel, listsInOrder, type Todo, type TodoList, type TodoPayload, type TodoPriority } from '../../../Hooks/Todos/todoTypes';
 import { dateLocale } from '../../../i18n';
 import * as Icon from '../../../Imports/icons';
 import { dueDayKey, dueTime, dueToPayload } from './todoDates';
@@ -38,18 +38,27 @@ const Todo_Detail = ({ todo, lists, subtasks, parent, saving, onSave, onToggle, 
   const { t } = useTranslation('todos');
   const navigate = useNavigate();
   const [draft, setDraft] = useState(draftOf(todo));
+  const [dirty, setDirty] = useState(false);
   const [subtask, setSubtask] = useState('');
+  const [addingSubtask, setAddingSubtask] = useState(false);
   const [newLink, setNewLink] = useState('');
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const initial = draftOf(todo);
   const changed = JSON.stringify(draft) !== JSON.stringify(initial);
 
-  const set = <K extends keyof typeof draft>(name: K, value: (typeof draft)[K]) => setDraft({ ...draft, [name]: value });
+  useEffect(() => {
+    if (!dirty) setDraft(draftOf(todo));
+  }, [todo.updatedAt, dirty]);
+
+  const set = <K extends keyof typeof draft>(name: K, value: (typeof draft)[K]) => {
+    setDraft({ ...draft, [name]: value });
+    setDirty(true);
+  };
 
   const save = async () => {
     if (!draft.title.trim()) return;
     const dueChanged = draft.date !== initial.date || draft.time !== initial.time;
-    await onSave({
+    const saved = await onSave({
       title: draft.title.trim(),
       notes: draft.notes.trim() || null,
       ...(dueChanged ? dueToPayload(draft.date, draft.date ? draft.time : '') : {}),
@@ -58,11 +67,17 @@ const Todo_Detail = ({ todo, lists, subtasks, parent, saving, onSave, onToggle, 
       status: draft.status,
       links: draft.links,
     });
+    if (saved) setDirty(false);
   };
 
   const addSubtask = async () => {
-    if (!subtask.trim()) return;
-    if (await onAddSubtask(subtask.trim())) setSubtask('');
+    if (!subtask.trim() || addingSubtask) return;
+    setAddingSubtask(true);
+    try {
+      if (await onAddSubtask(subtask.trim())) setSubtask('');
+    } finally {
+      setAddingSubtask(false);
+    }
   };
 
   const openLink = (link: string) => {
@@ -77,7 +92,7 @@ const Todo_Detail = ({ todo, lists, subtasks, parent, saving, onSave, onToggle, 
     setNewLink('');
   };
 
-  const listOptions = lists.map((list) => ({ value: list.id, label: list.name }));
+  const listOptions = listsInOrder(lists).map((list) => ({ value: list.id, label: listLabel(list, lists) }));
   const priorityOptions = [{ value: '', label: t('priority.none') }, ...TODO_PRIORITIES.map((value) => ({ value, label: t(`priority.${value}`) }))];
   const statusOptions = TODO_STATUSES.map((value) => ({ value, label: t(`status.${value}`) }));
 
@@ -152,9 +167,9 @@ const Todo_Detail = ({ todo, lists, subtasks, parent, saving, onSave, onToggle, 
               placeholder={t('detail.subtaskPlaceholder')}
               aria-label={t('detail.subtaskPlaceholder')}
               onChange={(e) => setSubtask(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && void addSubtask()}
+              onKeyDown={(e) => e.key === 'Enter' && !e.repeat && !e.nativeEvent.isComposing && void addSubtask()}
             />
-            <button type='button' onClick={() => void addSubtask()} disabled={saving || !subtask.trim()}>
+            <button type='button' onClick={() => void addSubtask()} disabled={saving || addingSubtask || !subtask.trim()}>
               {t('add')}
             </button>
           </div>

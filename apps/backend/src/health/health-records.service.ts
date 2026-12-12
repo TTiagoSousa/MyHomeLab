@@ -22,6 +22,7 @@ import { localDay } from './helpers/timeZone';
 import { roundTo } from './helpers/readings';
 import { ageOn } from './helpers/ageOn';
 import { AVERAGE_TABS } from './helpers/healthMetrics';
+import { localToday } from './helpers/localToday';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -30,6 +31,16 @@ const dayOf = (date: Date | null) =>
 
 const dateOnly = (value?: string | null) =>
   value ? new Date(`${value.slice(0, 10)}T00:00:00Z`) : null;
+
+/** A tomar hoje: já começou (ou sem início) e o fim, se houver, é hoje ou depois. */
+const isTaking = (
+  medication: Pick<Medication, 'startDate' | 'endDate'>,
+  today: string,
+) => {
+  const startDate = dayOf(medication.startDate);
+  const endDate = dayOf(medication.endDate);
+  return (!startDate || startDate <= today) && (!endDate || endDate >= today);
+};
 
 type ConditionLink = Pick<HealthCondition, 'id' | 'kind' | 'name'>;
 
@@ -40,7 +51,6 @@ const MEDICATION_INCLUDE = {
 const toMedicationView = (
   medication: Medication & { condition?: ConditionLink | null },
 ) => {
-  const today = new Date().toISOString().slice(0, 10);
   const endDate = dayOf(medication.endDate);
   return {
     id: medication.id,
@@ -55,17 +65,17 @@ const toMedicationView = (
     startDate: dayOf(medication.startDate),
     endDate,
     notes: medication.notes,
-    active: !endDate || endDate > today,
+    active: isTaking(medication, localToday()),
     condition: medication.condition ?? null,
   };
 };
 
 const toConditionView = (
   condition: HealthCondition & {
-    medications: Pick<Medication, 'id' | 'name' | 'endDate'>[];
+    medications: Pick<Medication, 'id' | 'name' | 'startDate' | 'endDate'>[];
   },
 ) => {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localToday();
   return {
     id: condition.id,
     kind: condition.kind,
@@ -77,20 +87,17 @@ const toConditionView = (
     reaction: condition.reaction,
     treatment: condition.treatment,
     notes: condition.notes,
-    medications: condition.medications.map((medication) => {
-      const endDate = dayOf(medication.endDate);
-      return {
-        id: medication.id,
-        name: medication.name,
-        active: !endDate || endDate > today,
-      };
-    }),
+    medications: condition.medications.map((medication) => ({
+      id: medication.id,
+      name: medication.name,
+      active: isTaking(medication, today),
+    })),
   };
 };
 
 const CONDITION_INCLUDE = {
   medications: {
-    select: { id: true, name: true, endDate: true },
+    select: { id: true, name: true, startDate: true, endDate: true },
     orderBy: { name: 'asc' },
   },
 } as const;
@@ -152,9 +159,7 @@ export class HealthRecordsService {
     return {
       fullName: profile?.fullName ?? null,
       birthDate: dayOf(birthDate),
-      age: birthDate
-        ? ageOn(birthDate, new Date().toISOString().slice(0, 10))
-        : null,
+      age: birthDate ? ageOn(birthDate, localToday()) : null,
       sex: profile?.sex ?? null,
       bloodType: profile?.bloodType ?? null,
       emergencyContact: profile?.emergencyContact ?? null,

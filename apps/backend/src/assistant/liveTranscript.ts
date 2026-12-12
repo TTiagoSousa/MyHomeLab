@@ -1,5 +1,6 @@
 import type { LiveEvent } from 'src/claude-code/liveEvents';
 import { toolAction } from 'src/agent/tool-catalog';
+import { redactSecrets } from 'src/agent-activity/helpers/redactSecrets';
 
 export type ChatStepStatus = 'running' | 'done' | 'error' | 'waiting';
 
@@ -28,7 +29,16 @@ export interface ChatStep {
 
 interface LiveStep extends ChatStep {
   rev: number;
+  /** A ferramenta foi chamada com reveal: true: o resultado traz o valor de um segredo. */
+  revealed?: boolean;
 }
+
+/** O resultado de uma ferramenta que revelou um segredo não fica gravado com a resposta. */
+const REVEALED_OUTPUT = '[valor revelado: não fica gravado]';
+
+/** Campos cujo valor é o próprio segredo (coolify_set_env, credenciais de contas…). */
+const SECRET_FIELD =
+  /^(value|values|secret|secrets|password|passwd|pwd|token|apikey|api_key|key_value|private_?key|credentials?|client_?secret|access_?token|refresh_?token)$/i;
 
 /** O resultado que a página vê enquanto corre e o que fica gravado com a resposta. */
 const LIVE_OUTPUT_MAX = 6000;
@@ -63,8 +73,36 @@ export function inputLine(input: unknown): string {
     )
     .map(String);
   if (!shown.length && !Object.keys(fields).length) return '';
-  const line = shown.length ? shown.join(' · ') : JSON.stringify(input);
+  const line = redactSecrets(
+    shown.length ? shown.join(' · ') : JSON.stringify(withoutSecrets(fields)),
+  );
   return line.length > 400 ? `${line.slice(0, 400)}…` : line;
+}
+
+/** O pedido sem os campos que levam o segredo em si (o nome da variável fica). */
+function withoutSecrets(
+  fields: Record<string, unknown>,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(fields).map(([key, value]) =>
+      SECRET_FIELD.test(key) ? [key, '[removido]'] : [key, value],
+    ),
+  );
+}
+
+/** O resultado já limpo do que parece segredo, para mostrar e para gravar. */
+function safeOutput(output: string, revealed: boolean | undefined): string {
+  return revealed ? REVEALED_OUTPUT : redactSecrets(output);
+}
+
+/** Pedidos com reveal: true (infisical_secret_get, coolify_envs) ou values: true (infisical_secrets) trazem os valores dos segredos. */
+function isReveal(input: unknown): boolean {
+  return (
+    !!input &&
+    typeof input === 'object' &&
+    ((input as Record<string, unknown>).reveal === true ||
+      (input as Record<string, unknown>).values === true)
+  );
 }
 
 /**
@@ -117,6 +155,7 @@ export class LiveTranscript {
           label: toolAction(event.name),
           input: inputLine(event.input),
           status: 'running',
+          revealed: isReveal(event.input),
         });
         if (event.id) this.byToolId.set(event.id, step);
         return;
@@ -124,10 +163,14 @@ export class LiveTranscript {
       if (event.type === 'tool_result') {
         const step = this.byToolId.get(event.id);
         if (!step) return;
+        // Ao vivo vê-se o valor que ele pediu (reveal); o resto já vai sem segredos.
+        const output = step.revealed
+          ? event.output
+          : redactSecrets(event.output);
         step.output =
-          event.output.length > LIVE_OUTPUT_MAX
-            ? `${event.output.slice(0, LIVE_OUTPUT_MAX)}…`
-            : event.output;
+          output.length > LIVE_OUTPUT_MAX
+            ? `${output.slice(0, LIVE_OUTPUT_MAX)}…`
+            : output;
         step.status = event.isError ? 'error' : 'done';
         this.touch(step);
       }
@@ -167,7 +210,7 @@ export class LiveTranscript {
       rev: this.rev,
       steps: this.steps
         .filter((step) => step.rev > rev)
-        .map(({ rev: _rev, ...step }) => step),
+        .map(({ rev: _rev, revealed: _revealed, ...step }) => step),
     };
   }
 
@@ -176,16 +219,27 @@ export class LiveTranscript {
     const taken = this.steps.slice(this.savedUpTo);
     this.savedUpTo = this.steps.length;
     this.openText.clear();
-    return taken.map(({ rev: _rev, ...step }) => ({
-      ...step,
-      status: step.status === 'running' ? 'done' : step.status,
-      ...(step.output && step.output.length > SAVED_OUTPUT_MAX
-        ? { output: `${step.output.slice(0, SAVED_OUTPUT_MAX)}…` }
-        : {}),
-    }));
+    return taken.map(({ rev: _rev, revealed, ...step }) => {
+      const output =
+        step.output === undefined
+          ? undefined
+          : safeOutput(step.output, revealed);
+      return {
+        ...step,
+        status: step.status === 'running' ? 'done' : step.status,
+        ...(output !== undefined
+          ? {
+              output:
+                output.length > SAVED_OUTPUT_MAX
+                  ? `${output.slice(0, SAVED_OUTPUT_MAX)}…`
+                  : output,
+            }
+          : {}),
+      };
+    });
   }
 
-  private add(step: Omit<ChatStep, 'id' | 'at'>): LiveStep {
+  private add(step: Omit<LiveStep, 'id' | 'at' | 'rev'>): LiveStep {
     const live: LiveStep = {
       ...step,
       id: `s${++this.seq}`,

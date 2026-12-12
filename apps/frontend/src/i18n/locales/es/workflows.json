@@ -49,7 +49,8 @@
     "close": "Cerrar",
     "settings": "Ajustes",
     "back": "Volver a los workflows",
-    "runWithData": "Ejecutar con datos"
+    "runWithData": "Ejecutar con datos",
+    "starting": "Empezando…"
   },
   "alerts": {
     "saved": "Workflow guardado.",
@@ -203,7 +204,11 @@
     "backupId": "copia",
     "more": "hay más",
     "taskId": "tarea",
-    "restarts": "reinicios"
+    "restarts": "reinicios",
+    "manual": "apagado a mano",
+    "reason": "motivo",
+    "user": "quién lo apagó",
+    "when": "cuándo se apagó"
   },
   "stepStatus": {
     "PENDING": "Por ejecutar",
@@ -338,6 +343,8 @@
     "duplicate": "Duplicar workflow",
     "maxSendsPerDay": "Máximo de correos enviados al día",
     "maxSendsPerDayHint": "Envíos, respuestas y borradores de este workflow. Vacío = 30; 0 = sin límite.",
+    "maxTokensPerDay": "Tope de tokens de IA por día",
+    "maxTokensPerDayHint": "Los pasos de IA y de agente dejan de ejecutarse cuando el flujo gasta esto en un día. Vacío o 0 = sin tope.",
     "quiet": "Horas de silencio",
     "quietFrom": "Desde",
     "quietTo": "Hasta",
@@ -358,6 +365,7 @@
     "retries": "Repetir si falla",
     "retriesHint": "Cuántas veces (0 = no repite).",
     "retryMinutes": "Minutos entre intentos",
+    "retryMinutesHint": "Cada nuevo intento espera el doble que el anterior (como máximo 1 día).",
     "deleteNode": "Borrar paso",
     "docs": "Documentos",
     "insertData": "Insertar un dato de otro paso",
@@ -381,7 +389,7 @@
       "pollMinutesHint": "De 1 a 60.",
       "interval": "Cada X tiempo",
       "every": "Cada cuánto",
-      "everyHint": "Cuenta desde que lo enciendes o guardas.",
+      "everyHint": "Cuenta desde que lo enciendes o guardas. Si la vuelta anterior aún no ha terminado, esta se salta.",
       "gmailQueryPlaceholder": "in:inbox from:banco",
       "batch": "En lote",
       "batchHint": "Una sola ejecución por comprobación, con todos los correos nuevos (en lugar de una por correo).",
@@ -487,12 +495,29 @@
       "title": "Título",
       "message": "Mensaje",
       "dedupeKey": "Un aviso por (opcional)",
-      "dedupeKeyHint": "Con una ficha (ej.: el servidor y el número de la máquina), cada ejecución actualiza el mismo aviso en vez de crear otro. Vacío: un aviso nuevo cada vez."
+      "dedupeKeyHint": "Con una ficha (ej.: el servidor y el número de la máquina), cada ejecución actualiza el mismo aviso en vez de crear otro. Vacío: un aviso nuevo cada vez.",
+      "kind": "Tipo",
+      "kindHint": "\"Servicio caído\" aparece como las caídas del vigilante, en la app Android y en Notificaciones.",
+      "kinds": {
+        "notice": "Aviso",
+        "serviceDown": "Servicio caído"
+      }
     },
     "todo": {
       "list": "Lista",
       "chooseList": "Elige la lista",
-      "notes": "Notas"
+      "notes": "Notas",
+      "listMode": "Lista",
+      "listModes": {
+        "choose": "Elegir",
+        "name": "Por nombre"
+      },
+      "listName": "Nombre de la lista",
+      "listNameHint": "Se crea si no existe. Acepta campos de pasos anteriores.",
+      "parent": "Sublista (opcional)",
+      "parentHint": "Una sublista de la lista con este nombre, creada si no existe; la tarea va en ella. Vacío: directo en la lista.",
+      "dedupeKey": "Una tarea por (opcional)",
+      "dedupeKeyHint": "Con un campo (p. ej. el servicio), la misma clave actualiza la misma tarea en vez de crear otra, y la reabre si ya estaba hecha. Vacío: una tarea nueva cada vez."
     },
     "board": {
       "project": "Proyecto",
@@ -671,6 +696,7 @@
         "guest": {
           "status": "El estado actual de un CT o VM: encendido o no, CPU y memoria.",
           "config": "La configuración de un CT o VM (memoria, discos, red…).",
+          "manualStop": "Mira si alguien apagó el CT o VM en Proxmox: sigue por \"sí\" si la última parada la pidió una persona; por \"no\" si está encendido, se cayó, lo paró MyHomeLab o no se pudo comprobar. Solo lee.",
           "start": "Enciende el CT o VM y espera a que arranque.",
           "shutdown": "Apaga el CT o VM con calma (como pulsar el botón).",
           "reboot": "Reinicia el CT o VM.",
@@ -762,7 +788,10 @@
       "providers": {
         "all": "Todas las apps",
         "HOME_ASSISTANT": "Home Assistant",
-        "NEXTCLOUD": "Nextcloud"
+        "NEXTCLOUD": "Nextcloud",
+        "FORGEJO": "Forgejo",
+        "DISPATCHARR": "Dispatcharr",
+        "GAMETRACKER": "GamesTracker"
       },
       "partsLabel": "Partes",
       "partsHint": "Ninguna marcada es la propia app.",
@@ -1007,6 +1036,98 @@
       "accountHint": "El AdGuard conectado en Apps conectadas.",
       "onlyOne": "El único conectado",
       "writeWarning": "Este paso cambia AdGuard. En un \"Probar paso\" simulado no se ejecuta de verdad."
+    },
+    "nextcloud": {
+      "hints": {
+        "status.get": "La versión, si está en mantenimiento o falta el occ upgrade, y si la cuenta es administradora.",
+        "apps.list": "Las apps activadas, con la versión instalada y la más reciente de la App Store (necesita una cuenta de administrador).",
+        "updates.list": "El propio Nextcloud y cada app con versión nueva, cada uno por separado, leídos ahora. No guarda nada.",
+        "updates.open": "Mira si hay versiones nuevas y las abre en Espera de estudio: Nextcloud y cada app en su propia tarea. La instalación la hacen los workflows de actualización (occ en la máquina de Nextcloud, con snapshot)."
+      },
+      "account": "Nextcloud",
+      "accountHint": "El Nextcloud conectado en Apps conectadas.",
+      "onlyOne": "El único conectado",
+      "groups": "Partes",
+      "groupsHint": "Ninguna marcada: las dos.",
+      "updateGroups": {
+        "server": "El propio Nextcloud",
+        "apps": "Las apps (cada una por separado)"
+      },
+      "writeWarning": "Este paso abre actualizaciones en Espera de estudio. En un \"Probar paso\" simulado no se ejecuta de verdad."
+    },
+    "forgejo": {
+      "hints": {
+        "status.get": "La versión de Forgejo y la cuenta del token (y si es administradora).",
+        "updates.list": "La versión instalada y la más reciente (las releases en Codeberg), leídas ahora, igual que en \"Ver actualizaciones\" de la app. No guarda nada.",
+        "updates.open": "Mira si hay versión nueva y la abre en Espera de estudio, en su tarea. Instalar es cosa de los workflows de actualizaciones (en la máquina de Forgejo, con snapshot)."
+      },
+      "account": "Forgejo",
+      "accountHint": "El Forgejo conectado en Apps conectadas.",
+      "onlyOne": "El único conectado",
+      "writeWarning": "Este paso abre actualizaciones en Espera de estudio. En un \"Probar paso\" simulado no se ejecuta de verdad."
+    },
+    "dispatcharr": {
+      "hints": {
+        "status.get": "La versión de Dispatcharr, la cuenta de la clave de API (y si es administradora) y cuántos canales tiene.",
+        "updates.list": "La versión instalada y la más reciente (las releases en GitHub), leídas ahora, igual que en \"Ver actualizaciones\" de la app. No guarda nada.",
+        "updates.open": "Mira si hay versión nueva y la abre en Espera de estudio, en su tarea. Instalar es cosa de los workflows de actualizaciones (docker compose en la máquina de Dispatcharr, con snapshot)."
+      },
+      "account": "Dispatcharr",
+      "accountHint": "El Dispatcharr conectado en Apps conectadas.",
+      "onlyOne": "El único conectado",
+      "writeWarning": "Este paso abre actualizaciones en Espera de estudio. En un \"Probar paso\" simulado no se ejecuta de verdad."
+    },
+    "gametracker": {
+      "hints": {
+        "status.get": "La versión de GamesTracker, la cuenta del token (y si es administradora) y cuántos juegos tiene en la estantería.",
+        "updates.list": "La versión instalada y la más reciente (las releases en GitHub), leídas ahora, igual que en \"Ver actualizaciones\" de la app. No guarda nada.",
+        "updates.open": "Mira si hay versión nueva y la abre en Espera de estudio, en su tarea. Instalar es cosa de los workflows de actualizaciones (en la máquina de GamesTracker, con snapshot)."
+      },
+      "account": "GamesTracker",
+      "accountHint": "El GamesTracker conectado en Apps conectadas.",
+      "onlyOne": "El único conectado",
+      "writeWarning": "Este paso abre actualizaciones en Espera de estudio. En un \"Probar paso\" simulado no se ejecuta de verdad."
+    },
+    "ping": {
+      "mode": "Qué probar",
+      "modes": {
+        "server": "Apps de un servidor",
+        "url": "Una dirección",
+        "urls": "Lista de direcciones"
+      },
+      "server": "Servidor",
+      "chooseServer": "Elige el servidor",
+      "apps": "Apps",
+      "appsHint": "Las apps conectadas que corren en este servidor (Apps conectadas → Dónde corre).",
+      "allAccounts": "Todas ({{count}})",
+      "onlyThese": "Solo estas",
+      "chosenCount": "{{count}} de {{total}} apps",
+      "noneChosen": "Ninguna marcada: así prueba todas.",
+      "url": "Dirección",
+      "urlHint": "https://… o host:puerto. Acepta campos de pasos anteriores.",
+      "urls": "Direcciones",
+      "urlsHint": "Una por línea (https://… o host:puerto). Acepta campos de pasos anteriores.",
+      "attempts": "Intentos",
+      "attemptsHint": "Antes de darlo por caído, vuelve a intentarlo.",
+      "retrySeconds": "Segundos entre intentos",
+      "title": "Título",
+      "titleHint": "De la notificación y la tarea. Marcadores: {serviço}, {servidor}, {url}, {erro}, {vmid}. Vacío: \"{serviço} em baixo · {servidor}\".",
+      "notify": "Crear notificación",
+      "notifyHint": "Una por servicio caído, en Notificaciones y en la app Android.",
+      "todo": "Crear tarea en Tareas",
+      "todoHint": "Una por servicio caído.",
+      "todoList": "Lista",
+      "todoListHint": "El nombre de la lista; se crea si no existe.",
+      "todoParent": "Sublista",
+      "todoParentHint": "Una sublista de la lista con este nombre, creada si no existe; las tareas van en ella. Vacío: directo en la lista.",
+      "onlyNew": "Solo caídas nuevas",
+      "onlyNewHint": "Un servicio con la notificación o la tarea aún abiertas ya está caído: no se repite. Quien lo resuelve las cierra."
+    },
+    "skipIfExists": {
+      "label": "Solo si no existe",
+      "notify": "No crea el aviso si ya hay uno abierto con el mismo título.",
+      "todo": "No crea la tarea si ya hay una pendiente con el mismo título.",
+      "board": "No crea la tarea si ya hay una abierta con el mismo título en este proyecto."
     }
   },
   "picker": {
@@ -1026,6 +1147,7 @@
       "todo": "Una tarea en una lista de Tareas",
       "board": "Una tarea en un proyecto, en la columna que elijas",
       "notify": "Un aviso en Notificaciones",
+      "ping": "Prueba servicios y avisa de los que están caídos",
       "chat": "Una conversación nueva de Jarvis",
       "ai-text": "Resume, escribe o responde sí/no. Barato, sin herramientas",
       "ai-classify": "Elige una categoría y sigue por su salida",
@@ -1065,14 +1187,26 @@
       "trekRead": "Lee de TREK, sin cambiar nada",
       "trekWrite": "Cambia algo en TREK",
       "adguardRead": "Lee de AdGuard, sin cambiar nada",
-      "adguardWrite": "Cambia algo en AdGuard"
+      "adguardWrite": "Cambia algo en AdGuard",
+      "nextcloudRead": "Lee de Nextcloud, sin cambiar nada",
+      "nextcloudWrite": "Abre actualizaciones de Nextcloud para estudio",
+      "forgejoRead": "Lee de Forgejo, sin cambiar nada",
+      "forgejoWrite": "Abre la actualización de Forgejo para estudio",
+      "dispatcharrRead": "Lee de Dispatcharr, sin cambiar nada",
+      "dispatcharrWrite": "Abre la actualización de Dispatcharr para estudio",
+      "gametrackerRead": "Lee de GamesTracker, sin cambiar nada",
+      "gametrackerWrite": "Abre la actualización de GamesTracker para estudio"
     },
     "proxmoxHint": "{{count}} acciones: CT y VM, snapshots, storage, discos y actualizaciones",
     "homeassistantHint": "{{count}} acciones: estados, servicios, automatizaciones, actualizaciones, copias…",
     "restart": "Reiniciar el workflow",
     "opengymHint": "{{count}} acciones: rutinas, plan semanal, entrenamientos, ejercicios, actualizaciones…",
     "trekHint": "{{count}} acciones: viajes, copias, actualizaciones…",
-    "adguardHint": "{{count}} acciones: listas, actualizaciones…"
+    "adguardHint": "{{count}} acciones: listas, actualizaciones…",
+    "nextcloudHint": "{{count}} acciones: apps, actualizaciones…",
+    "forgejoHint": "{{count}} acciones: versión, actualizaciones…",
+    "dispatcharrHint": "{{count}} acciones: versión, actualizaciones…",
+    "gametrackerHint": "{{count}} acciones: versión, actualizaciones…"
   },
   "gmailGroups": {
     "messages": "Mensajes",
@@ -1135,6 +1269,7 @@
     "if": "Si",
     "wait": "Esperar",
     "notify": "Avisar",
+    "ping": "Ping",
     "chat": "Poner en el chat",
     "todo": "Tarea",
     "board": "Tarea en el tablero",
@@ -1151,7 +1286,11 @@
     "homeassistant": "Home Assistant",
     "opengym": "openGym",
     "trek": "TREK",
-    "adguard": "AdGuard"
+    "adguard": "AdGuard",
+    "nextcloud": "Nextcloud",
+    "forgejo": "Forgejo",
+    "dispatcharr": "Dispatcharr",
+    "gametracker": "GamesTracker"
   },
   "ndv": {
     "input": "Entrada",
@@ -1176,7 +1315,8 @@
     "name": "Workflow",
     "trigger": "Cuándo empieza",
     "steps": "Pasos",
-    "last": "Última ejecución"
+    "last": "Última ejecución",
+    "state": "Estado"
   },
   "liveBanner": "Ejecutando ahora · ver",
   "copyName": "{{name}} (copia)",
@@ -1253,11 +1393,14 @@
     },
     "trek": {
       "tool": "Falta la herramienta de TREK."
-    }
+    },
+    "listName": "Falta el nombre de la lista."
   },
   "warnings": {
     "notUpstream": "Usa un dato de un paso que no va antes de este: queda vacío.",
-    "unknownStep": "Usa un dato de un paso que no existe: queda vacío."
+    "unknownStep": "Usa un dato de un paso que no existe: queda vacío.",
+    "runAtPast": "La fecha ya ha pasado: el flujo no volverá a ejecutarse solo.",
+    "lostLink": "Apunta a una cuenta, servidor, lista, proyecto, columna, documento o flujo que ya no existe."
   },
   "runData": {
     "title": "Datos de entrada (JSON)",
@@ -1345,6 +1488,7 @@
     "guest": {
       "status": "Estado de un CT o VM",
       "config": "Configuración de un CT o VM",
+      "manualStop": "¿Apagado manualmente?",
       "start": "Encender",
       "shutdown": "Apagar",
       "reboot": "Reiniciar",
@@ -1542,6 +1686,44 @@
   "adguardGroups": {
     "server": "Servidor",
     "lists": "Listas",
+    "updates": "Actualizaciones"
+  },
+  "nextcloudOps": {
+    "status.get": "Estado y versión",
+    "apps.list": "Ver las apps",
+    "updates.list": "Ver actualizaciones",
+    "updates.open": "Abrir para estudio"
+  },
+  "nextcloudGroups": {
+    "server": "Servidor",
+    "apps": "Apps",
+    "updates": "Actualizaciones"
+  },
+  "forgejoOps": {
+    "status.get": "Estado y versión",
+    "updates.list": "Ver actualizaciones",
+    "updates.open": "Abrir para estudio"
+  },
+  "forgejoGroups": {
+    "server": "Servidor",
+    "updates": "Actualizaciones"
+  },
+  "dispatcharrOps": {
+    "status.get": "Estado y versión",
+    "updates.list": "Ver actualizaciones",
+    "updates.open": "Abrir para estudio"
+  },
+  "gametrackerOps": {
+    "status.get": "Estado y versión",
+    "updates.list": "Ver actualizaciones",
+    "updates.open": "Abrir para estudio"
+  },
+  "dispatcharrGroups": {
+    "server": "Servidor",
+    "updates": "Actualizaciones"
+  },
+  "gametrackerGroups": {
+    "server": "Servidor",
     "updates": "Actualizaciones"
   }
 }

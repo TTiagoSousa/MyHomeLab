@@ -1,7 +1,9 @@
+import { truncatedList } from 'src/integrations/truncatedList';
 import axios from 'axios';
 import { Agent } from 'https';
 import { AppIntegrationError } from 'src/integrations/app-integration.error';
 import { readInGuest } from 'src/server-connection/helpers/guestReader';
+import { createLanAxios } from 'src/integrations/lanAxios';
 
 // O solidtime (o registo de horas self-hosted): a API REST em <endereço>/api/v1, com um
 // token pessoal (Perfil → Tokens da API) no "Authorization: Bearer". O token age como o
@@ -168,9 +170,8 @@ export async function solidtimeUp(baseUrl: string) {
 
 export function createSolidtimeClient(baseUrl: string, token: string) {
   const root = normalizeSolidtimeUrl(baseUrl);
-  const http = axios.create({
+  const http = createLanAxios({
     baseURL: `${root}/api/v1`,
-    httpsAgent,
     timeout: 30_000,
     headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
   });
@@ -198,9 +199,9 @@ export function createSolidtimeClient(baseUrl: string, token: string) {
         }),
       );
       items.push(...body.data);
-      if (!body.links?.next) break;
+      if (!body.links?.next) return items;
     }
-    return items;
+    return truncatedList(items, 'solidtime', path);
   };
 
   return {

@@ -54,11 +54,24 @@ export function imageType(name: string, mimeType: string) {
         : 'image/jpeg';
 }
 
-/** As páginas de um PDF, contadas pelos objetos /Page (null = não se consegue saber). */
+/**
+ * As páginas de um PDF: o maior entre os objetos /Page e o /Count da árvore de
+ * páginas (/Type /Pages). Com object streams (/ObjStm) os objetos vêm comprimidos
+ * e a contagem simples dava menos páginas; sem nada à vista fica null (não se sabe).
+ */
 export function pdfPages(data: Buffer): number | null {
-  const count =
-    data.toString('latin1').match(/\/Type\s*\/Page(?![a-zA-Z])/g)?.length ?? 0;
-  return count || null;
+  const text = data.toString('latin1');
+  const objects = text.match(/\/Type\s*\/Page(?![a-zA-Z])/g)?.length ?? 0;
+  let tree = 0;
+  for (const dict of text.match(
+    /<<[^<>]*\/Type\s*\/Pages(?![a-zA-Z])[^<>]*>>/g,
+  ) ?? []) {
+    const count = /\/Count\s+(\d+)/.exec(dict);
+    if (count) tree = Math.max(tree, Number(count[1]));
+  }
+  const pages = Math.max(objects, tree);
+  if (!tree && /\/ObjStm\b/.test(text)) return null;
+  return pages || null;
 }
 
 export interface FileContent {

@@ -45,7 +45,14 @@
     },
     "allAccounts": "Todas as contas",
     "accountsLabel": "Conta",
-    "pickAccount": "Escolhe uma conta para criar a regra"
+    "pickAccount": "Escolhe uma conta para criar a regra",
+    "autoName": {
+      "from": "De",
+      "subject": "Assunto",
+      "bulk": "Publicidade e newsletters",
+      "fallback": "Nova regra"
+    },
+    "confirmDelete": "Apagar a regra?"
   },
   "form": {
     "name": "Nome da regra (opcional)",
@@ -138,6 +145,7 @@
       "result_other": "Apanhava {{count}} emails dos últimos 90 dias.",
       "capped_one": "Apanhava {{count}} ou mais emails dos últimos 90 dias.",
       "capped_other": "Apanhava {{count}} ou mais emails dos últimos 90 dias.",
+      "cappedHint": "Só se viram os 100 emails mais recentes da pesquisa: pode haver mais. Ao correr, cada regra trata no máximo 200 emails de cada vez (os restantes ficam para as voltas seguintes).",
       "none": "Nenhum email dos últimos 90 dias bate com estas condições.",
       "everything": "Sem condições: esta regra apanha todos os emails.",
       "inInbox": "na caixa de entrada",

@@ -198,11 +198,27 @@ export async function readOnlyQuery(
   await client.query('BEGIN READ ONLY');
   try {
     // Com o papel pg_read_all_data (PostgreSQL 14+) a consulta não tem os poderes de
-    // superutilizador da ligação. Se a ligação não o puder usar, fica como estava.
+    // superutilizador da ligação. Se a ligação não o puder usar, fica como estava — mas
+    // só se não for superutilizador: aí a consulta podia ler ficheiros do servidor ou
+    // matar ligações com o que escapasse à verificação do texto.
     await client.query('SAVEPOINT leitura');
-    await client
+    const lowered = await client
       .query('SET LOCAL ROLE pg_read_all_data')
-      .catch(() => client.query('ROLLBACK TO SAVEPOINT leitura'));
+      .then(() => true)
+      .catch(async () => {
+        await client.query('ROLLBACK TO SAVEPOINT leitura');
+        return false;
+      });
+    if (!lowered) {
+      const superuser = await client.query<{ superuser: string }>(
+        "SELECT current_setting('is_superuser') AS superuser",
+      );
+      if (superuser.rows[0]?.superuser !== 'off') {
+        throw new Error(
+          'Recusado: a ligação é de superutilizador e não deu para baixar ao papel pg_read_all_data (PostgreSQL 14+). Liga a conta com um utilizador só de leitura para usar o postgres_query.',
+        );
+      }
+    }
     const result = await client.query({
       text: wrap
         ? `SELECT * FROM (\n${statement}\n) AS consulta LIMIT ${maxRows + 1}`

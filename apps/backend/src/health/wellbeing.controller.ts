@@ -12,6 +12,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { PeriodDaysPipe } from './pipes/periodDays.pipe';
 import { Request } from 'express';
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import { JwtPayload } from 'src/auth/jwt-payload.interface';
@@ -34,7 +35,8 @@ export class WellbeingController {
   /** `today` é o dia local do browser (AAAA-MM-DD), para as sequências. */
   @Get('wellbeing')
   overview(
-    @Query('days', new DefaultValuePipe(30), ParseIntPipe) days: number,
+    @Query('days', new DefaultValuePipe(30), ParseIntPipe, PeriodDaysPipe)
+    days: number,
     @Query('today') today: string,
     @Req() req: AuthedRequest,
   ) {

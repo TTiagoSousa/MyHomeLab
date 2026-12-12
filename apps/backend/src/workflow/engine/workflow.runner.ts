@@ -107,12 +107,12 @@ export class WorkflowRunner implements OnApplicationBootstrap {
       const nodes = workflow.nodes as unknown as WorkflowNode[];
       const trigger = nodes.find((node) => node.type === 'trigger');
       const mode = trigger?.config.mode;
-      // "De X em X": conta a partir da hora marcada (não do relógio), para não escorregar.
+      // "De X em X": conta a partir da hora marcada (não do relógio), para não escorregar
+      // (nem um segundo por volta). As horas marcadas são sempre depois de `base`.
       const base =
         mode === 'interval' && workflow.nextRunAt ? workflow.nextRunAt : now;
-      let next = workflowNextRun(nodes, true, new Date(base.getTime() + 1000));
-      if (next && next <= now)
-        next = workflowNextRun(nodes, true, new Date(now.getTime() + 1000));
+      let next = workflowNextRun(nodes, true, base);
+      if (next && next <= now) next = workflowNextRun(nodes, true, now);
       // A próxima vez primeiro: um erro a criar a execução não a faz disparar em ciclo.
       await this.prisma.workflow.update({
         where: { id: workflow.id },
@@ -134,6 +134,12 @@ export class WorkflowRunner implements OnApplicationBootstrap {
         }
         continue;
       }
+      // "De X em X": se a volta anterior ainda não acabou, esta salta (não se empilham).
+      if (
+        mode === 'interval' &&
+        (await this.workflows.hasOpenRun(workflow.id, 'interval'))
+      )
+        continue;
       await this.workflows
         .startRun(
           workflow.userId,
@@ -289,18 +295,14 @@ export class WorkflowRunner implements OnApplicationBootstrap {
       void this.engine
         .advance(id)
         .catch(async (error: unknown) => {
-          // Um erro fora de um nó (a base, um desenho estragado) não pode repetir de 5 em 5 s.
+          // Um erro fora de um nó (a base, um desenho estragado) não pode repetir de 5 em 5 s:
+          // a execução falha, avisa e corre o workflow de erro, como uma falha num passo.
           this.logger.warn(`Execução ${id}: ${errorText(error)}`);
-          await this.prisma.workflowRun
-            .updateMany({
-              where: { id, status: WorkflowRunStatus.RUNNING },
-              data: {
-                status: WorkflowRunStatus.FAILED,
-                error: errorText(error).slice(0, 4000),
-                finishedAt: new Date(),
-              },
-            })
-            .catch(() => undefined);
+          await this.engine
+            .failOutside(id, errorText(error))
+            .catch((failure: unknown) =>
+              this.logger.warn(`Execução ${id}: ${errorText(failure)}`),
+            );
         })
         .finally(() => this.active.delete(id));
     }

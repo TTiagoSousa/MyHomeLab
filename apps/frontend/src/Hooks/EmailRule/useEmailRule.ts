@@ -15,7 +15,7 @@ export interface EmailRulePayload {
   keywords?: string[];
   excludeKeywords?: string[];
   matchType?: MatchType;
-  hasAttachment?: boolean;
+  hasAttachment?: boolean | null;
   mailKind?: MailKind;
 
   markAsRead?: boolean;

@@ -3,6 +3,7 @@ import {
   ConflictException,
   HttpException,
   Injectable,
+  Logger,
   NotFoundException,
   OnModuleInit,
 } from '@nestjs/common';
@@ -15,6 +16,7 @@ import {
   ConnectionProvider,
   NotificationKind,
   Prisma,
+  Role,
 } from 'src/generated/prisma/client/client';
 import { PrismaConnectedAccountRepository } from 'src/connected-account/repositories/prisma/prisma-connected-account-repository';
 import { NotificationService } from 'src/notification/notification.service';
@@ -29,6 +31,7 @@ import {
 import { Readable } from 'stream';
 import { backupFileName } from './helpers/backupFileName';
 import { backupsToDelete } from './helpers/backupsToDelete';
+import { backupLocationKey } from './helpers/backupLocationKey';
 import { createNextcloudFiles, joinPath } from './helpers/nextcloudFiles';
 import { createLocalFiles } from './helpers/localFiles';
 import { InstanceBackupService } from './instance-backup.service';
@@ -89,6 +92,12 @@ export interface BackupRunResult {
   error: string | null;
 }
 
+/** Um backup que falhou volta a tentar passada uma hora (ou a frequência, se for menor). */
+const FAILED_RETRY_MS = 60 * 60_000;
+// O agendador passa de 15 em 15 minutos: sem esta folga, um backup diário que correu às
+// 03:00:01 só voltava a correr às 03:15 do dia seguinte, e escorregava todos os dias.
+const SCHEDULE_SLACK_MS = 5 * 60 * 1000;
+
 const errorMessage = (error: unknown) => {
   const http = toHttpError(error);
   if (http instanceof HttpException) {
@@ -127,14 +136,22 @@ export class BackupService implements OnModuleInit {
    * fechariam sozinhos. Ao arrancar fecham-se os que não são de um backup do MyHomeLab.
    */
   async onModuleInit() {
-    const jobs = await this.prisma.backupJob.findMany({
-      where: { accountId: null },
-      select: { id: true },
-    });
-    await this.notifications.resolveKindExcept(
-      NotificationKind.BACKUP_FAILED,
-      jobs.map((job) => `backup:${job.id}`),
-    );
+    // Uma base de dados ainda a arrancar não pode impedir o MyHomeLab de arrancar:
+    // esta arrumação fica para o próximo arranque.
+    try {
+      const jobs = await this.prisma.backupJob.findMany({
+        where: { accountId: null },
+        select: { id: true },
+      });
+      await this.notifications.resolveKindExcept(
+        NotificationKind.BACKUP_FAILED,
+        jobs.map((job) => `backup:${job.id}`),
+      );
+    } catch (error) {
+      new Logger(BackupService.name).warn(
+        `Avisos dos backups antigos por fechar: ${errorMessage(error)}`,
+      );
+    }
   }
 
   // ── Destinos ─────────────────────────────────────────────────────────────
@@ -168,6 +185,7 @@ export class BackupService implements OnModuleInit {
   async createDestination(userId: string, dto: CreateBackupDestinationDto) {
     const folder = joinPath(dto.folder ?? 'backups');
     if (dto.kind === BackupDestinationKind.LOCAL) {
+      await this.assertLocalFolderFree(folder, null);
       await this.assertNextcloud(createLocalFiles(), folder);
       return this.prisma.backupDestination.create({
         data: {
@@ -202,6 +220,7 @@ export class BackupService implements OnModuleInit {
     const current = await this.findDestination(userId, id);
     const folder = joinPath(dto.folder ?? current.folder);
     if (current.kind === BackupDestinationKind.LOCAL) {
+      await this.assertLocalFolderFree(folder, id);
       await this.assertNextcloud(createLocalFiles(), folder);
       await this.prisma.backupDestination.update({
         where: { id },
@@ -368,7 +387,8 @@ export class BackupService implements OnModuleInit {
         'Só um administrador faz backups do MyHomeLab.',
       );
     }
-    await this.findDestination(userId, dto.destinationId);
+    const destination = await this.findDestination(userId, dto.destinationId);
+    await this.assertFolderFree(userId, destination, dto.folder);
 
     return this.prisma.backupJob.create({
       data: {
@@ -387,9 +407,19 @@ export class BackupService implements OnModuleInit {
   }
 
   async updateJob(userId: string, id: string, dto: UpdateBackupJobDto) {
-    await this.findJob(userId, id);
-    if (dto.destinationId)
-      await this.findDestination(userId, dto.destinationId);
+    const job = await this.findJob(userId, id);
+    if (dto.destinationId || dto.folder != null) {
+      const destination = await this.findDestination(
+        userId,
+        dto.destinationId ?? job.destinationId,
+      );
+      await this.assertFolderFree(
+        userId,
+        destination,
+        dto.folder ?? job.folder,
+        id,
+      );
+    }
     return this.prisma.backupJob.update({
       where: { id },
       data: {
@@ -426,18 +456,41 @@ export class BackupService implements OnModuleInit {
     return this.run(id, true);
   }
 
+  /**
+   * Os que já deviam ter corrido. Conta-se a partir do último que correu bem: um
+   * backup semanal que falha não espera mais uma semana — volta a tentar passada
+   * uma hora (`FAILED_RETRY_MS`), até correr bem.
+   */
   async dueJobs() {
     const jobs = await this.prisma.backupJob.findMany({
-      where: { isActive: true, accountId: null },
-      select: { id: true, runFrequency: true, lastRunAt: true },
+      // Só os de administradores: um ex-admin despromovido não continua a receber a
+      // cópia completa da instância (com os segredos) no destino dele.
+      where: { isActive: true, accountId: null, user: { role: Role.ADMIN } },
+      select: {
+        id: true,
+        runFrequency: true,
+        lastRunAt: true,
+        lastSuccessAt: true,
+      },
     });
-    return jobs.filter(
-      (job) =>
-        !this.running.has(job.id) &&
-        (!job.lastRunAt ||
-          Date.now() - job.lastRunAt.getTime() >=
-            RUN_FREQUENCY_INTERVAL_MS[job.runFrequency]),
-    );
+    const now = Date.now();
+    return jobs.filter((job) => {
+      if (this.running.has(job.id)) return false;
+      if (!job.lastRunAt) return true;
+      const interval = RUN_FREQUENCY_INTERVAL_MS[job.runFrequency];
+      const sinceSuccess = job.lastSuccessAt
+        ? now - job.lastSuccessAt.getTime()
+        : Infinity;
+      if (sinceSuccess < interval - SCHEDULE_SLACK_MS) return false;
+      return (
+        now - job.lastRunAt.getTime() >= Math.min(interval, FAILED_RETRY_MS)
+      );
+    });
+  }
+
+  /** Se este backup está a correr agora (ex.: pelo "Correr agora"). */
+  isRunning(id: string) {
+    return this.running.has(id);
   }
 
   /**
@@ -446,6 +499,17 @@ export class BackupService implements OnModuleInit {
    * alerta. Nunca lança — o resultado diz se correu bem.
    */
   async run(id: string, manual = false): Promise<BackupRunResult> {
+    // O agendador e o "Correr agora" podem chegar ao mesmo tempo: só um corre.
+    if (this.running.has(id)) {
+      return {
+        ok: false,
+        fileName: null,
+        sizeBytes: null,
+        deleted: 0,
+        missing: [],
+        error: 'Este backup já está a correr.',
+      };
+    }
     this.running.add(id);
     try {
       return await this.runJob(id, manual);
@@ -457,7 +521,7 @@ export class BackupService implements OnModuleInit {
   private async runJob(id: string, manual: boolean): Promise<BackupRunResult> {
     const job = await this.prisma.backupJob.findUniqueOrThrow({
       where: { id },
-      include: { destination: true },
+      include: { destination: true, user: { select: { role: true } } },
     });
     const startedAt = new Date();
     const { prefix, extension } = INSTANCE_SOURCE;
@@ -465,6 +529,11 @@ export class BackupService implements OnModuleInit {
     let result: BackupRunResult;
 
     try {
+      if (job.user.role !== Role.ADMIN) {
+        throw new Error(
+          'O dono deste backup já não é administrador: o backup do MyHomeLab só corre para administradores.',
+        );
+      }
       if (job.accountId) {
         throw new Error(
           'As apps ligadas já não têm backups no MyHomeLab: usa o backup da própria app ou o do CT no Proxmox.',
@@ -490,24 +559,33 @@ export class BackupService implements OnModuleInit {
       }
       const { sizeBytes, missing } = backup;
 
-      const existing = await files.list(davUser, folder);
-      const toDelete = backupsToDelete(
-        existing.map((file) => file.name),
-        prefix,
-        job.retention,
-        job.keepCount,
-      );
-      for (const name of toDelete) {
-        await files.remove(davUser, joinPath(folder, name));
+      // O backup já está gravado: se a limpeza dos antigos falhar, o backup não
+      // passa a falhado — fica feito, com o erro da limpeza no histórico.
+      let deleted = 0;
+      let retentionError: string | null = null;
+      try {
+        const existing = await files.list(davUser, folder);
+        const toDelete = backupsToDelete(
+          existing.map((file) => file.name),
+          prefix,
+          job.retention,
+          job.keepCount,
+        );
+        for (const name of toDelete) {
+          await files.remove(davUser, joinPath(folder, name));
+          deleted++;
+        }
+      } catch (error) {
+        retentionError = `A limpeza dos backups antigos falhou: ${errorMessage(error)}`;
       }
 
       result = {
         ok: true,
         fileName: joinPath(folder, fileName),
         sizeBytes,
-        deleted: toDelete.length,
+        deleted,
         missing,
-        error: null,
+        error: retentionError,
       };
     } catch (error) {
       result = {
@@ -564,9 +642,10 @@ export class BackupService implements OnModuleInit {
     await this.prisma.backupJob.update({
       where: { id: jobId },
       data: {
-        lastRunAt: finishedAt,
-        lastSuccessAt: result.ok ? finishedAt : undefined,
-        lastError: result.error,
+        // Conta-se a partir do início: a duração do backup não empurra o seguinte.
+        lastRunAt: startedAt,
+        lastSuccessAt: result.ok ? startedAt : undefined,
+        lastError: result.ok ? null : result.error,
       },
     });
 
@@ -595,6 +674,30 @@ export class BackupService implements OnModuleInit {
       await files.ensureFolder(userId, folder);
     } catch (error) {
       throw toHttpError(error);
+    }
+  }
+
+  /**
+   * Os destinos "Neste servidor" partilham a mesma raiz: dois na mesma pasta (ou um
+   * dentro do outro) misturavam os ficheiros e a retenção de um apagava os do outro.
+   */
+  private async assertLocalFolderFree(folder: string, selfId: string | null) {
+    const others = await this.prisma.backupDestination.findMany({
+      where: {
+        kind: BackupDestinationKind.LOCAL,
+        ...(selfId ? { id: { not: selfId } } : {}),
+      },
+      select: { folder: true },
+    });
+    const overlaps = (a: string, b: string) =>
+      a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`);
+    const taken = others.find((other) =>
+      overlaps(joinPath(other.folder).toLowerCase(), folder.toLowerCase()),
+    );
+    if (taken) {
+      throw new ConflictException(
+        `Já há outro destino neste servidor na pasta "${taken.folder}": escolhe uma pasta só para este.`,
+      );
     }
   }
 
@@ -632,6 +735,33 @@ export class BackupService implements OnModuleInit {
     });
     if (!destination) throw new NotFoundException('Destino não encontrado');
     return destination;
+  }
+
+  /**
+   * Dois backups na mesma pasta do mesmo destino misturavam os ficheiros: a retenção de
+   * um apagava as cópias do outro (contam todas pelo mesmo nome "myhomelab-…").
+   */
+  private async assertFolderFree(
+    userId: string,
+    destination: Parameters<typeof backupLocationKey>[0],
+    folder: string,
+    exceptJobId?: string,
+  ) {
+    const wanted = backupLocationKey(destination, folder);
+    const others = await this.prisma.backupJob.findMany({
+      where: { userId, ...(exceptJobId ? { id: { not: exceptJobId } } : {}) },
+      include: { destination: true },
+    });
+    if (
+      others.some(
+        (other) =>
+          backupLocationKey(other.destination, other.folder) === wanted,
+      )
+    ) {
+      throw new ConflictException(
+        'Já há um backup a gravar nesta pasta deste destino: escolhe outra pasta (a limpeza de um apagava as cópias do outro).',
+      );
+    }
   }
 
   private async findJob(userId: string, id: string) {

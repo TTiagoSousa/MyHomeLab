@@ -9,6 +9,10 @@ import { HA_GROUPS, HA_OPERATIONS } from './homeAssistantCatalog';
 import { OPENGYM_GROUPS, OPENGYM_OPERATIONS } from './openGymCatalog';
 import { TREK_GROUPS, TREK_OPERATIONS } from './trekCatalog';
 import { ADGUARD_GROUPS, ADGUARD_OPERATIONS } from './adguardCatalog';
+import { NEXTCLOUD_GROUPS, NEXTCLOUD_OPERATIONS } from './nextcloudCatalog';
+import { FORGEJO_GROUPS, FORGEJO_OPERATIONS } from './forgejoCatalog';
+import { DISPATCHARR_GROUPS, DISPATCHARR_OPERATIONS } from './dispatcharrCatalog';
+import { GAMETRACKER_GROUPS, GAMETRACKER_OPERATIONS } from './gametrackerCatalog';
 
 interface Node_Picker_Props {
   agents: ScheduleAgent[];
@@ -56,19 +60,28 @@ const TREK_ENTRIES: Picker_Entry[] = TREK_OPERATIONS.map((operation) => entry(`t
 
 const ADGUARD_ENTRIES: Picker_Entry[] = ADGUARD_OPERATIONS.map((operation) => entry(`adguard-${operation.op}`, 'adguard', { operation: operation.op, accountId: '' }, `adguardOps.${operation.op}`));
 
+const NEXTCLOUD_ENTRIES: Picker_Entry[] = NEXTCLOUD_OPERATIONS.map((operation) => entry(`nextcloud-${operation.op}`, 'nextcloud', { operation: operation.op, accountId: '' }, `nextcloudOps.${operation.op}`));
+
+const FORGEJO_ENTRIES: Picker_Entry[] = FORGEJO_OPERATIONS.map((operation) => entry(`forgejo-${operation.op}`, 'forgejo', { operation: operation.op, accountId: '' }, `forgejoOps.${operation.op}`));
+
+const DISPATCHARR_ENTRIES: Picker_Entry[] = DISPATCHARR_OPERATIONS.map((operation) => entry(`dispatcharr-${operation.op}`, 'dispatcharr', { operation: operation.op, accountId: '' }, `dispatcharrOps.${operation.op}`));
+
+const GAMETRACKER_ENTRIES: Picker_Entry[] = GAMETRACKER_OPERATIONS.map((operation) => entry(`gametracker-${operation.op}`, 'gametracker', { operation: operation.op, accountId: '' }, `gametrackerOps.${operation.op}`));
+
 const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
   const { t } = useTranslation('workflows');
   const [query, setQuery] = useState('');
-  const [view, setView] = useState<'root' | 'gmail' | 'proxmox' | 'homeassistant' | 'opengym' | 'trek' | 'adguard'>('root');
+  const [view, setView] = useState<'root' | 'gmail' | 'proxmox' | 'homeassistant' | 'opengym' | 'trek' | 'adguard' | 'nextcloud' | 'forgejo' | 'dispatcharr' | 'gametracker'>('root');
 
   const sections: Section[] = [
     {
       key: 'homelab',
       entries: [
-        entry('todo', 'todo', { listId: '', title: '', notes: '' }, 'types.todo'),
+        entry('todo', 'todo', { listMode: 'choose', listId: '', listName: '', parent: '', title: '', notes: '', dedupeKey: '' }, 'types.todo'),
         entry('board', 'board', { projectId: '', stateId: '', assignee: '', title: '', description: '' }, 'types.board'),
         entry('board-move', 'board', { operation: 'task.move', projectId: '', stateId: '', taskId: '{{pegar.taskId}}' }, 'panel.board.ops.move'),
-        entry('notify', 'notify', { title: '', message: '' }, 'types.notify'),
+        entry('ping', 'ping', { mode: 'server', serverId: '', accountIds: [], attempts: 2, retrySeconds: 10, title: '', notify: true, todo: true, todoList: 'Servidores', todoParent: 'Serviços em baixo', onlyNew: true }, 'types.ping'),
+        entry('notify', 'notify', { kind: 'notice', title: '', message: '' }, 'types.notify'),
         entry('chat', 'chat', { title: '', message: '', conversation: 'new' }, 'types.chat'),
         entry('doc', 'doc', { folder: '', title: '', content: '', mode: 'append' }, 'types.doc'),
         entry('update-open', 'update', { operation: 'update.open', target: 'apps', accountIds: [], providers: [], parts: ['app'] }, 'updateOps.update.open'),
@@ -117,8 +130,8 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
   const label = (item: Picker_Entry) => t(item.nameKey, item.nameValues);
   const words = query.trim().toLowerCase();
   const matches = words
-    ? [...GMAIL_ENTRIES, ...PROXMOX_ENTRIES, ...HA_ENTRIES, ...OPENGYM_ENTRIES, ...TREK_ENTRIES, ...ADGUARD_ENTRIES, ...sections.flatMap((section) => section.entries)].filter((item) =>
-        `${label(item)} ${item.type === 'gmail' ? 'gmail email' : item.type === 'homeassistant' ? 'home assistant ha' : item.type === 'proxmox' ? 'proxmox pve' : item.type === 'opengym' ? 'opengym gym ginásio treino' : item.type === 'trek' ? 'trek viagens travel' : item.type === 'adguard' ? 'adguard dns listas bloqueio' : ''}`.toLowerCase().includes(words),
+    ? [...GMAIL_ENTRIES, ...PROXMOX_ENTRIES, ...HA_ENTRIES, ...OPENGYM_ENTRIES, ...TREK_ENTRIES, ...ADGUARD_ENTRIES, ...NEXTCLOUD_ENTRIES, ...FORGEJO_ENTRIES, ...DISPATCHARR_ENTRIES, ...GAMETRACKER_ENTRIES, ...sections.flatMap((section) => section.entries)].filter((item) =>
+        `${label(item)} ${item.type === 'gmail' ? 'gmail email' : item.type === 'homeassistant' ? 'home assistant ha' : item.type === 'proxmox' ? 'proxmox pve' : item.type === 'opengym' ? 'opengym gym ginásio treino' : item.type === 'trek' ? 'trek viagens travel' : item.type === 'adguard' ? 'adguard dns listas bloqueio' : item.type === 'nextcloud' ? 'nextcloud apps cloud ficheiros files' : item.type === 'forgejo' ? 'forgejo git gitea repositórios repos' : item.type === 'dispatcharr' ? 'dispatcharr iptv tv canais channels streams' : item.type === 'gametracker' ? 'gamestracker gametracker jogos games' : ''}`.toLowerCase().includes(words),
       )
     : [];
 
@@ -128,6 +141,10 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
     if (item.type === 'opengym') return OPENGYM_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'openGymWrite' : 'openGymRead';
     if (item.type === 'trek') return TREK_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'trekWrite' : 'trekRead';
     if (item.type === 'adguard') return ADGUARD_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'adguardWrite' : 'adguardRead';
+    if (item.type === 'dispatcharr') return DISPATCHARR_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'dispatcharrWrite' : 'dispatcharrRead';
+    if (item.type === 'gametracker') return GAMETRACKER_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'gametrackerWrite' : 'gametrackerRead';
+    if (item.type === 'forgejo') return FORGEJO_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'forgejoWrite' : 'forgejoRead';
+    if (item.type === 'nextcloud') return NEXTCLOUD_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'nextcloudWrite' : 'nextcloudRead';
     if (item.type === 'proxmox' && !PROXMOX_ENTRY_CONFIG[String(item.config.operation)]) return PROXMOX_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'proxmoxWrite' : 'proxmoxRead';
     return item.key.startsWith('agent-') ? 'agent' : item.key;
   };
@@ -150,7 +167,7 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
         {view !== 'root' ? (
           <button type='button' className='Workflow_Drawer_back' onClick={() => setView('root')}>
             <Icon.Chevron />
-            <span>{view === 'gmail' ? 'Gmail' : view === 'homeassistant' ? 'Home Assistant' : view === 'opengym' ? 'openGym' : view === 'trek' ? 'TREK' : view === 'adguard' ? 'AdGuard' : 'Proxmox'}</span>
+            <span>{view === 'gmail' ? 'Gmail' : view === 'homeassistant' ? 'Home Assistant' : view === 'opengym' ? 'openGym' : view === 'trek' ? 'TREK' : view === 'adguard' ? 'AdGuard' : view === 'nextcloud' ? 'Nextcloud' : view === 'forgejo' ? 'Forgejo' : view === 'dispatcharr' ? 'Dispatcharr' : view === 'gametracker' ? 'GamesTracker' : 'Proxmox'}</span>
           </button>
         ) : (
           <span className='Workflow_Drawer_title'>{t('picker.title')}</span>
@@ -191,6 +208,34 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
             <section key={group}>
               <span className='Workflow_Field_label'>{t(`adguardGroups.${group}`)}</span>
               <ul className='Node_Picker_list'>{ADGUARD_ENTRIES.filter((item) => ADGUARD_OPERATIONS.find((operation) => `adguard-${operation.op}` === item.key)?.group === group).map(renderEntry)}</ul>
+            </section>
+          ))
+        ) : view === 'nextcloud' ? (
+          NEXTCLOUD_GROUPS.map((group) => (
+            <section key={group}>
+              <span className='Workflow_Field_label'>{t(`nextcloudGroups.${group}`)}</span>
+              <ul className='Node_Picker_list'>{NEXTCLOUD_ENTRIES.filter((item) => NEXTCLOUD_OPERATIONS.find((operation) => `nextcloud-${operation.op}` === item.key)?.group === group).map(renderEntry)}</ul>
+            </section>
+          ))
+        ) : view === 'forgejo' ? (
+          FORGEJO_GROUPS.map((group) => (
+            <section key={group}>
+              <span className='Workflow_Field_label'>{t(`forgejoGroups.${group}`)}</span>
+              <ul className='Node_Picker_list'>{FORGEJO_ENTRIES.filter((item) => FORGEJO_OPERATIONS.find((operation) => `forgejo-${operation.op}` === item.key)?.group === group).map(renderEntry)}</ul>
+            </section>
+          ))
+        ) : view === 'dispatcharr' ? (
+          DISPATCHARR_GROUPS.map((group) => (
+            <section key={group}>
+              <span className='Workflow_Field_label'>{t(`dispatcharrGroups.${group}`)}</span>
+              <ul className='Node_Picker_list'>{DISPATCHARR_ENTRIES.filter((item) => DISPATCHARR_OPERATIONS.find((operation) => `dispatcharr-${operation.op}` === item.key)?.group === group).map(renderEntry)}</ul>
+            </section>
+          ))
+        ) : view === 'gametracker' ? (
+          GAMETRACKER_GROUPS.map((group) => (
+            <section key={group}>
+              <span className='Workflow_Field_label'>{t(`gametrackerGroups.${group}`)}</span>
+              <ul className='Node_Picker_list'>{GAMETRACKER_ENTRIES.filter((item) => GAMETRACKER_OPERATIONS.find((operation) => `gametracker-${operation.op}` === item.key)?.group === group).map(renderEntry)}</ul>
             </section>
           ))
         ) : view === 'gmail' ? (
@@ -273,6 +318,54 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
                     <span className='Node_Picker_text'>
                       <b>AdGuard</b>
                       <small>{t('picker.adguardHint', { count: ADGUARD_ENTRIES.length })}</small>
+                    </span>
+                    <span className='Node_Picker_more'>
+                      <Icon.Chevron />
+                    </span>
+                  </button>
+                </li>
+                <li>
+                  <button type='button' onClick={() => setView('nextcloud')}>
+                    <Node_Icon node={{ type: 'nextcloud', config: {}, name: 'Nextcloud' }} />
+                    <span className='Node_Picker_text'>
+                      <b>Nextcloud</b>
+                      <small>{t('picker.nextcloudHint', { count: NEXTCLOUD_ENTRIES.length })}</small>
+                    </span>
+                    <span className='Node_Picker_more'>
+                      <Icon.Chevron />
+                    </span>
+                  </button>
+                </li>
+                <li>
+                  <button type='button' onClick={() => setView('forgejo')}>
+                    <Node_Icon node={{ type: 'forgejo', config: {}, name: 'Forgejo' }} />
+                    <span className='Node_Picker_text'>
+                      <b>Forgejo</b>
+                      <small>{t('picker.forgejoHint', { count: FORGEJO_ENTRIES.length })}</small>
+                    </span>
+                    <span className='Node_Picker_more'>
+                      <Icon.Chevron />
+                    </span>
+                  </button>
+                </li>
+                <li>
+                  <button type='button' onClick={() => setView('dispatcharr')}>
+                    <Node_Icon node={{ type: 'dispatcharr', config: {}, name: 'Dispatcharr' }} />
+                    <span className='Node_Picker_text'>
+                      <b>Dispatcharr</b>
+                      <small>{t('picker.dispatcharrHint', { count: DISPATCHARR_ENTRIES.length })}</small>
+                    </span>
+                    <span className='Node_Picker_more'>
+                      <Icon.Chevron />
+                    </span>
+                  </button>
+                </li>
+                <li>
+                  <button type='button' onClick={() => setView('gametracker')}>
+                    <Node_Icon node={{ type: 'gametracker', config: {}, name: 'GamesTracker' }} />
+                    <span className='Node_Picker_text'>
+                      <b>GamesTracker</b>
+                      <small>{t('picker.gametrackerHint', { count: GAMETRACKER_ENTRIES.length })}</small>
                     </span>
                     <span className='Node_Picker_more'>
                       <Icon.Chevron />

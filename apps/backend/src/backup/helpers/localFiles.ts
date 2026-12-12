@@ -52,12 +52,18 @@ export function createLocalFiles(root = localBackupRoot()) {
   ) {
     const target = inside(path);
     const partial = `${target}.part`;
-    if (Buffer.isBuffer(content)) {
-      await writeFile(partial, content, { mode: 0o600 });
-    } else {
-      await pipeline(content, createWriteStream(partial, { mode: 0o600 }));
+    try {
+      if (Buffer.isBuffer(content)) {
+        await writeFile(partial, content, { mode: 0o600 });
+      } else {
+        await pipeline(content, createWriteStream(partial, { mode: 0o600 }));
+      }
+      await rename(partial, target);
+    } catch (error) {
+      // Um backup a meio não fica a ocupar o disco.
+      await rm(partial, { force: true }).catch(() => undefined);
+      throw error;
     }
-    await rename(partial, target);
   }
 
   async function list(

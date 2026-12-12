@@ -99,3 +99,5 @@ main{
 .Apps_section_title span,
 .Email_section_title span,
 .Services_list_title{ font-size: 16px; }
+
+[role='dialog'][tabindex='-1']:focus{ outline: none; }

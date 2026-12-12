@@ -15,6 +15,8 @@ export interface CategoryRepository {
   }): Promise<Category>;
   update(id: string, data: { name?: string }): Promise<Category>;
   delete(id: string): Promise<void>;
+  deleteIfEmpty(id: string): Promise<boolean>;
+  countServices(id: string): Promise<number>;
   decrementOrderAfter(userId: string, order: number): Promise<void>;
   reorder(userId: string, orderedIds: string[]): Promise<void>;
 }

@@ -4,6 +4,7 @@ import '../Forgejo_Account_Modal/Forgejo_Account_Modal.scss';
 import Global_Input from '../../Inputs/Global_Input/Global_Input';
 import { useConnectedAccount } from '../../../Hooks/ConnectedAccount/useConnectedAccount';
 import App_Location_Fields from '../../App_Location_Fields/App_Location_Fields';
+import Modal_Shell from '../Modal_Shell/Modal_Shell';
 
 interface Vaultwarden_Account_Modal_Props {
   onClose: () => void;
@@ -35,51 +36,49 @@ const Vaultwarden_Account_Modal = ({ onClose, onSaved, initialUrl = '' }: Vaultw
   };
 
   return (
-    <div className='Forgejo_Account_Modal_Overlay' onClick={onClose}>
-      <div className='Forgejo_Account_Modal' onClick={(e) => e.stopPropagation()}>
-        <span className='Forgejo_Account_Modal_Title'>{t('vaultwardenModal.title')}</span>
+    <Modal_Shell overlayClassName='Forgejo_Account_Modal_Overlay' className='Forgejo_Account_Modal' onClose={onClose}>
+      <span className='Forgejo_Account_Modal_Title'>{t('vaultwardenModal.title')}</span>
 
-        <div className='Forgejo_Account_Modal_Field'>
-          <label>{t('vaultwardenModal.name')}</label>
-          <Global_Input id='vaultwarden-account-name' value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder={t('vaultwardenModal.namePlaceholder')} />
-        </div>
-
-        <div className='Forgejo_Account_Modal_Field'>
-          <label>{t('vaultwardenModal.url')}</label>
-          <Global_Input id='vaultwarden-account-url' value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder={t('vaultwardenModal.urlPlaceholder')} />
-        </div>
-
-        <div className='Forgejo_Account_Modal_Field'>
-          <label>{t('vaultwardenModal.adminToken')}</label>
-          <Global_Input id='vaultwarden-account-token' type='password' value={adminToken} onChange={(e) => setAdminToken(e.target.value)} />
-          <span className='Forgejo_Account_Modal_Hint'>{t('vaultwardenModal.adminTokenHint')}</span>
-        </div>
-
-        <div className='Forgejo_Account_Modal_Location'>
-          <App_Location_Fields
-            serverId={serverId}
-            vmid={vmid}
-            onChange={(nextServerId, nextVmid) => {
-              setServerId(nextServerId);
-              setVmid(nextVmid);
-            }}
-            className='Forgejo_Account_Modal_Location_Fields'
-            fieldClassName='Forgejo_Account_Modal_Field'
-            errorClassName='Forgejo_Account_Modal_Hint error'
-          />
-          <span className='Forgejo_Account_Modal_Hint'>{t('apps.account.location.connectHint')}</span>
-        </div>
-
-        <div className='Forgejo_Account_Modal_Actions'>
-          <button className='Cancel_Button' onClick={onClose} disabled={loading}>
-            {t('common:actions.cancel')}
-          </button>
-          <button className='Save_Button' onClick={handleSave} disabled={loading || !canSave}>
-            {t('vaultwardenModal.connect')}
-          </button>
-        </div>
+      <div className='Forgejo_Account_Modal_Field'>
+        <label>{t('vaultwardenModal.name')}</label>
+        <Global_Input id='vaultwarden-account-name' value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder={t('vaultwardenModal.namePlaceholder')} />
       </div>
-    </div>
+
+      <div className='Forgejo_Account_Modal_Field'>
+        <label>{t('vaultwardenModal.url')}</label>
+        <Global_Input id='vaultwarden-account-url' value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder={t('vaultwardenModal.urlPlaceholder')} />
+      </div>
+
+      <div className='Forgejo_Account_Modal_Field'>
+        <label>{t('vaultwardenModal.adminToken')}</label>
+        <Global_Input id='vaultwarden-account-token' type='password' value={adminToken} onChange={(e) => setAdminToken(e.target.value)} />
+        <span className='Forgejo_Account_Modal_Hint'>{t('vaultwardenModal.adminTokenHint')}</span>
+      </div>
+
+      <div className='Forgejo_Account_Modal_Location'>
+        <App_Location_Fields
+          serverId={serverId}
+          vmid={vmid}
+          onChange={(nextServerId, nextVmid) => {
+            setServerId(nextServerId);
+            setVmid(nextVmid);
+          }}
+          className='Forgejo_Account_Modal_Location_Fields'
+          fieldClassName='Forgejo_Account_Modal_Field'
+          errorClassName='Forgejo_Account_Modal_Hint error'
+        />
+        <span className='Forgejo_Account_Modal_Hint'>{t('apps.account.location.connectHint')}</span>
+      </div>
+
+      <div className='Forgejo_Account_Modal_Actions'>
+        <button className='Cancel_Button' onClick={onClose} disabled={loading}>
+          {t('common:actions.cancel')}
+        </button>
+        <button className='Save_Button' onClick={handleSave} disabled={loading || !canSave}>
+          {t('vaultwardenModal.connect')}
+        </button>
+      </div>
+    </Modal_Shell>
   );
 };
 

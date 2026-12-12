@@ -1,5 +1,6 @@
 @use '../../../Styles/Fonts.scss' as Font;
 @use '../../../Styles/Mixins.scss' as Mixin;
+@use '../../../Styles/Breakpoints.scss' as Breakpoint;
 
 .Admin {
   @include Mixin.Pages_Configs;
@@ -146,6 +147,13 @@
       align-items: center;
       padding: 12px 16px;
       box-sizing: border-box;
+
+      @media (max-width: Breakpoint.$narrow){
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+
+        span{ overflow-wrap: anywhere; }
+      }
 
       span{
         font-size: 13px;

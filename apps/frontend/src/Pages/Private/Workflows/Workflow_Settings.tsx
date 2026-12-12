@@ -53,6 +53,9 @@ const Workflow_Settings = ({ draft, options, onChange, onDelete, onDuplicate }: 
       <Field label={t('settings.maxSendsPerDay')} hint={t('settings.maxSendsPerDayHint')} id='workflow-max-sends'>
         <Global_Input id='workflow-max-sends' type='number' min='0' value={draft.maxSendsPerDay} placeholder='30' onChange={(event) => onChange({ maxSendsPerDay: event.target.value })} />
       </Field>
+      <Field label={t('settings.maxTokensPerDay')} hint={t('settings.maxTokensPerDayHint')} id='workflow-max-tokens'>
+        <Global_Input id='workflow-max-tokens' type='number' min='0' value={draft.maxTokensPerDay} onChange={(event) => onChange({ maxTokensPerDay: event.target.value })} />
+      </Field>
       <div className='Workflow_Field'>
         <span className='Workflow_Field_label'>{t('settings.quiet')}</span>
         <div className='Workflow_Row'>

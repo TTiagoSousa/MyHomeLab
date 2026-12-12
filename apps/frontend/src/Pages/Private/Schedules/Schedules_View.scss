@@ -1,5 +1,6 @@
 @use '../../../Styles/Fonts.scss' as Font;
 @use '../../../Styles/Mixins.scss' as Mixin;
+@use '../../../Styles/Breakpoints.scss' as Breakpoint;
 
 .Schedules_View {
   display: flex;
@@ -77,13 +78,13 @@
     grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
     gap: 8px;
 
-    @media (max-width: 900px){
+    @media (max-width: Breakpoint.$tablet){
       grid-template-columns: repeat(3, minmax(0, 1fr));
 
       .Schedules_search{ grid-column: 1 / -1; }
     }
 
-    @media (max-width: 560px){ grid-template-columns: minmax(0, 1fr); }
+    @media (max-width: Breakpoint.$narrow){ grid-template-columns: minmax(0, 1fr); }
 
     .Dropdown_Field{ height: 38px; }
   }

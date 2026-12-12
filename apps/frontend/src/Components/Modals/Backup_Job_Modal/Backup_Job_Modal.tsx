@@ -12,6 +12,7 @@ import type {
   BackupJobPayload,
   BackupRetention,
 } from '../../../Hooks/Backups/backupTypes';
+import Modal_Shell from '../Modal_Shell/Modal_Shell';
 
 interface Backup_Job_Modal_Props {
   serviceName: string;
@@ -67,105 +68,103 @@ const Backup_Job_Modal = ({
   };
 
   return (
-    <div className='Server_Modal_Overlay' onClick={() => !saving && onClose()}>
-      <div className='Server_Modal Backup_Job_Modal' onClick={(e) => e.stopPropagation()}>
-        <div className='Server_Modal_Head'>
-          <span className='Server_Modal_Mark'>B</span>
-          <div>
-            <span className='Server_Modal_Title'>
-              {existing ? t('backups.modal.editTitle') : t('backups.modal.title')}
-            </span>
-            <span className='Server_Modal_Kind'>{serviceName}</span>
-          </div>
-        </div>
-
-        <div className='Server_Modal_Field'>
-          <label htmlFor='backup-job-destination'>{t('backups.modal.destination')}</label>
-          <Global_Dropdown
-            id='backup-job-destination'
-            value={destinationId}
-            options={destinations.map((item) => ({ value: item.id, label: [item.name, item.url].filter(Boolean).join(' · ') }))}
-            onChange={setDestinationId}
-          />
-          <span className='Server_Modal_Hint'>{t('backups.modal.destinationHint')}</span>
-        </div>
-
-        <div className='Server_Modal_Field'>
-          <label htmlFor='backup-job-folder'>{t('backups.modal.folder')}</label>
-          <Global_Input
-            id='backup-job-folder'
-            autoComplete='off'
-            value={folder}
-            placeholder={defaultFolder}
-            onChange={(e) => {
-              setFolder(e.target.value);
-              setError('');
-            }}
-          />
-          {fullPath && <span className='Server_Modal_Hint'>{t('backups.modal.folderHint', { path: fullPath, file: fileExample })}</span>}
-        </div>
-
-        <div className='Server_Modal_Field'>
-          <label htmlFor='backup-job-frequency'>{t('backups.modal.frequency')}</label>
-          <Global_Dropdown
-            id='backup-job-frequency'
-            value={runFrequency}
-            options={FREQUENCY_OPTIONS.map((option) => ({ value: option.value, label: t(option.labelKey) }))}
-            onChange={(value) => setRunFrequency(value as RunFrequency)}
-          />
-        </div>
-
-        <div className='Server_Modal_Field'>
-          <label>{t('backups.modal.retention')}</label>
-          <div className='Backup_Job_Modal_Retentions'>
-            {RETENTIONS.map((option) => (
-              <button
-                key={option}
-                type='button'
-                className={retention === option ? 'active' : ''}
-                onClick={() => setRetention(option)}
-              >
-                <span>{t(`backups.retention.${option}.name`)}</span>
-                <small>{t(`backups.retention.${option}.hint`)}</small>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {retention === 'KEEP_LAST' && (
-          <div className={`Server_Modal_Field${keepCount && !keepValid ? ' invalid' : ''}`}>
-            <label htmlFor='backup-job-keep'>{t('backups.modal.keepCount')}</label>
-            <Global_Input
-              id='backup-job-keep'
-              type='number'
-              value={keepCount}
-              onChange={(e) => setKeepCount(e.target.value)}
-            />
-          </div>
-        )}
-
-        <span className='Server_Modal_Hint'>{t('backups.modal.onlyOurs')}</span>
-
-        <label className='Server_Modal_Check'>
-          <span>
-            {t('backups.modal.active')}
-            <small>{t('backups.modal.activeHint')}</small>
+    <Modal_Shell overlayClassName='Server_Modal_Overlay' className='Server_Modal Backup_Job_Modal' onClose={onClose} busy={saving}>
+      <div className='Server_Modal_Head'>
+        <span className='Server_Modal_Mark'>B</span>
+        <div>
+          <span className='Server_Modal_Title'>
+            {existing ? t('backups.modal.editTitle') : t('backups.modal.title')}
           </span>
-          <input type='checkbox' checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
-        </label>
-
-        {error && <p className='Server_Modal_Error'>{error}</p>}
-
-        <div className='Server_Modal_Actions'>
-          <button type='button' className='Cancel_Button' onClick={onClose} disabled={saving}>
-            {t('common:actions.cancel')}
-          </button>
-          <button type='button' className='Save_Button' onClick={() => void handleSave()} disabled={!canSave}>
-            {saving ? t('backups.modal.saving') : t('backups.modal.save')}
-          </button>
+          <span className='Server_Modal_Kind'>{serviceName}</span>
         </div>
       </div>
-    </div>
+
+      <div className='Server_Modal_Field'>
+        <label htmlFor='backup-job-destination'>{t('backups.modal.destination')}</label>
+        <Global_Dropdown
+          id='backup-job-destination'
+          value={destinationId}
+          options={destinations.map((item) => ({ value: item.id, label: [item.name, item.url].filter(Boolean).join(' · ') }))}
+          onChange={setDestinationId}
+        />
+        <span className='Server_Modal_Hint'>{t('backups.modal.destinationHint')}</span>
+      </div>
+
+      <div className='Server_Modal_Field'>
+        <label htmlFor='backup-job-folder'>{t('backups.modal.folder')}</label>
+        <Global_Input
+          id='backup-job-folder'
+          autoComplete='off'
+          value={folder}
+          placeholder={defaultFolder}
+          onChange={(e) => {
+            setFolder(e.target.value);
+            setError('');
+          }}
+        />
+        {fullPath && <span className='Server_Modal_Hint'>{t('backups.modal.folderHint', { path: fullPath, file: fileExample })}</span>}
+      </div>
+
+      <div className='Server_Modal_Field'>
+        <label htmlFor='backup-job-frequency'>{t('backups.modal.frequency')}</label>
+        <Global_Dropdown
+          id='backup-job-frequency'
+          value={runFrequency}
+          options={FREQUENCY_OPTIONS.map((option) => ({ value: option.value, label: t(option.labelKey) }))}
+          onChange={(value) => setRunFrequency(value as RunFrequency)}
+        />
+      </div>
+
+      <div className='Server_Modal_Field'>
+        <label>{t('backups.modal.retention')}</label>
+        <div className='Backup_Job_Modal_Retentions'>
+          {RETENTIONS.map((option) => (
+            <button
+              key={option}
+              type='button'
+              className={retention === option ? 'active' : ''}
+              onClick={() => setRetention(option)}
+            >
+              <span>{t(`backups.retention.${option}.name`)}</span>
+              <small>{t(`backups.retention.${option}.hint`)}</small>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {retention === 'KEEP_LAST' && (
+        <div className={`Server_Modal_Field${keepCount && !keepValid ? ' invalid' : ''}`}>
+          <label htmlFor='backup-job-keep'>{t('backups.modal.keepCount')}</label>
+          <Global_Input
+            id='backup-job-keep'
+            type='number'
+            value={keepCount}
+            onChange={(e) => setKeepCount(e.target.value)}
+          />
+        </div>
+      )}
+
+      <span className='Server_Modal_Hint'>{t('backups.modal.onlyOurs')}</span>
+
+      <label className='Server_Modal_Check'>
+        <span>
+          {t('backups.modal.active')}
+          <small>{t('backups.modal.activeHint')}</small>
+        </span>
+        <input type='checkbox' checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
+      </label>
+
+      {error && <p className='Server_Modal_Error'>{error}</p>}
+
+      <div className='Server_Modal_Actions'>
+        <button type='button' className='Cancel_Button' onClick={onClose} disabled={saving}>
+          {t('common:actions.cancel')}
+        </button>
+        <button type='button' className='Save_Button' onClick={() => void handleSave()} disabled={!canSave}>
+          {saving ? t('backups.modal.saving') : t('backups.modal.save')}
+        </button>
+      </div>
+    </Modal_Shell>
   );
 };
 

@@ -8,7 +8,8 @@
     "generic": "Algo ha ido mal. Inténtalo otra vez.",
     "chatBusy": "Jarvis todavía está respondiendo en esta conversación. Espera la respuesta o pulsa Parar.",
     "keyMissing": "Falta la clave de IA. Configúrala en la web, en Asistente → Ajustes → IA.",
-    "replyTimeout": "La respuesta está tardando demasiado. Vuelve a abrir la conversación dentro de un rato."
+    "replyTimeout": "La respuesta está tardando demasiado. Vuelve a abrir la conversación dentro de un rato.",
+    "openLink": "No se pudo abrir el enlace."
   },
   "login": {
     "title": "Iniciar sesión",
@@ -23,7 +24,7 @@
     "errorCredentials": "Usuario o contraseña incorrectos.",
     "errorMissing": "Rellena el usuario y la contraseña.",
     "errorServer": "Escribe la dirección del servidor.",
-    "insecureServer": "Sin candado (http://) y fuera de la red de casa: la contraseña viaja a la vista. Usa https://."
+    "insecureServer": "Sin candado (http://) y fuera de la red de casa: la contraseña viajaría a la vista, así que la app no entra. Usa https://."
   },
   "nav": {
     "openMenu": "Abrir el menú",
@@ -31,6 +32,7 @@
     "signedInAs": "Sesión de {{name}}",
     "noConversations": "Todavía no hay conversaciones. Escribe a Jarvis para empezar una.",
     "answering": "respondiendo…",
+    "showMore": "Mostrar más",
     "groups": {
       "today": "Hoy",
       "yesterday": "Ayer",

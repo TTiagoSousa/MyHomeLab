@@ -8,7 +8,7 @@ export const STATE_GROUPS: StateGroup[] = ['BACKLOG', 'UNSTARTED', 'STARTED', 'W
 export const TASK_PRIORITIES: TaskPriority[] = ['URGENT', 'HIGH', 'MEDIUM', 'LOW', 'NONE'];
 export const CLOSED_GROUPS: StateGroup[] = ['COMPLETED', 'CANCELLED'];
 
-export const STATE_ROLES = ['new', 'study', 'studying', 'studied', 'ready', 'waiting', 'later', 'in_progress', 'verifying', 'done', 'failed', 'cancelled'] as const;
+export const STATE_ROLES = ['new', 'service_down', 'study', 'studying', 'studied', 'ready', 'waiting', 'later', 'in_progress', 'verifying', 'done', 'failed', 'cancelled'] as const;
 
 export interface BoardState {
   id: string;
@@ -167,6 +167,12 @@ export interface TaskPayload {
   moduleIds?: string[];
   position?: number;
   cycleId?: string | null;
+}
+
+export interface TaskPlacement {
+  position: number;
+  beforeId: string | null;
+  afterId: string | null;
 }
 
 export interface ProjectPayload {

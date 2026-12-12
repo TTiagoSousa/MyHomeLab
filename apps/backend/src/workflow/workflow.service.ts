@@ -16,6 +16,7 @@ import {
 } from 'src/generated/prisma/client/client';
 import { parseGraph } from './helpers/parseGraph';
 import { graphWarnings } from './helpers/graphWarnings';
+import { retryPlan } from './helpers/retryPlan';
 import { cleanSettings } from './helpers/cleanSettings';
 import { workflowNextRun } from './helpers/workflowNextRun';
 import type { SimulationResult } from './helpers/simulationTypes';
@@ -82,6 +83,20 @@ const OPEN_RUNS: WorkflowRunStatus[] = [
 const RUNS_LIMIT = 200;
 const STEP_LOGS = 80;
 const VERSIONS_KEPT = 30;
+/** Onde a versão guarda as instruções, o agente e os documentos (dentro das regras). */
+const VERSION_DEFINITION = 'definition';
+/** No máximo tantos workflows de coluna encadeados (um move, o seguinte dispara…). */
+const MAX_COLUMN_CHAIN = 5;
+
+/** Uma tarefa que entrou numa coluna (o aviso do quadro). */
+interface ColumnEntry {
+  userId: string;
+  taskId: string;
+  projectId: string;
+  stateId: string;
+  workflowId?: string;
+  columnChain?: string[];
+}
 /** As voltas de um "Para cada" ficam dentro da execução-mãe: nunca nas listas. */
 const TOP_LEVEL = { NOT: { trigger: FOR_EACH_TRIGGER } };
 
@@ -127,6 +142,8 @@ const asRecord = (value: unknown) =>
 @Injectable()
 export class WorkflowService {
   private simulator: Simulator | null = null;
+  /** Os avisos de "tarefa entrou na coluna", um de cada vez. */
+  private columnTurn: Promise<unknown> = Promise.resolve();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -375,17 +392,43 @@ export class WorkflowService {
     }));
   }
 
-  /** Volta a uma versão: o desenho e as regras dessa altura (fica como uma versão nova). */
+  /**
+   * Volta a uma versão: o desenho, as regras e (nas versões que o guardaram) as instruções,
+   * o agente e os documentos dessa altura — fica como uma versão nova. Um documento que já
+   * não existe fica de fora.
+   */
   async restoreVersion(userId: string, id: string, versionId: string) {
     await this.get(userId, id);
     const version = await this.prisma.workflowVersion.findFirst({
       where: { id: versionId, workflowId: id },
     });
     if (!version) throw new NotFoundException('Essa versão não existe.');
+    const { [VERSION_DEFINITION]: saved, ...settings } = asRecord(
+      version.settings,
+    );
+    const definition = asRecord(saved);
     return this.update(userId, id, {
       nodes: version.nodes,
       edges: version.edges,
-      settings: { ...nullSettings(), ...asRecord(version.settings) },
+      settings: { ...nullSettings(), ...settings },
+      ...(typeof definition.prompt === 'string'
+        ? { prompt: definition.prompt }
+        : {}),
+      ...('agentKey' in definition
+        ? {
+            agentKey:
+              typeof definition.agentKey === 'string'
+                ? definition.agentKey
+                : null,
+          }
+        : {}),
+      ...(Array.isArray(definition.docIds)
+        ? {
+            docIds: definition.docIds.filter(
+              (docId): docId is string => typeof docId === 'string',
+            ),
+          }
+        : {}),
     });
   }
 
@@ -395,17 +438,27 @@ export class WorkflowService {
       where: { workflowId: workflow.id },
       orderBy: { createdAt: 'desc' },
     });
+    // As instruções, o agente e os documentos vão junto das regras (a versão não tem colunas
+    // próprias para eles).
+    const settings = {
+      ...asRecord(workflow.settings),
+      [VERSION_DEFINITION]: {
+        prompt: workflow.prompt,
+        agentKey: workflow.agentKey,
+        docIds: workflow.docIds,
+      },
+    };
     const same =
       latest &&
       JSON.stringify([latest.nodes, latest.edges, latest.settings]) ===
-        JSON.stringify([workflow.nodes, workflow.edges, workflow.settings]);
+        JSON.stringify([workflow.nodes, workflow.edges, settings]);
     if (same) return;
     await this.prisma.workflowVersion.create({
       data: {
         workflowId: workflow.id,
         nodes: workflow.nodes as Prisma.InputJsonValue,
         edges: workflow.edges as Prisma.InputJsonValue,
-        settings: workflow.settings as Prisma.InputJsonValue,
+        settings: settings,
         createdBy: createdBy.slice(0, 60),
       },
     });
@@ -533,12 +586,31 @@ export class WorkflowService {
     return this.simulator(userId, workflow, graph, asRecord(input.data));
   }
 
-  /** Os avisos de um desenho (fichas de passos que não vêm antes, "Para cada" sem voltas). */
-  warnings(workflow: Pick<Workflow, 'nodes' | 'edges'>) {
-    return graphWarnings({
-      nodes: workflow.nodes as unknown as WorkflowNode[],
+  /**
+   * Os avisos de um desenho (fichas de passos que não vêm antes, "Para cada" sem voltas) e,
+   * com `enabled`/`nextRunAt`, um gatilho marcado que está ligado mas nunca vai correr
+   * (sem hora, ou "Uma vez" já passado).
+   */
+  warnings(
+    workflow: Pick<Workflow, 'nodes' | 'edges'> &
+      Partial<Pick<Workflow, 'enabled' | 'nextRunAt'>>,
+  ) {
+    const nodes = workflow.nodes as unknown as WorkflowNode[];
+    const warnings = graphWarnings({
+      nodes,
       edges: workflow.edges as unknown as WorkflowGraph['edges'],
     });
+    const mode = nodes.find((node) => node.type === 'trigger')?.config.mode;
+    if (
+      workflow.enabled &&
+      workflow.nextRunAt === null &&
+      ['schedule', 'interval', 'gmail'].includes(String(mode))
+    ) {
+      warnings.push(
+        'Está ligado mas não tem próxima vez marcada: o "Quando" não tem hora, ou a data de "Uma vez" já passou. Não vai correr sozinho.',
+      );
+    }
+    return warnings;
   }
 
   /**
@@ -566,23 +638,13 @@ export class WorkflowService {
           'Só uma execução que falhou continua a partir do passo que falhou.',
         );
       }
-      const failed = [...old.steps]
-        .reverse()
-        .find((step) => step.status === 'FAILED' && step.port !== 'erro');
-      if (!failed) {
+      const plan = retryPlan(old.steps, asRecord(old.seed), old.pending);
+      if (!plan) {
         throw new BadRequestException(
           'Nenhum passo falhou nesta execução (parou num «Parar» com falha ou antes de começar): usa «Correr de novo».',
         );
       }
-      seed = { ...asRecord(old.seed) };
-      for (const step of old.steps) {
-        const errorPath = step.status === 'FAILED' && step.port === 'erro';
-        if (step.status === 'DONE' || errorPath)
-          seed[step.nodeId] = step.output ?? {};
-      }
-      pending = [...new Set([failed.nodeId, ...old.pending])].filter(
-        (id) => id === failed.nodeId || !(id in seed!),
-      );
+      ({ pending, seed } = plan);
     }
     return this.prisma.workflowRun.create({
       data: {
@@ -639,6 +701,19 @@ export class WorkflowService {
     });
   }
 
+  /** Há uma execução de topo deste workflow, com este gatilho, ainda por acabar? */
+  async hasOpenRun(workflowId: string, trigger: string): Promise<boolean> {
+    const open = await this.prisma.workflowRun.count({
+      where: {
+        workflowId,
+        trigger,
+        parentRunId: null,
+        status: { in: OPEN_RUNS },
+      },
+    });
+    return open > 0;
+  }
+
   /**
    * Uma execução do "Email novo" e o estado do gatilho (os ids já vistos) na mesma
    * transação: cada email começa uma execução, uma só vez. Se o gatilho recomeçou entretanto
@@ -666,20 +741,27 @@ export class WorkflowService {
    * "Quando uma tarefa entra numa coluna": começa os workflows ligados com o "Quando" nessa
    * coluna, com a tarefa nos dados. Nunca o workflow que a pôs lá (não se dispara a si
    * próprio), e se já há uma execução dele em fila não cria outra: essa, ao correr, já vê a
-   * coluna como está (várias tarefas a entrar de uma vez dão uma execução, não dez).
+   * coluna como está (várias tarefas a entrar de uma vez dão uma execução, não dez). Os
+   * avisos tratam-se um de cada vez (duas tarefas ao mesmo tempo não criam duas execuções)
+   * e nunca dispara um workflow que já está na cadeia que levou a esta mudança (dois
+   * workflows de coluna não se disparam um ao outro sem fim), nem com mais de
+   * `MAX_COLUMN_CHAIN` workflows na cadeia.
    */
-  async startColumnRuns(entry: {
-    userId: string;
-    taskId: string;
-    projectId: string;
-    stateId: string;
-    workflowId?: string;
-  }) {
+  startColumnRuns(entry: ColumnEntry): Promise<void> {
+    const turn = this.columnTurn.then(() => this.startColumnRunsNow(entry));
+    this.columnTurn = turn.catch(() => undefined);
+    return turn;
+  }
+
+  private async startColumnRunsNow(entry: ColumnEntry) {
+    const chain = entry.columnChain ?? [];
+    if (chain.length >= MAX_COLUMN_CHAIN) return;
     const workflows = await this.prisma.workflow.findMany({
       where: { userId: entry.userId, enabled: true },
     });
     for (const workflow of workflows) {
-      if (workflow.id === entry.workflowId) continue;
+      if (workflow.id === entry.workflowId || chain.includes(workflow.id))
+        continue;
       const trigger = (workflow.nodes as unknown as WorkflowNode[]).find(
         (node) => node.type === 'trigger',
       );
@@ -703,6 +785,7 @@ export class WorkflowService {
             projectId: entry.projectId,
             stateId: entry.stateId,
           },
+          ...(chain.length ? { columnChain: chain } : {}),
         }),
       });
     }
@@ -1153,6 +1236,7 @@ const parallel = (value: number | undefined) =>
 /** Restaurar uma versão substitui as regras todas (as que a versão não tinha apagam-se). */
 const nullSettings = () => ({
   maxSendsPerDay: null,
+  maxTokensPerDay: null,
   quietFrom: null,
   quietTo: null,
   retentionDays: null,

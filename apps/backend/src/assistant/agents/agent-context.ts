@@ -135,6 +135,8 @@ export interface AgentContext {
   /** As delegações (ask_*) que ainda pode haver nesta volta — partilhado pela cadeia toda. */
   delegations?: { left: number };
 
+  /** Num disparo: ele e o modelo de onde nasceu (os documentos ligados leem-se sempre). */
+  scheduleIds?: string[];
   /** O agente que está a correr (cada um recebe a sua cópia do contexto). */
   agentKey?: string;
   /** 0 = o agente de topo (o que fala com ele); um subagente recebe o pedido do chefe. */

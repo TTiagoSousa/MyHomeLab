@@ -1,5 +1,5 @@
 import type { Agent } from 'src/generated/prisma/client/client';
-import { planAgentChange, TeamContext } from './manageTeam';
+import { applyAgentChange, planAgentChange, TeamContext } from './manageTeam';
 
 const ceo = {
   id: 'ceo-id',
@@ -97,5 +97,16 @@ describe('planAgentChange com template e chefe desligado', () => {
       field: 'reportsTo',
       after: 'Jarvis',
     });
+  });
+});
+
+describe('applyAgentChange', () => {
+  it('uma mudança que não chega a gravar-se sai como erro, não como texto', async () => {
+    await expect(
+      applyAgentChange(
+        { action: 'delete', agentKey: 'xpto' } as never,
+        context,
+      ),
+    ).rejects.toThrow(/Não há nenhum agente "xpto"/);
   });
 });

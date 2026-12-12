@@ -1,6 +1,7 @@
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma/client"
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma/client"
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -271,7 +272,9 @@ model Service {
   hosting      ServiceHosting @default(SELF_HOSTED)
   order        Int            @default(0)
   categoryId   String
-  category     Category       @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  /// NoAction: apagar uma categoria com serviços falha (P2003 → 409) em vez de os apagar.
+  /// Não é Restrict para o cascade do utilizador apagar os dois no mesmo comando.
+  category     Category       @relation(fields: [categoryId], references: [id], onDelete: NoAction)
   userId       String
   user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt    DateTime       @default(now())
@@ -372,8 +375,14 @@ model ConnectedAccount {
   // O MCP oficial da app (hoje só o do Gmail): o acesso próprio dos agentes, à parte da API.
   mcp                AppMcpConnection?
 
+  /// A mesma conta Google/Microsoft só se liga uma vez por utilizador (ligar duas vezes
+  /// seguidas não a duplica). As outras apps podem repetir o email (ex.: vários Forgejo).
+  @@unique([userId, provider, emailAddress], map: "ConnectedAccount_oauth_email_key", where: raw("provider = ANY (ARRAY['GMAIL'::\"ConnectionProvider\", 'OUTLOOK'::\"ConnectionProvider\", 'GOOGLE_TASKS'::\"ConnectionProvider\", 'GOOGLE_DRIVE'::\"ConnectionProvider\"])"))
   @@index([userId])
   @@index([serverConnectionId])
+  @@index([hostAccountId])
+  @@index([houseId])
+  @@index([roomId])
 }
 
 /// O MCP oficial de uma app ligada (hoje só o do Gmail, gmailmcp.googleapis.com): um login
@@ -877,8 +886,9 @@ model ServerCommand {
   code               String // curto, para o chat (ex: K4P9QZ)
   userId             String
   user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  serverConnectionId String
-  serverConnection   ServerConnection    @relation(fields: [serverConnectionId], references: [id], onDelete: Cascade)
+  /// Null depois de apagar o servidor: o registo dos comandos (auditoria) fica.
+  serverConnectionId String?
+  serverConnection   ServerConnection?   @relation(fields: [serverConnectionId], references: [id], onDelete: SetNull)
   command            String              @db.Text
   reason             String?             @db.Text
   status             ServerCommandStatus
@@ -944,6 +954,7 @@ model ServiceMonitor {
   updatedAt DateTime @updatedAt
 
   @@index([userId])
+  @@index([serverConnectionId])
 }
 
 enum NotificationKind {
@@ -985,6 +996,7 @@ model Notification {
   @@index([monitorId])
   @@index([serverConnectionId])
   @@index([connectedAccountId])
+  @@index([userId, subject, kind])
 }
 
 /// Uma leitura por dia de cada disco físico de um nó Proxmox (a última do dia
@@ -1295,6 +1307,7 @@ model Workout {
 
   @@unique([userId, source, externalId])
   @@index([userId, startAt])
+  @@index([parentId])
 }
 
 /// A ligação ao openGym (a instância do próprio utilizador), de onde vêm os treinos.
@@ -2050,6 +2063,7 @@ enum DocLinkType {
   DOC // Doc.id — documentos relacionados
   PROJECT // Project.id — um projeto do utilizador (a empresa, uma página…)
   TASK // Task.id — uma tarefa do quadro
+  SCHEDULE // AgentSchedule.id — um disparo: quando corre, o agente lê sempre estes documentos
 }
 
 /// Um documento do utilizador (Markdown): regras e notas, ou um
@@ -2309,6 +2323,7 @@ enum AgentScheduleRepeat {
   DAILY // todos os dias à hora `time`
   WEEKLY // no dia `weekday` da semana, à hora `time`
   MONTHLY // no dia `monthDay` do mês, à hora `time`
+  TASK_ENTERS // quando uma tarefa entra na coluna `triggerStateId` (criada lá ou movida para lá)
 }
 
 enum AgentScheduleRunStatus {
@@ -2322,42 +2337,51 @@ enum AgentScheduleRunStatus {
 /// ferramentas schedule_*. Quando corre, o utilizador não está a acompanhar: o agente
 /// segue as regras dos documentos ("Quando corro sem ti").
 model AgentSchedule {
-  id          String              @id @default(uuid())
-  userId      String
-  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  agentKey    String
-  title       String
-  instruction String              @db.Text
-  repeat      AgentScheduleRepeat @default(ONCE)
-  runAt       DateTime? // ONCE: quando corre
-  time        String? // "HH:mm", hora de Lisboa, nos que se repetem
-  weekday     Int? // WEEKLY: 1 = segunda … 7 = domingo
-  monthDay    Int? // MONTHLY: 1–31 (num mês mais curto, o último dia)
-  enabled     Boolean             @default(true)
-  notify      Boolean             @default(true) // avisa (notificações) quando há algo a dizer
+  id                String              @id @default(uuid())
+  userId            String
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agentKey          String
+  title             String
+  instruction       String              @db.Text
+  repeat            AgentScheduleRepeat @default(ONCE)
+  runAt             DateTime? // ONCE: quando corre
+  time              String? // "HH:mm", hora de Lisboa, nos que se repetem
+  weekday           Int? // WEEKLY: 1 = segunda … 7 = domingo
+  monthDay          Int? // MONTHLY: 1–31 (num mês mais curto, o último dia)
+  enabled           Boolean             @default(true)
+  notify            Boolean             @default(true) // avisa (notificações) quando há algo a dizer
   /// A resposta de cada vez fica numa conversa nova do Jarvis (ex.: um resumo diário).
-  toChat      Boolean             @default(false)
-  tags        String[]            @default([]) // etiquetas para filtrar (minúsculas)
-  nextRunAt   DateTime?
-  createdBy   String              @default("user") // "user" ou a chave do agente
+  toChat            Boolean             @default(false)
+  tags              String[]            @default([]) // etiquetas para filtrar (minúsculas)
+  nextRunAt         DateTime?
+  createdBy         String              @default("user") // "user" ou a chave do agente
   /// O comentário dele que abriu este disparo, tal e qual: são palavras dele, como no chat.
-  userMessage String?             @db.Text
+  userMessage       String?             @db.Text
   // A que está ligado (para aparecer na página dessa app, servidor…).
-  linkType    DocLinkType?
-  targetId    String?
-  targetLabel String?
+  linkType          DocLinkType?
+  targetId          String?
+  targetLabel       String?
   // "Rever mais tarde" de uma atualização: ao correr, ela volta ao estudo.
-  updateId    String?             @unique
-  update      AppUpdate?          @relation(fields: [updateId], references: [id], onDelete: Cascade)
-  runs        AgentScheduleRun[]
+  updateId          String?             @unique
+  update            AppUpdate?          @relation(fields: [updateId], references: [id], onDelete: Cascade)
+  /// TASK_ENTERS: a coluna que o dispara (null = a coluna foi apagada; não corre).
+  triggerStateId    String?
+  triggerState      BoardState?         @relation(fields: [triggerStateId], references: [id], onDelete: SetNull)
+  /// O disparo "quando entra uma tarefa" que criou este (um de uma vez, ligado à tarefa).
+  sourceId          String?
+  source            AgentSchedule?      @relation("AgentScheduleSource", fields: [sourceId], references: [id], onDelete: SetNull)
+  spawned           AgentSchedule[]     @relation("AgentScheduleSource")
+  runs              AgentScheduleRun[]
   /// Quantas vezes voltou à fila por um reinício a meio (só uma vez, nos de uma vez só).
-  interruptRequeues Int           @default(0)
-  createdAt   DateTime            @default(now())
-  updatedAt   DateTime            @updatedAt
+  interruptRequeues Int                 @default(0)
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
 
   @@index([enabled, nextRunAt])
   @@index([userId])
   @@index([linkType, targetId])
+  @@index([triggerStateId])
+  @@index([sourceId])
 }
 
 /// Cada vez que um agendamento correu (ficam as últimas 20).
@@ -2522,6 +2546,7 @@ model BoardState {
   /// juntas no quadro, separadas das outras por uma linha (null = sem divisão).
   phase     String?
   tasks     BoardTask[]
+  schedules AgentSchedule[]
 
   @@unique([projectId, key])
   @@index([projectId, position])
@@ -2553,7 +2578,8 @@ model BoardTask {
   title         String
   description   String                @default("") @db.Text // Markdown
   stateId       String
-  state         BoardState            @relation(fields: [stateId], references: [id])
+  /// NoAction (e não Restrict): apagar o projeto leva colunas e tarefas no mesmo comando.
+  state         BoardState            @relation(fields: [stateId], references: [id], onDelete: NoAction)
   priority      TaskPriority          @default(NONE)
   assignee      String? // "user" ou a chave de um agente
   labels        String[]              @default([])
@@ -2661,6 +2687,7 @@ model BoardTaskModule {
   module   BoardModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
 
   @@id([taskId, moduleId])
+  @@index([moduleId])
 }
 
 model BoardTaskComment {
@@ -2737,12 +2764,17 @@ model TodoList {
   /// Escondida das Tarefas: a ponte de um grupo de sincronização sem o servidor
   /// (só entre emails). O nome é interno (__sync:<grupo>:<lista>).
   hidden    Boolean        @default(false)
+  /// A lista-mãe (sub-lista; um nível só). Apagar a mãe deixa as sub-listas soltas.
+  parentId  String?
+  parent    TodoList?      @relation("TodoListChildren", fields: [parentId], references: [id], onDelete: SetNull)
+  children  TodoList[]     @relation("TodoListChildren")
   todos     Todo[]
   syncLinks TodoSyncLink[]
   createdAt DateTime       @default(now())
   updatedAt DateTime       @updatedAt
 
   @@unique([userId, name])
+  @@index([parentId])
 }
 
 model Todo {
@@ -2865,6 +2897,7 @@ model TodoSyncItem {
 
   @@unique([linkId, remoteId])
   @@unique([linkId, todoId])
+  @@index([todoId])
 }
 
 /// Uma pasta ou um ficheiro do Google Drive ligado a um projeto. O Jarvis lê o Drive todo,
@@ -2884,6 +2917,7 @@ model DriveLink {
 
   @@unique([accountId, fileId, projectId])
   @@index([userId])
+  @@index([projectId])
 }
 
 enum ChatApprovalKind {
@@ -3007,41 +3041,41 @@ enum WorkflowStepStatus {
 /// passos de agente, as condições). Solto ou de um projeto. Os nós e as ligações ficam
 /// em JSON (o editor guarda o desenho todo de uma vez); cada execução leva uma cópia.
 model Workflow {
-  id           String        @id @default(uuid())
-  userId       String
-  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  projectId    String?
-  project      Project?      @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  name         String
-  description  String        @default("") @db.Text
+  id             String              @id @default(uuid())
+  userId         String
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projectId      String?
+  project        Project?            @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  name           String
+  description    String              @default("") @db.Text
   /// O prompt geral: vale para todos os passos de agente.
-  prompt       String        @default("") @db.Text
+  prompt         String              @default("") @db.Text
   /// O agente por defeito dos passos de agente.
-  agentKey     String?
+  agentKey       String?
   /// Os documentos gerais, que todos os passos de agente leem.
-  docIds       String[]      @default([])
+  docIds         String[]            @default([])
   /// [{ id, type, name, note, config, x, y }]
-  nodes        Json          @default("[]")
+  nodes          Json                @default("[]")
   /// [{ id, from, port, to }] — port: "out", "sim", "nao", "erro"
-  edges        Json          @default("[]")
-  enabled      Boolean       @default(false)
+  edges          Json                @default("[]")
+  enabled        Boolean             @default(false)
   /// Quantas execuções correm ao mesmo tempo; as outras ficam em fila.
-  maxParallel  Int           @default(1)
+  maxParallel    Int                 @default(1)
   /// A próxima vez do gatilho (a hora marcada, ou a próxima volta do "Email novo").
-  nextRunAt    DateTime?
+  nextRunAt      DateTime?
   /// O que o gatilho já viu ("Email novo": os ids por conta), para não disparar duas vezes.
-  triggerState Json?
+  triggerState   Json?
   /// Sobe quando o gatilho recomeça (ligar, mudar o "Email novo"): uma volta do Gmail que
   /// ainda estava a correr deixa de poder escrever o estado por cima.
-  triggerVersion Int         @default(0)
+  triggerVersion Int                 @default(0)
   /// As regras do workflow: { maxSendsPerDay, quietFrom, quietTo, retentionDays, onError }.
-  settings     Json          @default("{}")
-  createdBy    String        @default("user") // "user" ou a chave do agente
-  runs         WorkflowRun[]
-  versions     WorkflowVersion[]
-  sendCounts   WorkflowSendCount[]
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  settings       Json                @default("{}")
+  createdBy      String              @default("user") // "user" ou a chave do agente
+  runs           WorkflowRun[]
+  versions       WorkflowVersion[]
+  sendCounts     WorkflowSendCount[]
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
 
   @@index([enabled, nextRunAt])
   @@index([userId])
@@ -3080,6 +3114,7 @@ model WorkflowRun {
   @@index([status, waitUntil])
   @@index([userId, startedAt])
   @@index([parentRunId])
+  @@index([workflowId, status])
 }
 
 /// Uma versão do desenho de um workflow (cada vez que se guarda): ficam as 30 últimas.
@@ -3130,4 +3165,5 @@ model WorkflowRunStep {
   finishedAt DateTime?
 
   @@index([runId, startedAt])
+  @@index([status])
 }

@@ -3,7 +3,7 @@ import { End_Points } from "../../Service/endPoints";
 import http from "../../Service/httpService";
 import { useAlert } from "../../Contexts/Alert_Context";
 import { healthErrorMessage } from "./healthErrors";
-import type { OpenGymConnection, OpenGymStatus } from "./healthTypes";
+import type { OpenGymConnection, OpenGymPendingDelete, OpenGymStatus } from "./healthTypes";
 import type { RunFrequency } from "@myhomelab/shared";
 
 export const useOpenGym = () => {
@@ -76,6 +76,19 @@ export const useOpenGym = () => {
     }
   };
 
+  const previewSync = async (): Promise<OpenGymPendingDelete[] | null> => {
+    setBusy(true);
+    try {
+      const response = await http.get(End_Points.Health_OpenGym_Sync_Preview_Endpoint(), { withCredentials: true });
+      return response.data.deletes;
+    } catch (error: any) {
+      setAlert({ open: true, message: healthErrorMessage(error), type: 'error' });
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const syncNow = async () => {
     setBusy(true);
     try {
@@ -105,5 +118,5 @@ export const useOpenGym = () => {
     }
   };
 
-  return { connection, status, loading, busy, fetchStatus, connect, connectApp, updateSettings, syncNow, disconnect };
+  return { connection, status, loading, busy, fetchStatus, connect, connectApp, updateSettings, previewSync, syncNow, disconnect };
 };

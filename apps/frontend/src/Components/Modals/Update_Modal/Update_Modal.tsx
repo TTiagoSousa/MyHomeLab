@@ -2,6 +2,7 @@ import './Update_Modal.scss';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSystemUpdate } from '../../../Hooks/System/useSystemUpdate';
+import Modal_Shell from '../Modal_Shell/Modal_Shell';
 
 const STEPS = ['fetch', 'build', 'dump', 'migrate', 'publish', 'configure', 'restart'] as const;
 
@@ -51,49 +52,47 @@ const Update_Modal = ({ version, from, resume = false, onClose }: Update_Modal_P
   if (failed) headline = t('update.headline.failed');
 
   return (
-    <div className='Update_Modal_Overlay'>
-      <div className='Update_Modal'>
-        <span className='Update_Modal_Title'>{t('update.title')}</span>
-        <p className={`Update_Modal_headline${failed ? ' bad' : done ? ' ok' : ''}`}>{headline}</p>
+    <Modal_Shell overlayClassName='Update_Modal_Overlay' className='Update_Modal'>
+      <span className='Update_Modal_Title'>{t('update.title')}</span>
+      <p className={`Update_Modal_headline${failed ? ' bad' : done ? ' ok' : ''}`}>{headline}</p>
 
-        <ol className='Update_Modal_steps'>
-          {STEPS.map((step, index) => (
-            <li key={step} className={stepState(index)}>
-              <i />
-              <span>{t(`update.steps.${step}`)}</span>
-            </li>
-          ))}
-        </ol>
+      <ol className='Update_Modal_steps'>
+        {STEPS.map((step, index) => (
+          <li key={step} className={stepState(index)}>
+            <i />
+            <span>{t(`update.steps.${step}`)}</span>
+          </li>
+        ))}
+      </ol>
 
-        {failed && (
-          <p className='Update_Modal_error'>
-            {error || status?.message || t('update.unknownError')}
-            {status?.state === 'failed' && ` ${t('update.previousStillRunning')}`}
-          </p>
-        )}
+      {failed && (
+        <p className='Update_Modal_error'>
+          {error || status?.message || t('update.unknownError')}
+          {status?.state === 'failed' && ` ${t('update.previousStillRunning')}`}
+        </p>
+      )}
 
-        {status && status.log.length > 0 && (
-          <div className='Update_Modal_log'>
-            <button type='button' onClick={() => setShowLog((v) => !v)}>
-              {showLog ? t('update.hideLog') : t('update.showLog')}
-            </button>
-            {showLog && <pre>{status.log.join('\n')}</pre>}
-          </div>
-        )}
-
-        <div className='Update_Modal_Actions'>
-          {done ? (
-            <button className='Save_Button' onClick={() => window.location.reload()}>
-              {t('update.reloadNow')}
-            </button>
-          ) : (
-            <button className='Cancel_Button' onClick={onClose} disabled={running}>
-              {running ? t('update.updating') : t('common:actions.close')}
-            </button>
-          )}
+      {status && status.log.length > 0 && (
+        <div className='Update_Modal_log'>
+          <button type='button' onClick={() => setShowLog((v) => !v)}>
+            {showLog ? t('update.hideLog') : t('update.showLog')}
+          </button>
+          {showLog && <pre>{status.log.join('\n')}</pre>}
         </div>
+      )}
+
+      <div className='Update_Modal_Actions'>
+        {done ? (
+          <button className='Save_Button' onClick={() => window.location.reload()}>
+            {t('update.reloadNow')}
+          </button>
+        ) : (
+          <button className='Cancel_Button' onClick={onClose} disabled={running}>
+            {running ? t('update.updating') : t('common:actions.close')}
+          </button>
+        )}
       </div>
-    </div>
+    </Modal_Shell>
   );
 };
 

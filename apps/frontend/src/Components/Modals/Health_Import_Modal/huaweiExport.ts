@@ -39,10 +39,30 @@ export const huaweiFilesOf = (files: FileList | null) => {
   };
 };
 
-const recordTypeOf = async (file: File) => {
-  const head = await file.slice(0, 4096).text();
-  const match = /"type":(\d+)/.exec(head);
-  return match ? Number(match[1]) : null;
+const SLEEP_SESSION_TYPE = 700013;
+
+const hasRecordType = (text: string, types: number[]) =>
+  types.some((type) => new RegExp(`"type":\\s*${type}\\b`).test(text));
+
+const recordsOf = (text: string): unknown[] => {
+  try {
+    const parsed = JSON.parse(text);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+export const extractSleepRecords = async (files: File[]) => {
+  const records: unknown[] = [];
+  for (const file of files) {
+    const text = await file.text();
+    if (!hasRecordType(text, [SLEEP_SESSION_TYPE])) continue;
+    for (const record of recordsOf(text)) {
+      if ((record as HuaweiRecord | null)?.type === SLEEP_SESSION_TYPE) records.push(record);
+    }
+  }
+  return records;
 };
 
 const jsonField = (value: string | undefined, field: string) => {
@@ -83,22 +103,13 @@ export const extractDetailReadings = async (files: File[], onProgress: (done: nu
     bloodOxygen: { bloodOxygen: [] },
     stress: { stress: [] },
   };
-  const wanted: File[] = [];
-  for (const file of files) {
-    const type = await recordTypeOf(file);
-    if (type != null && WANTED_TYPES.includes(type)) wanted.push(file);
+  for (const [index, file] of files.entries()) {
+    onProgress(index, files.length);
+    const text = await file.text();
+    if (!hasRecordType(text, WANTED_TYPES)) continue;
+    readingsOf(recordsOf(text) as HuaweiRecord[], readings);
   }
-
-  for (const [index, file] of wanted.entries()) {
-    onProgress(index, wanted.length);
-    try {
-      const records = JSON.parse(await file.text());
-      if (Array.isArray(records)) readingsOf(records as HuaweiRecord[], readings);
-    } catch {
-      continue;
-    }
-  }
-  onProgress(wanted.length, wanted.length);
+  onProgress(files.length, files.length);
   return readings;
 };
 

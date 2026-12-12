@@ -41,14 +41,14 @@ export function buildServerTools(
     {
       name: 'check_service_monitor',
       description:
-        'Testa agora um serviço vigiado, pelo nome, e devolve o resultado. Se mudar de ' +
-        'estado, abre ou fecha o alerta como o botão Testar da app.',
+        'Testa agora um serviço vigiado, pelo nome, e devolve o resultado. Não é só ler: se ' +
+        'mudar de estado, abre ou fecha o alerta (e avisa) como o botão Testar da app.',
       inputSchema: {
         type: 'object',
         properties: {
           name: {
             type: 'string',
-            description: 'O nome do backup, ex: "MyHomeLab".',
+            description: 'O nome do serviço vigiado, ex: "Forgejo".',
           },
         },
         required: ['name'],

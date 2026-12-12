@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { End_Points } from "../../Service/endPoints";
 import http from "../../Service/httpService";
 import { useAlert } from "../../Contexts/Alert_Context";
@@ -12,26 +12,32 @@ export const useDoc = (docId: string | undefined) => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const { setAlert } = useAlert();
+  const shownDocId = useRef(docId);
 
   const fetchDoc = async () => {
     if (!docId) {
       setDoc(null);
+      setLoading(false);
       return;
     }
+    const requested = docId;
     setLoading(true);
     try {
-      const response = await http.get(End_Points.Doc_By_Id_Endpoint(docId), { withCredentials: true });
+      const response = await http.get(End_Points.Doc_By_Id_Endpoint(requested), { withCredentials: true });
+      if (shownDocId.current !== requested) return;
       setDoc(response.data);
       setError('');
     } catch (error: any) {
+      if (shownDocId.current !== requested) return;
       setDoc(null);
       setError(docErrorMessage(error));
     } finally {
-      setLoading(false);
+      if (shownDocId.current === requested) setLoading(false);
     }
   };
 
   useEffect(() => {
+    shownDocId.current = docId;
     fetchDoc();
   }, [docId]);
 

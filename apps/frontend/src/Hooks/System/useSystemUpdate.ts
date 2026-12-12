@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { End_Points } from "../../Service/endPoints";
 import http from "../../Service/httpService";
 import { errorMessage, type UpdateStatus, type VersionOverview } from "./types";
@@ -14,16 +14,18 @@ export const useSystemUpdate = () => {
   const target = useRef<string | null>(null);
   const previousRun = useRef<string | null>(null);
 
-  const pollRef = useRef<() => void>(() => {});
+  const mounted = useRef(true);
+
   const schedule = () => {
-    timer.current = window.setTimeout(() => pollRef.current(), POLL_MS);
+    if (!mounted.current) return;
+    timer.current = window.setTimeout(() => void poll(), POLL_MS);
   };
   const stop = () => {
     if (timer.current) window.clearTimeout(timer.current);
     timer.current = null;
   };
 
-  const poll = useCallback(async () => {
+  const poll = async () => {
     try {
       const response = await http.get<UpdateStatus>(End_Points.System_Update_Status_Endpoint(), {
         withCredentials: true,
@@ -53,11 +55,7 @@ export const useSystemUpdate = () => {
       setRestarting(true);
     }
     schedule();
-  }, []);
-
-  useEffect(() => {
-    pollRef.current = () => void poll();
-  }, [poll]);
+  };
 
   const start = async (version: string) => {
     setError('');
@@ -89,7 +87,13 @@ export const useSystemUpdate = () => {
     void poll();
   };
 
-  useEffect(() => stop, []);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      stop();
+    };
+  }, []);
 
   return { status, restarting, done, error, start, follow };
 };

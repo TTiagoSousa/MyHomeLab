@@ -11,6 +11,7 @@ import { ConnectedAccountService } from './connected-account.service';
 export class ConnectedAccountScheduler implements OnApplicationBootstrap {
   private readonly logger = new Logger(ConnectedAccountScheduler.name);
   private checking = false;
+  private reconnecting = false;
 
   constructor(private readonly accounts: ConnectedAccountService) {}
 
@@ -21,13 +22,18 @@ export class ConnectedAccountScheduler implements OnApplicationBootstrap {
   /** Os routers TP-Link desligados voltam a ligar sozinhos (cada um de 5 em 5 minutos). */
   @Interval(60_000)
   async reconnectRouters(): Promise<void> {
-    await this.accounts
-      .reconnectTplinkRouters()
-      .catch((error: unknown) =>
-        this.logger.warn(
-          `Falha a voltar a ligar os routers: ${error instanceof Error ? error.message : String(error)}`,
-        ),
+    // Um router lento a responder não deixa a volta seguinte começar por cima.
+    if (this.reconnecting) return;
+    this.reconnecting = true;
+    try {
+      await this.accounts.reconnectTplinkRouters();
+    } catch (error) {
+      this.logger.warn(
+        `Falha a voltar a ligar os routers: ${error instanceof Error ? error.message : String(error)}`,
       );
+    } finally {
+      this.reconnecting = false;
+    }
   }
 
   @Interval(6 * 60 * 60_000)

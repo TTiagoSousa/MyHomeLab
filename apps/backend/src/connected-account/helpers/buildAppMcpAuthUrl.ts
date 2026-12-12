@@ -16,6 +16,7 @@ export function buildAppMcpAuthUrl(
   account: ConnectedAccount,
   app: GoogleMcpApp,
   stateJwt: JwtService,
+  nonce: string,
 ): string {
   if (!googleAgentConfigured()) {
     throw new BadRequestException(
@@ -23,7 +24,12 @@ export function buildAppMcpAuthUrl(
     );
   }
   const state = stateJwt.sign(
-    { userId: account.userId, kind: 'app-mcp', accountId: account.id },
+    {
+      userId: account.userId,
+      kind: 'app-mcp',
+      accountId: account.id,
+      nonce,
+    },
     { expiresIn: '10m', audience: GOOGLE_OAUTH_STATE_AUDIENCE },
   );
   return buildGoogleAgentConsentUrl(state, app.scopes, account.emailAddress);

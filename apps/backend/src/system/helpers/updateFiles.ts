@@ -1,5 +1,6 @@
 import { promises as fs } from 'fs';
 import { join } from 'path';
+import { staleRestore } from './staleRestore';
 
 /**
  * Ficheiros partilhados com o atualizador (deploy/proxmox/update.sh), na pasta
@@ -54,6 +55,12 @@ const IDLE: UpdateStatus = {
 
 /** Uma atualização nunca demora isto; "running" mais antigo é uma que foi cortada. */
 const STALE_RUNNING_MS = 60 * 60_000;
+/**
+ * O atualizador pega num pedido em segundos; um pedido parado há mais do que isto quer
+ * dizer que a unit .path do systemd não está a vigiar (o cron de vigia volta a ligá-la
+ * em até 10 minutos).
+ */
+const STALE_REQUEST_MS = 15 * 60_000;
 
 /**
  * Há uma reposição de um backup pedida ou a correr (o restore.sh usa o mesmo cadeado:
@@ -70,7 +77,17 @@ export async function restoreBusy(): Promise<boolean> {
   const raw = await fs
     .readFile(join(stateDir(dir), 'restore-status.json'), 'utf8')
     .catch(() => '');
-  return /"state"\s*:\s*"running"/.test(raw);
+  try {
+    const status = JSON.parse(raw) as { state?: string; startedAt?: string };
+    // Presa em "running" (restore.sh cortado) não prende as atualizações para sempre.
+    return (
+      status.state === 'running' &&
+      !staleRestore(status.state, status.startedAt)
+    );
+  } catch {
+    // A meio de ser escrito (ou ilegível): na dúvida, ocupado.
+    return /"state"\s*:\s*"running"/.test(raw);
+  }
 }
 
 /**
@@ -96,9 +113,14 @@ export async function readUpdateStatus(logLines = 40): Promise<UpdateStatus> {
   const dir = updatesDir();
   if (!dir) return IDLE;
 
-  const pending = await fs
-    .readFile(join(requestsDir(dir), 'request'), 'utf8')
-    .catch(() => null);
+  const requestPath = join(requestsDir(dir), 'request');
+  const pending = await fs.readFile(requestPath, 'utf8').catch(() => null);
+  const requestedAt = pending
+    ? await fs
+        .stat(requestPath)
+        .then((info) => info.mtimeMs)
+        .catch(() => null)
+    : null;
   const raw = await fs
     .readFile(join(stateDir(dir), 'status.json'), 'utf8')
     .catch(() => null);
@@ -131,7 +153,17 @@ export async function readUpdateStatus(logLines = 40): Promise<UpdateStatus> {
 
   // Pedido escrito mas o atualizador ainda não lhe pegou.
   if (pending && status.state !== 'running') {
-    status = { ...IDLE, state: 'queued', target: pending.trim() };
+    const stuck =
+      requestedAt !== null && Date.now() - requestedAt > STALE_REQUEST_MS;
+    status = stuck
+      ? {
+          ...IDLE,
+          state: 'queued',
+          target: pending.trim(),
+          message:
+            'O atualizador ainda não pegou no pedido: a vigia do servidor (myhomelab-updater.path) parece parada. Volta a ser ligada em até 10 minutos; se não, no servidor: systemctl restart myhomelab-updater.path',
+        }
+      : { ...IDLE, state: 'queued', target: pending.trim() };
   }
 
   const log = await fs
@@ -143,6 +175,16 @@ export async function readUpdateStatus(logLines = 40): Promise<UpdateStatus> {
     .filter((line) => line.trim());
   status.log = logLines > 0 ? lines.slice(-logLines) : [];
   return status;
+}
+
+/** Uma atualização (ou reposição) a correr no servidor, segundo os ficheiros de estado. */
+export async function updateRunning(): Promise<boolean> {
+  const dir = updatesDir();
+  if (!dir) return false;
+  const raw = await fs
+    .readFile(join(stateDir(dir), 'status.json'), 'utf8')
+    .catch(() => '');
+  return /"state"\s*:\s*"running"/.test(raw) || (await restoreBusy());
 }
 
 /** Escreve o pedido de forma atómica (o atualizador nunca lê meio ficheiro). */

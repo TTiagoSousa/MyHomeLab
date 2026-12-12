@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import Health_Table_Head, { type Health_Table_Column } from './Health_Table_Head';
 import { monthLabel } from './healthFormat';
+import Modal_Shell from '../../../../Components/Modals/Modal_Shell/Modal_Shell';
 
 interface Health_Month_Modal_Props<Item> {
   title: string;
@@ -42,35 +43,33 @@ const Health_Month_Modal = <Item,>({
   const { t } = useTranslation('health');
 
   return (
-    <div className='Health_Month_Modal_Overlay' onClick={onClose}>
-      <div className='Health_Month_Modal' onClick={(e) => e.stopPropagation()}>
-        <div className='Health_card_head'>
-          <div>
-            <span className='Health_card_title'>{title}</span>
-            <p className='Health_card_description'>{description}</p>
-          </div>
-          <button type='button' className='Health_see_all' onClick={onClose}>
-            {t('import.close')}
-          </button>
+    <Modal_Shell overlayClassName='Health_Month_Modal_Overlay' className='Health_Month_Modal' onClose={onClose}>
+      <div className='Health_card_head'>
+        <div>
+          <span className='Health_card_title'>{title}</span>
+          <p className='Health_card_description'>{description}</p>
         </div>
+        <button type='button' className='Health_see_all' onClick={onClose}>
+          {t('import.close')}
+        </button>
+      </div>
 
-        {loading && !items.length && <span className='Health_card_description'>{t('loading')}</span>}
+      {loading && !items.length && <span className='Health_card_description'>{t('loading')}</span>}
 
-        <div className={`Health_Table ${tableClass}`}>
-          <Health_Table_Head columns={columns} />
-          <div className='Health_Table_Body'>
-            {groupByMonth(items, monthOf).map((group) => (
-              <section key={group.month}>
-                <span className='Health_Table_Month'>
-                  {monthLabel(group.month)} · {countLabel(group.items.length)}
-                </span>
-                {group.items.map(renderRow)}
-              </section>
-            ))}
-          </div>
+      <div className={`Health_Table ${tableClass}`}>
+        <Health_Table_Head columns={columns} />
+        <div className='Health_Table_Body'>
+          {groupByMonth(items, monthOf).map((group) => (
+            <section key={group.month}>
+              <span className='Health_Table_Month'>
+                {monthLabel(group.month)} · {countLabel(group.items.length)}
+              </span>
+              {group.items.map(renderRow)}
+            </section>
+          ))}
         </div>
       </div>
-    </div>
+    </Modal_Shell>
   );
 };
 

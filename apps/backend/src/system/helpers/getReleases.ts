@@ -1,5 +1,6 @@
 import { git } from './git';
 import { compareVersions, isVersion } from './semver';
+import { updateRunning } from './updateFiles';
 
 export interface ReleaseNotes {
   features: string[];
@@ -116,7 +117,12 @@ export async function getReleases(
   force = false,
   language: NoteLanguage = 'en',
 ): Promise<{ releases: Release[]; offline: boolean }> {
-  if (force || Date.now() - lastFetch > FETCH_EVERY_MS) {
+  // Durante uma atualização o update.sh também faz fetch neste repo: dois ao mesmo tempo
+  // disputam os cadeados das refs e um falha. Fica para a próxima.
+  if (
+    (force || Date.now() - lastFetch > FETCH_EVERY_MS) &&
+    !(await updateRunning())
+  ) {
     try {
       await git(['fetch', '--tags', '--force', '--quiet', 'origin'], 30_000);
       lastFetchFailed = false;
@@ -139,7 +145,12 @@ export async function getReleases(
     .filter((chunk) => chunk.includes('\u0000'))
     .map((chunk) => {
       const [version, date, message = ''] = chunk.split('\u0000');
-      return { version, date, message };
+      // Uma tag assinada traz a assinatura no fim da mensagem: não é parte das notas.
+      const notes = message.replace(
+        /-----BEGIN [A-Z ]*SIGNATURE-----[\s\S]*$/,
+        '',
+      );
+      return { version, date, message: notes };
     })
     .filter((tag) => isVersion(tag.version))
     .sort((a, b) => compareVersions(b.version, a.version));

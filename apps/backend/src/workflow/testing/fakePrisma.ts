@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/require-await, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-call */
 /**
  * Uma base em memória com o que o motor e o serviço dos workflows usam do Prisma (só para
- * os testes): procurar com igualdade, `in`, `not`, `lte`, `NOT`, mudar com `increment`,
+ * os testes): procurar com igualdade, `in`, `not`, `lte`, `gte`, `NOT`, mudar com `increment`,
  * os passos de cada execução (`include`/`select` de `steps`) e transações.
  */
 type Row = Record<string, any>;
@@ -26,6 +26,7 @@ const matchValue = (value: any, condition: any): boolean => {
         return false;
     }
     if ('lte' in condition && !(value && value <= condition.lte)) return false;
+    if ('gte' in condition && !(value && value >= condition.gte)) return false;
     if ('equals' in condition && value !== condition.equals) return false;
     return true;
   }
@@ -91,6 +92,14 @@ export function fakePrisma() {
         .map((run) => shapeRun(run, args)),
     count: async ({ where }: Row) =>
       db.runs.filter((item) => matches(item, where)).length,
+    aggregate: async ({ where }: Row) => {
+      const found = db.runs.filter((item) => matches(item, where));
+      const sum = (key: string) =>
+        found.reduce((total, item) => total + (item[key] ?? 0), 0);
+      return {
+        _sum: { tokensIn: sum('tokensIn'), tokensOut: sum('tokensOut') },
+      };
+    },
     create: async ({ data }: Row) => {
       const run = {
         id: id('run'),

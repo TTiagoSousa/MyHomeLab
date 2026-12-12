@@ -4,6 +4,7 @@ import './Adguard_Account_Modal.scss';
 import Global_Input from '../../Inputs/Global_Input/Global_Input';
 import { useConnectedAccount } from '../../../Hooks/ConnectedAccount/useConnectedAccount';
 import App_Location_Fields from '../../App_Location_Fields/App_Location_Fields';
+import Modal_Shell from '../Modal_Shell/Modal_Shell';
 
 interface Adguard_Account_Modal_Props {
   onClose: () => void;
@@ -36,77 +37,75 @@ const Adguard_Account_Modal = ({ onClose, onSaved }: Adguard_Account_Modal_Props
   };
 
   return (
-    <div className='Adguard_Account_Modal_Overlay' onClick={onClose}>
-      <div className='Adguard_Account_Modal' onClick={(e) => e.stopPropagation()}>
-        <span className='Adguard_Account_Modal_Title'>{t('adguardModal.title')}</span>
+    <Modal_Shell overlayClassName='Adguard_Account_Modal_Overlay' className='Adguard_Account_Modal' onClose={onClose}>
+      <span className='Adguard_Account_Modal_Title'>{t('adguardModal.title')}</span>
 
-        <div className='Adguard_Account_Modal_Field'>
-          <label>{t('adguardModal.name')}</label>
-          <Global_Input
-            id='adguard-account-name'
-            value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
-            placeholder={t('adguardModal.namePlaceholder')}
-          />
-        </div>
-
-        <div className='Adguard_Account_Modal_Field'>
-          <label>{t('adguardModal.url')}</label>
-          <Global_Input
-            id='adguard-account-url'
-            value={baseUrl}
-            onChange={(e) => setBaseUrl(e.target.value)}
-            placeholder={t('adguardModal.urlPlaceholder')}
-          />
-        </div>
-
-        <div className='Adguard_Account_Modal_Field'>
-          <label>{t('adguardModal.username')}</label>
-          <Global_Input
-            id='adguard-account-username'
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            placeholder={t('adguardModal.usernamePlaceholder')}
-          />
-        </div>
-
-        <div className='Adguard_Account_Modal_Field'>
-          <label>{t('adguardModal.password')}</label>
-          <Global_Input
-            id='adguard-account-password'
-            type='password'
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder={t('adguardModal.password')}
-          />
-          <span className='Adguard_Account_Modal_Hint'>{t('adguardModal.hint')}</span>
-        </div>
-
-        <div className='Adguard_Account_Modal_Location'>
-          <App_Location_Fields
-            serverId={serverId}
-            vmid={vmid}
-            onChange={(nextServerId, nextVmid) => {
-              setServerId(nextServerId);
-              setVmid(nextVmid);
-            }}
-            className='Adguard_Account_Modal_Location_Fields'
-            fieldClassName='Adguard_Account_Modal_Field'
-            errorClassName='Adguard_Account_Modal_Hint error'
-          />
-          <span className='Adguard_Account_Modal_Hint'>{t('apps.account.location.connectHint')}</span>
-        </div>
-
-        <div className='Adguard_Account_Modal_Actions'>
-          <button className='Cancel_Button' onClick={onClose} disabled={loading}>
-            {t('common:actions.cancel')}
-          </button>
-          <button className='Save_Button' onClick={handleSave} disabled={loading || !canSave}>
-            {t('adguardModal.connect')}
-          </button>
-        </div>
+      <div className='Adguard_Account_Modal_Field'>
+        <label>{t('adguardModal.name')}</label>
+        <Global_Input
+          id='adguard-account-name'
+          value={displayName}
+          onChange={(e) => setDisplayName(e.target.value)}
+          placeholder={t('adguardModal.namePlaceholder')}
+        />
       </div>
-    </div>
+
+      <div className='Adguard_Account_Modal_Field'>
+        <label>{t('adguardModal.url')}</label>
+        <Global_Input
+          id='adguard-account-url'
+          value={baseUrl}
+          onChange={(e) => setBaseUrl(e.target.value)}
+          placeholder={t('adguardModal.urlPlaceholder')}
+        />
+      </div>
+
+      <div className='Adguard_Account_Modal_Field'>
+        <label>{t('adguardModal.username')}</label>
+        <Global_Input
+          id='adguard-account-username'
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          placeholder={t('adguardModal.usernamePlaceholder')}
+        />
+      </div>
+
+      <div className='Adguard_Account_Modal_Field'>
+        <label>{t('adguardModal.password')}</label>
+        <Global_Input
+          id='adguard-account-password'
+          type='password'
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder={t('adguardModal.password')}
+        />
+        <span className='Adguard_Account_Modal_Hint'>{t('adguardModal.hint')}</span>
+      </div>
+
+      <div className='Adguard_Account_Modal_Location'>
+        <App_Location_Fields
+          serverId={serverId}
+          vmid={vmid}
+          onChange={(nextServerId, nextVmid) => {
+            setServerId(nextServerId);
+            setVmid(nextVmid);
+          }}
+          className='Adguard_Account_Modal_Location_Fields'
+          fieldClassName='Adguard_Account_Modal_Field'
+          errorClassName='Adguard_Account_Modal_Hint error'
+        />
+        <span className='Adguard_Account_Modal_Hint'>{t('apps.account.location.connectHint')}</span>
+      </div>
+
+      <div className='Adguard_Account_Modal_Actions'>
+        <button className='Cancel_Button' onClick={onClose} disabled={loading}>
+          {t('common:actions.cancel')}
+        </button>
+        <button className='Save_Button' onClick={handleSave} disabled={loading || !canSave}>
+          {t('adguardModal.connect')}
+        </button>
+      </div>
+    </Modal_Shell>
   );
 };
 

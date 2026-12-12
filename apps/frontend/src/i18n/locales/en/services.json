@@ -6,7 +6,13 @@
     "newService": "New service",
     "hosting": "Hosting",
     "all": "All",
-    "favorites": "Favourites"
+    "favorites": "Favourites",
+    "categoryNotEmpty": "Move the services to another category before deleting it",
+    "create": "Create",
+    "deleteCategory": "Delete category",
+    "addFavorite": "Add to favourites",
+    "removeFavorite": "Remove from favourites",
+    "editService": "Edit service"
   },
   "hosting": {
     "selfHosted": "Self-host",
@@ -31,7 +37,8 @@
     "serviceUpdated": "Service updated",
     "serviceDeleted": "Service deleted",
     "categoryCreated": "Category created",
-    "categoryDeleted": "Category deleted"
+    "categoryDeleted": "Category deleted",
+    "saveIncomplete": "Some changes weren't saved. The page now shows what is stored."
   },
   "appMonitor": {
     "fromApp": "from the {{name}} app",

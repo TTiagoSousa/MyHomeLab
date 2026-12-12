@@ -27,10 +27,10 @@ export const useHealthImport = () => {
     setAlert({ open: true, message: error?.response?.data?.message || error?.message || i18n.t('common:errors.generic'), type: 'error' });
   };
 
-  const importHuaweiSleep = async (files: File[]): Promise<HuaweiImportResult | null> => {
+  const importHuaweiSleep = async (records: unknown[]): Promise<HuaweiImportResult | null> => {
     try {
       const form = new FormData();
-      files.forEach((file) => form.append('files', file, file.name));
+      form.append('files', new Blob([JSON.stringify(records)], { type: 'application/json' }), 'sleep.json');
       const response = await http.post(End_Points.Health_Import_Huawei_Endpoint(), form, { withCredentials: true });
       return response.data;
     } catch (error: any) {

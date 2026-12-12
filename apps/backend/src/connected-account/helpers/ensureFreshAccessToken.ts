@@ -8,15 +8,22 @@ import {
   AppIntegrationError,
   toHttpError,
 } from 'src/integrations/app-integration.error';
+import { singleFlight } from 'src/integrations/singleFlight';
 
 const REFRESH_BUFFER_MS = 2 * 60 * 1000;
+
+/** Uma renovação de cada vez por conta: as tarefas que chegam a meio esperam pela mesma. */
+const refreshOnce = singleFlight<string>();
 
 export async function ensureFreshAccessToken(
   accountId: string,
   repository: PrismaConnectedAccountRepository,
 ): Promise<string> {
   const account = await repository.findById(accountId);
-  if (!account) throw new NotFoundException('Conta não encontrada');
+  // Desligada: não se renova (antes renovava-se até contas que ele já tinha tirado).
+  if (!account || account.disconnectedAt) {
+    throw new NotFoundException('Conta não encontrada');
+  }
 
   const isExpiringSoon =
     !account.tokenExpiresAt ||
@@ -31,22 +38,25 @@ export async function ensureFreshAccessToken(
       'Conta sem refresh token — liga a conta novamente',
     );
   }
+  const refreshToken = account.refreshToken;
 
-  let refreshed: Awaited<ReturnType<typeof refreshGoogleAccessToken>>;
-  try {
-    refreshed = await refreshGoogleAccessToken(account.refreshToken);
-  } catch (error) {
-    if (!(error instanceof GoogleAccessRevokedError)) throw error;
-    await repository.markNeedsReconnect(account, error.message);
-    throw toHttpError(
-      new AppIntegrationError('APP_AUTH_FAILED', error.message),
-    );
-  }
+  return refreshOnce(accountId, async () => {
+    let refreshed: Awaited<ReturnType<typeof refreshGoogleAccessToken>>;
+    try {
+      refreshed = await refreshGoogleAccessToken(refreshToken);
+    } catch (error) {
+      if (!(error instanceof GoogleAccessRevokedError)) throw error;
+      await repository.markNeedsReconnect(account, error.message);
+      throw toHttpError(
+        new AppIntegrationError('APP_AUTH_FAILED', error.message),
+      );
+    }
 
-  await repository.update(accountId, {
-    accessToken: refreshed.access_token,
-    tokenExpiresAt: new Date(Date.now() + refreshed.expires_in * 1000),
+    await repository.update(accountId, {
+      accessToken: refreshed.access_token,
+      tokenExpiresAt: new Date(Date.now() + refreshed.expires_in * 1000),
+    });
+
+    return refreshed.access_token;
   });
-
-  return refreshed.access_token;
 }

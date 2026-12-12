@@ -39,8 +39,13 @@ export class TodayService {
   constructor(private readonly prisma: PrismaService) {}
 
   shortcuts(userId: string) {
+    // Os atalhos de uma app desligada ficam guardados (voltam se ela for religada),
+    // mas não aparecem: levavam a uma página que já não existe.
     return this.prisma.todayShortcut.findMany({
-      where: { userId },
+      where: {
+        userId,
+        OR: [{ accountId: null }, { account: { disconnectedAt: null } }],
+      },
       orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
       select: SHORTCUT_VIEW,
     });
@@ -49,7 +54,7 @@ export class TodayService {
   async addShortcut(userId: string, dto: CreateShortcutDto) {
     if (dto.kind === TodayShortcutKind.APP) {
       const account = await this.prisma.connectedAccount.findFirst({
-        where: { id: dto.accountId, userId },
+        where: { id: dto.accountId, userId, disconnectedAt: null },
         select: { id: true },
       });
       if (!account) throw new NotFoundException('Essa app ligada não existe.');

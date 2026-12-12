@@ -3,7 +3,7 @@ import { useSkinTemperatureDay } from '../../../../Hooks/Health/useSkinTemperatu
 import Error_Boundary from '../../../../Components/Error_Boundary/Error_Boundary';
 import Health_Day_Chart from '../Shared/Health_Day_Chart';
 import Health_Stat from '../Shared/Health_Stat';
-import { formatDay, minuteClock, percentOf } from '../Shared/healthFormat';
+import { fixed, formatDay, minuteClock, percentOf } from '../Shared/healthFormat';
 import Skin_Range_Bar from './Skin_Range_Bar';
 import { RANGE_ORDER, SKIN_COLORS, formatTemp, rangesTotal, temperatureYMin } from './skinFormat';
 
@@ -83,7 +83,7 @@ const Skin_Day_Detail = ({ dayId }: Skin_Day_Detail_Props) => {
           value={formatTemp(temperatureDay.maxTemp)}
           sub={t('skin.metrics.at', { time: minuteClock(temperatureDay.maxAt) })}
         />
-        <Health_Stat label={t('skin.metrics.daySpread')} value={`${spread.toFixed(1)} °C`} />
+        <Health_Stat label={t('skin.metrics.daySpread')} value={`${fixed(spread, 1)} °C`} />
       </div>
 
       <div className='Health_Stats columns-5'>

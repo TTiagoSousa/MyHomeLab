@@ -1,5 +1,5 @@
 import { CellValue, Sheet } from 'src/chat-file/helpers/readWorkbook';
-import { GOOGLE_TIMEOUT_MS } from 'src/connected-account/google/google-oauth.client';
+import { googleFetch } from 'src/connected-account/google/googleFetch';
 
 /**
  * A API das Folhas do Google (v4): as folhas (separadores) de um ficheiro, ler os valores,
@@ -22,14 +22,13 @@ async function call<T>(
   url: string,
   init: RequestInit = {},
 ): Promise<T> {
-  const response = await fetch(url, {
+  const response = await googleFetch(url, {
     ...init,
     headers: {
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
       ...(init.headers ?? {}),
     },
-    signal: AbortSignal.timeout(GOOGLE_TIMEOUT_MS),
   });
   if (!response.ok) {
     const text = await response.text().catch(() => '');

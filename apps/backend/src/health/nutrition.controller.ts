@@ -16,6 +16,7 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import { PeriodDaysPipe } from './pipes/periodDays.pipe';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Request } from 'express';
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
@@ -36,7 +37,8 @@ export class NutritionController {
 
   @Get('nutrition')
   overview(
-    @Query('days', new DefaultValuePipe(30), ParseIntPipe) days: number,
+    @Query('days', new DefaultValuePipe(30), ParseIntPipe, PeriodDaysPipe)
+    days: number,
     @Req() req: AuthedRequest,
   ) {
     return this.nutrition.nutrition(req.user.id, days);

@@ -191,6 +191,21 @@
     border-radius: var(--ctrl-radius);
   }
 
+  .Health_Import_OpenGym_Deletes{
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+
+    ul{
+      margin: 0;
+      padding: 0 0 0 18px;
+      max-height: 160px;
+      overflow-y: auto;
+      font-size: 13px;
+      color: var(--text-soft);
+    }
+  }
+
   .Health_Import_OpenGym_Connection_main{
     display: flex;
     flex-direction: column;

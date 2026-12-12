@@ -32,27 +32,86 @@ const average = (values: (number | null)[], digits = 0) => {
 };
 
 /**
- * A hora média de um relógio que passa a meia-noite: 23:30 e 00:30 têm de dar
- * 00:00, não 12:00. Conta-se a partir do meio-dia (as horas da manhã passam a
- * 24h+) e no fim volta-se ao relógio normal.
+ * A hora média de um relógio, como média circular: 23:30 e 00:30 dão 00:00 e
+ * 11:50 e 12:10 dão 12:00 (a média simples de minutos falhava num dos casos).
  */
 const averageClock = (dates: Date[], timeZones: (string | null)[]) => {
   if (!dates.length) return null;
-  const minutes = dates.map((date, index) => {
-    const local = localMinute(date, timeZones[index]);
-    return local < 720 ? local + 1440 : local;
+  let x = 0;
+  let y = 0;
+  dates.forEach((date, index) => {
+    const angle = (localMinute(date, timeZones[index]) / 1440) * 2 * Math.PI;
+    x += Math.cos(angle);
+    y += Math.sin(angle);
   });
+  const angle = Math.atan2(y, x);
   const mean =
-    Math.round(minutes.reduce((a, b) => a + b, 0) / minutes.length) % 1440;
+    Math.round(
+      ((angle < 0 ? angle + 2 * Math.PI : angle) / (2 * Math.PI)) * 1440,
+    ) % 1440;
   return `${String(Math.floor(mean / 60)).padStart(2, '0')}:${String(mean % 60).padStart(2, '0')}`;
+};
+
+/**
+ * Junta as sessões da mesma noite (acordar a meio dá duas): os minutos somam-se,
+ * deitar é o da primeira e acordar o da última, os sinais do corpo pesam pelos
+ * minutos dormidos.
+ */
+const mergeNights = (sessions: SleepSession[]): SleepSession[] => {
+  const byNight = new Map<string, SleepSession[]>();
+  for (const session of sessions) {
+    const key = session.night.toISOString().slice(0, 10);
+    byNight.set(key, [...(byNight.get(key) ?? []), session]);
+  }
+  return [...byNight.values()].map((group) => {
+    if (group.length === 1) return group[0];
+    const sorted = [...group].sort(
+      (a, b) => a.asleepAt.getTime() - b.asleepAt.getTime(),
+    );
+    const total = (pick: (session: SleepSession) => number) =>
+      sorted.reduce((sum, session) => sum + pick(session), 0);
+    const weighted = (pick: (session: SleepSession) => number | null) => {
+      const present = sorted.filter((session) => pick(session) != null);
+      const weight = present.reduce(
+        (sum, session) => sum + Math.max(session.asleepMin, 1),
+        0,
+      );
+      return weight
+        ? present.reduce(
+            (sum, session) =>
+              sum + pick(session)! * Math.max(session.asleepMin, 1),
+            0,
+          ) / weight
+        : null;
+    };
+    const first = sorted[0];
+    const last = sorted[sorted.length - 1];
+    return {
+      ...first,
+      wakeAt: last.wakeAt,
+      asleepMin: total((session) => session.asleepMin),
+      deepMin: total((session) => session.deepMin),
+      lightMin: total((session) => session.lightMin),
+      remMin: total((session) => session.remMin),
+      awakeMin: total((session) => session.awakeMin),
+      efficiency: weighted((session) => session.efficiency),
+      avgHeartRate: weighted((session) => session.avgHeartRate),
+      avgHrv: weighted((session) => session.avgHrv),
+      avgSpo2: weighted((session) => session.avgSpo2),
+      avgBreathRate: weighted((session) => session.avgBreathRate),
+    };
+  });
 };
 
 const percentOf = (part: number, total: number) =>
   total > 0 ? (part / total) * 100 : null;
 
-/** As médias de um conjunto de sessões: as noites contam para tudo, as sestas à parte. */
+/**
+ * As médias de um conjunto de sessões: as noites (uma por dia, mesmo que o
+ * relógio a tenha partido em várias sessões) contam para tudo, as sestas à parte.
+ */
 export function sleepAverages(sessions: SleepSession[]): SleepAverages {
-  const nights = sessions.filter((session) => !session.isNap);
+  const nights = mergeNights(sessions.filter((session) => !session.isNap));
   const naps = sessions.filter((session) => session.isNap);
   const staged = nights.filter(
     (night) => night.deepMin + night.lightMin + night.remMin > 0,

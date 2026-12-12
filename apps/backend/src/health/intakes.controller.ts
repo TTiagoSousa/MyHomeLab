@@ -12,6 +12,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { PeriodDaysPipe } from './pipes/periodDays.pipe';
 import { Request } from 'express';
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import { JwtPayload } from 'src/auth/jwt-payload.interface';
@@ -32,7 +33,8 @@ export class IntakesController {
 
   @Get()
   list(
-    @Query('days', new DefaultValuePipe(30), ParseIntPipe) days: number,
+    @Query('days', new DefaultValuePipe(30), ParseIntPipe, PeriodDaysPipe)
+    days: number,
     @Req() req: AuthedRequest,
   ) {
     return this.intakes.intakes(req.user.id, days);

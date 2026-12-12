@@ -1,5 +1,4 @@
 import { randomUUID } from 'crypto';
-import { Agent } from 'https';
 import axios, { AxiosRequestConfig } from 'axios';
 import { ConnectedAccount } from 'src/generated/prisma/client/client';
 import {
@@ -18,6 +17,7 @@ import {
   tagText,
   xmlEscape,
 } from 'src/nextcloud/davXml';
+import { createLanAxios } from 'src/integrations/lanAxios';
 
 const CALDAV = 'urn:ietf:params:xml:ns:caldav';
 
@@ -47,8 +47,24 @@ const icsUntext = (value: string) =>
     char === 'n' || char === 'N' ? '\n' : char,
   );
 
+/**
+ * O ":" que separa o nome (e os parâmetros) do valor: o primeiro fora de aspas. As aspas
+ * só contam nos parâmetros (ex.: ALTREP="http://…"); antes contavam-se as da linha toda,
+ * e uma aspa ímpar no título deixava a linha sem nome — a tarefa perdia o título e
+ * ficava com o SUMMARY repetido na escrita seguinte.
+ */
+const valueColon = (line: string) => {
+  let quoted = false;
+  for (let index = 0; index < line.length; index++) {
+    const char = line[index];
+    if (char === '"') quoted = !quoted;
+    else if (char === ':' && !quoted) return index;
+  }
+  return -1;
+};
+
 const parseLine = (line: string): IcsLine => {
-  const colon = line.search(/:(?=(?:[^"]*"[^"]*")*[^"]*$)/);
+  const colon = valueColon(line);
   const head = colon < 0 ? line : line.slice(0, colon);
   const value = colon < 0 ? '' : line.slice(colon + 1);
   const semi = head.indexOf(';');
@@ -136,13 +152,14 @@ export function todoFromIcs(ics: string): RemoteTask | null {
 
 /**
  * O VTODO com o que muda (título, notas, prazo, feita); o resto do que lá estava
- * fica (prioridade, categorias, alarmes, a mãe). Um prazo no mesmo dia mantém a hora.
+ * fica (prioridade, categorias, alarmes). Um prazo no mesmo dia mantém a hora. A mãe:
+ * sem `parentId` fica a que lá estava; null tira-a; um id passa a ser essa.
  */
 export function todoToIcs(
   uid: string,
   task: RemoteTaskInput,
   existing: string | null,
-  parentId?: string,
+  parentId?: string | null,
 ) {
   const now = icsNow();
   const base =
@@ -173,8 +190,14 @@ export function todoToIcs(
     'LAST-MODIFIED',
     'DTSTAMP',
   ]);
-  const kept = old.filter((prop) => !replaced.has(prop.name));
-  if (parentId && !kept.some((prop) => prop.name === 'RELATED-TO'))
+  const isParent = (prop: IcsLine) =>
+    prop.name === 'RELATED-TO' &&
+    (!/RELTYPE=/i.test(prop.params) || /RELTYPE=PARENT/i.test(prop.params));
+  const kept = old.filter(
+    (prop) =>
+      !replaced.has(prop.name) && (parentId === undefined || !isParent(prop)),
+  );
+  if (parentId)
     kept.push({
       name: 'RELATED-TO',
       params: ';RELTYPE=PARENT',
@@ -238,13 +261,12 @@ const slugOf = (title: string) =>
  */
 export function nextcloudTasksRemote(account: ConnectedAccount): TaskRemote {
   const root = nextcloudRoot(account.baseUrl ?? account.caldavUrl ?? '');
-  const http = axios.create({
+  const http = createLanAxios({
     baseURL: root,
     auth: {
       username: account.caldavUsername ?? '',
       password: account.caldavPassword ?? '',
     },
-    httpsAgent: new Agent({ rejectUnauthorized: false }),
     timeout: 30_000,
     responseType: 'text',
     transformResponse: (data: unknown) => data,
@@ -322,6 +344,33 @@ export function nextcloudTasksRemote(account: ConnectedAccount): TaskRemote {
       return { id, title };
     },
 
+    async renameList(listId: string, title: string) {
+      await dav(
+        {
+          method: 'PROPPATCH',
+          url: listId,
+          headers: { 'Content-Type': 'application/xml' },
+          data: `<?xml version="1.0" encoding="UTF-8"?>
+<d:propertyupdate xmlns:d="DAV:"><d:set><d:prop><d:displayname>${xmlEscape(title)}</d:displayname></d:prop></d:set></d:propertyupdate>`,
+        },
+        listId,
+      );
+    },
+
+    async deleteList(listId: string) {
+      try {
+        await http.request({ method: 'DELETE', url: listId });
+      } catch (error) {
+        const status = axios.isAxiosError(error)
+          ? error.response?.status
+          : null;
+        if (status !== 404)
+          throw new Error(
+            `Falha ao apagar a lista no Nextcloud: ${status ?? String(error)}`,
+          );
+      }
+    },
+
     async listTasks(listId: string): Promise<RemoteTask[]> {
       const response = await dav(
         {
@@ -364,6 +413,25 @@ export function nextcloudTasksRemote(account: ConnectedAccount): TaskRemote {
 
     async patchTask(listId, taskId, task) {
       const written = todoToIcs(taskId, task, files.get(taskId)?.ics ?? null);
+      const href = hrefOf(listId, taskId);
+      await dav(
+        {
+          method: 'PUT',
+          url: href,
+          headers: { 'Content-Type': 'text/calendar; charset=utf-8' },
+          data: written.ics,
+        },
+        listId,
+      );
+      files.set(taskId, { href, ics: written.ics });
+      return todoFromIcs(written.ics)!;
+    },
+
+    async moveTask(listId, taskId, parentId) {
+      const existing = files.get(taskId)?.ics ?? null;
+      const current = existing ? todoFromIcs(existing) : null;
+      if (!current) throw new TaskListNotFoundError(listId);
+      const written = todoToIcs(taskId, current, existing, parentId);
       const href = hrefOf(listId, taskId);
       await dav(
         {

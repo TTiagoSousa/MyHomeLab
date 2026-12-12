@@ -93,3 +93,37 @@ describe('nginx proxy manager client', () => {
     ).toBe('https://npm.exemplo.com');
   });
 });
+
+describe('nginx proxy manager client — a password na cache', () => {
+  const fetchMock = jest.spyOn(global, 'fetch');
+  afterEach(() => {
+    fetchMock.mockReset();
+    forgetNginxProxyManagerToken('http://192.0.2.10:81', 'admin@exemplo.com');
+  });
+
+  it('mudar a password faz login outra vez em vez de usar o token antigo', async () => {
+    fetchMock
+      .mockImplementationOnce(() =>
+        reply({ token: 'jwt-velho', expires: inAWeek() }),
+      )
+      .mockImplementationOnce(() => reply([]))
+      .mockImplementationOnce(() =>
+        reply({ token: 'jwt-novo', expires: inAWeek() }),
+      )
+      .mockImplementationOnce(() => reply([]));
+    await createNginxProxyManagerClient(
+      'http://192.0.2.10:81',
+      'admin@exemplo.com',
+      'antiga',
+    ).streams();
+    await createNginxProxyManagerClient(
+      'http://192.0.2.10:81',
+      'admin@exemplo.com',
+      'nova',
+    ).streams();
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(fetchMock.mock.calls[3][1]?.headers).toMatchObject({
+      Authorization: 'Bearer jwt-novo',
+    });
+  });
+});

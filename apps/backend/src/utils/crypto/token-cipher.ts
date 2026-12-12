@@ -5,18 +5,23 @@ const IV_LENGTH = 12;
 // O tag do GCM tem sempre 16 bytes: um tag mais curto facilitaria forjar valores.
 const AUTH_TAG_LENGTH = 16;
 
-function getKey(): Buffer {
-  const key = process.env.TOKEN_ENCRYPTION_KEY;
-  if (!key) throw new Error('TOKEN_ENCRYPTION_KEY não está definida');
-
+/** Uma chave base64 de 32 bytes do ambiente. */
+function readKey(name: string): Buffer | null {
+  const key = process.env[name];
+  if (!key) return null;
   const buffer = Buffer.from(key, 'base64');
   if (buffer.length !== 32) {
     throw new Error(
-      'TOKEN_ENCRYPTION_KEY tem de ser uma chave base64 de 32 bytes (256 bits)',
+      `${name} tem de ser uma chave base64 de 32 bytes (256 bits)`,
     );
   }
-
   return buffer;
+}
+
+function getKey(): Buffer {
+  const key = readKey('TOKEN_ENCRYPTION_KEY');
+  if (!key) throw new Error('TOKEN_ENCRYPTION_KEY não está definida');
+  return key;
 }
 
 export function encryptToken(plainText: string): string {
@@ -36,7 +41,7 @@ export function encryptToken(plainText: string): string {
     .join('.');
 }
 
-export function decryptToken(cipherText: string): string {
+function decryptWith(key: Buffer, cipherText: string): string {
   const [ivPart, authTagPart, encryptedPart] = cipherText.split('.');
   if (!ivPart || !authTagPart || !encryptedPart) {
     throw new Error('Formato de token cifrado inválido');
@@ -49,7 +54,7 @@ export function decryptToken(cipherText: string): string {
 
   const decipher = createDecipheriv(
     ALGORITHM,
-    getKey(),
+    key,
     Buffer.from(ivPart, 'base64'),
     { authTagLength: AUTH_TAG_LENGTH },
   );
@@ -61,4 +66,19 @@ export function decryptToken(cipherText: string): string {
   ]);
 
   return decrypted.toString('utf8');
+}
+
+/**
+ * Decifra com a TOKEN_ENCRYPTION_KEY e, se falhar, com a TOKEN_ENCRYPTION_KEY_PREVIOUS
+ * (rotação: a chave nova cifra tudo o que se grava a partir daí, e os valores antigos
+ * continuam a ler-se com a anterior até serem gravados de novo).
+ */
+export function decryptToken(cipherText: string): string {
+  try {
+    return decryptWith(getKey(), cipherText);
+  } catch (error) {
+    const previous = readKey('TOKEN_ENCRYPTION_KEY_PREVIOUS');
+    if (!previous) throw error;
+    return decryptWith(previous, cipherText);
+  }
 }

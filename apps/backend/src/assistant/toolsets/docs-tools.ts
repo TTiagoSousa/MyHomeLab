@@ -304,13 +304,21 @@ export function buildDocsTools(context: AgentContext): AgentTool[] {
     {
       name: 'docs_targets',
       description:
-        'Tudo a que um documento se pode ligar, com o id a usar em links / add_links: servidores e as máquinas deles (GUEST "<servidor>:<vmid>"), apps ligadas (APP), serviços vigiados (MONITOR), agentes (AGENT, pela chave) e projetos (PROJECT). Filtra por tipo ou por nome.',
+        'Tudo a que um documento se pode ligar, com o id a usar em links / add_links: servidores e as máquinas deles (GUEST "<servidor>:<vmid>"), apps ligadas (APP), serviços vigiados (MONITOR), agentes (AGENT, pela chave), projetos (PROJECT) e disparos (SCHEDULE — o agente lê sempre os documentos ligados quando o disparo corre). Filtra por tipo ou por nome.',
       inputSchema: {
         type: 'object',
         properties: {
           type: {
             type: 'string',
-            enum: ['SERVER', 'GUEST', 'APP', 'MONITOR', 'AGENT', 'PROJECT'],
+            enum: [
+              'SERVER',
+              'GUEST',
+              'APP',
+              'MONITOR',
+              'AGENT',
+              'PROJECT',
+              'SCHEDULE',
+            ],
           },
           query: {
             type: 'string',

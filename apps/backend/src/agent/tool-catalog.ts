@@ -276,7 +276,7 @@ export const TOOL_CATALOG: ToolDescriptor[] = [
     'check_service_monitor',
     'server',
     'servers',
-    'read',
+    'write',
     'a testar um serviço',
   ),
   tool(

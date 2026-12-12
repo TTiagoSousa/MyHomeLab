@@ -65,7 +65,8 @@ export class DailySummaryScheduler {
 
   async summarize(userId: string, now = new Date()): Promise<string | null> {
     const message = await this.describe(userId, {
-      since: new Date(now.getTime() - DAY_MS),
+      // O dia de hoje (desde a meia-noite de Lisboa), não as últimas 24 h.
+      since: lisbonDayStart(lisbonDay(now)),
       until: now,
       fromDay: lisbonDay(now),
       toDay: lisbonDay(now),
@@ -161,7 +162,7 @@ export class DailySummaryScheduler {
             .slice(0, 8)
             .map(
               (row) =>
-                `- ${row.serverConnection.name}: ${row.command.slice(0, 120)}${row.status === 'FAILED' ? ' (falhou)' : ''}`,
+                `- ${row.serverConnection?.name ?? 'servidor apagado'}: ${row.command.slice(0, 120)}${row.status === 'FAILED' ? ' (falhou)' : ''}`,
             )
             .join(
               '\n',

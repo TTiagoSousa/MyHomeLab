@@ -2,7 +2,10 @@ import { AgentScheduleRepeat } from 'src/generated/prisma/client/client';
 import { nextRunAt } from 'src/agent-schedule/helpers/nextRunAt';
 import { WorkflowNode } from '../workflow.types';
 
-const REPEATS = Object.values(AgentScheduleRepeat) as string[];
+// O "quando entra uma tarefa" dos workflows é o modo coluna, não uma hora.
+const REPEATS = Object.values(AgentScheduleRepeat).filter(
+  (repeat) => repeat !== AgentScheduleRepeat.TASK_ENTERS,
+) as string[];
 
 /** O "quando" do nó Quando, na forma dos disparos (as mesmas regras de hora de Lisboa). */
 export function triggerWhen(node: WorkflowNode | undefined) {
@@ -17,9 +20,12 @@ export function triggerWhen(node: WorkflowNode | undefined) {
     repeat,
     runAt: runAt && !Number.isNaN(runAt.getTime()) ? runAt : null,
     time: typeof config.time === 'string' ? config.time : null,
+    // Semanal sem dia escolhido: segunda, como o editor mostra (senão nunca corria).
     weekday: Number.isInteger(config.weekday)
       ? (config.weekday as number)
-      : null,
+      : repeat === AgentScheduleRepeat.WEEKLY
+        ? 1
+        : null,
     monthDay: Number.isInteger(config.monthDay)
       ? (config.monthDay as number)
       : null,

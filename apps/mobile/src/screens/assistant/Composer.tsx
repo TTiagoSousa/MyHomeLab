@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { PermissionMode } from '../../api/types';
@@ -7,6 +7,7 @@ import { countKey } from '../../i18n';
 import { useColors } from '../../theme/useColors';
 
 const MODES: PermissionMode[] = ['ask', 'auto'];
+const MESSAGE_MAX_LENGTH = 4000;
 
 interface ComposerProps {
   busy: boolean;
@@ -15,16 +16,21 @@ interface ComposerProps {
   showMode: boolean;
   mode: PermissionMode;
   rulesCount: number;
+  unsent: { text: string; key: string } | null;
   onSend: (text: string) => void;
   onStop: () => void;
   onMode: (mode: PermissionMode) => void;
   onForgetRules: () => void;
 }
 
-const Composer = ({ busy, canSendWhileBusy, stopping, showMode, mode, rulesCount, onSend, onStop, onMode, onForgetRules }: ComposerProps) => {
+const Composer = ({ busy, canSendWhileBusy, stopping, showMode, mode, rulesCount, unsent, onSend, onStop, onMode, onForgetRules }: ComposerProps) => {
   const { t } = useTranslation();
   const colors = useColors();
   const [input, setInput] = useState('');
+
+  useEffect(() => {
+    if (unsent) setInput((current) => current || unsent.text);
+  }, [unsent?.key]);
   const hasText = Boolean(input.trim());
   const showStop = busy && !hasText;
   const canSend = hasText && (!busy || canSendWhileBusy);
@@ -75,6 +81,7 @@ const Composer = ({ busy, canSendWhileBusy, stopping, showMode, mode, rulesCount
           placeholderTextColor={colors.textFaint}
           accessibilityLabel={t('chat.inputLabel')}
           multiline
+          maxLength={MESSAGE_MAX_LENGTH}
           style={[styles.input, { color: colors.text }]}
         />
         {showStop ? (

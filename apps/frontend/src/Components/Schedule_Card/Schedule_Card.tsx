@@ -55,9 +55,11 @@ const Schedule_Card = ({ schedule, agents, onRun, onOpen }: Schedule_Card_Props)
         <button type='button' onClick={onOpen}>
           {t('actions.more')}
         </button>
-        <button type='button' className='active' onClick={onRun} disabled={running}>
-          {running ? t('actions.running') : t('actions.run')}
-        </button>
+        {schedule.repeat !== 'TASK_ENTERS' && (
+          <button type='button' className='active' onClick={onRun} disabled={running}>
+            {running ? t('actions.running') : t('actions.run')}
+          </button>
+        )}
       </div>
     </div>
   );

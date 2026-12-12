@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { End_Points } from "../../Service/endPoints";
 import http from "../../Service/httpService";
 import i18n from "../../i18n";
@@ -50,21 +50,26 @@ export const useStructure = (houseId: string | null) => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const currentHouseId = useRef(houseId);
 
   const fetchStructure = async () => {
     if (!houseId) return;
+    const requestedHouseId = houseId;
     try {
-      const response = await http.get<Structure_State>(End_Points.Structure_Endpoint(houseId), { withCredentials: true });
+      const response = await http.get<Structure_State>(End_Points.Structure_Endpoint(requestedHouseId), { withCredentials: true });
+      if (currentHouseId.current !== requestedHouseId) return;
       setState(response.data);
       setError('');
     } catch (error: any) {
+      if (currentHouseId.current !== requestedHouseId) return;
       setError(errorMessage(error));
     } finally {
-      setLoading(false);
+      if (currentHouseId.current === requestedHouseId) setLoading(false);
     }
   };
 
   useEffect(() => {
+    currentHouseId.current = houseId;
     setState(null);
     setLoading(true);
     fetchStructure();
@@ -72,20 +77,31 @@ export const useStructure = (houseId: string | null) => {
 
   useEffect(() => {
     if (!state?.generating) return;
-    const timer = setInterval(fetchStructure, POLL_MS);
-    return () => clearInterval(timer);
+    const refreshIfVisible = () => {
+      if (document.visibilityState === 'visible') fetchStructure();
+    };
+    const timer = setInterval(refreshIfVisible, POLL_MS);
+    document.addEventListener('visibilitychange', refreshIfVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshIfVisible);
+    };
   }, [state?.generating, houseId]);
 
   const saveDiagram = async (nodes: Diagram_Node[], edges: Diagram_Edge[]) => {
     if (!houseId) return false;
+    const before = state;
     setState((current) => (current?.diagram ? { ...current, diagram: { ...current.diagram, nodes, edges } } : current));
     setSaving(true);
     try {
       const response = await http.put<Structure_State>(End_Points.Structure_Endpoint(houseId), { nodes, edges }, { withCredentials: true });
+      if (currentHouseId.current !== houseId) return true;
       setState(response.data);
       setError('');
       return true;
     } catch (error: any) {
+      if (currentHouseId.current !== houseId) return false;
+      setState(before);
       setError(errorMessage(error));
       return false;
     } finally {

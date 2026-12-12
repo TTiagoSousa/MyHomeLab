@@ -47,3 +47,19 @@ export const awaitReply = async (conversationId: string, text: string, askedAt: 
   }
   throw Object.assign(new Error('AI_REPLY_TIMEOUT'), { code: 'AI_REPLY_TIMEOUT' });
 };
+
+const TURN_POLL_MS = 2_000;
+
+export const awaitTurnEnd = async (conversationId: string): Promise<Ask_Reply> => {
+  const startedAt = Date.now();
+  while (Date.now() - startedAt < GIVE_UP_MS) {
+    await pause(TURN_POLL_MS);
+    try {
+      const response = await http.get<{ running: boolean }>(End_Points.Assistant_Conversation_Turn_Endpoint(conversationId, 0), { withCredentials: true });
+      if (!response.data.running) return { reply: '', conversationId, more: true };
+    } catch (error) {
+      if (!isCutOff(error)) throw error;
+    }
+  }
+  throw Object.assign(new Error('AI_REPLY_TIMEOUT'), { code: 'AI_REPLY_TIMEOUT' });
+};

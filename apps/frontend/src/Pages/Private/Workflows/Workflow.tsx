@@ -29,6 +29,7 @@ import {
   namedValues,
   nextNodeId,
   nodePorts,
+  knownIds,
   nodeProblems,
   problemsContext,
   withConfigPorts,
@@ -128,6 +129,7 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
   const [clipboard, setClipboard] = useState<WorkflowNode | null>(null);
   const [fitKey, setFitKey] = useState(0);
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const [leaveTarget, setLeaveTarget] = useState<string | null>(null);
   const changeCount = useRef(0);
   const lastMerge = useRef({ key: '', at: 0 });
 
@@ -158,6 +160,22 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
     };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const interceptLink = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+      if (!(link instanceof HTMLAnchorElement) || link.target === '_blank' || link.origin !== window.location.origin) return;
+      if (link.pathname === window.location.pathname) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setLeaveTarget(`${link.pathname}${link.search}${link.hash}`);
+      setConfirmLeave(true);
+    };
+    document.addEventListener('click', interceptLink, true);
+    return () => document.removeEventListener('click', interceptLink, true);
   }, [dirty]);
 
   const setParam = (name: string, value: string | null) => {
@@ -227,7 +245,10 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
       case 'notify':
       case 'chat':
         return configString(config, 'title');
+      case 'ping':
+        return (configString(config, 'mode') || 'server') === 'server' ? (options.servers.find((server) => server.id === configString(config, 'serverId'))?.name ?? t('panel.ping.chooseServer')) : t(`panel.ping.modes.${configString(config, 'mode')}`);
       case 'todo':
+        if (configString(config, 'listMode') === 'name') return configString(config, 'listName') || t('panel.todo.listName');
         return options.todoLists.find((list) => list.id === configString(config, 'listId'))?.name ?? t('panel.todo.chooseList');
       case 'board':
         if (configString(config, 'operation') === 'task.move') return columnName(config) ? t('subtitle.moveTo', { column: columnName(config) }) : t('problems.stateId');
@@ -251,6 +272,14 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
         return t(`trekOps.${configString(config, 'operation') || 'health.get'}`);
       case 'adguard':
         return t(`adguardOps.${configString(config, 'operation') || 'status.get'}`);
+      case 'nextcloud':
+        return t(`nextcloudOps.${configString(config, 'operation') || 'status.get'}`);
+      case 'forgejo':
+        return t(`forgejoOps.${configString(config, 'operation') || 'status.get'}`);
+      case 'dispatcharr':
+        return t(`dispatcharrOps.${configString(config, 'operation') || 'status.get'}`);
+      case 'gametracker':
+        return t(`gametrackerOps.${configString(config, 'operation') || 'status.get'}`);
       case 'proxmox':
         return configString(config, 'operation') === 'disk.grow' ? t('subtitle.grow', { count: Number(config.growGb) || 20 }) : t(`proxmoxOps.${configString(config, 'operation') || 'disks.list'}`);
       case 'doc':
@@ -279,7 +308,7 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
     };
   };
 
-  const problemsInfo = problemsContext(nodes, edges, draft.agentKey || null);
+  const problemsInfo = problemsContext(nodes, edges, draft.agentKey || null, knownIds(allOptions, [...allOptions.workflows.map((item) => item.id), workflowId ?? '']));
   const problemsOf = (node: WorkflowNode) => nodeProblems(node, problemsInfo).map((key) => t(key));
   const reservedIds = Object.keys(testing.outputs);
 
@@ -499,9 +528,15 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
     if (id) navigate(`${WORKFLOWS_PATH}/${id}`);
   };
 
-  const leave = () => navigate(workflow?.projectId ? `${WORKFLOWS_PATH}?project=${workflow.projectId}` : WORKFLOWS_PATH);
+  const leave = () => navigate(leaveTarget ?? (workflow?.projectId ? `${WORKFLOWS_PATH}?project=${workflow.projectId}` : WORKFLOWS_PATH));
+
+  const stay = () => {
+    setConfirmLeave(false);
+    setLeaveTarget(null);
+  };
 
   const goBack = () => {
+    setLeaveTarget(null);
     if (dirty) setConfirmLeave(true);
     else leave();
   };
@@ -517,7 +552,7 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
       }
       if (event.key === 'Escape') {
         if (document.querySelector('.Dropdown_Field.Open')) return;
-        if (confirmLeave) setConfirmLeave(false);
+        if (confirmLeave) stay();
         else if (selectedId) setSelectedId(null);
         else if (drawer) setDrawer(null);
         return;
@@ -603,7 +638,7 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
         <div className='Workflow_Leave' role='alertdialog' aria-label={t('leave.text')}>
           <span>{t('leave.text')}</span>
           <button type='button' className='Workflow_Danger' onClick={leave}>{t('leave.leave')}</button>
-          <button type='button' className='Workflow_Ghost' onClick={() => setConfirmLeave(false)}>{t('leave.stay')}</button>
+          <button type='button' className='Workflow_Ghost' onClick={stay}>{t('leave.stay')}</button>
         </div>
       )}
       {saveError && <p className='Workflow_Note error'>{saveError}</p>}

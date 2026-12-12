@@ -10,6 +10,7 @@ export const PROXMOX_OPERATIONS = {
   'guests.list': { label: 'Ver os CTs e VMs', write: false },
   'guest.status': { label: 'Estado de um CT ou VM', write: false },
   'guest.config': { label: 'Configuração de um CT ou VM', write: false },
+  'guest.manualStop': { label: 'Desligado manualmente?', write: false },
   'guest.start': { label: 'Ligar um CT ou VM', write: true },
   'guest.shutdown': { label: 'Desligar um CT ou VM', write: true },
   'guest.stop': { label: 'Forçar a paragem de um CT ou VM', write: true },

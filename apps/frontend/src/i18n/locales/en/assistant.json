@@ -765,7 +765,8 @@
       "yesterday": "Yesterday",
       "week": "Last 7 days",
       "older": "Older"
-    }
+    },
+    "showMore": "Show more"
   },
   "access": {
     "title": "Agents",
@@ -899,6 +900,8 @@
     "autoHint": "Jarvis acts without asking. Sending and deleting emails, secrets, SQL and the team still ask.",
     "rules_one": "{{count}} rule without asking · forget",
     "rules_other": "{{count}} rules without asking · forget",
-    "rulesHint": "Forgets the \"Yes, and don’t ask again\" answers in this conversation."
+    "rulesHint": "Forgets the \"Yes, and don’t ask again\" answers in this conversation.",
+    "autoUntil": "Auto on until",
+    "autoUntilHint": "Auto mode turns itself off at this time and goes back to Ask. To keep it, pick Auto again."
   }
 }

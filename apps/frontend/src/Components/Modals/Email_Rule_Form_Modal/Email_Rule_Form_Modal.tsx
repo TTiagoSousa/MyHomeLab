@@ -14,6 +14,7 @@ import Email_Rule_Labels from './Email_Rule_Labels';
 import Email_Rule_Test from './Email_Rule_Test';
 import { duplicateRules, toRuleForm, toRulePayload, type Rule_Form } from './ruleForm';
 import { ruleSummary } from './ruleSummary';
+import Modal_Shell from '../Modal_Shell/Modal_Shell';
 
 interface Email_Rule_Form_Modal_Props {
   accountId: string;
@@ -49,61 +50,59 @@ const Email_Rule_Form_Modal = ({ accountId, existingRule, otherRules = [], onClo
   };
 
   return (
-    <div className='Email_Rule_Form_Modal_Overlay' onClick={onClose}>
-      <div className='Email_Rule_Form_Modal' role='dialog' aria-modal='true' onClick={(event) => event.stopPropagation()}>
-        <div className='Email_Rule_Form_Modal_Head'>
-          <span className='Email_Rule_Form_Modal_Title'>{t(existingRule ? 'form.titleEdit' : 'form.titleNew')}</span>
-          <div className='Email_Rule_Form_Modal_Name'>
-            <Global_Input
-              id='email-rule-name'
-              ariaLabel={t('form.name')}
-              value={form.name}
-              onChange={(event) => set({ name: event.target.value })}
-              placeholder={t('form.namePlaceholder')}
-              maxLength={EMAIL_RULE_NAME_MAX_LENGTH}
-            />
-          </div>
-          <button type='button' className='Email_Rule_Form_Modal_Close' onClick={onClose} aria-label={t('common:actions.close')}>
-            ×
-          </button>
+    <Modal_Shell overlayClassName='Email_Rule_Form_Modal_Overlay' className='Email_Rule_Form_Modal' onClose={onClose}>
+      <div className='Email_Rule_Form_Modal_Head'>
+        <span className='Email_Rule_Form_Modal_Title'>{t(existingRule ? 'form.titleEdit' : 'form.titleNew')}</span>
+        <div className='Email_Rule_Form_Modal_Name'>
+          <Global_Input
+            id='email-rule-name'
+            ariaLabel={t('form.name')}
+            value={form.name}
+            onChange={(event) => set({ name: event.target.value })}
+            placeholder={t('form.namePlaceholder')}
+            maxLength={EMAIL_RULE_NAME_MAX_LENGTH}
+          />
         </div>
+        <button type='button' className='Email_Rule_Form_Modal_Close' onClick={onClose} aria-label={t('common:actions.close')}>
+          ×
+        </button>
+      </div>
 
-        <div className='Email_Rule_Form_Modal_Body'>
-          <div className='Email_Rule_Form_Modal_Columns'>
-            <Email_Rule_Conditions form={form} set={set} suggestions={suggestions} />
-            <Email_Rule_Actions form={form} set={set} />
-            <Email_Rule_Labels form={form} set={set} suggestions={suggestions}>
-              <div className='Email_Rule_Form_Modal_Section'>{t('form.sections.check')}</div>
-              <p className='Email_Rule_Form_Modal_Summary'>
-                <span>{t('summary.title')}</span>
-                {ruleSummary(form, t)}
+      <div className='Email_Rule_Form_Modal_Body'>
+        <div className='Email_Rule_Form_Modal_Columns'>
+          <Email_Rule_Conditions form={form} set={set} suggestions={suggestions} />
+          <Email_Rule_Actions form={form} set={set} />
+          <Email_Rule_Labels form={form} set={set} suggestions={suggestions}>
+            <div className='Email_Rule_Form_Modal_Section'>{t('form.sections.check')}</div>
+            <p className='Email_Rule_Form_Modal_Summary'>
+              <span>{t('summary.title')}</span>
+              {ruleSummary(form, t)}
+            </p>
+            {duplicates.map(({ rule, senders }) => (
+              <p key={rule.id} className='Email_Rule_Form_Modal_Warning'>
+                {t('form.duplicate', { senders: senders.join(', '), name: rule.name })}
               </p>
-              {duplicates.map(({ rule, senders }) => (
-                <p key={rule.id} className='Email_Rule_Form_Modal_Warning'>
-                  {t('form.duplicate', { senders: senders.join(', '), name: rule.name })}
-                </p>
-              ))}
-              <Email_Rule_Test preview={preview} error={testError} />
-            </Email_Rule_Labels>
-          </div>
-        </div>
-
-        <div className='Email_Rule_Form_Modal_Foot'>
-          <div className='Email_Rule_Form_Modal_Actions'>
-            <button type='button' className='Cancel_Button' onClick={() => void testRule(toRulePayload(form))} disabled={testing}>
-              {testing ? t('form.test.running') : t('form.test.button')}
-            </button>
-            <span className='Email_Rule_Form_Modal_Spacer' />
-            <button type='button' className='Cancel_Button' onClick={onClose} disabled={loading}>
-              {t('common:actions.cancel')}
-            </button>
-            <button type='button' className='Save_Button' onClick={handleSave} disabled={loading}>
-              {t('common:actions.save')}
-            </button>
-          </div>
+            ))}
+            <Email_Rule_Test preview={preview} error={testError} />
+          </Email_Rule_Labels>
         </div>
       </div>
-    </div>
+
+      <div className='Email_Rule_Form_Modal_Foot'>
+        <div className='Email_Rule_Form_Modal_Actions'>
+          <button type='button' className='Cancel_Button' onClick={() => void testRule(toRulePayload(form))} disabled={testing}>
+            {testing ? t('form.test.running') : t('form.test.button')}
+          </button>
+          <span className='Email_Rule_Form_Modal_Spacer' />
+          <button type='button' className='Cancel_Button' onClick={onClose} disabled={loading}>
+            {t('common:actions.cancel')}
+          </button>
+          <button type='button' className='Save_Button' onClick={handleSave} disabled={loading}>
+            {t('common:actions.save')}
+          </button>
+        </div>
+      </div>
+    </Modal_Shell>
   );
 };
 

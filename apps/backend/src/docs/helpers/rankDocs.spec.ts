@@ -70,3 +70,35 @@ describe('pickDocsFor', () => {
     ]);
   });
 });
+
+describe('docMatchRank com disparo', () => {
+  it('o documento ligado ao disparo que corre (ou ao modelo) vem à frente de tudo', () => {
+    const match: DocMatch = {
+      agentKey: 'infra',
+      schedules: new Set(['s1', 'modelo']),
+      projects: new Set(),
+      haystack: 'entrou uma falha',
+      matchedLinks: new Set(),
+      genericTags: new Set(),
+    };
+    const scheduleLink = (id: string) => ({
+      type: DocLinkType.SCHEDULE,
+      targetId: id,
+      label: id,
+    });
+    const docs = [
+      doc('outro disparo', 9, [scheduleLink('s9')]),
+      doc('do modelo', 1, [scheduleLink('modelo')]),
+      doc('dele', 2, [agentLink('infra')]),
+    ];
+    expect(pickDocsFor(docs, match, 8).map((item) => item.id)).toEqual([
+      'do modelo',
+      'dele',
+    ]);
+    expect(
+      pickDocsFor(docs, { ...match, schedules: undefined }, 8).map(
+        (item) => item.id,
+      ),
+    ).toEqual(['dele']);
+  });
+});

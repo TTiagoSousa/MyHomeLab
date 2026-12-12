@@ -21,6 +21,17 @@ describe('as consultas do postgres_query', () => {
     'EXPLAIN ANALYZE DELETE FROM t',
     'DELETE FROM t',
     'select lo_export(1, $$/tmp/x$$)',
+    `SELECT "pg_read_file"('/etc/passwd')`,
+    `SELECT pg_catalog."pg_sleep"(600)`,
+    `SELECT "pg_terminate_backend"(123)`,
+    `SELECT "set_config"('role', 'postgres', true)`,
+    "SELECT query_to_xml('select pg_read_file(''/etc/passwd'')', true, true, '')",
+    `SELECT U&"\\0070g_read_file"('/etc/passwd')`,
+    'EXPLAIN ANALYSE DELETE FROM t',
+    'EXPLAIN (ANALYSE) DELETE FROM t',
+    "SELECT E'\\'', pg_read_file('/etc/passwd') --'",
+    'SELECT pg_read_file/* x */(1)',
+    'SELECT 1 /* por fechar',
   ])('recusa %s', (sql) => {
     expect(readOnlyStatementProblem(sql)).not.toBeNull();
   });

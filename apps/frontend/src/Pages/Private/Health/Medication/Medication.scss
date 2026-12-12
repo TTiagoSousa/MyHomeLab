@@ -1,5 +1,6 @@
 @use '../../../../Styles/Fonts.scss' as Font;
 @use '../../../../Styles/Mixins.scss' as Mixin;
+@use '../../../../Styles/Breakpoints.scss' as Breakpoint;
 
 .Health_Dashboard{
   .Medication_Filter{
@@ -31,8 +32,8 @@
     }
   }
 
-  .Medication_Active.vitamin{ border-left-color: #f59e0b; }
-  .Medication_Active.supplement{ border-left-color: #38bdf8; }
+  .Medication_Active.vitamin{ border-left-color: var(--health-amber); }
+  .Medication_Active.supplement{ border-left-color: var(--health-sky); }
 
   .Medication_Active_Kind{
     display: flex;
@@ -50,16 +51,16 @@
     padding: 2px 8px;
     border-radius: 999px;
     background: rgba(52, 211, 153, .15);
-    color: #34d399;
+    color: var(--health-mint);
 
     &.vitamin{
       background: rgba(245, 158, 11, .15);
-      color: #f59e0b;
+      color: var(--health-amber);
     }
 
     &.supplement{
       background: rgba(56, 189, 248, .15);
-      color: #38bdf8;
+      color: var(--health-sky);
     }
   }
 
@@ -76,7 +77,7 @@
     grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
     gap: 10px;
 
-    @media (max-width: 700px){ grid-template-columns: 1fr; }
+    @media (max-width: Breakpoint.$compact){ grid-template-columns: 1fr; }
   }
 
   .Medication_Active{
@@ -85,7 +86,7 @@
     gap: 8px;
     padding: 14px 16px;
     border: 1px solid var(--accent-deep);
-    border-left: 3px solid #34d399;
+    border-left: 3px solid var(--health-mint);
     border-radius: var(--ctrl-radius);
     background: var(--accent-soft);
     min-width: 0;
@@ -128,7 +129,7 @@
       padding: 2px 7px;
       border-radius: 999px;
       background: rgba(52, 211, 153, .15);
-      color: #34d399;
+      color: var(--health-mint);
     }
 
     small{
@@ -179,7 +180,7 @@
 
     @media (max-width: 1000px){ grid-template-columns: 1.2fr .7fr 2fr auto; }
 
-    @media (max-width: 700px){
+    @media (max-width: Breakpoint.$compact){
       grid-template-columns: 1fr;
 
       .Health_Table_Actions{ justify-content: flex-start; }

@@ -1,13 +1,17 @@
 const pad = (value: number) => String(value).padStart(2, '0');
 
-/** "forgejo-2026-10-26_030000.tar" — na hora do servidor; ordena por data. */
+/**
+ * "forgejo-2026-10-26_030000.tar" — em UTC: a retenção ordena pelo nome, e na hora
+ * local a mudança de hora trocava a ordem (e apagava o mais novo). UTC também não
+ * depende do fuso configurado na máquina.
+ */
 export function backupFileName(
   prefix: string,
   date = new Date(),
   extension = 'json',
 ) {
-  const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-  const time = `${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
+  const day = `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
+  const time = `${pad(date.getUTCHours())}${pad(date.getUTCMinutes())}${pad(date.getUTCSeconds())}`;
   return `${prefix}-${day}_${time}.${extension}`;
 }
 

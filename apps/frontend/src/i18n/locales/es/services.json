@@ -6,7 +6,13 @@
     "newService": "Nuevo servicio",
     "hosting": "Alojamiento",
     "all": "Todos",
-    "favorites": "Favoritos"
+    "favorites": "Favoritos",
+    "categoryNotEmpty": "Mueve los servicios a otra categoría antes de borrarla",
+    "create": "Crear",
+    "deleteCategory": "Eliminar categoría",
+    "addFavorite": "Marcar como favorito",
+    "removeFavorite": "Quitar de favoritos",
+    "editService": "Editar servicio"
   },
   "hosting": {
     "selfHosted": "Self-host",
@@ -31,7 +37,8 @@
     "serviceUpdated": "Servicio actualizado",
     "serviceDeleted": "Servicio eliminado",
     "categoryCreated": "Categoría creada",
-    "categoryDeleted": "Categoría eliminada"
+    "categoryDeleted": "Categoría eliminada",
+    "saveIncomplete": "Parte de los cambios no se guardó. La página muestra ahora lo que está guardado."
   },
   "appMonitor": {
     "fromApp": "de la app {{name}}",

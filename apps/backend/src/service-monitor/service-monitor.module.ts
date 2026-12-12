@@ -6,7 +6,6 @@ import { ServerConnectionModule } from 'src/server-connection/server-connection.
 import { ServiceMonitorController } from './service-monitor.controller';
 import { ServiceMonitorService } from './service-monitor.service';
 import { ServiceMonitorScheduler } from './service-monitor.scheduler';
-import { ServiceDownTaskService } from './service-down-task.service';
 
 @Module({
   imports: [
@@ -16,11 +15,7 @@ import { ServiceDownTaskService } from './service-down-task.service';
     DocsModule,
   ],
   controllers: [ServiceMonitorController],
-  providers: [
-    ServiceMonitorService,
-    ServiceDownTaskService,
-    ServiceMonitorScheduler,
-  ],
+  providers: [ServiceMonitorService, ServiceMonitorScheduler],
   exports: [ServiceMonitorService],
 })
 export class ServiceMonitorModule {}

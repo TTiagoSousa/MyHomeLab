@@ -24,14 +24,19 @@ const namespaces = Object.keys(files)
   .filter((match) => match?.[1] === DEFAULT_LANGUAGE)
   .map((match) => match![2]);
 
-const loadLanguage = async (language: LanguageCode) => {
-  if (i18n.hasResourceBundle(language, 'common')) return;
+const loadingLanguages = new Map<LanguageCode, Promise<void>>();
+
+const loadBundles = async (language: LanguageCode) => {
   const bundles = Object.entries(files).filter(([path]) => localeFile(path)?.[1] === language);
-  await Promise.all(
-    bundles.map(async ([path, load]) => {
-      i18n.addResourceBundle(language, localeFile(path)![2], await load(), true, true);
-    }),
-  );
+  const loaded = await Promise.all(bundles.map(async ([path, load]) => ({ namespace: localeFile(path)![2], resources: await load() })));
+  loaded.forEach(({ namespace, resources }) => i18n.addResourceBundle(language, namespace, resources, true, true));
+};
+
+const loadLanguage = (language: LanguageCode) => {
+  const pending = loadingLanguages.get(language) ?? loadBundles(language);
+  loadingLanguages.set(language, pending);
+  pending.catch(() => loadingLanguages.delete(language));
+  return pending;
 };
 
 const isLanguage = (value: string | null | undefined): value is LanguageCode =>

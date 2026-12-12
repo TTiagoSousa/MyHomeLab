@@ -39,6 +39,7 @@ export async function handleGoogleCallback(
   code: string | undefined,
   state: string | undefined,
   providerError: string | undefined,
+  browserNonce: string | undefined,
   stateJwt: JwtService,
   repository: PrismaConnectedAccountRepository,
 ): Promise<GoogleCallbackResult> {
@@ -51,7 +52,16 @@ export async function handleGoogleCallback(
       userId?: unknown;
       kind?: string;
       accountId?: unknown;
+      nonce?: unknown;
     }>(state ?? '', { audience: GOOGLE_OAUTH_STATE_AUDIENCE });
+    // O state tem de voltar ao browser que o pediu: o nonce dele está no cookie.
+    if (
+      typeof payload.nonce !== 'string' ||
+      !payload.nonce ||
+      payload.nonce !== browserNonce
+    ) {
+      throw new Error('state de outro browser');
+    }
     if (typeof payload.userId !== 'string' || !payload.userId) {
       throw new Error('state sem utilizador');
     }

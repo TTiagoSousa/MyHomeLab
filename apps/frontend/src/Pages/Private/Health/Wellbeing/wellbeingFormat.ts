@@ -1,4 +1,4 @@
-import { dateInput } from '../Shared/healthFormat';
+import { dateInput, fixed } from '../Shared/healthFormat';
 
 const shiftDay = (day: string, offset: number) => {
   const date = new Date(`${day}T12:00`);
@@ -23,11 +23,11 @@ export const splitByPeriod = <T,>(items: T[], dayOf: (item: T) => string, days: 
 export const averageOf = (values: number[]) =>
   values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
 
-export const formatAverage = (value: number | null, digits = 1) => (value == null ? '—' : value.toFixed(digits));
+export const formatAverage = (value: number | null, digits = 1) => (value == null ? '—' : fixed(value, digits));
 
 export const changeOf = (current: number | null, previous: number | null) =>
   current == null || previous == null ? null : Math.round((current - previous) * 10) / 10;
 
-export const formatChange = (change: number) => `${change > 0 ? '+' : change < 0 ? '−' : '±'}${Math.abs(change).toFixed(1)}`;
+export const formatChange = (change: number) => `${change > 0 ? '+' : change < 0 ? '−' : '±'}${fixed(Math.abs(change), 1)}`;
 
 export const changeClass = (change: number) => (change > 0 ? 'up' : change < 0 ? 'down' : '');

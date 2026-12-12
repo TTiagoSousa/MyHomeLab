@@ -12,8 +12,14 @@ export interface UpdateCheck {
 export const majorOf = (version: string) =>
   parseInt(cleanVersion(version).split('.')[0], 10) || 0;
 
-/** Muda o primeiro número (1.x → 2.x)? O "0." conta o segundo (0.107 → 0.108 não é major). */
+/**
+ * Muda o primeiro número (1.x → 2.x)? Dentro do "0." não conta (0.107 → 0.108 não
+ * é major). Com uma versão desconhecida ("?") não se sabe o salto: conta como major,
+ * para pedir a aprovação dele (o lado seguro).
+ */
 export function isMajorJump(from: string, to: string): boolean {
+  const known = (version: string) => /^\d/.test(cleanVersion(version));
+  if (!known(from) || !known(to)) return true;
   const a = cleanVersion(from)
     .split('.')
     .map((part) => parseInt(part, 10) || 0);

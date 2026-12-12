@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { parseGraph } from './helpers/parseGraph';
 import { renderTemplate } from './helpers/renderTemplate';
 import { evaluateCondition } from './helpers/evaluateCondition';
+import { parseLooseNumber } from './helpers/parseLooseNumber';
 import { workflowNextRun } from './helpers/workflowNextRun';
 import { WorkflowNode, nodePorts } from './workflow.types';
 import { messageTargets } from './nodes/gmailAccess';
@@ -91,6 +92,33 @@ describe('evaluateCondition', () => {
       true,
     );
   });
+
+  it('entende números e datas à portuguesa; "contém" vazio é falso', () => {
+    expect(evaluateCondition('1.234,56', 'gt', '999')).toBe(true);
+    expect(evaluateCondition('1,234.56', 'equals', '1234,56')).toBe(true);
+    expect(evaluateCondition('3,5', 'lt', '10')).toBe(true);
+    expect(evaluateCondition('1.234.567', 'equals', '1234567')).toBe(true);
+    expect(evaluateCondition('11/12/2026', 'gt', '2026-12-09')).toBe(true);
+    expect(evaluateCondition('02/01/2027', 'gt', '31/12/2026')).toBe(true);
+    expect(
+      evaluateCondition('2026-12-11T10:00:00Z', 'lt', '11/12/2026 11:00'),
+    ).toBe(true);
+    expect(evaluateCondition('qualquer coisa', 'contains', '')).toBe(false);
+    expect(evaluateCondition('qualquer coisa', 'not_contains', '')).toBe(true);
+  });
+});
+
+describe('parseLooseNumber', () => {
+  it('lê os separadores de pt-PT e en', () => {
+    expect(parseLooseNumber('1.234,56')).toBe(1234.56);
+    expect(parseLooseNumber('1,234.56')).toBe(1234.56);
+    expect(parseLooseNumber('1,000')).toBe(1);
+    expect(parseLooseNumber('1,000,000')).toBe(1000000);
+    expect(parseLooseNumber('-2,5')).toBe(-2.5);
+    expect(parseLooseNumber('50%')).toBe(50);
+    expect(parseLooseNumber('abc')).toBeNull();
+    expect(parseLooseNumber('2026-12-11')).toBeNull();
+  });
 });
 
 describe('workflowNextRun', () => {
@@ -130,6 +158,17 @@ describe('workflowNextRun', () => {
         after,
       )?.toISOString(),
     ).toBe('2026-12-04T12:30:00.000Z');
+  });
+
+  it('semanal sem dia escolhido corre à segunda (o que o editor mostra)', () => {
+    const after = new Date('2026-12-04T12:00:00Z');
+    expect(
+      workflowNextRun(
+        node({ mode: 'schedule', repeat: 'WEEKLY', time: '09:00' }),
+        true,
+        after,
+      )?.toISOString(),
+    ).toBe('2026-12-07T09:00:00.000Z');
   });
 });
 
@@ -253,6 +292,22 @@ describe('v3: junções, silêncio, ciclos e saídas', () => {
         config: { cases: [{ port: 'k1', name: 'Alta' }] },
       }),
     ).toEqual(['k1', 'outro']);
+  });
+});
+
+describe('fichas com acentos, espaços e hífens', () => {
+  it('resolvem pelo nome exato ou sem acentos/espaços', () => {
+    const outputs = {
+      extrair: { 'Data de fim': '11/12', 'código-postal': '1000-001' },
+      definir: { Acao: 'arquivar' },
+    };
+    expect(renderTemplate('{{extrair.Data de fim}}', outputs)).toBe('11/12');
+    expect(renderTemplate('{{extrair.código-postal}}', outputs)).toBe(
+      '1000-001',
+    );
+    expect(renderTemplate('{{definir.Ação | upper}}', outputs)).toBe(
+      'ARQUIVAR',
+    );
   });
 });
 

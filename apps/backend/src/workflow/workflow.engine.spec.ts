@@ -533,4 +533,249 @@ describe('"Recomeçar o workflow" e "Quando uma tarefa entra numa coluna"', () =
       triggerData: { data: { taskId: 't1', stateId: 'col-1' } },
     });
   });
+
+  it('desligado a meio: o "Recomeçar o workflow" não cria outra execução', async () => {
+    const { prisma, engine } = setup();
+    prisma.db.workflows.push(workflow(false));
+    const run = await running(prisma);
+    await engine.advance(run.id);
+    expect(run.status).toBe('DONE');
+    expect(prisma.db.runs).toHaveLength(1);
+  });
+
+  it('duas tarefas ao mesmo tempo dão uma execução; um workflow já na cadeia não volta a disparar', async () => {
+    const { prisma, service } = setup();
+    prisma.db.workflows.push(workflow());
+    const entry = {
+      userId: 'u1',
+      taskId: 't1',
+      projectId: 'p1',
+      stateId: 'col-1',
+    };
+    await service.startColumnRuns({ ...entry, columnChain: ['wf1'] });
+    expect(prisma.db.runs).toHaveLength(0);
+    await Promise.all([
+      service.startColumnRuns({ ...entry, columnChain: ['wf9'] }),
+      service.startColumnRuns({ ...entry, taskId: 't2' }),
+    ]);
+    expect(prisma.db.runs).toHaveLength(1);
+    expect(prisma.db.runs[0].triggerData).toMatchObject({
+      columnChain: ['wf9'],
+    });
+  });
+});
+
+describe('workflow de erro sem ciclos', () => {
+  const failing = () =>
+    parseGraph(
+      [
+        { id: 'quando', type: 'trigger', config: { mode: 'manual' } },
+        { id: 'parar', type: 'stop', config: { status: 'failed' } },
+      ],
+      [{ from: 'quando', to: 'parar' }],
+    );
+  const add = (prisma: any, id: string, onError: string) =>
+    prisma.db.workflows.push({
+      id,
+      userId: 'u1',
+      name: id,
+      prompt: '',
+      agentKey: null,
+      docIds: [],
+      settings: { onError: { notify: false, workflowId: onError } },
+      enabled: true,
+      nodes: failing().nodes,
+      edges: failing().edges,
+    });
+  const run = (prisma: any, triggerData: Record<string, unknown>) =>
+    prisma.workflowRun.create({
+      data: {
+        workflowId: 'a',
+        userId: 'u1',
+        status: 'RUNNING',
+        trigger: 'subworkflow',
+        triggerData,
+        graph: failing(),
+        pending: ['quando'],
+      },
+    });
+
+  it('corre o de erro com a cadeia, mas nunca um que já está na cadeia', async () => {
+    const { prisma, engine } = setup();
+    add(prisma, 'a', 'b');
+    add(prisma, 'b', 'a');
+    const first = await run(prisma, {});
+    await engine.advance(first.id);
+    expect(first.status).toBe('FAILED');
+    const errorRun = prisma.db.runs.find(
+      (item: any) => item.workflowId === 'b',
+    );
+    expect(errorRun).toMatchObject({
+      trigger: 'error',
+      triggerData: { callChain: ['a'] },
+    });
+
+    const again = await run(prisma, { callChain: ['b'] });
+    await engine.advance(again.id);
+    expect(again.status).toBe('FAILED');
+    expect(
+      prisma.db.runs.filter((item: any) => item.workflowId === 'b'),
+    ).toHaveLength(1);
+  });
+
+  it('uma falha fora de um passo também falha a execução e corre o de erro', async () => {
+    const { prisma, engine } = setup();
+    add(prisma, 'a', 'b');
+    add(prisma, 'b', 'a');
+    const first = await run(prisma, {});
+    await engine.failOutside(first.id, 'desenho estragado');
+    expect(first).toMatchObject({
+      status: 'FAILED',
+      error: 'desenho estragado',
+    });
+    expect(
+      prisma.db.runs.filter((item: any) => item.workflowId === 'b'),
+    ).toHaveLength(1);
+  });
+});
+
+describe('teto de tokens por dia', () => {
+  it('um passo de IA não corre quando o workflow já gastou o teto de hoje', async () => {
+    const { prisma, engine } = setup();
+    const graph = parseGraph(
+      [
+        { id: 'quando', type: 'trigger', config: { mode: 'manual' } },
+        { id: 'ia', type: 'ai', config: { task: 'text', retries: 3 } },
+      ],
+      [{ from: 'quando', to: 'ia' }],
+    );
+    prisma.db.workflows.push({
+      id: 'wf1',
+      userId: 'u1',
+      name: 'Caro',
+      prompt: '',
+      agentKey: null,
+      docIds: [],
+      settings: { maxTokensPerDay: 100, onError: { notify: false } },
+      nodes: graph.nodes,
+      edges: graph.edges,
+    });
+    await prisma.workflowRun.create({
+      data: {
+        workflowId: 'wf1',
+        userId: 'u1',
+        status: 'DONE',
+        trigger: 'manual',
+        tokensIn: 80,
+        tokensOut: 40,
+        startedAt: new Date(),
+      },
+    });
+    const run = await prisma.workflowRun.create({
+      data: {
+        workflowId: 'wf1',
+        userId: 'u1',
+        status: 'RUNNING',
+        trigger: 'manual',
+        triggerData: {},
+        graph,
+        pending: ['quando'],
+      },
+    });
+    await engine.advance(run.id);
+    expect(run.status).toBe('FAILED');
+    expect(run.error).toMatch(/teto é 100/);
+  });
+});
+
+describe('aviso de ligado sem próxima vez', () => {
+  it('avisa um gatilho marcado ligado sem nextRunAt e não os manuais', () => {
+    const { service } = setup();
+    const nodes = (mode: string) => [
+      { id: 'quando', type: 'trigger', name: 'Quando', config: { mode } },
+    ];
+    const base = { edges: [], enabled: true, nextRunAt: null };
+    expect(
+      service.warnings({ ...base, nodes: nodes('schedule') } as any),
+    ).toHaveLength(1);
+    expect(
+      service.warnings({ ...base, nodes: nodes('manual') } as any),
+    ).toHaveLength(0);
+    expect(
+      service.warnings({
+        ...base,
+        nodes: nodes('schedule'),
+        nextRunAt: new Date(),
+      } as any),
+    ).toHaveLength(0);
+  });
+});
+
+describe('nova tentativa de um "Correr workflow" que falhou', () => {
+  it('continua a execução chamada do passo que falhou, sem repetir os feitos', async () => {
+    const { prisma, engine } = setup();
+    const caller = parseGraph(
+      [
+        { id: 'quando', type: 'trigger', config: { mode: 'manual' } },
+        {
+          id: 'chamar',
+          type: 'subworkflow',
+          config: { workflowId: 'wfB', retries: 1 },
+        },
+      ],
+      [{ from: 'quando', to: 'chamar' }],
+    );
+    const called = parseGraph(
+      [
+        { id: 'quando', type: 'trigger', config: { mode: 'called' } },
+        {
+          id: 'feito',
+          type: 'set',
+          config: { fields: [{ name: 'ok', value: 'sim' }] },
+        },
+        { id: 'falha', type: 'subworkflow', config: {} },
+      ],
+      [
+        { from: 'quando', to: 'feito' },
+        { from: 'feito', to: 'falha' },
+      ],
+    );
+    const base = { userId: 'u1', prompt: '', agentKey: null, docIds: [] };
+    prisma.db.workflows.push(
+      { ...base, id: 'wfA', name: 'A', settings: {}, ...caller },
+      { ...base, id: 'wfB', name: 'B', settings: {}, ...called },
+    );
+    const run = await prisma.workflowRun.create({
+      data: {
+        workflowId: 'wfA',
+        userId: 'u1',
+        status: 'RUNNING',
+        trigger: 'manual',
+        triggerData: {},
+        graph: caller,
+        pending: ['quando'],
+      },
+    });
+    await engine.advance(run.id);
+    const first = prisma.db.runs.find(
+      (item: any) => item.parentRunId === run.id,
+    );
+    first.status = 'RUNNING';
+    await engine.advance(first.id);
+    expect(first.status).toBe('FAILED');
+    await engine.wakeFinishedParents();
+    await engine.advance(run.id);
+    expect(run).toMatchObject({ status: 'WAITING', waitUntil: null });
+    const retry = prisma.db.runs.find(
+      (item: any) => item.parentRunId === run.id && item.id !== first.id,
+    );
+    expect(retry).toMatchObject({
+      status: 'WAITING',
+      trigger: 'subworkflow',
+      pending: ['falha'],
+      triggerData: { parentNodeId: 'chamar' },
+    });
+    expect(retry.seed.feito).toEqual({ ok: 'sim' });
+    expect(retry.waitUntil).toBeInstanceOf(Date);
+  });
 });

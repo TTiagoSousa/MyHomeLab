@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { recentProblems } from './helpers/statusLogger';
+import { checkHealth } from './helpers/checkHealth';
 
 const DAY_MS = 86_400_000;
 const startedAt = new Date();
@@ -13,6 +14,16 @@ export class StatusService {
     private readonly prisma: PrismaService,
     private readonly scheduler: SchedulerRegistry,
   ) {}
+
+  /** A base de dados responde (para o /healthz público). */
+  async databaseUp(): Promise<boolean> {
+    return this.prisma.$queryRaw`SELECT 1`.then(() => true).catch(() => false);
+  }
+
+  /** Base de dados, migrações, último backup, disco e Claude Code (Admin → Estado). */
+  health() {
+    return checkHealth(this.prisma);
+  }
 
   async status() {
     const dbStart = Date.now();

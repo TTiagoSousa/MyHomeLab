@@ -34,6 +34,10 @@ import {
 import { OPENGYM_GROUPS, OPENGYM_OPERATIONS, openGymOperation } from './openGymCatalog';
 import { TREK_GROUPS, TREK_OPERATIONS, trekOperation } from './trekCatalog';
 import { ADGUARD_GROUPS, ADGUARD_OPERATIONS, adguardOperation } from './adguardCatalog';
+import { NEXTCLOUD_GROUPS, NEXTCLOUD_OPERATIONS, NEXTCLOUD_UPDATE_GROUPS, nextcloudOperation } from './nextcloudCatalog';
+import { FORGEJO_GROUPS, FORGEJO_OPERATIONS, forgejoOperation } from './forgejoCatalog';
+import { DISPATCHARR_GROUPS, DISPATCHARR_OPERATIONS, dispatcharrOperation } from './dispatcharrCatalog';
+import { GAMETRACKER_GROUPS, GAMETRACKER_OPERATIONS, gameTrackerOperation } from './gametrackerCatalog';
 import { HA_CONFIG_KINDS, HA_GROUPS, HA_OPERATIONS, HA_PERIODS, HA_REGISTRIES, HA_UPDATE_GROUPS, haOperation } from './homeAssistantCatalog';
 import { Account_Picker, Check_Field, Docs_Picker, Field, Segmented, Template_Field, type Data_Source } from './Workflow_Fields';
 
@@ -231,7 +235,7 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
       {config.mode === 'schedule' && (
         <>
           <Field label={t('panel.trigger.repeat')}>
-            <Global_Dropdown value={text('repeat') || 'DAILY'} onChange={(value) => set({ repeat: value })} options={REPEATS.map((value) => ({ value, label: t(`schedules:repeat.${value}`) }))} />
+            <Global_Dropdown value={text('repeat') || 'DAILY'} onChange={(value) => set(value === 'WEEKLY' && config.weekday === undefined ? { repeat: value, weekday: 1 } : { repeat: value })} options={REPEATS.map((value) => ({ value, label: t(`schedules:repeat.${value}`) }))} />
           </Field>
           {config.repeat === 'ONCE' ? (
             <Field label={t('panel.trigger.date')} id={field('runAt')}>
@@ -585,6 +589,147 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
     );
   };
 
+  const renderForgejo = () => {
+    const operation = forgejoOperation(config.operation);
+    const accounts = options.apps.filter((app) => app.provider === 'FORGEJO');
+    return (
+      <>
+        <Field label={t('panel.gmail.operation')}>
+          <Global_Dropdown
+            value={operation.op}
+            onChange={(value) => set({ operation: value })}
+            options={FORGEJO_GROUPS.flatMap((group) => FORGEJO_OPERATIONS.filter((item) => item.group === group).map((item) => ({ value: item.op, label: `${t(`forgejoGroups.${group}`)} · ${t(`forgejoOps.${item.op}`)}` })))}
+            maxVisibleOptions={8}
+          />
+        </Field>
+        <p className='Workflow_Panel_Hint'>{t(`panel.forgejo.hints.${operation.op}`)}</p>
+        <Field label={t('panel.forgejo.account')} hint={t('panel.forgejo.accountHint')}>
+          <Global_Dropdown value={text('accountId')} onChange={(accountId) => set({ accountId })} options={[{ value: '', label: t('panel.forgejo.onlyOne') }, ...accounts.map((app) => ({ value: app.id, label: app.label }))]} />
+        </Field>
+        {operation.write && <p className='Workflow_Warning'>{t('panel.forgejo.writeWarning')}</p>}
+      </>
+    );
+  };
+
+  const renderDispatcharr = () => {
+    const operation = dispatcharrOperation(config.operation);
+    const accounts = options.apps.filter((app) => app.provider === 'DISPATCHARR');
+    return (
+      <>
+        <Field label={t('panel.gmail.operation')}>
+          <Global_Dropdown
+            value={operation.op}
+            onChange={(value) => set({ operation: value })}
+            options={DISPATCHARR_GROUPS.flatMap((group) => DISPATCHARR_OPERATIONS.filter((item) => item.group === group).map((item) => ({ value: item.op, label: `${t(`dispatcharrGroups.${group}`)} · ${t(`dispatcharrOps.${item.op}`)}` })))}
+            maxVisibleOptions={8}
+          />
+        </Field>
+        <p className='Workflow_Panel_Hint'>{t(`panel.dispatcharr.hints.${operation.op}`)}</p>
+        <Field label={t('panel.dispatcharr.account')} hint={t('panel.dispatcharr.accountHint')}>
+          <Global_Dropdown value={text('accountId')} onChange={(accountId) => set({ accountId })} options={[{ value: '', label: t('panel.dispatcharr.onlyOne') }, ...accounts.map((app) => ({ value: app.id, label: app.label }))]} />
+        </Field>
+        {operation.write && <p className='Workflow_Warning'>{t('panel.dispatcharr.writeWarning')}</p>}
+      </>
+    );
+  };
+
+  const renderPing = () => {
+    const mode = text('mode') || 'server';
+    const apps = options.apps.filter((app) => app.serverConnectionId === text('serverId'));
+    return (
+      <>
+        <Field label={t('panel.ping.mode')}>
+          <Segmented options={['server', 'url', 'urls'].map((value) => ({ value, label: t(`panel.ping.modes.${value}`) }))} value={mode} onChange={(value) => set({ mode: value })} />
+        </Field>
+        {mode === 'server' && (
+          <>
+            <Field label={t('panel.ping.server')}>
+              <Global_Dropdown value={text('serverId')} onChange={(serverId) => set({ serverId, accountIds: [] })} options={options.servers.map((server) => ({ value: server.id, label: server.name }))} placeholder={t('panel.ping.chooseServer')} />
+            </Field>
+            {text('serverId') && (
+              <Field label={t('panel.ping.apps')} hint={t('panel.ping.appsHint')}>
+                <Account_Picker key={`${field('accountIds')}-${text('serverId')}`} accounts={apps.map((app) => ({ value: app.id, label: app.label }))} selected={configList(config, 'accountIds')} onChange={(accountIds) => set({ accountIds })} textKeys='panel.ping' />
+              </Field>
+            )}
+          </>
+        )}
+        {mode === 'url' && template('url', t('panel.ping.url'), 1, t('panel.ping.urlHint'), 'https://cloud.example.com')}
+        {mode === 'urls' && template('urls', t('panel.ping.urls'), 5, t('panel.ping.urlsHint'), 'https://cloud.example.com\n192.168.1.20:22')}
+        <Field label={t('panel.ping.attempts')} hint={t('panel.ping.attemptsHint')}>
+          {numberInput('attempts', 2, 1, 5)}
+        </Field>
+        <Field label={t('panel.ping.retrySeconds')}>
+          {numberInput('retrySeconds', 10, 1, 60)}
+        </Field>
+        {template('title', t('panel.ping.title'), 1, t('panel.ping.titleHint'), '{serviço} em baixo · {servidor}')}
+        <Check_Field id={field('notify')} label={t('panel.ping.notify')} hint={t('panel.ping.notifyHint')} checked={config.notify !== false} onChange={(notify) => set({ notify })} />
+        <Check_Field id={field('todo')} label={t('panel.ping.todo')} hint={t('panel.ping.todoHint')} checked={config.todo !== false} onChange={(todo) => set({ todo })} />
+        {config.todo !== false && (
+          <>
+            {template('todoList', t('panel.ping.todoList'), 1, t('panel.ping.todoListHint'), 'Servidores')}
+            {template('todoParent', t('panel.ping.todoParent'), 1, t('panel.ping.todoParentHint'), 'Serviços em baixo')}
+          </>
+        )}
+        <Check_Field id={field('onlyNew')} label={t('panel.ping.onlyNew')} hint={t('panel.ping.onlyNewHint')} checked={config.onlyNew !== false} onChange={(onlyNew) => set({ onlyNew })} />
+      </>
+    );
+  };
+
+  const renderGameTracker = () => {
+    const operation = gameTrackerOperation(config.operation);
+    const accounts = options.apps.filter((app) => app.provider === 'GAMETRACKER');
+    return (
+      <>
+        <Field label={t('panel.gmail.operation')}>
+          <Global_Dropdown
+            value={operation.op}
+            onChange={(value) => set({ operation: value })}
+            options={GAMETRACKER_GROUPS.flatMap((group) => GAMETRACKER_OPERATIONS.filter((item) => item.group === group).map((item) => ({ value: item.op, label: `${t(`gametrackerGroups.${group}`)} · ${t(`gametrackerOps.${item.op}`)}` })))}
+            maxVisibleOptions={8}
+          />
+        </Field>
+        <p className='Workflow_Panel_Hint'>{t(`panel.gametracker.hints.${operation.op}`)}</p>
+        <Field label={t('panel.gametracker.account')} hint={t('panel.gametracker.accountHint')}>
+          <Global_Dropdown value={text('accountId')} onChange={(accountId) => set({ accountId })} options={[{ value: '', label: t('panel.gametracker.onlyOne') }, ...accounts.map((app) => ({ value: app.id, label: app.label }))]} />
+        </Field>
+        {operation.write && <p className='Workflow_Warning'>{t('panel.gametracker.writeWarning')}</p>}
+      </>
+    );
+  };
+
+  const renderNextcloud = () => {
+    const operation = nextcloudOperation(config.operation);
+    const accounts = options.apps.filter((app) => app.provider === 'NEXTCLOUD');
+    const groups = configList(config, 'groups');
+    const toggleGroup = (group: string, on: boolean) => set({ groups: NEXTCLOUD_UPDATE_GROUPS.filter((item) => (item === group ? on : groups.includes(item))) });
+    return (
+      <>
+        <Field label={t('panel.gmail.operation')}>
+          <Global_Dropdown
+            value={operation.op}
+            onChange={(value) => set({ operation: value })}
+            options={NEXTCLOUD_GROUPS.flatMap((group) => NEXTCLOUD_OPERATIONS.filter((item) => item.group === group).map((item) => ({ value: item.op, label: `${t(`nextcloudGroups.${group}`)} · ${t(`nextcloudOps.${item.op}`)}` })))}
+            maxVisibleOptions={8}
+          />
+        </Field>
+        <p className='Workflow_Panel_Hint'>{t(`panel.nextcloud.hints.${operation.op}`)}</p>
+        <Field label={t('panel.nextcloud.account')} hint={t('panel.nextcloud.accountHint')}>
+          <Global_Dropdown value={text('accountId')} onChange={(accountId) => set({ accountId })} options={[{ value: '', label: t('panel.nextcloud.onlyOne') }, ...accounts.map((app) => ({ value: app.id, label: app.label }))]} />
+        </Field>
+        {operation.groups && (
+          <Field label={t('panel.nextcloud.groups')} hint={t('panel.nextcloud.groupsHint')}>
+            <>
+              {NEXTCLOUD_UPDATE_GROUPS.map((group) => (
+                <Check_Field key={group} id={field(`nextcloud-group-${group}`)} label={t(`panel.nextcloud.updateGroups.${group}`)} checked={groups.includes(group)} onChange={(on) => toggleGroup(group, on)} />
+              ))}
+            </>
+          </Field>
+        )}
+        {operation.write && <p className='Workflow_Warning'>{t('panel.nextcloud.writeWarning')}</p>}
+      </>
+    );
+  };
+
   const renderOpenGym = () => {
     const operation = openGymOperation(config.operation);
     const has = (name: (typeof operation.fields)[number]) => operation.fields.includes(name);
@@ -764,6 +909,16 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
         return renderTrek();
       case 'adguard':
         return renderAdguard();
+      case 'nextcloud':
+        return renderNextcloud();
+      case 'forgejo':
+        return renderForgejo();
+      case 'dispatcharr':
+        return renderDispatcharr();
+      case 'gametracker':
+        return renderGameTracker();
+      case 'ping':
+        return renderPing();
       case 'doc':
         return (
           <>
@@ -868,9 +1023,13 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
       case 'notify':
         return (
           <>
+            <Field label={t('panel.message.kind')} hint={t('panel.message.kindHint')}>
+              <Segmented options={['notice', 'serviceDown'].map((value) => ({ value, label: t(`panel.message.kinds.${value}`) }))} value={text('kind') || 'notice'} onChange={(kind) => set({ kind })} />
+            </Field>
             {template('title', t('panel.message.title'), 1)}
             {template('message', t('panel.message.message'), 6)}
             {template('dedupeKey', t('panel.message.dedupeKey'), 1, t('panel.message.dedupeKeyHint'))}
+            <Check_Field id={field('skipIfExists')} label={t('panel.skipIfExists.label')} hint={t('panel.skipIfExists.notify')} checked={config.skipIfExists === true} onChange={(skipIfExists) => set({ skipIfExists })} />
           </>
         );
       case 'chat':
@@ -886,11 +1045,21 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
       case 'todo':
         return (
           <>
-            <Field label={t('panel.todo.list')}>
-              <Global_Dropdown value={text('listId')} onChange={(listId) => set({ listId })} options={options.todoLists.map((list) => ({ value: list.id, label: list.name }))} placeholder={t('panel.todo.chooseList')} />
+            <Field label={t('panel.todo.listMode')}>
+              <Segmented options={['choose', 'name'].map((value) => ({ value, label: t(`panel.todo.listModes.${value}`) }))} value={text('listMode') || 'choose'} onChange={(listMode) => set({ listMode })} />
             </Field>
+            {text('listMode') === 'name' ? (
+              template('listName', t('panel.todo.listName'), 1, t('panel.todo.listNameHint'), 'Servidores')
+            ) : (
+              <Field label={t('panel.todo.list')}>
+                <Global_Dropdown value={text('listId')} onChange={(listId) => set({ listId })} options={options.todoLists.map((list) => ({ value: list.id, label: list.name }))} placeholder={t('panel.todo.chooseList')} />
+              </Field>
+            )}
+            {template('parent', t('panel.todo.parent'), 1, t('panel.todo.parentHint'), 'Serviços em baixo')}
             {template('title', t('panel.message.title'), 1)}
             {template('notes', t('panel.todo.notes'), 4)}
+            {template('dedupeKey', t('panel.todo.dedupeKey'), 1, t('panel.todo.dedupeKeyHint'))}
+            <Check_Field id={field('skipIfExists')} label={t('panel.skipIfExists.label')} hint={t('panel.skipIfExists.todo')} checked={config.skipIfExists === true} onChange={(skipIfExists) => set({ skipIfExists })} />
           </>
         );
       case 'board':
@@ -920,6 +1089,7 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
                 </Field>
                 {template('title', t('panel.message.title'), 1)}
                 {template('description', t('panel.board.description'), 4)}
+                <Check_Field id={field('skipIfExists')} label={t('panel.skipIfExists.label')} hint={t('panel.skipIfExists.board')} checked={config.skipIfExists === true} onChange={(skipIfExists) => set({ skipIfExists })} />
               </>
             )}
           </>
@@ -948,7 +1118,7 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
           <Field label={t('panel.retries')} hint={t('panel.retriesHint')} id={field('retries')}>
             {numberInput('retries', 0, 0, 5)}
           </Field>
-          <Field label={t('panel.retryMinutes')} id={field('retryMinutes')}>
+          <Field label={t('panel.retryMinutes')} hint={t('panel.retryMinutesHint')} id={field('retryMinutes')}>
             {numberInput('retryMinutes', 5, 1)}
           </Field>
           <Field label={t('panel.timeout')} hint={t('panel.timeoutHint')} id={field('timeoutMinutes')}>

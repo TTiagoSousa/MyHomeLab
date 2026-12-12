@@ -43,7 +43,9 @@ export function inWindow(window: string, date: Date) {
   const parsed = parseWindow(window);
   if (!parsed) return true;
   const minutes = lisbonMinutes(date);
-  return parsed.start <= parsed.end
+  // Início = fim ("02:00-02:00") é o dia inteiro, não uma janela vazia que nunca abre.
+  if (parsed.start === parsed.end) return true;
+  return parsed.start < parsed.end
     ? minutes >= parsed.start && minutes < parsed.end
     : minutes >= parsed.start || minutes < parsed.end;
 }
@@ -51,7 +53,7 @@ export function inWindow(window: string, date: Date) {
 /** Quando abre a janela outra vez (a partir de agora). */
 export function nextWindowStart(window: string, date: Date) {
   const parsed = parseWindow(window);
-  if (!parsed) return date;
+  if (!parsed || parsed.start === parsed.end) return date;
   const wait =
     (parsed.start - lisbonMinutes(date) + MINUTES_DAY) % MINUTES_DAY ||
     MINUTES_DAY;

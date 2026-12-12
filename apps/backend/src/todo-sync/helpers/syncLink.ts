@@ -1,7 +1,31 @@
 import { PrismaService } from 'src/prisma/prisma.service';
-import { Todo, TodoSyncLink } from 'src/generated/prisma/client/client';
+import {
+  Todo,
+  TodoStatus,
+  TodoSyncItem,
+  TodoSyncLink,
+} from 'src/generated/prisma/client/client';
 import { RemoteTask, TaskRemote } from '../remote/taskRemote';
 import { remoteToTodo, todoToRemote } from './taskFields';
+
+/** O que a volta do grupo sabe das outras listas (as mesmas contas, a mesma volta). */
+export interface SyncLinkOptions {
+  /** As tarefas desta lista lá, se já foram lidas (senão lê-se agora). */
+  tasks?: RemoteTask[];
+  /**
+   * Quando cada tarefa daqui mudou de facto, se nesta volta veio de outra conta: a data
+   * de lá, e não a da escrita cá. Com 3+ contas, a escrita cá era sempre "a mais recente"
+   * e ganhava a conta tratada primeiro, não a alteração mais recente.
+   */
+  changedAt?: Map<string, Date>;
+  /** A tarefa de lá está noutra lista ligada da mesma conta (mudou de lista lá). */
+  elsewhere?: (remoteId: string) => boolean;
+  /** O par, noutra lista da mesma conta, de uma tarefa que mudou para esta lista lá. */
+  adopt?: (remoteId: string) => Promise<TodoSyncItem | null>;
+}
+
+const isClosed = (status: TodoStatus) =>
+  status === TodoStatus.DONE || status === TodoStatus.CANCELLED;
 
 export interface SyncCounts {
   created: number;
@@ -44,15 +68,28 @@ export async function syncLink(
   prisma: PrismaService,
   link: TodoSyncLink,
   remoteTasks: TaskRemote,
+  options: SyncLinkOptions = {},
 ): Promise<SyncCounts> {
   const counts: SyncCounts = { created: 0, updated: 0, deleted: 0 };
-  const remote = await remoteTasks.listTasks(link.remoteListId);
+  const remote =
+    options.tasks ?? (await remoteTasks.listTasks(link.remoteListId));
   const remoteById = new Map(remote.map((task) => [task.id, task]));
   const items = await prisma.todoSyncItem.findMany({
     where: { linkId: link.id },
     include: { todo: true },
   });
   const goneHere = new Set<string>();
+  // Os pares do início da volta, para acertar as mães das sub-tarefas dos dois lados.
+  const remoteIdOfTodo = new Map(
+    items.flatMap((item) =>
+      item.todoId ? [[item.todoId, item.remoteId]] : [],
+    ),
+  );
+  const todoIdOfRemote = new Map(
+    items.flatMap((item) =>
+      item.todoId ? [[item.remoteId, item.todoId]] : [],
+    ),
+  );
 
   // ── Os pares que já existem ──
   for (const item of items) {
@@ -70,6 +107,11 @@ export async function syncLink(
       counts.deleted++;
       continue;
     }
+    if (!task && options.elsewhere?.(item.remoteId)) {
+      // Mudou de lista lá: a lista para onde foi fica com a tarefa (e com o par), em vez
+      // de a apagar cá e criar outra nova sem a prioridade, os links e o resto.
+      continue;
+    }
     if (!task) {
       // Apagada lá. As sub-tarefas vão com ela (cascata) e os pares delas ficam
       // sem tarefa daqui: na volta seguinte saem de lá, se ainda lá estiverem.
@@ -82,31 +124,88 @@ export async function syncLink(
     const changedHere = todo.updatedAt > item.localUpdatedAt;
     const changedThere = task.updated > item.remoteUpdatedAt;
     if (!changedHere && !changedThere) continue;
-    if (changedHere && (!changedThere || todo.updatedAt >= task.updated)) {
-      const saved = await remoteTasks.patchTask(
+    const hereAt = options.changedAt?.get(todo.id) ?? todo.updatedAt;
+    const hereWins = changedHere && (!changedThere || hereAt >= task.updated);
+    // Mudou dos dois lados: ganha a mais recente, mas concluir de um lado não se perde por
+    // uma edição do outro (concluída cá e o texto mudado lá não volta a ficar por fazer).
+    const completedHere =
+      changedHere &&
+      isClosed(todo.status) &&
+      !!todo.completedAt &&
+      todo.completedAt > item.localUpdatedAt;
+    const completedThere =
+      changedThere &&
+      task.completed &&
+      !!task.completedAt &&
+      task.completedAt > item.remoteUpdatedAt;
+    if (hereWins) {
+      let source = todo;
+      if (changedThere && completedThere && !isClosed(todo.status)) {
+        source = await prisma.todo.update({
+          where: { id: todo.id },
+          data: {
+            status: TodoStatus.DONE,
+            completedAt: task.completedAt ?? new Date(),
+          },
+        });
+      }
+      let saved = await remoteTasks.patchTask(
         link.remoteListId,
         task.id,
-        todoToRemote(todo),
+        todoToRemote(source),
       );
+      // A sub-tarefa mudou de mãe cá (ou deixou de ser sub-tarefa): muda lá também.
+      const parentThere = source.parentId
+        ? remoteIdOfTodo.get(source.parentId)
+        : null;
+      if (parentThere !== undefined && parentThere !== (task.parent ?? null)) {
+        saved = await remoteTasks.moveTask(
+          link.remoteListId,
+          task.id,
+          parentThere,
+        );
+      }
       await prisma.todoSyncItem.update({
         where: { id: item.id },
         data: {
-          localUpdatedAt: todo.updatedAt,
+          localUpdatedAt: source.updatedAt,
           remoteUpdatedAt: saved.updated,
         },
       });
     } else {
       const exists = await prisma.todo.findUnique({ where: { id: todo.id } });
       if (!exists) continue;
+      const keepDone = changedHere && completedHere && !task.completed;
+      // E a mãe que tem lá (se a de lá já tem par cá).
+      const parentHere = task.parent ? todoIdOfRemote.get(task.parent) : null;
       const saved = await prisma.todo.update({
         where: { id: todo.id },
-        data: remoteToTodo(task, exists),
+        data: {
+          ...remoteToTodo(
+            keepDone ? { ...task, completed: true } : task,
+            exists,
+          ),
+          ...(parentHere !== undefined && parentHere !== exists.parentId
+            ? { parentId: parentHere }
+            : {}),
+        },
       });
+      options.changedAt?.set(todo.id, task.updated);
+      let remoteUpdatedAt = task.updated;
+      if (keepDone) {
+        remoteUpdatedAt = (
+          await remoteTasks.patchTask(
+            link.remoteListId,
+            task.id,
+            todoToRemote(saved),
+          )
+        ).updated;
+      }
       await prisma.todoSyncItem.update({
         where: { id: item.id },
         data: {
           localUpdatedAt: saved.updatedAt,
-          remoteUpdatedAt: task.updated,
+          remoteUpdatedAt,
         },
       });
     }
@@ -182,11 +281,40 @@ export async function syncLink(
 
   // ── As novas de lá vêm para aqui ──
   for (const task of parentsFirst(remoteNew, (item) => item.parent)) {
+    const parentId = task.parent
+      ? (todoOfRemote.get(task.parent) ?? null)
+      : null;
+    const moved = await options.adopt?.(task.id);
+    const movedTodo = moved?.todoId
+      ? await prisma.todo.findUnique({ where: { id: moved.todoId } })
+      : null;
+    if (moved && movedTodo) {
+      // Veio de outra lista da mesma conta: é a mesma tarefa, muda de lista cá também.
+      const saved = await prisma.todo.update({
+        where: { id: movedTodo.id },
+        data: {
+          listId: link.listId,
+          parentId,
+          ...remoteToTodo(task, movedTodo),
+        },
+      });
+      await prisma.todoSyncItem.update({
+        where: { id: moved.id },
+        data: {
+          linkId: link.id,
+          localUpdatedAt: saved.updatedAt,
+          remoteUpdatedAt: task.updated,
+        },
+      });
+      todoOfRemote.set(task.id, saved.id);
+      counts.updated++;
+      continue;
+    }
     const created = await prisma.todo.create({
       data: {
         userId: link.userId,
         listId: link.listId,
-        parentId: task.parent ? (todoOfRemote.get(task.parent) ?? null) : null,
+        parentId,
         ...remoteToTodo(task),
       },
     });

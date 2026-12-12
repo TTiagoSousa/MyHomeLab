@@ -44,6 +44,22 @@ export class PrismaUserRepository implements UserRepository {
     }) as Promise<Omit<User, 'hashedPassword'>[]>;
   }
 
+  /**
+   * Cria o primeiro utilizador só se ainda não houver nenhum, numa transação com um
+   * trinco da base de dados: dois registos ao mesmo tempo numa instalação nova ficavam
+   * os dois ADMIN. Devolve null se já havia utilizadores.
+   */
+  async createFirstAdmin(data: {
+    username: string;
+    hashedPassword: string;
+  }): Promise<User | null> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('myhomelab:first-user'))`;
+      if ((await tx.user.count()) > 0) return null;
+      return tx.user.create({ data: { ...data, role: Role.ADMIN } });
+    });
+  }
+
   async count(): Promise<number> {
     return this.prisma.user.count();
   }

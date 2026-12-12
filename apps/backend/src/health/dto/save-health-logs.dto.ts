@@ -16,6 +16,7 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+import { NotInFuture } from './notInFuture';
 
 export const MEAL_TYPES = ['BREAKFAST', 'LUNCH', 'DINNER', 'SNACK'] as const;
 /** Os suplementos e vitaminas ficam na medicação. */
@@ -59,6 +60,7 @@ const TIME_ZONE = /^[+-]\d{4}$/;
 /** Os campos de quando: o instante ISO e o fuso do browser ("+0100"), para o dia local. */
 class TimedDto {
   @IsISO8601()
+  @NotInFuture()
   at!: string;
 
   @Matches(TIME_ZONE)
@@ -139,6 +141,7 @@ class IntakeValuesDto {
  */
 export class SaveIntakeDto extends IntakeValuesDto {
   @IsISO8601()
+  @NotInFuture()
   at!: string;
 
   @Matches(TIME_ZONE)
@@ -351,10 +354,12 @@ export class CheckHabitDto {
 
 export class SaveFastDto {
   @IsISO8601()
+  @NotInFuture()
   startAt!: string;
 
   @IsOptional()
   @IsISO8601()
+  @NotInFuture()
   endAt?: string | null;
 
   @IsInt()

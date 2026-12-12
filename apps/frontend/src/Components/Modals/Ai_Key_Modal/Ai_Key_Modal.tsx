@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import './Ai_Key_Modal.scss';
 import Global_Input from '../../Inputs/Global_Input/Global_Input';
 import type { AiProviderInfo } from '../../../Constants/aiProviders';
+import Modal_Shell from '../Modal_Shell/Modal_Shell';
 
 interface Ai_Key_Modal_Props {
   provider: AiProviderInfo;
@@ -28,53 +29,51 @@ const Ai_Key_Modal = ({ provider, replacing, saving, onSave, onClose }: Ai_Key_M
   };
 
   return (
-    <div className='Ai_Key_Modal_Overlay' onClick={() => !saving && onClose()}>
-      <div className='Ai_Key_Modal' onClick={(e) => e.stopPropagation()}>
-        <div className='Ai_Key_Modal_Head'>
-          <span className='Ai_Key_Modal_Mark'>{provider.name.charAt(0)}</span>
-          <div>
-            <span className='Ai_Key_Modal_Title'>
-              {t(replacing ? 'ai.modal.replaceTitle' : 'ai.modal.title', { name: provider.name })}
-            </span>
-            <span className='Ai_Key_Modal_Vendor'>{provider.vendor}</span>
-          </div>
-        </div>
-
-        <p className='Ai_Key_Modal_Text'>
-          {t('ai.modal.where')} <code>claude setup-token</code>
-        </p>
-
-        <div className='Ai_Key_Modal_Field'>
-          <label htmlFor='ai-key-input'>{t('ai.modal.label')}</label>
-          <Global_Input
-            id='ai-key-input'
-            type='password'
-            autoComplete='off'
-            value={apiKey}
-            placeholder={provider.keyPrefix ? `${provider.keyPrefix}…` : ''}
-            onChange={(e) => {
-              setApiKey(e.target.value);
-              setError('');
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') void handleSave();
-            }}
-          />
-          <span className='Ai_Key_Modal_Hint'>{t('ai.modal.privacy')}</span>
-        </div>
-
-        {error && <p className='Ai_Key_Modal_Error'>{error}</p>}
-
-        <div className='Ai_Key_Modal_Actions'>
-          <button type='button' className='Cancel_Button' onClick={onClose} disabled={saving}>
-            {t('common:actions.cancel')}
-          </button>
-          <button type='button' className='Save_Button' onClick={() => void handleSave()} disabled={!canSave}>
-            {saving ? t('ai.modal.verifying') : t('ai.modal.save')}
-          </button>
+    <Modal_Shell overlayClassName='Ai_Key_Modal_Overlay' className='Ai_Key_Modal' onClose={onClose} busy={saving}>
+      <div className='Ai_Key_Modal_Head'>
+        <span className='Ai_Key_Modal_Mark'>{provider.name.charAt(0)}</span>
+        <div>
+          <span className='Ai_Key_Modal_Title'>
+            {t(replacing ? 'ai.modal.replaceTitle' : 'ai.modal.title', { name: provider.name })}
+          </span>
+          <span className='Ai_Key_Modal_Vendor'>{provider.vendor}</span>
         </div>
       </div>
-    </div>
+
+      <p className='Ai_Key_Modal_Text'>
+        {t('ai.modal.where')} <code>claude setup-token</code>
+      </p>
+
+      <div className='Ai_Key_Modal_Field'>
+        <label htmlFor='ai-key-input'>{t('ai.modal.label')}</label>
+        <Global_Input
+          id='ai-key-input'
+          type='password'
+          autoComplete='off'
+          value={apiKey}
+          placeholder={provider.keyPrefix ? `${provider.keyPrefix}…` : ''}
+          onChange={(e) => {
+            setApiKey(e.target.value);
+            setError('');
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') void handleSave();
+          }}
+        />
+        <span className='Ai_Key_Modal_Hint'>{t('ai.modal.privacy')}</span>
+      </div>
+
+      {error && <p className='Ai_Key_Modal_Error'>{error}</p>}
+
+      <div className='Ai_Key_Modal_Actions'>
+        <button type='button' className='Cancel_Button' onClick={onClose} disabled={saving}>
+          {t('common:actions.cancel')}
+        </button>
+        <button type='button' className='Save_Button' onClick={() => void handleSave()} disabled={!canSave}>
+          {saving ? t('ai.modal.verifying') : t('ai.modal.save')}
+        </button>
+      </div>
+    </Modal_Shell>
   );
 };
 

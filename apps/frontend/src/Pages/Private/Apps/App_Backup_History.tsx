@@ -35,8 +35,15 @@ const App_Backup_History = ({ job }: { job: BackupJob }) => {
           <tbody>
             {visible.map((run) => {
               const failed = run.status === 'ERROR';
-              const partial = !failed && run.missing.length > 0;
-              const hint = failed ? (run.error ?? undefined) : partial ? t('servers:backups.missing', { list: run.missing.join(', ') }) : undefined;
+              const retentionFailed = !failed && Boolean(run.error);
+              const partial = !failed && (run.missing.length > 0 || retentionFailed);
+              const hint = failed
+                ? (run.error ?? undefined)
+                : retentionFailed
+                  ? `${t('servers:backups.retentionFailed')} ${run.error}`
+                  : partial
+                    ? t('servers:backups.missing', { list: run.missing.join(', ') })
+                    : undefined;
               return (
               <tr key={run.id}>
                 <td>{new Date(run.startedAt).toLocaleString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</td>

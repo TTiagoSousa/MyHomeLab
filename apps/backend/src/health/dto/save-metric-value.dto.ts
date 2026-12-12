@@ -5,6 +5,7 @@ import {
   IsUUID,
   Matches,
 } from 'class-validator';
+import { NotInFuture } from './notInFuture';
 
 /** Um valor de uma métrica, metido na página dela (os limites estão em FIELD_LIMITS). */
 export class SaveMetricValueDto {
@@ -22,6 +23,7 @@ export class SaveMetricValueDto {
   entryId?: string;
 
   @IsISO8601()
+  @NotInFuture()
   measuredAt!: string;
 
   @Matches(/^[+-]\d{4}$/)

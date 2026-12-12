@@ -16,6 +16,11 @@ import { runHomeAssistant } from './runHomeAssistant';
 import { runOpenGym } from './runOpenGym';
 import { runTrek } from './runTrek';
 import { runAdguard } from './runAdguard';
+import { runNextcloud } from './runNextcloud';
+import { runForgejo } from './runForgejo';
+import { runDispatcharr } from './runDispatcharr';
+import { runGameTracker } from './runGameTracker';
+import { runPing } from './runPing';
 import { runDoc } from './runDoc';
 import { resumeUpdate, runUpdate } from './runUpdate';
 
@@ -43,6 +48,11 @@ export const NODE_RUNNERS: Record<NodeType, NodeRunner> = {
   opengym: runOpenGym,
   trek: runTrek,
   adguard: runAdguard,
+  nextcloud: runNextcloud,
+  forgejo: runForgejo,
+  dispatcharr: runDispatcharr,
+  gametracker: runGameTracker,
+  ping: runPing,
   doc: runDoc,
   update: runUpdate,
 };

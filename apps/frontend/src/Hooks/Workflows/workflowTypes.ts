@@ -1,4 +1,4 @@
-export type WorkflowNodeType = 'trigger' | 'gmail' | 'ai' | 'agent' | 'if' | 'wait' | 'notify' | 'chat' | 'todo' | 'board' | 'forEach' | 'filter' | 'switch' | 'stop' | 'set' | 'merge' | 'subworkflow' | 'proxmox' | 'homeassistant' | 'opengym' | 'trek' | 'adguard' | 'doc' | 'update';
+export type WorkflowNodeType = 'trigger' | 'gmail' | 'ai' | 'agent' | 'if' | 'wait' | 'notify' | 'chat' | 'todo' | 'board' | 'forEach' | 'filter' | 'switch' | 'stop' | 'set' | 'merge' | 'subworkflow' | 'proxmox' | 'homeassistant' | 'opengym' | 'trek' | 'adguard' | 'nextcloud' | 'forgejo' | 'dispatcharr' | 'gametracker' | 'ping' | 'doc' | 'update';
 
 export type WorkflowRunStatus = 'QUEUED' | 'RUNNING' | 'WAITING' | 'DONE' | 'FAILED' | 'CANCELLED';
 export type WorkflowStepStatus = 'RUNNING' | 'DONE' | 'FAILED' | 'SKIPPED' | 'WAITING';
@@ -44,6 +44,7 @@ export interface WorkflowOnError {
 
 export interface WorkflowSettings {
   maxSendsPerDay?: number;
+  maxTokensPerDay?: number;
   quietFrom?: string;
   quietTo?: string;
   retentionDays?: number;
@@ -52,6 +53,7 @@ export interface WorkflowSettings {
 
 export interface WorkflowSettingsPayload {
   maxSendsPerDay?: number | null;
+  maxTokensPerDay?: number | null;
   quietFrom?: string | null;
   quietTo?: string | null;
   retentionDays?: number | null;

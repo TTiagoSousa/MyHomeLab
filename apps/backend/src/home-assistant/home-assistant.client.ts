@@ -1,8 +1,8 @@
-import { Agent } from 'https';
 import { Readable } from 'stream';
 import axios, { AxiosInstance } from 'axios';
 import { AppIntegrationError } from 'src/integrations/app-integration.error';
 import { haSocketCommands, HaSocketCommand } from './home-assistant.socket';
+import { createLanAxios } from 'src/integrations/lanAxios';
 
 /** O repositório das releases do Home Assistant (a versão do Core). */
 export const HOME_ASSISTANT_REPOSITORY = 'home-assistant/core';
@@ -95,10 +95,9 @@ const haMessage = (data: unknown) =>
  * scripts e cenas, e a WebSocket para os registos e os backups.
  */
 export function createHomeAssistantClient(baseUrl: string, token: string) {
-  const http: AxiosInstance = axios.create({
+  const http: AxiosInstance = createLanAxios({
     baseURL: `${normalizeHomeAssistantUrl(baseUrl)}/api`,
     headers: { Authorization: `Bearer ${token}` },
-    httpsAgent: new Agent({ rejectUnauthorized: false }),
     timeout: 20_000,
   });
 

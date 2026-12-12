@@ -195,6 +195,9 @@ export async function backupNow(
   return `O backup falhou: ${status} (${upid}).`;
 }
 
+/** O máximo que um pedido aumenta um disco (não se desfaz: um disco não encolhe). */
+const DISK_GROW_MAX_GB = 100;
+
 export async function setResources(
   target: GuestTarget,
   input: {
@@ -205,6 +208,9 @@ export async function setResources(
     disk?: string;
   },
 ): Promise<string> {
+  if (input.disk_grow_gb && input.disk_grow_gb > DISK_GROW_MAX_GB) {
+    return `Aumentar ${input.disk_grow_gb} GB de uma vez é demais (máximo ${DISK_GROW_MAX_GB} GB por pedido): um disco aumentado não volta a encolher. Diz-lhe quanto precisa mesmo e porquê.`;
+  }
   const changes: Record<string, number> = {};
   if (input.cores) changes.cores = input.cores;
   if (input.memory_mb) changes.memory = input.memory_mb;

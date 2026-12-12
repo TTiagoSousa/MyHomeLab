@@ -13,16 +13,19 @@ export interface Conversation {
   taskKey: string | null;
 }
 
+const PAGE_SIZE = 200;
+
 const errorMessage = (error: any) => error.response?.data?.message || error.message || i18n.t('common:errors.generic');
 
 export const useConversations = () => {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [loading, setLoading] = useState(true);
+  const [limit, setLimit] = useState(PAGE_SIZE);
   const { setAlert } = useAlert();
 
-  const fetchConversations = async () => {
+  const fetchConversations = async (size = limit) => {
     try {
-      const response = await http.get(End_Points.Assistant_Conversations_Endpoint(), { withCredentials: true });
+      const response = await http.get(End_Points.Assistant_Conversations_Endpoint(), { params: { limit: size }, withCredentials: true });
       setConversations(response.data);
     } catch (error: any) {
       setAlert({ open: true, message: errorMessage(error), type: 'error' });
@@ -34,6 +37,12 @@ export const useConversations = () => {
   useEffect(() => {
     fetchConversations();
   }, []);
+
+  const showMore = async () => {
+    const next = limit + PAGE_SIZE;
+    setLimit(next);
+    await fetchConversations(next);
+  };
 
   const renameConversation = async (id: string, title: string) => {
     try {
@@ -57,5 +66,5 @@ export const useConversations = () => {
     }
   };
 
-  return { conversations, loading, fetchConversations, renameConversation, deleteConversation };
+  return { conversations, loading, hasMore: conversations.length >= limit, fetchConversations, showMore, renameConversation, deleteConversation };
 };

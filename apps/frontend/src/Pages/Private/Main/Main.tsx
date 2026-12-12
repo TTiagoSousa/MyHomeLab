@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import * as Icon from '../../../Imports/icons';
+import { useDocumentTitle } from '../../../Hooks/Navigation/useDocumentTitle';
 import './Main.scss';
 
 const Main = () => {
@@ -13,6 +14,7 @@ const Main = () => {
   const { typeOfNavigation } = useNavs();
   const { pathname } = useLocation();
   const [menuOpenOn, setMenuOpenOn] = useState<string | null>(null);
+  useDocumentTitle();
   const menuOpen = menuOpenOn === pathname;
   const keepsPageBetweenDocs = pathname.startsWith('/MyHomeLab/Docs');
   const boundaryKey = keepsPageBetweenDocs ? '/MyHomeLab/Docs' : pathname;

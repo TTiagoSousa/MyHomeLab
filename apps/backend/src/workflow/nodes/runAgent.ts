@@ -97,7 +97,7 @@ export async function buildAgentRequest(
   const prompt = configText(context, 'prompt');
   const question = configText(context, 'question').trim();
   const docs = await linkedDocs(context);
-  const usesTemplates = new RegExp(TOKEN_SOURCE).test(prompt);
+  const usesTemplates = new RegExp(TOKEN_SOURCE, 'u').test(prompt);
   return [
     `[Workflow «${context.workflow.name}» · passo «${context.node.name}» · execução ${context.runId}]`,
     'Estás a correr sozinho dentro de um workflow: ele não está a acompanhar e não pode responder agora. Faz só este passo — o caminho (o que vem antes e depois) é do workflow. Não mudes nada que este passo não peça.',

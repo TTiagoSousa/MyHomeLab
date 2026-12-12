@@ -8,23 +8,26 @@ export type Permission_Mode = 'ask' | 'auto';
 
 interface Chat_Permissions {
   mode: Permission_Mode;
+  autoUntil: string | null;
   allow: string[];
 }
 
+const NO_PERMISSIONS: Chat_Permissions = { mode: 'ask', autoUntil: null, allow: [] };
+
 export const useChatPermissions = (conversationId: string | null, refreshKey: number) => {
-  const [permissions, setPermissions] = useState<Chat_Permissions>({ mode: 'ask', allow: [] });
+  const [permissions, setPermissions] = useState<Chat_Permissions>(NO_PERMISSIONS);
   const { setAlert } = useAlert();
 
   const fetchPermissions = async () => {
     if (!conversationId) {
-      setPermissions({ mode: 'ask', allow: [] });
+      setPermissions(NO_PERMISSIONS);
       return;
     }
     try {
       const response = await http.get<Chat_Permissions>(End_Points.Chat_Approvals_Permissions_Endpoint(conversationId), { withCredentials: true });
       setPermissions(response.data);
     } catch {
-      setPermissions({ mode: 'ask', allow: [] });
+      setPermissions(NO_PERMISSIONS);
     }
   };
 
@@ -55,5 +58,5 @@ export const useChatPermissions = (conversationId: string | null, refreshKey: nu
     }
   };
 
-  return { mode: permissions.mode, allow: permissions.allow, setMode, forgetRules };
+  return { mode: permissions.mode, autoUntil: permissions.autoUntil, allow: permissions.allow, setMode, forgetRules };
 };

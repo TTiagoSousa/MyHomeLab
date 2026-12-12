@@ -4,6 +4,7 @@ import Global_Input from '../../../Components/Inputs/Global_Input/Global_Input';
 import { useApiTokens, type ApiTokenScope } from '../../../Hooks/Settings/useApiTokens';
 import { dateLocale } from '../../../i18n';
 import './Settings_Api_Tokens.scss';
+import { copyText } from '../../../Service/copyText';
 
 const SCOPES: ApiTokenScope[] = ['READ', 'FULL'];
 const EXPIRIES = [30, 90, 365, 0];
@@ -30,8 +31,7 @@ const Settings_Api_Tokens = () => {
   };
 
   const handleCopy = async () => {
-    await navigator.clipboard.writeText(created);
-    setCopied(true);
+    setCopied(await copyText(created));
   };
 
   return (

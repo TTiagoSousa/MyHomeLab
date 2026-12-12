@@ -1,5 +1,6 @@
 @use '../../../Styles/Fonts.scss' as Font;
 @use '../../../Styles/Mixins.scss' as Mixin;
+@use '../../../Styles/Breakpoints.scss' as Breakpoint;
 
 .Health {
   @include Mixin.Pages_Configs;
@@ -338,7 +339,7 @@
     padding: 0;
     list-style: none;
 
-    @media (max-width: 700px){
+    @media (max-width: Breakpoint.$compact){
       grid-template-columns: repeat(3, minmax(0, 1fr));
 
       li:nth-child(n + 4){ display: none; }

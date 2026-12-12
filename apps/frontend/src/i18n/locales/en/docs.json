@@ -62,7 +62,8 @@
     "AGENT": "Agent",
     "DOC": "Document",
     "PROJECT": "Project",
-    "TASK": "Task"
+    "TASK": "Task",
+    "SCHEDULE": "Trigger"
   },
   "linkGroups": {
     "SERVER": "Servers",
@@ -72,7 +73,8 @@
     "AGENT": "Agents",
     "DOC": "Documents",
     "PROJECT": "Projects",
-    "TASK": "Tasks"
+    "TASK": "Tasks",
+    "SCHEDULE": "Triggers"
   },
   "linkFilter": {
     "SERVER": "Linked to servers",
@@ -82,7 +84,8 @@
     "AGENT": "Linked to agents",
     "DOC": "Linked to documents",
     "PROJECT": "Linked to projects",
-    "TASK": "Linked to tasks"
+    "TASK": "Linked to tasks",
+    "SCHEDULE": "Linked to triggers"
   },
   "chips": {
     "agentOwner": "By the agents"

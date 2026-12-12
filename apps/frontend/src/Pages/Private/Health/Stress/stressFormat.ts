@@ -1,4 +1,5 @@
 import type { StressLevels } from '../../../../Hooks/Health/healthTypes';
+import { fixed } from '../Shared/healthFormat';
 
 export const LEVEL_ORDER: (keyof StressLevels)[] = ['relaxed', 'normal', 'medium', 'high'];
 
@@ -9,7 +10,7 @@ export const STRESS_COLORS = {
 };
 
 export const formatScore = (value: number | null | undefined, digits = 0) =>
-  value == null ? '—' : value.toFixed(digits);
+  value == null ? '—' : fixed(value, digits);
 
 export const levelOf = (score: number): keyof StressLevels => {
   if (score >= 80) return 'high';

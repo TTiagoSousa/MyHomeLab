@@ -87,9 +87,20 @@ export class UpdateRecordService {
     event?: string,
     options: { links?: boolean } = {},
   ) {
+    // O histórico lê-se da base de dados e não do objeto recebido: esse pode ter
+    // sido lido antes (uma instalação longa) e apagava as notas escritas entretanto.
+    const current = event
+      ? await this.prisma.appUpdate.findUnique({
+          where: { id: update.id },
+          select: { history: true },
+        })
+      : null;
     const history = event
       ? [
-          ...historyOf(update),
+          ...historyOf({
+            ...update,
+            history: current?.history ?? update.history,
+          }),
           { at: now().toISOString(), text: event.slice(0, HISTORY_TEXT_MAX) },
         ].slice(-HISTORY_MAX)
       : undefined;

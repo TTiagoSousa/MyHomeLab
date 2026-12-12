@@ -19,6 +19,8 @@ export class BackupScheduler {
     this.busy = true;
     try {
       for (const job of await this.backups.dueJobs()) {
+        // A lista foi feita antes: entretanto o "Correr agora" pode tê-lo começado.
+        if (this.backups.isRunning(job.id)) continue;
         const result = await this.backups.run(job.id);
         if (!result.ok) {
           this.logger.warn(`Backup ${job.id} falhou: ${result.error}`);

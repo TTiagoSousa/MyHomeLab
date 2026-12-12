@@ -1,0 +1,242 @@
+import { isWriteNode } from '../workflow.types';
+import { pingTitle } from '../helpers/pingTitle';
+import { NodeContext } from './nodeContext';
+import { runPing } from './runPing';
+
+const down = new Set<string>();
+jest.mock('src/service-monitor/helpers/checkTarget', () => ({
+  checkTarget: (_kind: string, url: string) =>
+    Promise.resolve(
+      down.has(url)
+        ? { up: false, latencyMs: null, error: 'Não respondeu em 10 s' }
+        : { up: true, latencyMs: 40, error: null },
+    ),
+}));
+
+const accounts = [
+  {
+    id: 'nc',
+    provider: 'NEXTCLOUD',
+    isActive: true,
+    serverConnectionId: 's1',
+    guestVmid: 101,
+    baseUrl: 'https://cloud.example.com',
+    caldavUrl: null,
+    label: 'Nextcloud',
+  },
+  {
+    id: 'ag',
+    provider: 'ADGUARD',
+    isActive: true,
+    serverConnectionId: 's1',
+    guestVmid: 100,
+    baseUrl: 'http://192.168.1.10',
+    caldavUrl: null,
+    label: 'AdGuard',
+  },
+  {
+    id: 'other',
+    provider: 'TREK',
+    isActive: true,
+    serverConnectionId: 's2',
+    guestVmid: 118,
+    baseUrl: 'https://trek.example.com',
+    caldavUrl: null,
+    label: 'TREK',
+  },
+];
+
+let openNotices: { subject: string | null; connectedAccountId?: string }[] = [];
+let openTodos: { subject: string }[] = [];
+let graphNodes: { type: string }[] = [];
+let previous: { output: unknown } | null = null;
+const openUserSubject = jest.fn(() => Promise.resolve());
+const openSubject = jest.fn(() => Promise.resolve({ id: 't1' }));
+
+const context = (config: Record<string, unknown>) =>
+  ({
+    userId: 'u1',
+    runId: 'r1',
+    workflow: { id: 'w1', name: 'Serviços' },
+    node: { id: 'ping', type: 'ping', config: { retrySeconds: 1, ...config } },
+    graph: { nodes: graphNodes, edges: [] },
+    outputs: {},
+    deps: {
+      prisma: {
+        serverConnection: {
+          findFirst: () => Promise.resolve({ id: 's1', name: 'Homelab' }),
+        },
+        notification: { findMany: () => Promise.resolve(openNotices) },
+        todo: { findMany: () => Promise.resolve(openTodos) },
+        workflowRunStep: { findFirst: () => Promise.resolve(previous) },
+      },
+      accounts: { findAllByUser: () => Promise.resolve(accounts) },
+      notifications: { openUserSubject },
+      todos: { openSubject },
+    },
+  }) as unknown as NodeContext;
+
+describe('Ping', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    down.clear();
+    openNotices = [];
+    openTodos = [];
+    graphNodes = [];
+    previous = null;
+  });
+
+  it('pinga as apps do servidor e, por cada uma em baixo, abre a notificação e a tarefa na sub-lista', async () => {
+    down.add('https://cloud.example.com');
+    const result = await runPing(context({ mode: 'server', serverId: 's1' }));
+    expect(result.output).toMatchObject({
+      total: 2,
+      downCount: 1,
+      newCount: 1,
+    });
+    expect(openUserSubject).toHaveBeenCalledWith(
+      expect.objectContaining({
+        subject: 'ping:w1:ping:nc',
+        kind: 'SERVICE_DOWN',
+        title: 'Nextcloud em baixo · Homelab',
+        connectedAccountId: 'nc',
+      }),
+    );
+    expect(openSubject).toHaveBeenCalledWith(
+      'u1',
+      'ping:w1:ping:nc',
+      expect.objectContaining({
+        list: 'Servidores',
+        parent: 'Serviços em baixo',
+        title: 'Nextcloud em baixo · Homelab',
+      }),
+    );
+  });
+
+  it('o que já estava em baixo não se repete, e o que voltou aparece em "back"', async () => {
+    down.add('https://cloud.example.com');
+    openNotices = [
+      { subject: 'ping:w1:ping:nc' },
+      { subject: 'ping:w1:ping:ag' },
+    ];
+    openTodos = [{ subject: 'ping:w1:ping:nc' }];
+    const result = await runPing(context({ mode: 'server', serverId: 's1' }));
+    expect(result.output).toMatchObject({
+      downCount: 1,
+      newCount: 0,
+      backCount: 1,
+    });
+    expect(openUserSubject).not.toHaveBeenCalled();
+    expect(openSubject).not.toHaveBeenCalled();
+  });
+
+  it('só as apps escolhidas, com título, lista e sub-lista dele', async () => {
+    down.add('http://192.168.1.10');
+    await runPing(
+      context({
+        mode: 'server',
+        serverId: 's1',
+        accountIds: ['ag'],
+        title: 'Caiu {serviço} (CT {vmid})',
+        todoList: 'Casa',
+        todoParent: 'Rede',
+        notify: false,
+      }),
+    );
+    expect(openUserSubject).not.toHaveBeenCalled();
+    expect(openSubject).toHaveBeenCalledWith(
+      'u1',
+      'ping:w1:ping:ag',
+      expect.objectContaining({
+        list: 'Casa',
+        parent: 'Rede',
+        title: 'Caiu AdGuard (CT 100)',
+      }),
+    );
+  });
+
+  it('uma lista de endereços, com host:porta', async () => {
+    down.add('192.168.1.20:22');
+    const result = await runPing(
+      context({
+        mode: 'urls',
+        urls: 'https://a.example.com\n192.168.1.20:22\nnão é endereço',
+        todo: false,
+      }),
+    );
+    expect(result.output).toMatchObject({ total: 2, downCount: 1 });
+    expect(openUserSubject).toHaveBeenCalledWith(
+      expect.objectContaining({ title: '192.168.1.20:22 em baixo' }),
+    );
+  });
+
+  it('só testar: compara com a execução anterior (para os passos seguintes notificarem)', async () => {
+    down.add('https://cloud.example.com');
+    down.add('http://192.168.1.10');
+    previous = {
+      output: { down: [{ key: 'nc' }, { key: 'other' }] },
+    };
+    const result = await runPing(
+      context({ mode: 'server', serverId: 's1', notify: false, todo: false }),
+    );
+    expect(result.output).toMatchObject({ downCount: 2, newCount: 1 });
+    expect(
+      (result.output as { newDown: { key: string }[] }).newDown[0].key,
+    ).toBe('ag');
+    expect(openUserSubject).not.toHaveBeenCalled();
+    expect(openSubject).not.toHaveBeenCalled();
+  });
+
+  it('com os passos Notificar/Tarefas: uma tarefa aberta de outro passo ou o aviso do vigia contam como já em baixo', async () => {
+    down.add('https://cloud.example.com');
+    down.add('http://192.168.1.10');
+    graphNodes = [{ type: 'ping' }, { type: 'notify' }, { type: 'todo' }];
+    openTodos = [{ subject: 'workflow:w1:tarefa:nc' }];
+    openNotices = [{ subject: null, connectedAccountId: 'ag' }];
+    const result = await runPing(
+      context({ mode: 'server', serverId: 's1', notify: false, todo: false }),
+    );
+    expect(result.output).toMatchObject({ downCount: 2, newCount: 0 });
+    expect((result.output as { down: Record<string, unknown>[] }).down).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ key: 'nc', taskOpen: true }),
+        expect.objectContaining({ key: 'ag', notificationOpen: true }),
+      ]),
+    );
+  });
+
+  it('só cria o que falta: com a tarefa aberta, abre só a notificação', async () => {
+    down.add('https://cloud.example.com');
+    openTodos = [{ subject: 'ping:w1:ping:nc' }];
+    await runPing(context({ mode: 'server', serverId: 's1' }));
+    expect(openUserSubject).toHaveBeenCalledTimes(1);
+    expect(openSubject).not.toHaveBeenCalled();
+  });
+
+  it('sem endereço explica', async () => {
+    await expect(runPing(context({ mode: 'url', url: '' }))).rejects.toThrow(
+      'Põe um endereço',
+    );
+  });
+
+  it('só escreve com notificação ou tarefa ligadas', () => {
+    expect(isWriteNode({ type: 'ping', config: {} })).toBe(true);
+    expect(
+      isWriteNode({ type: 'ping', config: { notify: false, todo: false } }),
+    ).toBe(false);
+  });
+
+  it('o título: marcadores com e sem acento e separadores que somem quando vazios', () => {
+    const values = {
+      service: 'Nextcloud',
+      server: '',
+      url: 'https://x',
+      error: 'erro',
+      vmid: null,
+    };
+    expect(pingTitle('', values)).toBe('Nextcloud em baixo');
+    expect(pingTitle('{servico} — {servidor} — {erro}', values)).toBe(
+      'Nextcloud — erro',
+    );
+  });
+});

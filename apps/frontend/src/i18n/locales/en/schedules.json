@@ -10,13 +10,16 @@
     "ONCE": "Once",
     "DAILY": "Every day",
     "WEEKLY": "Every week",
-    "MONTHLY": "Every month"
+    "MONTHLY": "Every month",
+    "TASK_ENTERS": "When a task enters a column"
   },
   "when": {
     "once": "Once, on {{date}}",
     "daily": "Every day at {{time}}",
     "weekly": "{{day}} at {{time}}",
-    "monthly": "Day {{day}} of each month at {{time}}"
+    "monthly": "Day {{day}} of each month at {{time}}",
+    "taskEnters": "When a task enters {{column}} ({{project}})",
+    "columnGone": "When a task enters (the column was deleted: it does not run)"
   },
   "weekdays": {
     "1": "Monday",
@@ -81,6 +84,10 @@
     "instructionHint": "Write it as if you were asking now: the agent cannot ask you anything while it runs.",
     "when": "When",
     "runAt": "Date and time",
+    "project": "Project",
+    "column": "Column",
+    "columnPlaceholder": "Pick the column",
+    "columnHint": "Runs every time a task is created in this column or moved into it, with the task added to the request. While the agent is working on a task, it does not call it again.",
     "time": "Time",
     "weekday": "Day of the week",
     "monthDay": "Day of the month",

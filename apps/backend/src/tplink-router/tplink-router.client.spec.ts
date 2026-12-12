@@ -147,6 +147,88 @@ describe('withTplinkRouter (firmware 1.11, sem cifra)', () => {
     expect(tplinkConnection(account).scheme).toBe('v1_11');
   });
 
+  it('reencaminhamento igual já gravado (repetição depois de a sessão cair) não se duplica', async () => {
+    const rule = {
+      name: 'nas',
+      ipaddr: '192.168.1.20',
+      external_port: '8080',
+      internal_port: '80',
+      protocol: 'TCP',
+      enable: 'on',
+    };
+    const base = post.getMockImplementation()!;
+    post.mockImplementation((url: string, body?: unknown) => {
+      if (url.includes('form=vs')) {
+        const params = JSON.parse(body as string) as { operation?: string };
+        if (params.operation === 'load') {
+          return reply({ success: true, data: [rule] });
+        }
+        return reply({ success: true, data: {} });
+      }
+      return base(url, body);
+    });
+    await withTplinkRouter(account, (router) =>
+      router.addPortForward({
+        name: 'nas',
+        ip: '192.168.1.20',
+        externalPort: '8080',
+        internalPort: '80',
+        protocol: 'TCP',
+      }),
+    );
+    const inserts = post.mock.calls.filter(
+      ([url, body]) =>
+        url.includes('form=vs') &&
+        (JSON.parse(body as string) as { operation?: string }).operation ===
+          'insert',
+    );
+    expect(inserts).toHaveLength(0);
+  });
+
+  it('o "tentar já" seguido não volta a entrar no router antes de 30 s', async () => {
+    post.mockImplementation(() => Promise.reject(new Error('ECONNREFUSED')));
+    const attempt = () =>
+      withTplinkRouter(account, (router) => router.firmware(), {
+        force: true,
+      }).catch(() => undefined);
+    await attempt();
+    const calls = post.mock.calls.length;
+    expect(calls).toBeGreaterThan(0);
+    await attempt();
+    expect(post.mock.calls.length).toBe(calls);
+  });
+
+  it('não liga a lista branca vazia e escreve o modo antes de ligar', async () => {
+    const base = post.getMockImplementation()!;
+    post.mockImplementation((url: string, body?: unknown) => {
+      if (url.includes('form=white_list')) {
+        return reply({ success: true, data: { list: [] } });
+      }
+      if (url.includes('access_control')) {
+        return reply({ success: true, data: {} });
+      }
+      return base(url, body);
+    });
+    await expect(
+      withTplinkRouter(account, (router) =>
+        router.setAccessControl({ enabled: true, mode: 'whitelist' }),
+      ),
+    ).rejects.toThrow('lista branca');
+    expect(post.mock.calls.some(([url]) => url.includes('form=enable'))).toBe(
+      false,
+    );
+
+    post.mockClear();
+    await withTplinkRouter(account, (router) =>
+      router.setAccessControl({ enabled: true, mode: 'blacklist' }),
+    );
+    const order = post.mock.calls
+      .map(([url]) => url)
+      .filter((url) => url.includes('access_control'));
+    expect(order[0]).toContain('form=mode');
+    expect(order[1]).toContain('form=enable');
+  });
+
   it('sessão que cai fica "desligado" (não erro) e só volta a tentar daqui a 5 min', async () => {
     await withTplinkRouter(account, (router) => router.firmware());
     sessionAlive = false;

@@ -15,6 +15,7 @@ export const useSchedule = (id?: string) => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [checkedAt, setCheckedAt] = useState(0);
   const { setAlert } = useAlert();
 
   const fetchSchedule = async () => {
@@ -27,6 +28,7 @@ export const useSchedule = (id?: string) => {
       setError(errorMessage(error));
     } finally {
       setLoading(false);
+      setCheckedAt(Date.now());
     }
   };
 
@@ -38,7 +40,7 @@ export const useSchedule = (id?: string) => {
     if (schedule?.runs[0]?.status !== 'RUNNING') return;
     const timer = setTimeout(fetchSchedule, RUNNING_REFRESH_MS);
     return () => clearTimeout(timer);
-  }, [schedule]);
+  }, [schedule, checkedAt]);
 
   const saveSchedule = async (payload: SchedulePayload): Promise<string | null> => {
     if (!id) return null;

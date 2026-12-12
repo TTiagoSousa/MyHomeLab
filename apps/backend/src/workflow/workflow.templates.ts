@@ -1013,8 +1013,9 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
 ];
 
 /**
- * Um "Atualizar uma app" só para umas partes do Home Assistant: começa como o "Atualizar o
- * Proxmox", com o nó do HA a ver as atualizações e a abrir as novas para estudo.
+ * Um "Atualizar uma app" só para uma app ou umas partes dela (Home Assistant, Nextcloud,
+ * Forgejo, Dispatcharr, GamesTracker): começa como o "Atualizar o Proxmox", com o nó da app a ver as atualizações e
+ * a abrir as novas para estudo.
  */
 function appInstallFor(
   base: WorkflowTemplate,
@@ -1027,9 +1028,14 @@ function appInstallFor(
     everyMinutes: number;
     trigger: string;
     window: string;
+    /** As partes da app no nó (vazio = a app toda, como no Forgejo). */
     groups: string[];
+    /** O nó da app que vê e abre as atualizações (por omissão o do HA). */
+    node?:
+      'homeassistant' | 'nextcloud' | 'forgejo' | 'dispatcharr' | 'gametracker';
   },
 ): WorkflowTemplate {
+  const appNode = options.node ?? 'homeassistant';
   const filter = {
     target: 'apps',
     serverIds: [],
@@ -1066,12 +1072,12 @@ function appInstallFor(
       id: 'ver',
       x: 280,
       y: 0,
-      type: 'homeassistant',
+      type: appNode,
       name: 'Ver atualizações',
       config: {
         operation: 'updates.list',
         accountId: '',
-        groups: options.groups,
+        ...(options.groups.length ? { groups: options.groups } : {}),
       },
     },
     {
@@ -1086,12 +1092,12 @@ function appInstallFor(
       id: 'abrir',
       x: 840,
       y: -160,
-      type: 'homeassistant',
+      type: appNode,
       name: 'Abrir para estudo',
       config: {
         operation: 'updates.open',
         accountId: '',
-        groups: options.groups,
+        ...(options.groups.length ? { groups: options.groups } : {}),
       },
     },
   );
@@ -1146,12 +1152,49 @@ function adguardOpenBranch(id: string, name: string, y: number) {
   return openBranch(id, name, y, 'adguard', { accountId: '' });
 }
 
+/**
+ * O mesmo ramo no Nextcloud: o próprio Nextcloud ("server") ou as apps dele ("apps"),
+ * cada uma das apps na sua tarefa.
+ */
+function nextcloudOpenBranch(
+  id: string,
+  name: string,
+  y: number,
+  groups: string[],
+) {
+  return openBranch(id, name, y, 'nextcloud', { accountId: '', groups });
+}
+
+/** O mesmo ramo no Forgejo: a versão nova do Forgejo. */
+function forgejoOpenBranch(id: string, name: string, y: number) {
+  return openBranch(id, name, y, 'forgejo', { accountId: '' });
+}
+
+/** O mesmo ramo no Dispatcharr: a versão nova do Dispatcharr. */
+function dispatcharrOpenBranch(id: string, name: string, y: number) {
+  return openBranch(id, name, y, 'dispatcharr', { accountId: '' });
+}
+
+/** O mesmo ramo no GamesTracker: a versão nova do GamesTracker. */
+function gameTrackerOpenBranch(id: string, name: string, y: number) {
+  return openBranch(id, name, y, 'gametracker', { accountId: '' });
+}
+
 /** Um ramo "Ver atualizações → Há novas? → Abrir para estudo" de uma app. */
 function openBranch(
   id: string,
   name: string,
   y: number,
-  type: 'homeassistant' | 'proxmox' | 'opengym' | 'trek' | 'adguard',
+  type:
+    | 'homeassistant'
+    | 'proxmox'
+    | 'opengym'
+    | 'trek'
+    | 'adguard'
+    | 'nextcloud'
+    | 'forgejo'
+    | 'dispatcharr'
+    | 'gametracker',
   filter: Record<string, unknown>,
 ) {
   return {
@@ -1201,6 +1244,11 @@ const haBranches = [
   openGymOpenBranch('OpenGym', 'openGym', 1100),
   trekOpenBranch('Trek', 'TREK', 1320),
   adguardOpenBranch('Adguard', 'AdGuard', 1540),
+  nextcloudOpenBranch('Nextcloud', 'Nextcloud', 1760, ['server']),
+  nextcloudOpenBranch('NextcloudApps', 'apps do Nextcloud', 1980, ['apps']),
+  forgejoOpenBranch('Forgejo', 'Forgejo', 2200),
+  dispatcharrOpenBranch('Dispatcharr', 'Dispatcharr', 2420),
+  gameTrackerOpenBranch('GameTracker', 'GamesTracker', 2640),
 ];
 
 WORKFLOW_TEMPLATES.splice(
@@ -1211,7 +1259,7 @@ WORKFLOW_TEMPLATES.splice(
     serverProject: true,
     name: 'Atualizações das apps',
     description:
-      'De 6 em 6 horas vê se há versão nova nas apps do homelab e abre as novas em Espera por estudo, no projeto do servidor, cada uma na sua tarefa, com um ramo por grupo. No Home Assistant: o sistema (Core, Supervisor e OS), as apps (add-ons), o HACS, o firmware dos dispositivos e as outras integrações. No Proxmox: a versão nova do Proxmox VE e os pacotes do sistema (o kernel e o resto do Debian), cada um à parte. No openGym, no TREK e no AdGuard: a versão nova da app. Não instala nada: o estudo é do workflow "Estudar as atualizações".',
+      'De 6 em 6 horas vê se há versão nova nas apps do homelab e abre as novas em Espera por estudo, no projeto do servidor, cada uma na sua tarefa, com um ramo por grupo. No Home Assistant: o sistema (Core, Supervisor e OS), as apps (add-ons), o HACS, o firmware dos dispositivos e as outras integrações. No Proxmox: a versão nova do Proxmox VE e os pacotes do sistema (o kernel e o resto do Debian), cada um à parte. No openGym, no TREK e no AdGuard: a versão nova da app. No Nextcloud: a versão nova do próprio Nextcloud e, à parte, cada app dele (Calendar, Tasks…) com versão nova na App Store, cada uma na sua tarefa. No Forgejo: a versão nova do Forgejo. No Dispatcharr: a versão nova do Dispatcharr. No GamesTracker: a versão nova do GamesTracker. Não instala nada: o estudo é do workflow "Estudar as atualizações".',
     nodes: [
       {
         id: 'quando',
@@ -1367,6 +1415,71 @@ WORKFLOW_TEMPLATES.splice(
     window: '',
     groups: ['addons'],
   }),
+  appInstallFor(appInstall, {
+    key: 'nextcloud-install',
+    name: 'Atualizar o Nextcloud',
+    description:
+      'De 6 em 6 horas o nó do Nextcloud vê se há versão nova do próprio Nextcloud e abre-a em Espera por estudo. Depois: o agente estuda, pergunta-te quando é preciso, as validações passam (janela 02:00–06:00, porque o Nextcloud fica em manutenção durante o occ upgrade; salto major só com a tua aprovação) e instala-a na máquina do Nextcloud (Apps ligadas → Nextcloud → Onde corre), com snapshot antes e volta ao snapshot se falhar, seguindo as regras do Nextcloud.',
+    providers: ['NEXTCLOUD'],
+    parts: ['app'],
+    everyMinutes: 360,
+    trigger: 'De 6 em 6 horas',
+    window: '02:00-06:00',
+    groups: ['server'],
+    node: 'nextcloud',
+  }),
+  appInstallFor(appInstall, {
+    key: 'nextcloud-apps-install',
+    name: 'Atualizar as apps do Nextcloud',
+    description:
+      'De hora a hora o nó do Nextcloud vê se há versão nova das apps dele (Calendar, Tasks, Talk…) na App Store e abre cada uma em Espera por estudo, na sua tarefa. Depois pega numa de cada vez: o agente estuda, pergunta-te quando é preciso, as validações passam (salto major só com a tua aprovação) e instala-a com o occ app:update na máquina do Nextcloud, com snapshot antes e volta ao snapshot se falhar.',
+    providers: ['NEXTCLOUD'],
+    parts: ['apps'],
+    everyMinutes: 60,
+    trigger: 'De hora a hora',
+    window: '',
+    groups: ['apps'],
+    node: 'nextcloud',
+  }),
+  appInstallFor(appInstall, {
+    key: 'forgejo-install',
+    name: 'Atualizar o Forgejo',
+    description:
+      'De 6 em 6 horas o nó do Forgejo vê se há versão nova do Forgejo e abre-a em Espera por estudo. Depois: o agente estuda (o guia de migração das versões pelo meio), pergunta-te quando é preciso, as validações passam (janela 02:00–06:00, porque o Forgejo reinicia e migra a base de dados; salto major só com a tua aprovação) e instala-a na máquina do Forgejo (Apps ligadas → Forgejo → Onde corre), com snapshot antes e volta ao snapshot se falhar, seguindo as regras do Forgejo (sem CI a correr; no fim os repositórios e os runners respondem).',
+    providers: ['FORGEJO'],
+    parts: ['app'],
+    everyMinutes: 360,
+    trigger: 'De 6 em 6 horas',
+    window: '02:00-06:00',
+    groups: [],
+    node: 'forgejo',
+  }),
+  appInstallFor(appInstall, {
+    key: 'dispatcharr-install',
+    name: 'Atualizar o Dispatcharr',
+    description:
+      'De 6 em 6 horas o nó do Dispatcharr vê se há versão nova do Dispatcharr e abre-a em Espera por estudo. Depois: o agente estuda (as notas das versões pelo meio e as migrações da base de dados), pergunta-te quando é preciso, as validações passam (janela 02:00–06:00, porque o contentor reinicia e corta os streams a quem estiver a ver; salto major só com a tua aprovação) e instala-a na máquina do Dispatcharr (Apps ligadas → Dispatcharr → Onde corre) com docker compose pull e up -d, com snapshot antes e volta ao snapshot se falhar, seguindo as regras do Dispatcharr (backup dele antes, ninguém a ver nem gravações a decorrer; no fim a versão, os canais e os streams batem certo).',
+    providers: ['DISPATCHARR'],
+    parts: ['app'],
+    everyMinutes: 360,
+    trigger: 'De 6 em 6 horas',
+    window: '02:00-06:00',
+    groups: [],
+    node: 'dispatcharr',
+  }),
+  appInstallFor(appInstall, {
+    key: 'gametracker-install',
+    name: 'Atualizar o GamesTracker',
+    description:
+      'De 6 em 6 horas o nó do GamesTracker vê se há versão nova do GamesTracker e abre-a em Espera por estudo. Depois: o agente estuda (as notas das versões pelo meio e as migrações da base de dados), pergunta-te quando é preciso, as validações passam (janela 02:00–06:00, porque a app reinicia; salto major só com a tua aprovação) e instala-a na máquina do GamesTracker (Apps ligadas → GamesTracker → Onde corre), com snapshot antes e volta ao snapshot se falhar, seguindo as regras do GamesTracker (backup dele antes; no fim o /api/health diz a versão nova e a prateleira responde).',
+    providers: ['GAMETRACKER'],
+    parts: ['app'],
+    everyMinutes: 360,
+    trigger: 'De 6 em 6 horas',
+    window: '02:00-06:00',
+    groups: [],
+    node: 'gametracker',
+  }),
 );
 
 /**
@@ -1447,6 +1560,11 @@ for (const key of [
   'app-install',
   'ha-install',
   'ha-apps-install',
+  'nextcloud-install',
+  'nextcloud-apps-install',
+  'forgejo-install',
+  'dispatcharr-install',
+  'gametracker-install',
 ]) {
   const index = WORKFLOW_TEMPLATES.findIndex((item) => item.key === key);
   if (index >= 0) {

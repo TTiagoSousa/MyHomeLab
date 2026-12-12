@@ -195,6 +195,7 @@ interface AgentInput {
 export async function createAgent(
   input: AgentInput & { name: string; description: string; prompt: string },
   context: TeamContext,
+  onApplied?: () => void,
 ): Promise<string> {
   const tools = resolveTools(input.tools ?? []);
   if (typeof tools === 'string') return tools;
@@ -222,6 +223,7 @@ export async function createAgent(
       context.userId,
     );
     await refreshTeam(context);
+    onApplied?.();
     return (
       `Criado o agente ${agent.name} (chave ${agent.key}), a responder a ${reportsToName(context, agent)}, ` +
       `modelo ${agent.model}, esforço ${agent.effort}, com ${agent.tools.length} ferramentas: ${agent.tools.join(', ') || 'nenhuma'}. ` +
@@ -239,6 +241,7 @@ export async function updateAgent(
     remove_tools?: string[];
   },
   context: TeamContext,
+  onApplied?: () => void,
 ): Promise<string> {
   const agent = findAgent(context, input.agent);
   if (typeof agent === 'string') return agent;
@@ -268,6 +271,7 @@ export async function updateAgent(
       context.userId,
     );
     await refreshTeam(context);
+    onApplied?.();
     return (
       `${updated.name} (${updated.key}) atualizado: responde a ${reportsToName(context, updated)}, ` +
       `modelo ${updated.model}, esforço ${updated.effort}, ${updated.isActive ? 'ligado' : 'desligado'}, ` +
@@ -281,6 +285,7 @@ export async function updateAgent(
 export async function deleteAgent(
   input: { agent: string },
   context: TeamContext,
+  onApplied?: () => void,
 ): Promise<string> {
   const agent = findAgent(context, input.agent);
   if (typeof agent === 'string') return agent;
@@ -292,6 +297,7 @@ export async function deleteAgent(
     );
     const bossName = reportsToName(context, agent);
     await refreshTeam(context);
+    onApplied?.();
     const cleanup = describeAgentReferences(deletion, bossName).map(
       (line) => `- ${CLEANUP_LABELS[line.field]}: ${line.text}`,
     );
@@ -440,22 +446,40 @@ export async function planAgentChange(
   };
 }
 
-/** Faz o que o cartão aprovado diz (volta a validar contra a equipa de agora). */
-export function applyAgentChange(
+/**
+ * Faz o que o cartão aprovado diz (volta a validar contra a equipa de agora). Se a
+ * mudança não chegou a ser gravada (a validação recusou ou a gravação falhou), sai
+ * como erro: o cartão fica "aprovado mas falhou" sem se adivinhar pelo texto.
+ */
+export async function applyAgentChange(
   payload: AgentChangePayload,
   context: TeamContext,
 ): Promise<string> {
-  if (payload.action === 'create') {
-    return createAgent(payload.input as unknown as CreateInput, context);
-  }
-  if (payload.action === 'delete') {
-    return deleteAgent({ agent: payload.agentKey ?? '' }, context);
-  }
-  return updateAgent(
-    {
-      ...(payload.input as unknown as UpdateInput),
-      agent: payload.agentKey ?? '',
-    },
-    context,
-  );
+  let applied = false;
+  const onApplied = () => {
+    applied = true;
+  };
+  const result =
+    payload.action === 'create'
+      ? await createAgent(
+          payload.input as unknown as CreateInput,
+          context,
+          onApplied,
+        )
+      : payload.action === 'delete'
+        ? await deleteAgent(
+            { agent: payload.agentKey ?? '' },
+            context,
+            onApplied,
+          )
+        : await updateAgent(
+            {
+              ...(payload.input as unknown as UpdateInput),
+              agent: payload.agentKey ?? '',
+            },
+            context,
+            onApplied,
+          );
+  if (!applied) throw new Error(result);
+  return result;
 }

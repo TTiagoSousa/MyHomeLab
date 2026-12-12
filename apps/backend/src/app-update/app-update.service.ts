@@ -39,7 +39,7 @@ import {
 } from './helpers/hostUpdateKind';
 import { NotificationService } from 'src/notification/notification.service';
 import { CheckState, UpdateAttemptService } from './update-attempt.service';
-import { cleanVersion } from 'src/integrations/releases';
+import { cleanVersion, compareVersions } from 'src/integrations/releases';
 import { HaUpdateItem } from 'src/home-assistant/helpers/haUpdates';
 import { normalizeText } from 'src/docs/helpers/docText';
 import { BoardStatus } from './task-board/taskBoard';
@@ -137,6 +137,7 @@ export type {
   SaveUpdateSetting,
   StudyInput,
 } from './app-update.types';
+import { BOOT_TIME } from 'src/utils/bootTime';
 
 /**
  * As atualizações das apps ligadas, de ponta a ponta: uma versão nova vira uma
@@ -229,8 +230,13 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
       }
       // Uma instalação a meio quando o MyHomeLab reiniciou já não volta: fica em
       // Failed (com o aviso), senão bloqueava todas as instalações seguintes.
+      // Só o que começou no processo anterior: os agendadores já podem ter começado
+      // trabalho novo neste (que não é para dar como interrompido).
       const installing = await this.prisma.appUpdate.findMany({
-        where: { status: AppUpdateStatus.IN_PROGRESS },
+        where: {
+          status: AppUpdateStatus.IN_PROGRESS,
+          OR: [{ startedAt: null }, { startedAt: { lt: BOOT_TIME } }],
+        },
       });
       for (const update of installing) {
         await this.record.save(
@@ -246,7 +252,7 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
       const requested = await this.prisma.appUpdate.findMany({
         where: {
           status: AppUpdateStatus.READY,
-          installStartedAt: { not: null },
+          installStartedAt: { lt: BOOT_TIME },
         },
       });
       for (const update of requested) {
@@ -267,7 +273,7 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
         where: {
           status: AppUpdateStatus.VERIFYING,
           afterChecks: { equals: Prisma.DbNull },
-          verifyStartedAt: { not: null },
+          verifyStartedAt: { lt: BOOT_TIME },
         },
       });
       for (const update of verifying) {
@@ -418,7 +424,10 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
       if (
         open &&
         open.status !== AppUpdateStatus.IN_PROGRESS &&
-        account.appVersion
+        account.appVersion &&
+        // Só fica feita se a versão vista chegou mesmo à da atualização: sem versão
+        // nova na fonte (fonte em baixo, release retirada) não prova nada.
+        compareVersions(account.appVersion, open.toVersion) >= 0
       ) {
         const result = `A app já está na versão ${account.appVersion} (atualizada fora do MyHomeLab).`;
         await this.record.save(
@@ -1118,6 +1127,16 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
       later: AppUpdateStatus.LATER,
       cancelled: AppUpdateStatus.CANCELLED,
     }[status];
+    // As mesmas regras das mudanças no quadro: uma feita ou cancelada não se reabre
+    // por aqui, e uma em Verifying só fecha ou passa a esperar por ele.
+    if (
+      update.status !== AppUpdateStatus.IN_PROGRESS &&
+      ((update.status === AppUpdateStatus.CANCELLED &&
+        next !== AppUpdateStatus.CANCELLED) ||
+        !boardMoveAllowed(update, next))
+    ) {
+      return `A ${updateLabel(update)} ${update.toVersion} está ${STATUS_NAMES[update.status]}: não passa a ${STATUS_NAMES[next]} por aqui.`;
+    }
     const recheckAt =
       next === AppUpdateStatus.LATER ? addDays(now(), days) : null;
     await this.record.save(
@@ -1486,13 +1505,15 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
 
   /**
    * Correr uma atualização preparada (snapshot, comandos, versão nova, volta ao
-   * snapshot se falhar). Em segundo plano. Quem decide se pode correr são as
-   * regras (a aprovação do utilizador), não o código.
+   * snapshot se falhar). Em segundo plano. Corre como root os comandos da
+   * especificação, por isso só com o sim dele: estar em Ready to update (a aprovação do
+   * quadro), uma instalação parada a meio (pausedInstall) ou um pedido dele no chat
+   * (`by.direct`, que já passou pelo cartão do update_run ou pelo modo Auto).
    */
   async run(
     update: UpdateWithAccount,
     input: { snapshot?: boolean },
-    by: { agentKey: string; turnId: string },
+    by: { agentKey: string; turnId: string; direct?: boolean },
   ): Promise<string> {
     if (isHaComponent(update)) {
       return 'É uma peça do Home Assistant: instala-se pelo próprio Home Assistant, com ha_update_install (action install, a entidade da tarefa; backup true só nos add-ons e no OS).';
@@ -1503,6 +1524,9 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
     }
     if (!paused && FINISHED_OR_RUNNING.includes(update.status)) {
       return `Esta atualização está ${update.status}.`;
+    }
+    if (!paused && !by.direct && update.status !== AppUpdateStatus.READY) {
+      return `Esta atualização está ${update.status}, não em Ready to update: só corre com o sim dele (ele passa-a para Ready to update, ou pede-a no chat).`;
     }
     const host = isHostUpdate(update);
     if (

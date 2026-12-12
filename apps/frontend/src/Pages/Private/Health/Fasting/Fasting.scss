@@ -1,4 +1,5 @@
 @use '../../../../Styles/Fonts.scss' as Font;
+@use '../../../../Styles/Breakpoints.scss' as Breakpoint;
 
 .Health_Dashboard{
   .Fasting_Form{
@@ -98,7 +99,7 @@
     padding: 10px 14px;
     font-size: 13px;
 
-    @media (max-width: 700px){
+    @media (max-width: Breakpoint.$compact){
       grid-template-columns: 1fr 1fr;
 
       .Fasting_Record_Actions{ grid-column: 1 / -1; }
@@ -116,7 +117,7 @@
   .Fasting_Record_Target,
   .Fasting_Record_Reached{ color: var(--text-faint); }
 
-  .Fasting_Record_Reached.reached{ color: #10b981; }
+  .Fasting_Record_Reached.reached{ color: var(--health-green); }
 
   .Fasting_Record_Actions{
     display: inline-flex;
@@ -139,6 +140,6 @@
   }
 
   .fasting-done{ background: var(--accent); }
-  .fasting-goal{ background: #10b981; }
+  .fasting-goal{ background: var(--health-green); }
   .fasting-left{ background: var(--hud-line); }
 }

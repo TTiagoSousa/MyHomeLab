@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { End_Points } from '../../Service/endPoints';
 import http from '../../Service/httpService';
 import { BASE_URL } from '../../config/urls';
 import i18n from '../../i18n';
+
+const RECONNECT_MS = 5_000;
 
 export type AgentStatus = 'IDLE' | 'ACTIVE';
 export type AgentModel = 'OPUS' | 'SONNET';
@@ -41,9 +43,10 @@ export const useAgents = () => {
   const [loading, setLoading] = useState(false);
   const [live, setLive] = useState(false);
   const [error, setError] = useState('');
+  const [connection, setConnection] = useState(0);
   const sourceRef = useRef<EventSource | null>(null);
 
-  const fetchAgents = useCallback(async () => {
+  const fetchAgents = async () => {
     setLoading(true);
     try {
       const response = await http.get(End_Points.Agent_Endpoint(), {
@@ -57,19 +60,23 @@ export const useAgents = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  };
 
   useEffect(() => {
     fetchAgents();
-  }, [fetchAgents]);
+  }, []);
 
   useEffect(() => {
     const source = new EventSource(`${BASE_URL}${End_Points.Agent_Stream_Endpoint()}`, {
       withCredentials: true,
     });
     sourceRef.current = source;
+    let retry: ReturnType<typeof setTimeout> | undefined;
 
-    source.onopen = () => setLive(true);
+    source.onopen = () => {
+      setLive(true);
+      if (connection > 0) fetchAgents();
+    };
 
     source.onmessage = (event) => {
       try {
@@ -86,13 +93,17 @@ export const useAgents = () => {
       }
     };
 
-    source.onerror = () => setLive(false);
+    source.onerror = () => {
+      setLive(false);
+      if (source.readyState === EventSource.CLOSED) retry = setTimeout(() => setConnection((count) => count + 1), RECONNECT_MS);
+    };
 
     return () => {
+      clearTimeout(retry);
       source.close();
       sourceRef.current = null;
     };
-  }, []);
+  }, [connection]);
 
   return { agents, loading, live, error, fetchAgents, setAgents };
 };

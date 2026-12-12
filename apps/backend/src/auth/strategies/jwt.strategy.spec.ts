@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import { JwtStrategy } from './jwt.strategy';
 import { loginUser } from '../helpers/loginUser';
 import { validateSession } from '../helpers/validateSession';
+import { renewSession } from '../helpers/renewSession';
 import { buildGoogleAuthUrl } from 'src/connected-account/helpers/buildGoogleAuthUrl';
 import { Role } from 'src/generated/prisma/client/client';
 
@@ -37,7 +38,7 @@ function userRepository(stored: typeof sessionUser | null = sessionUser) {
 
 function strategyWith(repository = userRepository()) {
   const config = { get: () => SECRET } as never;
-  return new JwtStrategy(config, repository);
+  return new JwtStrategy(config, repository, jwt);
 }
 
 type Outcome = { ok: true; user: unknown } | { ok: false; reason: unknown };
@@ -69,7 +70,7 @@ describe('JwtStrategy', () => {
   });
 
   it('recusa o state do OAuth do Google posto no cookie', async () => {
-    const url = buildGoogleAuthUrl('user-1', 'gmail', jwt);
+    const url = buildGoogleAuthUrl('user-1', 'gmail', jwt, 'nonce-1');
     const state = new URL(url).searchParams.get('state')!;
     const repository = userRepository();
     const outcome = await authenticate(strategyWith(repository), state);
@@ -132,5 +133,58 @@ describe('validateSession', () => {
     await expect(
       validateSession(state, userRepository()),
     ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+});
+
+describe('renovação e fim absoluto da sessão', () => {
+  const user = { id: 'user-1', username: 'ana', role: Role.ADMIN };
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const base = {
+    sub: 'user-1',
+    username: 'ana',
+    role: Role.ADMIN,
+    ver: 3,
+    aud: 'session',
+  };
+
+  it('não renova um token com menos de uma hora', () => {
+    const payload = { ...base, iat: nowSeconds - 60, at: nowSeconds - 60 };
+    expect(renewSession(payload, user, jwt)).toBeNull();
+  });
+
+  it('renova um token antigo e mantém a hora do login', () => {
+    const loginAt = nowSeconds - 2 * 24 * 3600;
+    const payload = { ...base, iat: nowSeconds - 2 * 3600, at: loginAt };
+    const renewed = renewSession(payload, user, jwt);
+    expect(renewed).not.toBeNull();
+    const decoded = jwt.decode<{ at: number; ver: number; aud: string }>(
+      renewed!,
+    );
+    expect(decoded.at).toBe(loginAt);
+    expect(decoded.ver).toBe(3);
+    expect(decoded.aud).toBe('session');
+  });
+
+  it('as sessões de antes (sem at) renovam-se a contar do iat', () => {
+    const iat = nowSeconds - 2 * 3600;
+    const renewed = renewSession({ ...base, iat }, user, jwt);
+    expect(jwt.decode<{ at: number }>(renewed!).at).toBe(iat);
+  });
+
+  it('recusa uma sessão com o login há mais de 30 dias, mesmo renovada', async () => {
+    const payload = {
+      ...base,
+      iat: nowSeconds - 60,
+      at: nowSeconds - 31 * 24 * 3600,
+    };
+    await expect(
+      validateSession(payload, userRepository()),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('o login novo leva a hora do login', () => {
+    const token = loginUser(sessionUser, jwt);
+    const decoded = jwt.decode<{ at: number; iat: number }>(token);
+    expect(decoded.at).toBe(decoded.iat);
   });
 });

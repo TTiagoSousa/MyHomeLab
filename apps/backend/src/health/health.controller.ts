@@ -16,6 +16,7 @@ import {
   UseInterceptors,
   DefaultValuePipe,
 } from '@nestjs/common';
+import { PeriodDaysPipe } from './pipes/periodDays.pipe';
 import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import { Request } from 'express';
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
@@ -36,9 +37,13 @@ import { SaveWaterDto } from './dto/save-water.dto';
 
 type AuthedRequest = Request & { user: JwtPayload };
 
-/** O browser só manda os ficheiros da pasta do sono (uns 4 MB); estes limites chegam com folga. */
-const MAX_FILES = 60;
-const MAX_FILE_SIZE = 30 * 1024 * 1024;
+/**
+ * O browser junta as sessões de sono (tipo 700013) num só ficheiro (uns 4 MB
+ * com 16 meses). Os ficheiros ficam em memória: os limites são apertados para
+ * não chegar a centenas de MB.
+ */
+const MAX_FILES = 5;
+const MAX_FILE_SIZE = 20 * 1024 * 1024;
 
 /**
  * O batimento e a temperatura da pele vêm cada um num só ficheiro montado
@@ -82,7 +87,8 @@ export class HealthController {
 
   @Get('sleep')
   sleep(
-    @Query('days', new DefaultValuePipe(30), ParseIntPipe) days: number,
+    @Query('days', new DefaultValuePipe(30), ParseIntPipe, PeriodDaysPipe)
+    days: number,
     @Req() req: AuthedRequest,
   ) {
     return this.health.sleep(req.user.id, days);
@@ -110,7 +116,8 @@ export class HealthController {
 
   @Get('heart')
   heart(
-    @Query('days', new DefaultValuePipe(30), ParseIntPipe) days: number,
+    @Query('days', new DefaultValuePipe(30), ParseIntPipe, PeriodDaysPipe)
+    days: number,
     @Req() req: AuthedRequest,
   ) {
     return this.heartRate.days(req.user.id, days);
@@ -135,7 +142,8 @@ export class HealthController {
 
   @Get('skin-temperature')
   skinTemperatureDays(
-    @Query('days', new DefaultValuePipe(30), ParseIntPipe) days: number,
+    @Query('days', new DefaultValuePipe(30), ParseIntPipe, PeriodDaysPipe)
+    days: number,
     @Req() req: AuthedRequest,
   ) {
     return this.skinTemperature.days(req.user.id, days);
@@ -160,7 +168,8 @@ export class HealthController {
 
   @Get('blood-oxygen')
   bloodOxygenDays(
-    @Query('days', new DefaultValuePipe(30), ParseIntPipe) days: number,
+    @Query('days', new DefaultValuePipe(30), ParseIntPipe, PeriodDaysPipe)
+    days: number,
     @Req() req: AuthedRequest,
   ) {
     return this.bloodOxygen.days(req.user.id, days);
@@ -185,7 +194,8 @@ export class HealthController {
 
   @Get('stress')
   stressDays(
-    @Query('days', new DefaultValuePipe(30), ParseIntPipe) days: number,
+    @Query('days', new DefaultValuePipe(30), ParseIntPipe, PeriodDaysPipe)
+    days: number,
     @Req() req: AuthedRequest,
   ) {
     return this.stress.days(req.user.id, days);
@@ -210,7 +220,8 @@ export class HealthController {
 
   @Get('exercise')
   exerciseDays(
-    @Query('days', new DefaultValuePipe(30), ParseIntPipe) days: number,
+    @Query('days', new DefaultValuePipe(30), ParseIntPipe, PeriodDaysPipe)
+    days: number,
     @Req() req: AuthedRequest,
   ) {
     return this.exercise.exercise(req.user.id, days);
@@ -290,7 +301,8 @@ export class HealthController {
 
   @Get('steps')
   stepsDays(
-    @Query('days', new DefaultValuePipe(30), ParseIntPipe) days: number,
+    @Query('days', new DefaultValuePipe(30), ParseIntPipe, PeriodDaysPipe)
+    days: number,
     @Req() req: AuthedRequest,
   ) {
     return this.steps.days(req.user.id, days);
@@ -303,7 +315,8 @@ export class HealthController {
 
   @Get('weight')
   weightEntries(
-    @Query('days', new DefaultValuePipe(30), ParseIntPipe) days: number,
+    @Query('days', new DefaultValuePipe(30), ParseIntPipe, PeriodDaysPipe)
+    days: number,
     @Req() req: AuthedRequest,
   ) {
     return this.weight.weight(req.user.id, days);
@@ -321,7 +334,8 @@ export class HealthController {
 
   @Get('water')
   waterDays(
-    @Query('days', new DefaultValuePipe(30), ParseIntPipe) days: number,
+    @Query('days', new DefaultValuePipe(30), ParseIntPipe, PeriodDaysPipe)
+    days: number,
     @Req() req: AuthedRequest,
   ) {
     return this.water.water(req.user.id, days);

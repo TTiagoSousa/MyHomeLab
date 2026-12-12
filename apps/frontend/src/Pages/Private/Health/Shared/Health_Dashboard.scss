@@ -1,5 +1,6 @@
 @use '../../../../Styles/Fonts.scss' as Font;
 @use '../../../../Styles/Mixins.scss' as Mixin;
+@use '../../../../Styles/Breakpoints.scss' as Breakpoint;
 
 @mixin Card_Head {
   .Health_card_head{
@@ -177,7 +178,7 @@
     em{
       @include Mixin.Hud_Label(8px);
       font-style: normal;
-      color: #34d399;
+      color: var(--health-mint);
     }
   }
 
@@ -253,15 +254,15 @@
     &:hover{ background: var(--card-hover-background); }
 
     &.flagged{
-      border-left-color: #f43f5e;
+      border-left-color: var(--health-red);
       background: rgba(244, 63, 94, .05);
 
-      .Lab_Row_Value em{ color: #f43f5e; }
+      .Lab_Row_Value em{ color: var(--health-red); }
     }
 
     > .Lab_Flag{ justify-self: end; }
 
-    @media (max-width: 700px){
+    @media (max-width: Breakpoint.$compact){
       grid-template-columns: minmax(0, 1fr) auto;
 
       .Lab_Range, .Lab_Row_Trend{ display: none; }
@@ -345,12 +346,12 @@
     height: 12px;
     border-radius: 50%;
     border: 2px solid var(--panel-background);
-    background: #10b981;
+    background: var(--health-green);
     transform: translate(-50%, -50%);
     box-shadow: 0 0 0 1px rgba(16, 185, 129, .6);
 
     &.out{
-      background: #f43f5e;
+      background: var(--health-red);
       box-shadow: 0 0 0 1px rgba(244, 63, 94, .6);
     }
   }
@@ -386,7 +387,7 @@
     small{
       font-size: 11px;
       font-weight: 700;
-      color: #f43f5e;
+      color: var(--health-red);
     }
 
     &:hover{ background: rgba(244, 63, 94, .16); }
@@ -395,7 +396,7 @@
   .Lab_All_Good{
     margin: 0;
     font-size: 12.5px;
-    color: #10b981;
+    color: var(--health-green);
   }
 
   .Lab_Flag{
@@ -405,13 +406,13 @@
     font-size: 11px;
     font-weight: 700;
 
-    &.ok{ color: #10b981; background: rgba(16, 185, 129, .1); }
-    &.high, &.low{ color: #f43f5e; background: rgba(244, 63, 94, .12); }
-    &.abnormal{ color: #f59e0b; background: rgba(245, 158, 11, .12); }
+    &.ok{ color: var(--health-green); background: rgba(16, 185, 129, .1); }
+    &.high, &.low{ color: var(--health-red); background: rgba(244, 63, 94, .12); }
+    &.abnormal{ color: var(--health-amber); background: rgba(245, 158, 11, .12); }
   }
 
   .Lab_Out{
-    color: #f43f5e;
+    color: var(--health-red);
     font-weight: 700;
   }
 
@@ -474,7 +475,7 @@
     gap: 12px;
     align-items: end;
 
-    @media (max-width: 700px){ grid-template-columns: 1fr; }
+    @media (max-width: Breakpoint.$compact){ grid-template-columns: 1fr; }
   }
 
   .Weight_Profile_Input{
@@ -569,11 +570,11 @@
     border-left: 3px solid var(--hud-line-strong);
     border-radius: var(--ctrl-radius);
 
-    &.pain{ border-left-color: #f43f5e; }
-    &.symptom{ border-left-color: #f59e0b; }
-    &.note{ border-left-color: #60a5fa; }
+    &.pain{ border-left-color: var(--health-red); }
+    &.symptom{ border-left-color: var(--health-amber); }
+    &.note{ border-left-color: var(--health-blue); }
     &.allergy{ border-left-color: #a855f7; }
-    &.day{ border-left-color: #10b981; }
+    &.day{ border-left-color: var(--health-green); }
 
     p{
       margin: 0;
@@ -606,9 +607,9 @@
     font-size: 11px;
     font-weight: 700;
 
-    &.low{ color: #10b981; background: rgba(16, 185, 129, .1); }
-    &.medium{ color: #f59e0b; background: rgba(245, 158, 11, .12); }
-    &.high{ color: #f43f5e; background: rgba(244, 63, 94, .12); }
+    &.low{ color: var(--health-green); background: rgba(16, 185, 129, .1); }
+    &.medium{ color: var(--health-amber); background: rgba(245, 158, 11, .12); }
+    &.high{ color: var(--health-red); background: rgba(244, 63, 94, .12); }
   }
 
   .Diary_Trigger{
@@ -701,8 +702,8 @@
   }
 
   .Health_Change{
-    &.up{ color: #f59e0b; }
-    &.down{ color: #10b981; }
+    &.up{ color: var(--health-amber); }
+    &.down{ color: var(--health-green); }
   }
 
   .Health_Form{
@@ -711,7 +712,7 @@
     gap: 10px;
     align-items: end;
 
-    @media (max-width: 700px){ grid-template-columns: 1fr 1fr; }
+    @media (max-width: Breakpoint.$compact){ grid-template-columns: 1fr 1fr; }
   }
 
   .Health_Form_Field{
@@ -1025,7 +1026,7 @@
 
     &.short{ grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto; }
 
-    @media (max-width: 700px){
+    @media (max-width: Breakpoint.$compact){
       grid-template-columns: 1fr 1fr;
 
       &.short{ grid-template-columns: 1fr 1fr; }
@@ -1042,7 +1043,7 @@
 
     &.short{ grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
-    @media (max-width: 700px){
+    @media (max-width: Breakpoint.$compact){
       grid-template-columns: repeat(2, minmax(0, 1fr));
 
       &.short{ grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1054,14 +1055,14 @@
   .Weight_Composition{
     grid-template-columns: repeat(6, minmax(0, 1fr));
 
-    @media (max-width: 1100px){ grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    @media (max-width: 700px){ grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    @media (max-width: Breakpoint.$laptop){ grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    @media (max-width: Breakpoint.$compact){ grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 
   .Weight_Device_Form{
     grid-template-columns: minmax(0, 1fr) auto;
 
-    @media (max-width: 700px){ grid-template-columns: minmax(0, 1fr) auto; }
+    @media (max-width: Breakpoint.$compact){ grid-template-columns: minmax(0, 1fr) auto; }
   }
 
   .Weight_Entry_Toggle{
@@ -1143,7 +1144,7 @@
   .Devices_Form{
     grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
 
-    @media (max-width: 700px){
+    @media (max-width: Breakpoint.$compact){
       grid-template-columns: 1fr 1fr;
 
       .Health_Form_Save{ grid-column: 1 / -1; }
@@ -1225,12 +1226,12 @@
     height: 0;
     border-top: 2px solid;
 
-    &.heart{ border-color: #f43f5e; }
-    &.resting{ border-color: #60a5fa; border-top-style: dashed; }
+    &.heart{ border-color: var(--health-red); }
+    &.resting{ border-color: var(--health-blue); border-top-style: dashed; }
     &.skin{ border-color: #fb923c; }
-    &.oxygen{ border-color: #22d3ee; }
+    &.oxygen{ border-color: var(--health-cyan); }
     &.altitude{ border-color: #a78bfa; border-top-style: dashed; }
-    &.route{ border-color: #38bdf8; border-top-width: 3px; }
+    &.route{ border-color: var(--health-sky); border-top-width: 3px; }
     &.night{ border-color: #818cf8; border-top-style: dashed; }
   }
 
@@ -1240,8 +1241,8 @@
     border-radius: 50%;
 
     &.hrv{ background: #c084fc; }
-    &.start{ background: #34d399; }
-    &.end{ background: #f43f5e; }
+    &.start{ background: var(--health-mint); }
+    &.end{ background: var(--health-red); }
   }
 }
 
@@ -1359,49 +1360,49 @@
 }
 
 .stage-DEEP{ background: #4f46e5; }
-.stage-LIGHT{ background: #60a5fa; }
+.stage-LIGHT{ background: var(--health-blue); }
 .stage-REM{ background: #c084fc; }
-.stage-AWAKE{ background: #f59e0b; }
-.stage-NAP{ background: #34d399; }
+.stage-AWAKE{ background: var(--health-amber); }
+.stage-NAP{ background: var(--health-mint); }
 
-.zone-low{ background: #60a5fa; }
-.zone-normal{ background: #34d399; }
-.zone-elevated{ background: #f59e0b; }
-.zone-high{ background: #f43f5e; }
+.zone-low{ background: var(--health-blue); }
+.zone-normal{ background: var(--health-mint); }
+.zone-elevated{ background: var(--health-amber); }
+.zone-high{ background: var(--health-red); }
 
 .range-cold{ background: #818cf8; }
-.range-cool{ background: #38bdf8; }
-.range-normal{ background: #34d399; }
+.range-cool{ background: var(--health-sky); }
+.range-normal{ background: var(--health-mint); }
 .range-warm{ background: #fb923c; }
 
-.spo2-low{ background: #f43f5e; }
-.spo2-reduced{ background: #f59e0b; }
-.spo2-normal{ background: #34d399; }
-.spo2-high{ background: #22d3ee; }
+.spo2-low{ background: var(--health-red); }
+.spo2-reduced{ background: var(--health-amber); }
+.spo2-normal{ background: var(--health-mint); }
+.spo2-high{ background: var(--health-cyan); }
 
-.stress-relaxed{ background: #34d399; }
-.stress-normal{ background: #60a5fa; }
-.stress-medium{ background: #f59e0b; }
-.stress-high{ background: #f43f5e; }
+.stress-relaxed{ background: var(--health-mint); }
+.stress-normal{ background: var(--health-blue); }
+.stress-medium{ background: var(--health-amber); }
+.stress-high{ background: var(--health-red); }
 
-.effort-easy{ background: #60a5fa; }
-.effort-moderate{ background: #34d399; }
-.effort-hard{ background: #f59e0b; }
-.effort-peak{ background: #f43f5e; }
+.effort-easy{ background: var(--health-blue); }
+.effort-moderate{ background: var(--health-mint); }
+.effort-hard{ background: var(--health-amber); }
+.effort-peak{ background: var(--health-red); }
 
-.sport-0{ background: #34d399; }
-.sport-1{ background: #f43f5e; }
-.sport-2{ background: #60a5fa; }
-.sport-3{ background: #f59e0b; }
+.sport-0{ background: var(--health-mint); }
+.sport-1{ background: var(--health-red); }
+.sport-2{ background: var(--health-blue); }
+.sport-3{ background: var(--health-amber); }
 .sport-4{ background: #a78bfa; }
-.sport-5{ background: #22d3ee; }
+.sport-5{ background: var(--health-cyan); }
 
-.steps-low{ background: #f43f5e; }
-.steps-some{ background: #f59e0b; }
-.steps-active{ background: #60a5fa; }
-.steps-goal{ background: #10b981; }
+.steps-low{ background: var(--health-red); }
+.steps-some{ background: var(--health-amber); }
+.steps-active{ background: var(--health-blue); }
+.steps-goal{ background: var(--health-green); }
 .steps-left{ background: var(--hud-line); }
-.water-done{ background: #38bdf8; }
+.water-done{ background: var(--health-sky); }
 .water-goal{ background: #0ea5e9; }
 .water-left{ background: var(--hud-line); }
 
@@ -1413,9 +1414,9 @@
   overflow: hidden;
   background: var(--panel-background);
 
-  @media (max-width: 700px){ height: 300px; }
+  @media (max-width: Breakpoint.$compact){ height: 300px; }
 
   &.dark .leaflet-tile-pane{ filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6); }
 }
 
-.Health_Table_Day em.gps{ color: #38bdf8; }
+.Health_Table_Day em.gps{ color: var(--health-sky); }

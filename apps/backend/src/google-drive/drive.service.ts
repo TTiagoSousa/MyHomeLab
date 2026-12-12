@@ -97,6 +97,8 @@ export class DriveService {
     return this.prisma.driveLink.findMany({
       where: {
         userId,
+        // As pastas de uma conta desligada já não abrem: não aparecem (voltam ao religar).
+        account: { disconnectedAt: null },
         ...(accountId ? { accountId } : {}),
         ...(projectId ? { projectId } : {}),
       },

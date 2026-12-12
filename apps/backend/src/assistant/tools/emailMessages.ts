@@ -531,7 +531,10 @@ export function draftReport(draft: DraftCreated, approvalId?: string) {
   );
 }
 
-/** Envia um rascunho. Só o ChatApprovalService o chama, depois do sim dele. */
+/**
+ * Envia um rascunho. Só o ChatApprovalService o chama, depois do sim dele; uma falha
+ * sai como erro (o cartão fica "aprovado mas falhou").
+ */
 export async function sendEmailDraft(
   input: { accountEmail?: string; draftId: string },
   repository: Repo,
@@ -540,11 +543,16 @@ export async function sendEmailDraft(
   const { token } = await openAccount(input.accountEmail, repository, userId);
   const draft = await getDraft(token, input.draftId);
   if (!draft) {
-    return 'Esse rascunho já não existe (foi enviado ou apagado no Gmail).';
+    throw new Error(
+      'Esse rascunho já não existe (foi enviado ou apagado no Gmail).',
+    );
   }
   const sent = await sendDraft(token, input.draftId);
   return `Enviado (messageId: ${sent.id}).`;
 }
+
+/** As etiquetas de sistema que tiram o email da caixa como um apagar (lixo e spam). */
+const TRASH_LABELS = new Set(['TRASH', 'SPAM']);
 
 export interface ModifyInput {
   accountEmail?: string;
@@ -566,6 +574,12 @@ export async function modifyEmails(
 ): Promise<string> {
   const ids = (input.messageIds ?? []).filter(Boolean).slice(0, 100);
   if (!ids.length) return 'Falta o messageId (ou a lista messageIds).';
+  const system = (input.addLabels ?? []).find((label) =>
+    TRASH_LABELS.has(label.trim().toUpperCase()),
+  );
+  if (system) {
+    return `Recusado: pôr a etiqueta ${system.trim().toUpperCase()} manda os emails para o lixo ou para o spam. Para o lixo usa trash_email (pede o sim dele).`;
+  }
   const { token } = await openAccount(input.accountEmail, repository, userId);
 
   const cache =

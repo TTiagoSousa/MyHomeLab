@@ -31,6 +31,12 @@ export class SystemController {
     return this.statusService.status();
   }
 
+  /** Base de dados, migrações aplicadas, idade do backup, disco e Claude Code. */
+  @Get('health')
+  health() {
+    return this.statusService.health();
+  }
+
   @Get('version')
   // lang: pt-PT, en ou es — a língua das notas (qualquer outro valor dá inglês).
   version(@Query('lang') lang?: string) {

@@ -4,6 +4,7 @@ import './Forgejo_Account_Modal.scss';
 import Global_Input from '../../Inputs/Global_Input/Global_Input';
 import { useConnectedAccount } from '../../../Hooks/ConnectedAccount/useConnectedAccount';
 import App_Location_Fields from '../../App_Location_Fields/App_Location_Fields';
+import Modal_Shell from '../Modal_Shell/Modal_Shell';
 
 interface Forgejo_Account_Modal_Props {
   onClose: () => void;
@@ -34,67 +35,65 @@ const Forgejo_Account_Modal = ({ onClose, onSaved }: Forgejo_Account_Modal_Props
   };
 
   return (
-    <div className='Forgejo_Account_Modal_Overlay' onClick={onClose}>
-      <div className='Forgejo_Account_Modal' onClick={(e) => e.stopPropagation()}>
-        <span className='Forgejo_Account_Modal_Title'>{t('forgejoModal.title')}</span>
+    <Modal_Shell overlayClassName='Forgejo_Account_Modal_Overlay' className='Forgejo_Account_Modal' onClose={onClose}>
+      <span className='Forgejo_Account_Modal_Title'>{t('forgejoModal.title')}</span>
 
-        <div className='Forgejo_Account_Modal_Field'>
-          <label>{t('forgejoModal.name')}</label>
-          <Global_Input
-            id='forgejo-account-name'
-            value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
-            placeholder={t('forgejoModal.namePlaceholder')}
-          />
-        </div>
-
-        <div className='Forgejo_Account_Modal_Field'>
-          <label>{t('forgejoModal.url')}</label>
-          <Global_Input
-            id='forgejo-account-url'
-            value={baseUrl}
-            onChange={(e) => setBaseUrl(e.target.value)}
-            placeholder={t('forgejoModal.urlPlaceholder')}
-          />
-        </div>
-
-        <div className='Forgejo_Account_Modal_Field'>
-          <label>{t('forgejoModal.token')}</label>
-          <Global_Input
-            id='forgejo-account-token'
-            type='password'
-            value={token}
-            onChange={(e) => setToken(e.target.value)}
-            placeholder={t('forgejoModal.tokenPlaceholder')}
-          />
-          <span className='Forgejo_Account_Modal_Hint'>{t('forgejoModal.tokenHint')}</span>
-        </div>
-
-        <div className='Forgejo_Account_Modal_Location'>
-          <App_Location_Fields
-            serverId={serverId}
-            vmid={vmid}
-            onChange={(nextServerId, nextVmid) => {
-              setServerId(nextServerId);
-              setVmid(nextVmid);
-            }}
-            className='Forgejo_Account_Modal_Location_Fields'
-            fieldClassName='Forgejo_Account_Modal_Field'
-            errorClassName='Forgejo_Account_Modal_Hint error'
-          />
-          <span className='Forgejo_Account_Modal_Hint'>{t('apps.account.location.connectHint')}</span>
-        </div>
-
-        <div className='Forgejo_Account_Modal_Actions'>
-          <button className='Cancel_Button' onClick={onClose} disabled={loading}>
-            {t('common:actions.cancel')}
-          </button>
-          <button className='Save_Button' onClick={handleSave} disabled={loading || !canSave}>
-            {t('forgejoModal.connect')}
-          </button>
-        </div>
+      <div className='Forgejo_Account_Modal_Field'>
+        <label>{t('forgejoModal.name')}</label>
+        <Global_Input
+          id='forgejo-account-name'
+          value={displayName}
+          onChange={(e) => setDisplayName(e.target.value)}
+          placeholder={t('forgejoModal.namePlaceholder')}
+        />
       </div>
-    </div>
+
+      <div className='Forgejo_Account_Modal_Field'>
+        <label>{t('forgejoModal.url')}</label>
+        <Global_Input
+          id='forgejo-account-url'
+          value={baseUrl}
+          onChange={(e) => setBaseUrl(e.target.value)}
+          placeholder={t('forgejoModal.urlPlaceholder')}
+        />
+      </div>
+
+      <div className='Forgejo_Account_Modal_Field'>
+        <label>{t('forgejoModal.token')}</label>
+        <Global_Input
+          id='forgejo-account-token'
+          type='password'
+          value={token}
+          onChange={(e) => setToken(e.target.value)}
+          placeholder={t('forgejoModal.tokenPlaceholder')}
+        />
+        <span className='Forgejo_Account_Modal_Hint'>{t('forgejoModal.tokenHint')}</span>
+      </div>
+
+      <div className='Forgejo_Account_Modal_Location'>
+        <App_Location_Fields
+          serverId={serverId}
+          vmid={vmid}
+          onChange={(nextServerId, nextVmid) => {
+            setServerId(nextServerId);
+            setVmid(nextVmid);
+          }}
+          className='Forgejo_Account_Modal_Location_Fields'
+          fieldClassName='Forgejo_Account_Modal_Field'
+          errorClassName='Forgejo_Account_Modal_Hint error'
+        />
+        <span className='Forgejo_Account_Modal_Hint'>{t('apps.account.location.connectHint')}</span>
+      </div>
+
+      <div className='Forgejo_Account_Modal_Actions'>
+        <button className='Cancel_Button' onClick={onClose} disabled={loading}>
+          {t('common:actions.cancel')}
+        </button>
+        <button className='Save_Button' onClick={handleSave} disabled={loading || !canSave}>
+          {t('forgejoModal.connect')}
+        </button>
+      </div>
+    </Modal_Shell>
   );
 };
 

@@ -12,12 +12,14 @@ export const useChatTurn = (conversationId: string | null, active: boolean) => {
   const [steps, setSteps] = useState<ChatStep[]>([]);
   const [stopping, setStopping] = useState(false);
   const revRef = useRef(0);
+  const watchedRef = useRef(conversationId);
   const { notify } = useNotice();
 
   const fetchTurn = async () => {
     if (!conversationId) return;
     try {
       const status = await api.conversationTurn(conversationId, revRef.current);
+      if (watchedRef.current !== conversationId) return;
       const live = status.live;
       if (live) {
         if (live.rev < revRef.current) setSteps(live.steps);
@@ -26,11 +28,12 @@ export const useChatTurn = (conversationId: string | null, active: boolean) => {
       }
       setTurn(status);
     } catch {
-      setTurn(null);
+      if (watchedRef.current === conversationId) setTurn(null);
     }
   };
 
   useEffect(() => {
+    watchedRef.current = active ? conversationId : null;
     setTurn(null);
     setSteps([]);
     setStopping(false);

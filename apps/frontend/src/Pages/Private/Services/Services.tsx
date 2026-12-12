@@ -9,6 +9,7 @@ import {
 } from '../../../Hooks/Categories/useCategories';
 import { useCategory } from '../../../Hooks/Categories/useCategory';
 import { useService } from '../../../Hooks/Service/useService';
+import { useAlert } from '../../../Contexts/Alert_Context';
 import { SERVICE_HOSTING_OPTIONS } from '../../../Constants/serviceHosting';
 import Global_Input from '../../../Components/Inputs/Global_Input/Global_Input';
 import Service_Edit_Modal from '../../../Components/Modals/Service_Edit_Modal/Service_Edit_Modal';
@@ -22,184 +23,22 @@ import {
   useSensor,
   useSensors,
   closestCenter,
-  pointerWithin,
-  getFirstCollision,
-  useDroppable,
-  type CollisionDetection,
   type DragStartEvent,
   type DragEndEvent,
 } from '@dnd-kit/core';
-import { SortableContext, useSortable, rectSortingStrategy, arrayMove } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
+import { SortableContext, rectSortingStrategy } from '@dnd-kit/sortable';
 import Page_Help, { Page_Intro } from '../../../Components/Page_Help/Page_Help';
 import Empty_State from '../../../Components/Empty_State/Empty_State';
-
-interface Category_Pill_Body_Props {
-  category: CategoryWithServices;
-  isEditMode: boolean;
-  onDelete: () => void;
-}
-
-const Category_Pill_Body = ({ category, isEditMode, onDelete }: Category_Pill_Body_Props) => (
-  <>
-    <span className='Services_category_name'>{category.name}</span>
-    <span className='Services_category_count'>{category.services.length}</span>
-
-    {isEditMode && (
-      <button
-        className='Services_category_delete'
-        onClick={(e) => {
-          e.stopPropagation();
-          onDelete();
-        }}
-      >
-        <Icon.Close />
-      </button>
-    )}
-  </>
-);
-
-interface Sortable_Category_Pill_Props {
-  category: CategoryWithServices;
-  isActive: boolean;
-  isEditMode: boolean;
-  disabled: boolean;
-  onSelect: () => void;
-  onDelete: () => void;
-}
-
-const Sortable_Category_Pill = ({
-  category,
-  isActive,
-  isEditMode,
-  disabled,
-  onSelect,
-  onDelete,
-}: Sortable_Category_Pill_Props) => {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    id: category.id,
-    disabled,
-  });
-
-  return (
-    <div
-      ref={setNodeRef}
-      className={`Services_category${isActive ? ' active' : ''}`}
-      onClick={onSelect}
-      style={{ transform: CSS.Transform.toString(transform), transition: transition ?? undefined, opacity: isDragging ? 0.4 : 1 }}
-      {...attributes}
-      {...listeners}
-    >
-      <Category_Pill_Body category={category} isEditMode={isEditMode} onDelete={onDelete} />
-    </div>
-  );
-};
-
-interface Service_Card_Body_Props {
-  service: Service;
-  isEditMode: boolean;
-  onEdit: () => void;
-  onToggleFavorite: () => void;
-}
-
-const Service_Card_Body = ({ service, isEditMode, onEdit, onToggleFavorite }: Service_Card_Body_Props) => (
-  <>
-    <button
-      className={`Services_service_favorite${service.isFavorite ? ' active' : ''}`}
-      onClick={(e) => {
-        e.stopPropagation();
-        onToggleFavorite();
-      }}
-    >
-      <Icon.Star filled={service.isFavorite} />
-    </button>
-
-    <div className='Services_service_abbreviation' style={{ backgroundColor: service.color }}>
-      {service.abbreviation}
-    </div>
-    <div className='Services_service_info'>
-      <span className='Services_service_name'>{service.name}</span>
-      <span className='Services_service_url'>{service.link}</span>
-    </div>
-
-    {isEditMode && (
-      <button
-        className='Services_service_edit'
-        onClick={(e) => {
-          e.stopPropagation();
-          onEdit();
-        }}
-      >
-        <Icon.Pencil />
-      </button>
-    )}
-  </>
-);
-
-interface Static_Service_Card_Props {
-  service: Service;
-  isEditMode: boolean;
-  onOpen: () => void;
-  onEdit: () => void;
-  onToggleFavorite: () => void;
-}
-
-const Static_Service_Card = ({ service, isEditMode, onOpen, onEdit, onToggleFavorite }: Static_Service_Card_Props) => (
-  <div
-    className='Services_service'
-    role={isEditMode ? undefined : 'button'}
-    tabIndex={isEditMode ? undefined : 0}
-    onClick={() => !isEditMode && onOpen()}
-    onKeyDown={(e) => !isEditMode && e.target === e.currentTarget && e.key === 'Enter' && onOpen()}
-  >
-    <Service_Card_Body service={service} isEditMode={isEditMode} onEdit={onEdit} onToggleFavorite={onToggleFavorite} />
-  </div>
-);
-
-interface Sortable_Service_Card_Props extends Static_Service_Card_Props {
-  disabled: boolean;
-}
-
-const Sortable_Service_Card = ({
-  service,
-  isEditMode,
-  disabled,
-  onOpen,
-  onEdit,
-  onToggleFavorite,
-}: Sortable_Service_Card_Props) => {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    id: service.id,
-    disabled,
-  });
-
-  return (
-    <div
-      ref={setNodeRef}
-      className='Services_service'
-      onClick={() => !isEditMode && onOpen()}
-      style={{ transform: CSS.Transform.toString(transform), transition: transition ?? undefined, opacity: isDragging ? 0.4 : 1 }}
-      {...attributes}
-      {...listeners}
-    >
-      <Service_Card_Body service={service} isEditMode={isEditMode} onEdit={onEdit} onToggleFavorite={onToggleFavorite} />
-    </div>
-  );
-};
-
-interface Droppable_Category_Group_Props {
-  id: string;
-  children: React.ReactNode;
-}
-
-const Droppable_Category_Group = ({ id, children }: Droppable_Category_Group_Props) => {
-  const { setNodeRef } = useDroppable({ id: `category-drop-${id}` });
-  return (
-    <div className='Services_list_services' ref={setNodeRef}>
-      {children}
-    </div>
-  );
-};
+import { activateOnKey } from '../../../Service/activateOnKey';
+import Sortable_Category_Pill, { Category_Pill_Body } from './Services_Category_Pill';
+import {
+  Droppable_Category_Group,
+  Service_Card_Body,
+  Sortable_Service_Card,
+  Static_Service_Card,
+} from './Services_Service_Card';
+import Services_Create_Menu from './Services_Create_Menu';
+import { moveCategory, moveService, serviceCollisionDetection } from './servicesDrag';
 
 type Hosting_Filter = 'ALL' | ServiceHosting;
 
@@ -208,18 +47,12 @@ const HOSTING_FILTERS: { value: Hosting_Filter; labelKey: string }[] = [
   ...SERVICE_HOSTING_OPTIONS,
 ];
 
-const serviceCollisionDetection: CollisionDetection = (args) => {
-  const pointerCollisions = pointerWithin(args);
-  const collisions = pointerCollisions.length > 0 ? pointerCollisions : closestCenter(args);
-  const firstCollision = getFirstCollision(collisions, 'id');
-  return firstCollision != null ? [{ id: firstCollision }] : [];
-};
-
 const Services = () => {
   const { t } = useTranslation('services');
   const { categories, loading: loadingCategories, fetchCategories } = useCategories();
   const { deleteCategory, reorderCategories } = useCategory();
   const { updateService, reorderServices } = useService();
+  const { setAlert } = useAlert();
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [hostingFilter, setHostingFilter] = useState<Hosting_Filter>('ALL');
@@ -228,7 +61,6 @@ const Services = () => {
   const [pendingDeletedCategoryIds, setPendingDeletedCategoryIds] = useState<Set<string>>(new Set());
   const [editingService, setEditingService] = useState<Service | null>(null);
   const [isAddCategoryOpen, setIsAddCategoryOpen] = useState(false);
-  const [isCreateMenuOpen, setIsCreateMenuOpen] = useState(false);
   const [addServiceCategoryId, setAddServiceCategoryId] = useState<string | null>(null);
 
   const [localCategories, setLocalCategories] = useState<CategoryWithServices[]>(categories);
@@ -236,7 +68,7 @@ const Services = () => {
   const [activeServiceCard, setActiveServiceCard] = useState<Service | null>(null);
 
   useEffect(() => {
-    setLocalCategories(categories);
+    if (!isEditMode) setLocalCategories(categories);
   }, [categories]);
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
@@ -265,6 +97,8 @@ const Services = () => {
     .filter((service) => service.isFavorite && matchesFilters(service));
 
   const handleDeleteCategory = (id: string) => {
+    const category = localCategories.find((item) => item.id === id);
+    if (category && category.services.length > 0) return;
     setPendingDeletedCategoryIds((prev) => new Set(prev).add(id));
     setLocalCategories((prev) => prev.filter((category) => category.id !== id));
     if (selectedCategoryId === id) setSelectedCategoryId(null);
@@ -285,29 +119,35 @@ const Services = () => {
   const handleSaveEdits = async () => {
     setSavingEdits(true);
     try {
-      for (const id of pendingDeletedCategoryIds) {
-        await deleteCategory(id);
-      }
-
       const survivingCategories = localCategories.filter((category) => !pendingDeletedCategoryIds.has(category.id));
 
       const originalServiceCategoryId = new Map(
         categories.flatMap((category) => category.services.map((service) => [service.id, category.id]))
       );
 
+      let failed = false;
+
       for (const category of survivingCategories) {
         for (const service of category.services) {
           if (originalServiceCategoryId.get(service.id) !== category.id) {
-            await updateService(service.id, { categoryId: category.id }, true);
+            if (!(await updateService(service.id, { categoryId: category.id }, true))) failed = true;
           }
         }
       }
 
-      await reorderCategories(survivingCategories.map((category) => category.id));
+      if (!failed) {
+        for (const id of pendingDeletedCategoryIds) {
+          if (!(await deleteCategory(id))) failed = true;
+        }
+      }
+
+      if (!(await reorderCategories(survivingCategories.map((category) => category.id)))) failed = true;
 
       for (const category of survivingCategories) {
-        await reorderServices(category.id, category.services.map((service) => service.id));
+        if (!(await reorderServices(category.id, category.services.map((service) => service.id)))) failed = true;
       }
+
+      if (failed) setAlert({ open: true, message: t('alerts.saveIncomplete'), type: 'error' });
 
       setPendingDeletedCategoryIds(new Set());
       setIsEditMode(false);
@@ -329,14 +169,9 @@ const Services = () => {
 
   const handleCategoryDragEnd = (event: DragEndEvent) => {
     setActiveCategoryPill(null);
-    const { active, over } = event;
-    if (!over || active.id === over.id) return;
-
-    const oldIndex = localCategories.findIndex((category) => category.id === active.id);
-    const newIndex = localCategories.findIndex((category) => category.id === over.id);
-    if (oldIndex === -1 || newIndex === -1) return;
-
-    setLocalCategories(arrayMove(localCategories, oldIndex, newIndex));
+    if (!event.over) return;
+    const next = moveCategory(localCategories, String(event.active.id), String(event.over.id));
+    if (next) setLocalCategories(next);
   };
 
   const handleServiceDragStart = (event: DragStartEvent) => {
@@ -347,60 +182,9 @@ const Services = () => {
 
   const handleServiceDragEnd = (event: DragEndEvent) => {
     setActiveServiceCard(null);
-    const { active, over } = event;
-    if (!over) return;
-
-    const activeId = String(active.id);
-    const overId = String(over.id);
-    if (activeId === overId) return;
-
-    const sourceCategory = localCategories.find((category) => category.services.some((service) => service.id === activeId));
-    if (!sourceCategory) return;
-
-    let destinationCategoryId: string;
-    let destinationIndex: number | null = null;
-
-    if (overId.startsWith('category-drop-')) {
-      destinationCategoryId = overId.replace('category-drop-', '');
-    } else {
-      const destinationCategory = localCategories.find((category) =>
-        category.services.some((service) => service.id === overId)
-      );
-      if (!destinationCategory) return;
-      destinationCategoryId = destinationCategory.id;
-      destinationIndex = destinationCategory.services.findIndex((service) => service.id === overId);
-    }
-
-    if (destinationCategoryId === sourceCategory.id) {
-      const oldIndex = sourceCategory.services.findIndex((service) => service.id === activeId);
-      if (destinationIndex === null || oldIndex === destinationIndex) return;
-
-      const newServices = arrayMove(sourceCategory.services, oldIndex, destinationIndex);
-      setLocalCategories((prev) =>
-        prev.map((category) => (category.id === sourceCategory.id ? { ...category, services: newServices } : category))
-      );
-      return;
-    }
-
-    const movingService = sourceCategory.services.find((service) => service.id === activeId);
-    if (!movingService) return;
-
-    const remainingSource = sourceCategory.services.filter((service) => service.id !== activeId);
-    const destinationServices = localCategories.find((category) => category.id === destinationCategoryId)?.services ?? [];
-    const insertAt = destinationIndex ?? destinationServices.length;
-    const newDestinationServices = [
-      ...destinationServices.slice(0, insertAt),
-      { ...movingService, categoryId: destinationCategoryId },
-      ...destinationServices.slice(insertAt),
-    ];
-
-    setLocalCategories((prev) =>
-      prev.map((category) => {
-        if (category.id === sourceCategory.id) return { ...category, services: remainingSource };
-        if (category.id === destinationCategoryId) return { ...category, services: newDestinationServices };
-        return category;
-      })
-    );
+    if (!event.over) return;
+    const next = moveService(localCategories, String(event.active.id), String(event.over.id));
+    if (next) setLocalCategories(next);
   };
 
   return (
@@ -420,37 +204,11 @@ const Services = () => {
             />
           </div>
 
-          <div className="Services_create">
-            <button onClick={() => setIsCreateMenuOpen((value) => !value)}>
-              <Icon.Plus />
-            </button>
-
-            {isCreateMenuOpen && (
-              <>
-                <div className="Services_create_overlay" onClick={() => setIsCreateMenuOpen(false)}></div>
-                <div className="Services_create_menu">
-                  <div
-                    onClick={() => {
-                      setIsAddCategoryOpen(true);
-                      setIsCreateMenuOpen(false);
-                    }}
-                  >
-                    {t('page.newCategory')}
-                  </div>
-                  <div
-                    className={categories.length === 0 ? 'disabled' : ''}
-                    onClick={() => {
-                      if (categories.length === 0) return;
-                      setAddServiceCategoryId(categories[0].id);
-                      setIsCreateMenuOpen(false);
-                    }}
-                  >
-                    {t('page.newService')}
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
+          <Services_Create_Menu
+            canAddService={categories.length > 0}
+            onNewCategory={() => setIsAddCategoryOpen(true)}
+            onNewService={() => setAddServiceCategoryId(categories[0].id)}
+          />
 
           {isEditMode ? (
             <>
@@ -462,7 +220,7 @@ const Services = () => {
               </button>
             </>
           ) : (
-            <button onClick={handleEnterEditMode}>
+            <button type='button' onClick={handleEnterEditMode}>
               <Icon.Pencil />
               <span>{t('common:actions.edit')}</span>
             </button>
@@ -499,7 +257,11 @@ const Services = () => {
         <div className='Services_categories'>
           <div
             className={`Services_category Services_category_all${selectedCategoryId === null ? ' active' : ''}`}
+            role='button'
+            tabIndex={0}
+            aria-pressed={selectedCategoryId === null}
             onClick={() => setSelectedCategoryId(null)}
+            onKeyDown={activateOnKey(() => setSelectedCategoryId(null))}
           >
             <span className='Services_category_name'>{t('page.all')}</span>
             <span className='Services_category_count'>{totalServicesCount}</span>
@@ -522,7 +284,10 @@ const Services = () => {
           {isEditMode && (
             <div
               className='Services_category Services_category_add'
+              role='button'
+              tabIndex={0}
               onClick={() => setIsAddCategoryOpen(true)}
+              onKeyDown={activateOnKey(() => setIsAddCategoryOpen(true))}
             >
               <Icon.Plus />
               <span className='Services_category_name'>{t('page.newCategory')}</span>
@@ -605,7 +370,10 @@ const Services = () => {
               {isEditMode && (
                 <div
                   className='Services_service_add'
+                  role='button'
+                  tabIndex={0}
                   onClick={() => setAddServiceCategoryId(category.id)}
+                  onKeyDown={activateOnKey(() => setAddServiceCategoryId(category.id))}
                 >
                   <Icon.Plus />
                   <span>{t('page.newService')}</span>

@@ -1,3 +1,4 @@
+import { AgentLogsQueryDto } from './dto/agent-logs-query.dto';
 import {
   Body,
   Controller,
@@ -59,7 +60,7 @@ export class AgentController {
   /** O registo dos agentes (pedidos, ações, fim), página a página para trás. */
   @Get('logs')
   findLogs(
-    @Query() query: { agent?: string; before?: string; limit?: string },
+    @Query() query: AgentLogsQueryDto,
     @Req() req: Request & { user: JwtPayload },
   ) {
     return this.agentService.findLogs(req.user.id, query);

@@ -21,8 +21,11 @@ import {
 
 export const MAX_CHAT_FILES = 5;
 export const MAX_CHAT_FILE_BYTES = 20 * 1024 * 1024;
-/** O que vai inteiro à IA numa mensagem (PDF e imagens), somado: o pedido tem um teto. */
-const MAX_INLINE_BYTES = 24 * 1024 * 1024;
+/**
+ * O que vai inteiro à IA numa mensagem (PDF e imagens), somado: o pedido tem um teto
+ * de 32 MB e o ficheiro vai em base64 (+33%), por isso 21 MB (≈ 28 MB) com folga.
+ */
+const MAX_INLINE_BYTES = 21 * 1024 * 1024;
 /** A IA vê imagens até 5 MB e PDFs até 100 páginas de uma vez. */
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_PDF_PAGES = 100;

@@ -1,14 +1,18 @@
-import { NestFactory } from '@nestjs/core';
+import { HttpAdapterHost, NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
-import { ValidationPipe } from '@nestjs/common';
+import { Logger, ValidationPipe } from '@nestjs/common';
 import cookieParser from 'cookie-parser';
 import { StatusLogger } from './system/helpers/statusLogger';
 import { trustedProxies } from './utils/trustedProxies';
+import { PrismaExceptionFilter } from './prisma/prismaException.filter';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger: new StatusLogger(),
+    // Ao parar, fecha as ligações abertas (EventSource do chat e das páginas): sem
+    // isto a paragem ficava à espera delas até o systemd a matar à força.
+    forceCloseConnections: true,
   });
 
   // No container os pedidos chegam pelo nginx local; confiar nele (loopback) faz o
@@ -27,6 +31,11 @@ async function bootstrap() {
     }),
   );
 
+  // Duplicados e registos em falta do Prisma dão 409/404 em vez de 500.
+  app.useGlobalFilters(
+    new PrismaExceptionFilter(app.get(HttpAdapterHost).httpAdapter),
+  );
+
   app.enableCors({
     origin: process.env.FRONTEND_URL,
     credentials: true,
@@ -42,5 +51,13 @@ async function bootstrap() {
   const host = process.env.HOST ?? '0.0.0.0';
   await app.listen(port, host);
 }
+
+// Uma promessa esquecida que falha (um "void x.then(...)" sem catch) fica no registo em
+// vez de passar despercebida ou, conforme a versão do Node, derrubar o processo.
+process.on('unhandledRejection', (reason: unknown) => {
+  new Logger('Process').error(
+    `Promessa rejeitada sem tratamento: ${reason instanceof Error ? (reason.stack ?? reason.message) : String(reason)}`,
+  );
+});
 
 void bootstrap();

@@ -23,6 +23,8 @@ export interface SshExecOptions {
   /** O que se escreve no stdin do comando (ex.: um script para `bash -s`). */
   input?: string;
   maxOutput?: number;
+  /** O "Parar" de quem pediu: mata o comando no servidor e fecha a ligação. */
+  signal?: AbortSignal;
 }
 
 const MAX_OUTPUT = 30_000;
@@ -34,10 +36,11 @@ export function generateSshKeys(comment: string) {
 }
 
 /** Saídas grandes ficam com o princípio e o fim, que é onde costumam estar os erros. */
-function trimOutput(text: string, max: number): string {
-  if (text.length <= max) return text;
-  const half = max / 2;
-  return `${text.slice(0, half)}\n… (${text.length - max} caracteres cortados) …\n${text.slice(-half)}`;
+function trimOutput(text: string, max: number, alreadyCut = 0): string {
+  if (text.length <= max && !alreadyCut) return text;
+  const half = Math.floor(Math.min(max, text.length) / 2);
+  const cut = alreadyCut + text.length - 2 * half;
+  return `${text.slice(0, half)}\n… (${cut} caracteres cortados) …\n${text.slice(-half)}`;
 }
 
 /**
@@ -52,8 +55,18 @@ export function sshExec(
   options: SshExecOptions = {},
 ): Promise<SshResult> {
   const timeoutMs = options.timeoutMs ?? 120_000;
-  const trim = (text: string) =>
-    trimOutput(text, options.maxOutput ?? MAX_OUTPUT);
+  const max = options.maxOutput ?? MAX_OUTPUT;
+  // A saída vai-se juntando, mas nunca passa de umas vezes o máximo: um comando muito
+  // falador enchia a memória até acabar. Fica o princípio e o fim (como no trimOutput).
+  let cut = 0;
+  const keep = (text: string) => {
+    if (text.length <= 4 * max) return text;
+    const head = text.slice(0, max);
+    const tail = text.slice(-max);
+    cut += text.length - head.length - tail.length;
+    return head + tail;
+  };
+  const trim = (text: string) => trimOutput(text, max, cut);
 
   return new Promise((resolve, reject) => {
     const client = new Client();
@@ -65,35 +78,59 @@ export function sshExec(
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      options.signal?.removeEventListener('abort', stop);
       client.end();
       if (error) reject(error);
       else resolve(result!);
     };
 
-    const timer = setTimeout(
-      () =>
-        finish(null, {
-          exitCode: null,
-          output: trim(
-            `${output}\n(O comando passou de ${Math.round(timeoutMs / 1000)} s e a ligação foi fechada.)`,
-          ),
-        }),
-      timeoutMs,
-    );
+    let channel: { signal: (name: string) => void } | null = null;
+    const timer = setTimeout(() => {
+      // Tenta parar o comando no servidor antes de fechar (nem todos os sshd aceitam).
+      try {
+        channel?.signal('KILL');
+      } catch {
+        // sem suporte: a ligação fecha na mesma
+      }
+      finish(null, {
+        exitCode: null,
+        output: trim(
+          `${output}\n(O comando passou de ${Math.round(timeoutMs / 1000)} s e a ligação foi fechada.)`,
+        ),
+      });
+    }, timeoutMs);
+
+    const stop = () => {
+      try {
+        channel?.signal('KILL');
+      } catch {
+        // sem suporte: a ligação fecha na mesma
+      }
+      finish(null, {
+        exitCode: null,
+        output: trim(`${output}\n(Parado a pedido: a ligação foi fechada.)`),
+      });
+    };
+    if (options.signal?.aborted) {
+      stop();
+      return;
+    }
+    options.signal?.addEventListener('abort', stop, { once: true });
 
     client
       .on('ready', () => {
         client.exec(command, (error, stream) => {
           if (error) return finish(error);
+          channel = stream;
           stream
             .on('close', (code: number | null) =>
               finish(null, { exitCode: code ?? null, output: trim(output) }),
             )
             .on('data', (chunk: Buffer) => {
-              output += chunk.toString('utf8');
+              output = keep(output + chunk.toString('utf8'));
             });
           stream.stderr.on('data', (chunk: Buffer) => {
-            output += chunk.toString('utf8');
+            output = keep(output + chunk.toString('utf8'));
           });
           if (options.input !== undefined) stream.end(options.input);
         });

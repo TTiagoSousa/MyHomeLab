@@ -32,8 +32,15 @@ export const useSystemStatus = () => {
 
   useEffect(() => {
     fetchStatus();
-    const timer = setInterval(fetchStatus, REFRESH_MS);
-    return () => clearInterval(timer);
+    const refreshIfVisible = () => {
+      if (document.visibilityState === 'visible') fetchStatus();
+    };
+    const timer = setInterval(refreshIfVisible, REFRESH_MS);
+    document.addEventListener('visibilitychange', refreshIfVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshIfVisible);
+    };
   }, []);
 
   return { status, error, fetchStatus };

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as api from '../api/endpoints';
 import { errorText } from '../api/errorText';
 import type { ChatPermissions, PermissionMode } from '../api/types';
@@ -8,6 +8,7 @@ const DEFAULT_PERMISSIONS: ChatPermissions = { mode: 'ask', allow: [] };
 
 export const useChatPermissions = (conversationId: string | null, refreshKey: number) => {
   const [permissions, setPermissions] = useState<ChatPermissions>(DEFAULT_PERMISSIONS);
+  const shownRef = useRef(conversationId);
   const { notify } = useNotice();
 
   const fetchPermissions = async () => {
@@ -16,13 +17,16 @@ export const useChatPermissions = (conversationId: string | null, refreshKey: nu
       return;
     }
     try {
-      setPermissions(await api.chatPermissions(conversationId));
+      const found = await api.chatPermissions(conversationId);
+      if (shownRef.current === conversationId) setPermissions(found);
     } catch {
-      setPermissions(DEFAULT_PERMISSIONS);
+      if (shownRef.current === conversationId) setPermissions(DEFAULT_PERMISSIONS);
     }
   };
 
   useEffect(() => {
+    if (shownRef.current !== conversationId) setPermissions(DEFAULT_PERMISSIONS);
+    shownRef.current = conversationId;
     fetchPermissions();
   }, [conversationId, refreshKey]);
 
@@ -31,9 +35,10 @@ export const useChatPermissions = (conversationId: string | null, refreshKey: nu
     const previous = permissions;
     setPermissions({ ...permissions, mode });
     try {
-      setPermissions(await api.setPermissionMode(conversationId, mode));
+      const saved = await api.setPermissionMode(conversationId, mode);
+      if (shownRef.current === conversationId) setPermissions(saved);
     } catch (error) {
-      setPermissions(previous);
+      if (shownRef.current === conversationId) setPermissions(previous);
       notify(errorText(error), 'error');
     }
   };
@@ -41,7 +46,8 @@ export const useChatPermissions = (conversationId: string | null, refreshKey: nu
   const forgetRules = async () => {
     if (!conversationId) return;
     try {
-      setPermissions(await api.forgetPermissionRules(conversationId));
+      const saved = await api.forgetPermissionRules(conversationId);
+      if (shownRef.current === conversationId) setPermissions(saved);
     } catch (error) {
       notify(errorText(error), 'error');
     }

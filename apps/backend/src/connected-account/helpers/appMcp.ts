@@ -1,9 +1,12 @@
 import { NotFoundException } from '@nestjs/common';
 import { ConnectedAccount } from 'src/generated/prisma/client/client';
 import {
+  GoogleAccessRevokedError,
   googleAgentConfigured,
   refreshGoogleAccessToken,
 } from '../google/google-oauth.client';
+import { secretFingerprint } from 'src/integrations/secretFingerprint';
+import { singleFlight } from 'src/integrations/singleFlight';
 import {
   GoogleMcpApp,
   googleMcpApp,
@@ -77,9 +80,65 @@ export async function ownMcpAccount(
   return { account, app };
 }
 
-/** Um token de acesso novo (1 hora) do cliente de agente, para o MCP. */
-export async function appMcpAccessToken(refreshToken: string) {
-  return (await refreshGoogleAccessToken(refreshToken, 'agent')).access_token;
+/** Os tokens de acesso dos MCP em memória, pela impressão do refresh token. */
+const mcpTokens = new Map<string, { token: string; until: number }>();
+const mcpTokenOnce = singleFlight<string>();
+/** Folga antes do fim do token (1 h): uma volta longa não fica com ele a expirar a meio. */
+const MCP_TOKEN_MARGIN_MS = 10 * 60_000;
+
+/**
+ * Um token de acesso do cliente de agente, para o MCP. Fica guardado até faltarem 10 min
+ * (antes pedia-se um à Google em cada volta do chat); `fresh` pede sempre outro (a
+ * verificação da página, que tem de ver se o acesso ainda vale).
+ */
+export async function appMcpAccessToken(
+  refreshToken: string,
+  options: { fresh?: boolean } = {},
+) {
+  const key = secretFingerprint(refreshToken);
+  const cached = mcpTokens.get(key);
+  if (!options.fresh && cached && cached.until > Date.now()) {
+    return cached.token;
+  }
+  return mcpTokenOnce(key, async () => {
+    try {
+      const refreshed = await refreshGoogleAccessToken(refreshToken, 'agent');
+      mcpTokens.set(key, {
+        token: refreshed.access_token,
+        until:
+          Date.now() +
+          Math.max(refreshed.expires_in * 1000 - MCP_TOKEN_MARGIN_MS, 60_000),
+      });
+      return refreshed.access_token;
+    } catch (error) {
+      mcpTokens.delete(key);
+      throw error;
+    }
+  });
+}
+
+/**
+ * O token do MCP não veio (num agente): fica o erro na conta, para a página o mostrar.
+ * Com o acesso retirado na Google, os servidores passam a falhados e os agentes deixam
+ * de tentar até ele voltar a ligar; noutro erro (rede), tenta-se na próxima volta.
+ */
+export async function recordAppMcpTokenFailure(
+  repository: PrismaConnectedAccountRepository,
+  app: GoogleMcpApp,
+  mcp: AppMcp,
+  error: unknown,
+): Promise<void> {
+  const revoked = error instanceof GoogleAccessRevokedError;
+  await repository.markMcpChecked(mcp.accountId, {
+    toolCount: null,
+    lastError: (revoked
+      ? 'A Google retirou o acesso do MCP: volta a ligar o MCP na página da conta.'
+      : `Não foi possível pedir o token do MCP: ${errorText(error)}`
+    ).slice(0, 500),
+    failedServers: revoked
+      ? grantedServers(app, mcp.scopes).map((server) => server.key)
+      : mcp.failedServers,
+  });
 }
 
 /**
@@ -95,7 +154,7 @@ export async function checkAppMcp(
   const servers = grantedServers(app, mcp.scopes);
   let token: string;
   try {
-    token = await appMcpAccessToken(mcp.refreshToken);
+    token = await appMcpAccessToken(mcp.refreshToken, { fresh: true });
   } catch (error) {
     await repository.markMcpChecked(mcp.accountId, {
       toolCount: null,

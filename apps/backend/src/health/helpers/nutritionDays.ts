@@ -2,9 +2,13 @@ import { IntakeEntry, Meal } from 'src/generated/prisma/client/client';
 import { roundTo } from './readings';
 import { STANDARD_DRINK_G } from './intakePresets';
 
+export type MealMacro = 'kcal' | 'proteinG' | 'carbsG' | 'fatG';
+
 export interface NutritionDay {
   day: string;
   meals: number;
+  /** Os campos que faltam em alguma refeição do dia (o total desse campo fica por baixo). */
+  incomplete: MealMacro[];
   kcal: number;
   proteinG: number;
   carbsG: number;
@@ -13,9 +17,12 @@ export interface NutritionDay {
   alcoholUnits: number;
 }
 
+const MACROS: MealMacro[] = ['kcal', 'proteinG', 'carbsG', 'fatG'];
+
 const empty = (day: string): NutritionDay => ({
   day,
   meals: 0,
+  incomplete: [],
   kcal: 0,
   proteinG: 0,
   carbsG: 0,
@@ -39,10 +46,12 @@ export function nutritionDays(
   for (const meal of meals) {
     const day = of(meal.day);
     day.meals += 1;
-    day.kcal += meal.kcal ?? 0;
-    day.proteinG += meal.proteinG ?? 0;
-    day.carbsG += meal.carbsG ?? 0;
-    day.fatG += meal.fatG ?? 0;
+    for (const field of MACROS) {
+      const value = meal[field];
+      if (value == null) {
+        if (!day.incomplete.includes(field)) day.incomplete.push(field);
+      } else day[field] += value;
+    }
   }
   for (const intake of intakes) {
     const day = of(intake.day);

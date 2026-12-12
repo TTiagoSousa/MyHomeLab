@@ -41,8 +41,8 @@ const days = (value: number | null | undefined) => (value === null || value === 
 const fromDays = (value: string): number | null => {
   const trimmed = value.trim();
   if (!trimmed) return null;
-  const parsed = Number(trimmed);
-  return Number.isNaN(parsed) ? null : parsed;
+  const parsed = Math.round(Number(trimmed));
+  return Number.isNaN(parsed) || parsed < 1 ? null : parsed;
 };
 
 export const emptyLabelPath = (): EmailRuleLabelPath => ({ path: '', labelMode: 'ALL_LEVELS' });
@@ -81,7 +81,7 @@ export const toRulePayload = (form: Rule_Form): EmailRulePayload => ({
   excludeKeywords: form.excludeKeywords,
   matchType: form.matchType,
   mailKind: form.mailKind,
-  hasAttachment: form.hasAttachment === 'any' ? undefined : form.hasAttachment === 'yes',
+  hasAttachment: form.hasAttachment === 'any' ? null : form.hasAttachment === 'yes',
   markAsRead: form.markAsRead,
   markAsImportant: form.markAsImportant,
   markAsStarred: form.markAsStarred,
@@ -119,7 +119,6 @@ export const applyShortcut = (form: Rule_Form, shortcut: Rule_Shortcut): Partial
   };
 };
 
-/** As outras regras desta conta que já apanham algum destes remetentes. */
 export const duplicateRules = (form: Rule_Form, others: EmailRule[]) => {
   const senders = form.fromContains.map((value) => value.toLowerCase());
   if (!senders.length) return [];

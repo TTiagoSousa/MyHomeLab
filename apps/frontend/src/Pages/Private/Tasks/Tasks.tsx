@@ -130,7 +130,7 @@ const Tasks = () => {
           tasks={tasks}
           assigneeName={assigneeName}
           onOpen={openTask}
-          onMove={(task, stateId, position) => void moveTask(task, stateId, position)}
+          onMove={(task, stateId, placement) => void moveTask(task, stateId, placement)}
           onAdd={(stateId) => setCreatingIn(stateId)}
           phases={statePhases(project.states)}
         />

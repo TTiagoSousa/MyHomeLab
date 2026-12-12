@@ -1,3 +1,5 @@
+import { parseLooseDate } from './parseLooseDate';
+
 const DATE_PARTS = /yyyy|yy|MM|dd|HH|mm|ss/g;
 
 const isEmpty = (value: unknown) =>
@@ -17,9 +19,11 @@ const asString = (value: unknown): string => {
 /** A data na hora de Lisboa, com o formato ("dd/MM HH:mm", "yyyy-MM-dd"…). */
 const formatDate = (value: unknown, format: string): string => {
   const date =
-    typeof value === 'number' || typeof value === 'string'
+    typeof value === 'number'
       ? new Date(value)
-      : null;
+      : typeof value === 'string'
+        ? parseLooseDate(value)
+        : null;
   if (!date || Number.isNaN(date.getTime())) return asString(value);
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat('en-GB', {

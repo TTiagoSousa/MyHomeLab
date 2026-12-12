@@ -85,16 +85,38 @@ interface KeptResult {
   from: string;
 }
 
+/** Os PDFs guardados ficam na memória: no total, por utilizador, não passam disto. */
+const RESULT_BYTES_PER_USER = 200 * 1024 * 1024;
+
 const results = new Map<string, Map<string, KeptResult>>();
 
+/** Tira os que passaram as 2 horas (e os utilizadores sem nenhum). */
+function dropExpired(now = Date.now()) {
+  for (const [userId, mine] of results) {
+    for (const [id, entry] of mine) {
+      if (now - entry.createdAt > RESULT_TTL_MS) mine.delete(id);
+    }
+    if (!mine.size) results.delete(userId);
+  }
+}
+
+// Sem isto, os resultados de quem não volta a usar o Stirling ficavam na memória
+// para sempre (só se limpavam ao guardar outro).
+setInterval(() => dropExpired(), 10 * 60_000).unref();
+
+const bytesOf = (mine: Map<string, KeptResult>) =>
+  [...mine.values()].reduce((sum, entry) => sum + entry.file.data.length, 0);
+
 function keep(userId: string, file: StirlingFile, from: string): string {
+  dropExpired();
   const mine = results.get(userId) ?? new Map<string, KeptResult>();
   results.set(userId, mine);
   const now = Date.now();
-  for (const [id, entry] of mine) {
-    if (now - entry.createdAt > RESULT_TTL_MS) mine.delete(id);
-  }
-  while (mine.size >= RESULTS_PER_USER) {
+  while (
+    mine.size &&
+    (mine.size >= RESULTS_PER_USER ||
+      bytesOf(mine) + file.data.length > RESULT_BYTES_PER_USER)
+  ) {
     mine.delete(mine.keys().next().value as string);
   }
   const id = `r-${randomUUID().slice(0, 8)}`;
@@ -387,6 +409,17 @@ export async function runOperation(
     );
     const target = input.save.nextcloud.path.replace(/^\/+/, '');
     const folder = target.split('/').slice(0, -1).join('/');
+    const name = target.split('/').pop() ?? '';
+    // Nunca por cima de um ficheiro que já lá está (podia ser o próprio original).
+    const taken = (await dav.list(davUser, folder)).some(
+      (file) => file.name === name,
+    );
+    if (taken) {
+      lines.push(
+        `Não gravei no Nextcloud: já existe /${target} e não escrevo por cima. Escolhe outro nome (o resultado fica em ${id}).`,
+      );
+      return lines.join('\n');
+    }
     if (folder) await dav.ensureFolder(davUser, folder);
     await dav.upload(davUser, target, result.file.data);
     lines.push(`Gravado no Nextcloud em /${target}.`);

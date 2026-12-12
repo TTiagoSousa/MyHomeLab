@@ -214,6 +214,7 @@
     "roles": {
       "none": "No link",
       "new": "Intake",
+      "service_down": "Services down",
       "study": "Waiting for study",
       "studying": "Studying",
       "studied": "Study done",

@@ -1,3 +1,4 @@
+import { truncatedList } from 'src/integrations/truncatedList';
 import { describeFetchError } from 'src/integrations/app-fetch';
 
 /** Uma instância Forgejo (ou Gitea, que tem a mesma API) e o token de quem a liga. */
@@ -173,10 +174,10 @@ export function createForgejoClient({ baseUrl, token }: ForgejoConnection) {
       const batch = unwrap(
         await request<unknown>(path, { query: { ...query, limit: 50, page } }),
       );
-      if (!batch.length) break;
+      if (!batch.length) return items;
       items.push(...batch);
     }
-    return items;
+    return truncatedList(items, 'Forgejo', path);
   }
 
   return {

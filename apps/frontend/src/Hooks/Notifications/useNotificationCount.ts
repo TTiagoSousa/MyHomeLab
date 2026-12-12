@@ -13,7 +13,7 @@ export const useNotificationCount = () => {
       const response = await http.get(End_Points.Notifications_Count_Endpoint(), { withCredentials: true });
       setCount(response.data.active);
     } catch {
-      setCount(0);
+      return;
     }
   };
 

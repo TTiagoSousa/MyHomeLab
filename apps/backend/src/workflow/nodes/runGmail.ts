@@ -216,7 +216,7 @@ const DEFAULT_SENDS_PER_DAY = 30;
  * automáticas pára aqui. Devolve a função que devolve a vaga se o envio falhar.
  */
 async function reserveDailySend(context: NodeContext) {
-  if (context.runId === 'teste') return async () => {};
+  // Um "Testar passo" a sério também envia: conta para o limite do dia.
   const raw = Number(context.workflow.settings.maxSendsPerDay);
   const limit = Number.isFinite(raw) && raw >= 0 ? raw : DEFAULT_SENDS_PER_DAY;
   if (!limit) return async () => {};

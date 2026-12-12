@@ -1,4 +1,5 @@
 import { ConnectedAccount } from 'src/generated/prisma/client/client';
+import { safeUrlHost } from './safeUrlHost';
 
 /**
  * A conta como sai para o browser: o que a identifica e as definições dela. Tokens,
@@ -15,12 +16,12 @@ export function toAccountView(account: ConnectedAccount) {
     displayName: account.displayName,
     // Nextcloud: utilizador e servidor, para se reconhecer a conta sem nome (a password nunca sai).
     caldavUsername: account.caldavUsername,
-    caldavHost: account.caldavUrl ? new URL(account.caldavUrl).host : null,
+    caldavHost: safeUrlHost(account.caldavUrl),
     // Forgejo: o utilizador do token e a instância (o token nunca sai).
     username: account.username,
-    forgejoHost: account.baseUrl ? new URL(account.baseUrl).host : null,
+    forgejoHost: safeUrlHost(account.baseUrl),
     // Apps com endereço (Forgejo, TREK): o anfitrião, para a lista de contas.
-    appHost: account.baseUrl ? new URL(account.baseUrl).host : null,
+    appHost: safeUrlHost(account.baseUrl),
     // O endereço tal como foi guardado (http/https, porta, subcaminho), para o modal de trocar
     // o token o pré-preencher sem o adivinhar a partir do anfitrião. Sem utilizador:password.
     appBaseUrl: account.baseUrl

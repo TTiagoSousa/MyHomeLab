@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import '../Shared/Health_Dashboard.scss';
 import type { WeightAverages } from '../../../../Hooks/Health/healthTypes';
 import Health_Stat from '../Shared/Health_Stat';
-import { formatDay } from '../Shared/healthFormat';
+import { fixed, formatDay } from '../Shared/healthFormat';
 import { formatKg, formatKgChange } from './weightFormat';
 
 interface Weight_Average_Tiles_Props {
@@ -25,7 +25,7 @@ const Weight_Average_Tiles = ({ averages }: Weight_Average_Tiles_Props) => {
         <Health_Stat label={t('weight.metrics.average')} value={formatKg(averages.avgKg)} />
         <Health_Stat
           label={t('weight.metrics.range')}
-          value={averages.minKg == null ? '—' : `${averages.minKg.toFixed(1)} – ${formatKg(averages.maxKg)}`}
+          value={averages.minKg == null ? '—' : `${fixed(averages.minKg, 1)} – ${formatKg(averages.maxKg)}`}
         />
       </div>
     </div>

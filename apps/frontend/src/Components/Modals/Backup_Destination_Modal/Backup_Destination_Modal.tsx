@@ -6,6 +6,7 @@ import Global_Dropdown from '../../Inputs/Global_Dropdown/Global_Dropdown';
 import { useConnectedAccounts } from '../../../Hooks/ConnectedAccount/useConnectedAccounts';
 import { accountLabel } from '../../../Hooks/ConnectedAccount/accountLabel';
 import type { BackupDestination, BackupDestinationKind, BackupDestinationPayload } from '../../../Hooks/Backups/backupTypes';
+import Modal_Shell from '../Modal_Shell/Modal_Shell';
 
 interface Backup_Destination_Modal_Props {
   existing: BackupDestination | null;
@@ -90,108 +91,106 @@ const Backup_Destination_Modal = ({ existing, kind = 'NEXTCLOUD', saving, onSave
   );
 
   return (
-    <div className='Server_Modal_Overlay' onClick={() => !saving && onClose()}>
-      <div className='Server_Modal' onClick={(e) => e.stopPropagation()}>
-        <div className='Server_Modal_Head'>
-          <span className='Server_Modal_Mark'>{isLocal ? 'S' : 'N'}</span>
-          <div>
-            <span className='Server_Modal_Title'>
-              {existing ? t('backups.modal.editTitle', { name: existing.name }) : t('backups.modal.title')}
-            </span>
-            <span className='Server_Modal_Kind'>{t(isLocal ? 'backups.kinds.LOCAL' : 'backups.kinds.NEXTCLOUD')}</span>
-          </div>
-        </div>
-
-        {isLocal && <p className='Server_Modal_Hint'>{t('backups.modal.localHint')}</p>}
-
-        {!isLocal && (
-        <div className='Server_Modal_Field'>
-          <label>{t('backups.modal.source')}</label>
-          <div className='Server_Modal_Choices'>
-            {(['account', 'manual'] as const).map((option) => (
-              <button
-                key={option}
-                type='button'
-                className={currentMode === option ? 'active' : ''}
-                disabled={option === 'account' && !nextcloudAccounts.length}
-                onClick={() => setMode(option)}
-              >
-                {t(`backups.modal.sources.${option}`)}
-              </button>
-            ))}
-          </div>
-          {!loadingAccounts && !nextcloudAccounts.length && (
-            <span className='Server_Modal_Hint'>{t('backups.modal.noAccounts')}</span>
-          )}
-        </div>
-        )}
-
-        {!isLocal && currentMode === 'account' && (
-          <div className='Server_Modal_Field'>
-            <label>{t('backups.modal.account')}</label>
-            <Global_Dropdown
-              value={selectedAccount}
-              options={nextcloudAccounts.map((account) => ({ value: account.id, label: accountLabel(account) }))}
-              onChange={setAccountId}
-              searchable={false}
-            />
-            <span className='Server_Modal_Hint'>{t('backups.modal.accountHint')}</span>
-          </div>
-        )}
-
-        {!isLocal && currentMode === 'manual' && (
-        <details className='Server_Modal_Guide' open={!existing}>
-          <summary>{t('backups.modal.guide.title')}</summary>
-          <ol>
-            {GUIDE_STEPS.map((step) => (
-              <li key={step}>{t(`backups.modal.guide.${step}`)}</li>
-            ))}
-          </ol>
-          <p>{t('backups.modal.guide.generalOrPerService')}</p>
-          <p>{t('backups.modal.guide.safety')}</p>
-        </details>
-        )}
-
-        {field('backup-destination-name', t('backups.modal.name'), name, setName, {
-          placeholder: t('backups.modal.namePlaceholder'),
-        })}
-
-        {!isLocal && currentMode === 'manual' && (
-          <>
-            {field('backup-destination-url', t('backups.modal.url'), url, setUrl, {
-              placeholder: 'https://nextcloud.exemplo.com',
-              invalid: url.trim().length > 0 && !urlValid,
-            })}
-
-            {field('backup-destination-user', t('backups.modal.username'), username, setUsername, {
-              placeholder: t('backups.modal.usernamePlaceholder'),
-            })}
-
-            {field('backup-destination-password', t('backups.modal.password'), password, setPassword, {
-              type: 'password',
-              placeholder: existing && !existing.accountId ? t('backups.modal.keepPassword') : 'xxxxx-xxxxx-xxxxx-xxxxx-xxxxx',
-              hint: t('backups.modal.passwordHint'),
-            })}
-          </>
-        )}
-
-        {field('backup-destination-folder', t('backups.modal.folder'), folder, setFolder, {
-          placeholder: 'backups',
-          hint: t('backups.modal.folderHint'),
-        })}
-
-        {error && <p className='Server_Modal_Error'>{error}</p>}
-
-        <div className='Server_Modal_Actions'>
-          <button type='button' className='Cancel_Button' onClick={onClose} disabled={saving}>
-            {t('common:actions.cancel')}
-          </button>
-          <button type='button' className='Save_Button' onClick={() => void handleSave()} disabled={!canSave}>
-            {saving ? t('backups.modal.testing') : t('backups.modal.save')}
-          </button>
+    <Modal_Shell overlayClassName='Server_Modal_Overlay' className='Server_Modal' onClose={onClose} busy={saving}>
+      <div className='Server_Modal_Head'>
+        <span className='Server_Modal_Mark'>{isLocal ? 'S' : 'N'}</span>
+        <div>
+          <span className='Server_Modal_Title'>
+            {existing ? t('backups.modal.editTitle', { name: existing.name }) : t('backups.modal.title')}
+          </span>
+          <span className='Server_Modal_Kind'>{t(isLocal ? 'backups.kinds.LOCAL' : 'backups.kinds.NEXTCLOUD')}</span>
         </div>
       </div>
-    </div>
+
+      {isLocal && <p className='Server_Modal_Hint'>{t('backups.modal.localHint')}</p>}
+
+      {!isLocal && (
+      <div className='Server_Modal_Field'>
+        <label>{t('backups.modal.source')}</label>
+        <div className='Server_Modal_Choices'>
+          {(['account', 'manual'] as const).map((option) => (
+            <button
+              key={option}
+              type='button'
+              className={currentMode === option ? 'active' : ''}
+              disabled={option === 'account' && !nextcloudAccounts.length}
+              onClick={() => setMode(option)}
+            >
+              {t(`backups.modal.sources.${option}`)}
+            </button>
+          ))}
+        </div>
+        {!loadingAccounts && !nextcloudAccounts.length && (
+          <span className='Server_Modal_Hint'>{t('backups.modal.noAccounts')}</span>
+        )}
+      </div>
+      )}
+
+      {!isLocal && currentMode === 'account' && (
+        <div className='Server_Modal_Field'>
+          <label>{t('backups.modal.account')}</label>
+          <Global_Dropdown
+            value={selectedAccount}
+            options={nextcloudAccounts.map((account) => ({ value: account.id, label: accountLabel(account) }))}
+            onChange={setAccountId}
+            searchable={false}
+          />
+          <span className='Server_Modal_Hint'>{t('backups.modal.accountHint')}</span>
+        </div>
+      )}
+
+      {!isLocal && currentMode === 'manual' && (
+      <details className='Server_Modal_Guide' open={!existing}>
+        <summary>{t('backups.modal.guide.title')}</summary>
+        <ol>
+          {GUIDE_STEPS.map((step) => (
+            <li key={step}>{t(`backups.modal.guide.${step}`)}</li>
+          ))}
+        </ol>
+        <p>{t('backups.modal.guide.generalOrPerService')}</p>
+        <p>{t('backups.modal.guide.safety')}</p>
+      </details>
+      )}
+
+      {field('backup-destination-name', t('backups.modal.name'), name, setName, {
+        placeholder: t('backups.modal.namePlaceholder'),
+      })}
+
+      {!isLocal && currentMode === 'manual' && (
+        <>
+          {field('backup-destination-url', t('backups.modal.url'), url, setUrl, {
+            placeholder: 'https://nextcloud.exemplo.com',
+            invalid: url.trim().length > 0 && !urlValid,
+          })}
+
+          {field('backup-destination-user', t('backups.modal.username'), username, setUsername, {
+            placeholder: t('backups.modal.usernamePlaceholder'),
+          })}
+
+          {field('backup-destination-password', t('backups.modal.password'), password, setPassword, {
+            type: 'password',
+            placeholder: existing && !existing.accountId ? t('backups.modal.keepPassword') : 'xxxxx-xxxxx-xxxxx-xxxxx-xxxxx',
+            hint: t('backups.modal.passwordHint'),
+          })}
+        </>
+      )}
+
+      {field('backup-destination-folder', t('backups.modal.folder'), folder, setFolder, {
+        placeholder: 'backups',
+        hint: t('backups.modal.folderHint'),
+      })}
+
+      {error && <p className='Server_Modal_Error'>{error}</p>}
+
+      <div className='Server_Modal_Actions'>
+        <button type='button' className='Cancel_Button' onClick={onClose} disabled={saving}>
+          {t('common:actions.cancel')}
+        </button>
+        <button type='button' className='Save_Button' onClick={() => void handleSave()} disabled={!canSave}>
+          {saving ? t('backups.modal.testing') : t('backups.modal.save')}
+        </button>
+      </div>
+    </Modal_Shell>
   );
 };
 

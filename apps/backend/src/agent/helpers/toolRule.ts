@@ -27,10 +27,10 @@ export const ALWAYS_ASK = new Set([
 ]);
 
 /** Encadeamentos, redireções e substituições: um comando assim pede sempre. */
-const COMPOUND = /[;&|<>`\r\n]|\$\(/;
+const COMPOUND = /[;&|<>`\\\r\n]|\$\(/;
 
-/** O programa de um comando, sem sudo, variáveis à frente nem o "pct exec <id> --". */
-export function commandProgram(command: string): string | null {
+/** As palavras de um comando, sem sudo, variáveis à frente nem o "pct exec <id> --". */
+function commandWords(command: string): string[] | null {
   const text = command.trim();
   if (!text || COMPOUND.test(text)) return null;
   const tokens = text.split(/\s+/);
@@ -52,28 +52,150 @@ export function commandProgram(command: string): string | null {
     }
     break;
   }
-  const program = tokens[index].split('/').pop() ?? '';
+  return tokens.slice(index);
+}
+
+/**
+ * O programa de um comando. Null se vier uma opção no lugar do programa ("sudo -u
+ * postgres …": o programa seria "-u") ou se não for um nome simples.
+ */
+export function commandProgram(command: string): string | null {
+  const words = commandWords(command);
+  if (!words?.length) return null;
+  if (words[0].startsWith('-')) return null;
+  const program = words[0].split('/').pop() ?? '';
   return /^[A-Za-z0-9._+-]+$/.test(program) ? program : null;
 }
 
 /**
+ * Lista de permitidos do "não perguntes mais" num comando: o programa e a ação que
+ * podem ganhar regra, sempre os dois juntos ("systemctl restart", nunca "systemctl",
+ * que também desliga a máquina). Shells, interpretadores e programas que correm outro
+ * comando (env, xargs, timeout, nohup, find -exec…) nunca ganham regra — o resto pede
+ * sempre, uma vez de cada.
+ */
+const RULE_ACTIONS: Record<string, string[]> = {
+  systemctl: [
+    'start',
+    'restart',
+    'reload',
+    'try-restart',
+    'reload-or-restart',
+    'daemon-reload',
+    'reset-failed',
+    'enable',
+  ],
+  apt: ['update', 'upgrade', 'install', 'full-upgrade'],
+  'apt-get': ['update', 'upgrade', 'install', 'dist-upgrade'],
+  docker: ['start', 'restart', 'pull'],
+  pct: ['start', 'reboot', 'resume', 'snapshot'],
+  qm: ['start', 'reboot', 'resume', 'snapshot'],
+  pveam: ['update'],
+  certbot: ['renew', 'certificates'],
+  mkdir: [],
+  touch: [],
+};
+
+/**
+ * As únicas opções que um comando com regra pode levar. Outras ficam de fora: o
+ * "apt -o APT::Update::Pre-Invoke::=…" corre um comando qualquer.
+ */
+const RULE_FLAGS = new Set([
+  '-y',
+  '--yes',
+  '--assume-yes',
+  '-q',
+  '-qq',
+  '--quiet',
+  '--no-install-recommends',
+  '--only-upgrade',
+  '--now',
+  '--no-pager',
+  '--no-block',
+  '-d',
+  '--detach',
+  '-p',
+  '--parents',
+]);
+
+/** O "docker compose <ação>": também só pull, up e restart. */
+const DOCKER_COMPOSE_ACTIONS = ['pull', 'up', 'restart'];
+
+/** A ação (a primeira palavra que não é opção depois do programa). */
+const firstAction = (words: string[]): string | undefined =>
+  words.slice(1).find((word) => !word.startsWith('-'));
+
+/** A regra de um comando no servidor ("programa ação"), ou null se não pode ter regra. */
+export function commandRule(command: string): string | null {
+  const program = commandProgram(command);
+  const words = commandWords(command);
+  if (!program || !words) return null;
+  const actions = RULE_ACTIONS[program];
+  if (!actions) return null;
+  const args = words.slice(1);
+  if (args.some((word) => /["'$]/.test(word))) return null;
+  if (args.some((word) => word.startsWith('-') && !RULE_FLAGS.has(word))) {
+    return null;
+  }
+  // Um alvo do systemd (poweroff.target, rescue.target) desliga ou isola a máquina.
+  if (args.some((word) => /\.target$/i.test(word))) return null;
+  if (!actions.length) return program;
+  const action = firstAction(words);
+  if (!action) return null;
+  if (program === 'docker' && action === 'compose') {
+    const sub = firstAction(words.slice(words.indexOf('compose')));
+    return sub && DOCKER_COMPOSE_ACTIONS.includes(sub)
+      ? `docker compose ${sub}`
+      : null;
+  }
+  return actions.includes(action) ? `${program} ${action}` : null;
+}
+
+/**
+ * Nas ferramentas com várias ações, a regra vale pela ação ("vaultwarden_user_action:
+ * disable" não deixa passar o "remove_2fa"); nas que chamam outra coisa, pelo alvo (a
+ * ferramenta do TREK, o serviço do Home Assistant, o workflow).
+ */
+function ruleDetail(tool: string, fields: Record<string, unknown>): string {
+  const text = (value: unknown) =>
+    typeof value === 'string' || typeof value === 'number'
+      ? String(value).trim()
+      : '';
+  if (tool === 'trek_write') return text(fields.tool);
+  if (tool === 'ha_call_service') {
+    const domain = text(fields.domain);
+    const service = text(fields.service);
+    return domain && service ? `${domain}.${service}`.toLowerCase() : '';
+  }
+  if (tool.startsWith('workflow_')) {
+    return text(fields.workflow) || text(fields.template);
+  }
+  if (tool === 'pve_guest_power') {
+    const action = text(fields.action);
+    const guest = text(fields.guest);
+    return action && guest ? `${action} ${guest}` : action;
+  }
+  return text(fields.action);
+}
+
+/**
  * A regra do "Sim, e não perguntes mais isto" de uma chamada: um comando no servidor
- * vale pelo programa (como o "Bash(apt-get:*)" do Claude Code); o resto pela
- * ferramenta. Null quando não pode haver regra (o que pede sempre, comandos compostos).
+ * vale pelo programa e pela ação, e só os da lista de permitidos (RULE_ACTIONS); uma
+ * ferramenta com várias ações vale pela ação; o resto pela ferramenta. Null quando não
+ * pode haver regra (o que pede sempre, comandos fora da lista).
  */
 export function toolRuleFor(tool: string, input: unknown): ToolRule | null {
   if (ALWAYS_ASK.has(tool)) return null;
   if (tool === 'server_run_command') {
     const command = (input as { command?: unknown } | null)?.command;
-    const program =
-      typeof command === 'string' ? commandProgram(command) : null;
-    if (
-      !program ||
-      ['rm', 'dd', 'mkfs', 'shutdown', 'reboot'].includes(program)
-    ) {
-      return null;
-    }
-    return { key: `${tool}:${program}`, label: `"${program}"` };
+    const rule = typeof command === 'string' ? commandRule(command) : null;
+    if (!rule) return null;
+    return { key: `${tool}:${rule}`, label: `"${rule}"` };
   }
-  return { key: tool, label: toolAction(tool) ?? tool };
+  const detail = ruleDetail(tool, (input ?? {}) as Record<string, unknown>);
+  const label = toolAction(tool) ?? tool;
+  if (detail) {
+    return { key: `${tool}:${detail}`, label: `${label} (${detail})` };
+  }
+  return { key: tool, label };
 }

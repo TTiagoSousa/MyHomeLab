@@ -1,5 +1,6 @@
 @use '../../../../Styles/Fonts.scss' as Font;
 @use '../../../../Styles/Mixins.scss' as Mixin;
+@use '../../../../Styles/Breakpoints.scss' as Breakpoint;
 
 .Health_Dashboard{
   .Wellbeing_Grid{
@@ -57,7 +58,7 @@
     gap: 8px;
 
     @media (max-width: 1300px) and (min-width: 1001px){ grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    @media (max-width: 560px){ grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    @media (max-width: Breakpoint.$narrow){ grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 
   .Wellbeing_Metric{
@@ -95,8 +96,8 @@
   }
 
   .Wellbeing_Change{
-    &.up{ color: #10b981; }
-    &.down{ color: #f43f5e; }
+    &.up{ color: var(--health-green); }
+    &.down{ color: var(--health-red); }
   }
 
   .Wellbeing_Sparkline{

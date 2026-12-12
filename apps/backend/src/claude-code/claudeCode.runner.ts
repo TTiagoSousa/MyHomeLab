@@ -6,6 +6,7 @@ import { join, resolve } from 'path';
 import { readPermissions } from './readPermissions';
 import { LiveEvent, liveEventsOf } from './liveEvents';
 import { LiveInput, userLine } from './liveInput';
+import { classifyClaudeCodeError } from './classifyClaudeCodeError';
 
 /**
  * Quando falta memória, o kernel mata primeiro este processo do Claude Code em vez
@@ -81,6 +82,9 @@ export type ClaudeCodeErrorCode =
   | 'FAILED';
 
 export class ClaudeCodeError extends Error {
+  /** Os tokens que já se gastaram antes de parar (parado, tempo esgotado, falha): contam. */
+  usage: ClaudeCodeUsage[] = [];
+
   constructor(
     readonly code: ClaudeCodeErrorCode,
     message: string,
@@ -89,6 +93,16 @@ export class ClaudeCodeError extends Error {
   }
 }
 
+/** O erro com os tokens já gastos, para o limite de gastos os contar. */
+const withUsage = (error: ClaudeCodeError, usage: ClaudeCodeUsage[]) => {
+  error.usage = [...usage];
+  return error;
+};
+
+/** O fim do stderr que se guarda (para a mensagem de erro). */
+const STDERR_MAX = 64 * 1024;
+/** Quanto se espera pelo SIGTERM antes do SIGKILL. */
+const KILL_GRACE_MS = 5_000;
 const DEFAULT_TIMEOUT_MS = 20 * 60_000;
 
 const abortedError = () =>
@@ -209,19 +223,6 @@ const usageOf = (model: string, usage: StreamUsage) => ({
   cacheWrite: usage.cache_creation_input_tokens ?? 0,
 });
 
-function classify(text: string): ClaudeCodeErrorCode {
-  if (/no conversation found/i.test(text)) return 'SESSION_LOST';
-  if (
-    /not logged in|please run \/login|invalid api key|oauth|authentication/i.test(
-      text,
-    )
-  )
-    return 'NOT_LOGGED_IN';
-  if (/usage limit|rate limit|limit reached|out of extra usage/i.test(text))
-    return 'LIMIT';
-  return 'FAILED';
-}
-
 /**
  * Uma corrida do Claude Code sem interface (`claude -p`), limpa: sem as
  * definições, skills, plugins ou CLAUDE.md da máquina, sem as ferramentas dele
@@ -339,19 +340,31 @@ export async function runClaudeCode(
         child.stdin.end();
       };
 
+      // Se não sair com o SIGTERM, passados uns segundos vai o SIGKILL (senão ficava a
+      // correr em segundo plano).
+      const stop = () => {
+        child.kill();
+        setTimeout(() => {
+          if (child.exitCode === null && child.signalCode === null)
+            child.kill('SIGKILL');
+        }, KILL_GRACE_MS).unref();
+      };
       const timer = setTimeout(() => {
         options.input?.close();
-        child.kill();
+        stop();
         reject(
-          new ClaudeCodeError('TIMEOUT', 'O Claude Code demorou demasiado.'),
+          withUsage(
+            new ClaudeCodeError('TIMEOUT', 'O Claude Code demorou demasiado.'),
+            usage,
+          ),
         );
       }, options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
       // Parado: mata o processo já (os subagentes dele param pelo sinal do chefe).
       const onAbort = () => {
         clearTimeout(timer);
         options.input?.close();
-        child.kill();
-        reject(abortedError());
+        stop();
+        reject(withUsage(abortedError(), usage));
       };
       options.signal?.addEventListener('abort', onAbort, { once: true });
       if (options.signal?.aborted) onAbort();
@@ -415,7 +428,8 @@ export async function runClaudeCode(
         }
       });
       child.stderr.on('data', (chunk: Buffer) => {
-        stderr += chunk.toString('utf8');
+        // Só o fim interessa (é onde está o erro): numa sessão longa crescia sem teto.
+        stderr = (stderr + chunk.toString('utf8')).slice(-STDERR_MAX);
       });
       child.on('error', (error: NodeJS.ErrnoException) => {
         clearTimeout(timer);
@@ -461,15 +475,18 @@ export async function runClaudeCode(
           ? 'LIMIT'
           : done?.startup_failure_reason === 'resume_target_not_found'
             ? 'SESSION_LOST'
-            : classify(detail);
+            : classifyClaudeCodeError(detail);
         reject(
-          new ClaudeCodeError(
-            code,
-            code === 'LIMIT'
-              ? `A subscrição do Claude chegou ao limite: ${detail}`
-              : code === 'NOT_LOGGED_IN'
-                ? `O Claude Code não tem sessão iniciada: ${detail}`
-                : `O Claude Code falhou: ${detail}`,
+          withUsage(
+            new ClaudeCodeError(
+              code,
+              code === 'LIMIT'
+                ? `A subscrição do Claude chegou ao limite: ${detail}`
+                : code === 'NOT_LOGGED_IN'
+                  ? `O Claude Code não tem sessão iniciada: ${detail}`
+                  : `O Claude Code falhou: ${detail}`,
+            ),
+            usage,
           ),
         );
       });

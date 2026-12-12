@@ -9,7 +9,7 @@ import Workout_Modal from '../../../../Components/Modals/Workout_Modal/Workout_M
 import Workout_Parts_Modal from '../../../../Components/Modals/Workout_Parts_Modal/Workout_Parts_Modal';
 import Error_Boundary from '../../../../Components/Error_Boundary/Error_Boundary';
 import Health_Stat from '../Shared/Health_Stat';
-import { formatDay, formatDistance, formatSteps, localClock, valueOrDash } from '../Shared/healthFormat';
+import { fixed, formatDay, formatDistance, formatSteps, localClock, valueOrDash } from '../Shared/healthFormat';
 import Exercise_Effort_Bar from './Exercise_Effort_Bar';
 import Exercise_Route_Map from './Exercise_Route_Map';
 import Exercise_Workout_Chart from './Exercise_Workout_Chart';
@@ -171,7 +171,7 @@ const Exercise_Workout_Page = () => {
               />
               <Health_Stat
                 label={t('exercise.metrics.trainingEffect')}
-                value={workout.trainingEffect == null ? '—' : workout.trainingEffect.toFixed(1)}
+                value={workout.trainingEffect == null ? '—' : fixed(workout.trainingEffect, 1)}
                 sub={
                   workout.recoveryMin
                     ? t('exercise.metrics.recoverySub', { hours: Math.round(workout.recoveryMin / 60) })

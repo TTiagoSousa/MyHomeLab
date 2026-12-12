@@ -1,6 +1,7 @@
+import { truncatedList } from 'src/integrations/truncatedList';
 import axios, { AxiosResponse } from 'axios';
-import { Agent } from 'https';
 import { AppIntegrationError } from 'src/integrations/app-integration.error';
+import { createLanAxios } from 'src/integrations/lanAxios';
 
 // O Paperless-ngx (os documentos digitalizados, com OCR): a API REST em <endereço>/api, com
 // o token de Perfil → Token de autenticação da API no cabeçalho "Authorization: Token …".
@@ -138,8 +139,6 @@ export type PaperlessBulkMethod =
   | 'set_document_type'
   | 'set_storage_path';
 
-const httpsAgent = new Agent({ rejectUnauthorized: false });
-
 export const normalizePaperlessUrl = (url: string) =>
   url
     .trim()
@@ -194,9 +193,8 @@ const headerVersion = (response: AxiosResponse) => {
 };
 
 export function createPaperlessClient(baseUrl: string, token: string) {
-  const http = axios.create({
+  const http = createLanAxios({
     baseURL: `${normalizePaperlessUrl(baseUrl)}/api`,
-    httpsAgent,
     timeout: 30_000,
     headers: {
       Authorization: `Token ${token}`,
@@ -224,7 +222,8 @@ export function createPaperlessClient(baseUrl: string, token: string) {
         }),
       );
       items.push(...data.results);
-      if (!data.next || page >= 50) return items;
+      if (!data.next) return items;
+      if (page >= 50) return truncatedList(items, 'Paperless', path);
       page += 1;
     }
   };

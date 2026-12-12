@@ -119,3 +119,56 @@ describe('setsOf', () => {
     );
   });
 });
+
+describe('apps em que uma ferramenta de outra app mexe', () => {
+  const app = (
+    provider: ConnectionProvider,
+    name: string,
+    levels: Record<string, AppAccessLevel>,
+  ): AccessTarget => ({
+    type: 'APP',
+    id: name,
+    provider,
+    names: [name],
+    levels,
+  });
+
+  it('o stirling_run não grava num Nextcloud que o agente só pode ler', () => {
+    const targets = [
+      app(ConnectionProvider.NEXTCLOUD, 'nuvem', {
+        pdf: AppAccessLevel.READ,
+      }),
+    ];
+    expect(
+      appAccessBlock(
+        'stirling_run',
+        { inputs: [{ nextcloud_path: 'a.pdf' }] },
+        'pdf',
+        targets,
+      ),
+    ).toBeNull();
+    expect(
+      appAccessBlock(
+        'stirling_run',
+        { save: { nextcloud: { path: 'b.pdf' } } },
+        'pdf',
+        targets,
+      ),
+    ).toMatch(/não pode mudar/);
+  });
+
+  it('o update_run não corre num Proxmox que o agente não pode mudar', () => {
+    const targets: AccessTarget[] = [
+      {
+        type: 'SERVER',
+        id: 's',
+        provider: 'PROXMOX',
+        names: ['pve'],
+        levels: { updates: AppAccessLevel.READ },
+      },
+    ];
+    expect(appAccessBlock('update_run', {}, 'updates', targets)).toMatch(
+      /não pode mudar/,
+    );
+  });
+});

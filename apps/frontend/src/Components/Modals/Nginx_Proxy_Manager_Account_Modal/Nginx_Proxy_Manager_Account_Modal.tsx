@@ -4,6 +4,7 @@ import '../Forgejo_Account_Modal/Forgejo_Account_Modal.scss';
 import Global_Input from '../../Inputs/Global_Input/Global_Input';
 import { useConnectedAccount } from '../../../Hooks/ConnectedAccount/useConnectedAccount';
 import App_Location_Fields from '../../App_Location_Fields/App_Location_Fields';
+import Modal_Shell from '../Modal_Shell/Modal_Shell';
 
 interface Nginx_Proxy_Manager_Account_Modal_Props {
   onClose: () => void;
@@ -36,72 +37,70 @@ const Nginx_Proxy_Manager_Account_Modal = ({ onClose, onSaved }: Nginx_Proxy_Man
   };
 
   return (
-    <div className='Forgejo_Account_Modal_Overlay' onClick={onClose}>
-      <div className='Forgejo_Account_Modal' onClick={(e) => e.stopPropagation()}>
-        <span className='Forgejo_Account_Modal_Title'>{t('nginxProxyManagerModal.title')}</span>
+    <Modal_Shell overlayClassName='Forgejo_Account_Modal_Overlay' className='Forgejo_Account_Modal' onClose={onClose}>
+      <span className='Forgejo_Account_Modal_Title'>{t('nginxProxyManagerModal.title')}</span>
 
-        <div className='Forgejo_Account_Modal_Field'>
-          <label>{t('nginxProxyManagerModal.name')}</label>
-          <Global_Input
-            id='nginx-proxy-manager-account-name'
-            value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
-            placeholder={t('nginxProxyManagerModal.namePlaceholder')}
-          />
-        </div>
-
-        <div className='Forgejo_Account_Modal_Field'>
-          <label>{t('nginxProxyManagerModal.url')}</label>
-          <Global_Input
-            id='nginx-proxy-manager-account-url'
-            value={baseUrl}
-            onChange={(e) => setBaseUrl(e.target.value)}
-            placeholder={t('nginxProxyManagerModal.urlPlaceholder')}
-          />
-          <span className='Forgejo_Account_Modal_Hint'>{t('nginxProxyManagerModal.urlHint')}</span>
-        </div>
-
-        <div className='Forgejo_Account_Modal_Field'>
-          <label>{t('nginxProxyManagerModal.email')}</label>
-          <Global_Input
-            id='nginx-proxy-manager-account-email'
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder={t('nginxProxyManagerModal.emailPlaceholder')}
-          />
-        </div>
-
-        <div className='Forgejo_Account_Modal_Field'>
-          <label>{t('nginxProxyManagerModal.password')}</label>
-          <Global_Input id='nginx-proxy-manager-account-password' type='password' value={password} onChange={(e) => setPassword(e.target.value)} />
-          <span className='Forgejo_Account_Modal_Hint'>{t('nginxProxyManagerModal.hint')}</span>
-        </div>
-
-        <div className='Forgejo_Account_Modal_Location'>
-          <App_Location_Fields
-            serverId={serverId}
-            vmid={vmid}
-            onChange={(nextServerId, nextVmid) => {
-              setServerId(nextServerId);
-              setVmid(nextVmid);
-            }}
-            className='Forgejo_Account_Modal_Location_Fields'
-            fieldClassName='Forgejo_Account_Modal_Field'
-            errorClassName='Forgejo_Account_Modal_Hint error'
-          />
-          <span className='Forgejo_Account_Modal_Hint'>{t('apps.account.location.connectHint')}</span>
-        </div>
-
-        <div className='Forgejo_Account_Modal_Actions'>
-          <button className='Cancel_Button' onClick={onClose} disabled={loading}>
-            {t('common:actions.cancel')}
-          </button>
-          <button className='Save_Button' onClick={handleSave} disabled={loading || !canSave}>
-            {t('nginxProxyManagerModal.connect')}
-          </button>
-        </div>
+      <div className='Forgejo_Account_Modal_Field'>
+        <label>{t('nginxProxyManagerModal.name')}</label>
+        <Global_Input
+          id='nginx-proxy-manager-account-name'
+          value={displayName}
+          onChange={(e) => setDisplayName(e.target.value)}
+          placeholder={t('nginxProxyManagerModal.namePlaceholder')}
+        />
       </div>
-    </div>
+
+      <div className='Forgejo_Account_Modal_Field'>
+        <label>{t('nginxProxyManagerModal.url')}</label>
+        <Global_Input
+          id='nginx-proxy-manager-account-url'
+          value={baseUrl}
+          onChange={(e) => setBaseUrl(e.target.value)}
+          placeholder={t('nginxProxyManagerModal.urlPlaceholder')}
+        />
+        <span className='Forgejo_Account_Modal_Hint'>{t('nginxProxyManagerModal.urlHint')}</span>
+      </div>
+
+      <div className='Forgejo_Account_Modal_Field'>
+        <label>{t('nginxProxyManagerModal.email')}</label>
+        <Global_Input
+          id='nginx-proxy-manager-account-email'
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder={t('nginxProxyManagerModal.emailPlaceholder')}
+        />
+      </div>
+
+      <div className='Forgejo_Account_Modal_Field'>
+        <label>{t('nginxProxyManagerModal.password')}</label>
+        <Global_Input id='nginx-proxy-manager-account-password' type='password' value={password} onChange={(e) => setPassword(e.target.value)} />
+        <span className='Forgejo_Account_Modal_Hint'>{t('nginxProxyManagerModal.hint')}</span>
+      </div>
+
+      <div className='Forgejo_Account_Modal_Location'>
+        <App_Location_Fields
+          serverId={serverId}
+          vmid={vmid}
+          onChange={(nextServerId, nextVmid) => {
+            setServerId(nextServerId);
+            setVmid(nextVmid);
+          }}
+          className='Forgejo_Account_Modal_Location_Fields'
+          fieldClassName='Forgejo_Account_Modal_Field'
+          errorClassName='Forgejo_Account_Modal_Hint error'
+        />
+        <span className='Forgejo_Account_Modal_Hint'>{t('apps.account.location.connectHint')}</span>
+      </div>
+
+      <div className='Forgejo_Account_Modal_Actions'>
+        <button className='Cancel_Button' onClick={onClose} disabled={loading}>
+          {t('common:actions.cancel')}
+        </button>
+        <button className='Save_Button' onClick={handleSave} disabled={loading || !canSave}>
+          {t('nginxProxyManagerModal.connect')}
+        </button>
+      </div>
+    </Modal_Shell>
   );
 };
 

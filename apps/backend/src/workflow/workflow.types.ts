@@ -2,6 +2,10 @@ import { haOperation } from './homeAssistantOperations';
 import { openGymOperation } from './openGymOperations';
 import { trekOperation } from './trekOperations';
 import { adguardOperation } from './adguardOperations';
+import { nextcloudOperation } from './nextcloudOperations';
+import { forgejoOperation } from './forgejoOperations';
+import { dispatcharrOperation } from './dispatcharrOperations';
+import { gameTrackerOperation } from './gametrackerOperations';
 import { proxmoxOperation } from './proxmoxOperations';
 
 /**
@@ -32,6 +36,11 @@ export const NODE_TYPES = [
   'opengym',
   'trek',
   'adguard',
+  'nextcloud',
+  'forgejo',
+  'dispatcharr',
+  'gametracker',
+  'ping',
   'doc',
   'update',
 ] as const;
@@ -194,6 +203,8 @@ export interface WorkflowOnError {
 /** As regras do workflow (coluna `settings`). */
 export interface WorkflowSettings {
   maxSendsPerDay?: number;
+  /** Teto de tokens de IA por dia (Lisboa) do workflow; sem valor ou 0 = sem teto. */
+  maxTokensPerDay?: number;
   quietFrom?: string;
   quietTo?: string;
   retentionDays?: number;
@@ -343,6 +354,10 @@ export function nodePorts(
         : ['out'];
     case 'update':
       return [...updateOperation(node.config.operation).ports];
+    case 'proxmox':
+      return node.config.operation === 'guest.manualStop'
+        ? ['sim', 'nao']
+        : ['out'];
     default:
       return ['out'];
   }
@@ -364,6 +379,16 @@ export function isWriteNode(node: Pick<WorkflowNode, 'type' | 'config'>) {
     return trekOperation(node.config.operation)?.write !== false;
   if (node.type === 'adguard')
     return adguardOperation(node.config.operation)?.write !== false;
+  if (node.type === 'nextcloud')
+    return nextcloudOperation(node.config.operation)?.write !== false;
+  if (node.type === 'forgejo')
+    return forgejoOperation(node.config.operation)?.write !== false;
+  if (node.type === 'dispatcharr')
+    return dispatcharrOperation(node.config.operation)?.write !== false;
+  if (node.type === 'ping')
+    return node.config.notify !== false || node.config.todo !== false;
+  if (node.type === 'gametracker')
+    return gameTrackerOperation(node.config.operation)?.write !== false;
   if (node.type === 'update') return node.config.operation !== 'update.hasMore';
   if (node.type === 'doc') return true;
   return ['notify', 'chat', 'todo', 'board', 'agent', 'subworkflow'].includes(
@@ -395,6 +420,11 @@ export const NODE_LABELS: Record<NodeType, string> = {
   opengym: 'openGym',
   trek: 'TREK',
   adguard: 'AdGuard',
+  nextcloud: 'Nextcloud',
+  forgejo: 'Forgejo',
+  dispatcharr: 'Dispatcharr',
+  gametracker: 'GamesTracker',
+  ping: 'Ping',
   doc: 'Escrever registo',
   update: 'Atualização',
 };

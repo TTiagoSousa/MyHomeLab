@@ -27,6 +27,7 @@ export async function runCommand(
     reason: input.reason,
     requestedBy: agentKey,
     turnId: context.turnId,
+    signal: context.signal,
   });
   return describeResult(row);
 }

@@ -1,6 +1,9 @@
 import { Agent } from 'https';
 import axios, { AxiosInstance } from 'axios';
 
+/** Erros seguidos ao perguntar pelo estado de uma tarefa antes de desistir. */
+const WAIT_TASK_MAX_FAILURES = 5;
+
 export interface ProxmoxNode {
   node: string;
   /** "online", "offline" ou "unknown" (num cluster). */
@@ -136,6 +139,16 @@ export interface ProxmoxZfsPool {
   frag?: number;
 }
 
+/** Uma tarefa do histórico de um nó (ex.: vzshutdown de um CT, com quem a pediu). */
+export interface ProxmoxTaskEntry {
+  type: string;
+  upid: string;
+  user?: string;
+  tokenid?: string;
+  starttime?: number;
+  status?: string;
+}
+
 export type RrdTimeframe = 'hour' | 'day' | 'week' | 'month';
 
 /** Um snapshot de uma VM ou CT. "current" é o estado atual, não um snapshot. */
@@ -191,6 +204,8 @@ export interface ProxmoxClient {
   runningTasks(
     node: string,
   ): Promise<{ type: string; id?: string; upid: string }[]>;
+  /** As últimas tarefas de um CT ou VM (as que já acabaram e as a correr), da mais recente. */
+  guestTasks(ref: ProxmoxGuestRef, limit?: number): Promise<ProxmoxTaskEntry[]>;
   nodeHistory(
     node: string,
     timeframe: RrdTimeframe,
@@ -406,11 +421,20 @@ export function createProxmoxClient(conn: ProxmoxConnection): ProxmoxClient {
       request('put', `${guestPath(ref)}/resize`, { disk, size }),
     async waitTask(node, upid, timeoutMs = 120_000) {
       const started = Date.now();
+      // Uma falha de rede momentânea não quer dizer que a tarefa falhou: só desiste
+      // depois de WAIT_TASK_MAX_FAILURES erros seguidos (a tarefa continua no Proxmox).
+      let failures = 0;
       for (;;) {
-        const task = await get<{ status: string; exitstatus?: string }>(
-          `/nodes/${encodeURIComponent(node)}/tasks/${encodeURIComponent(upid)}/status`,
-        );
-        if (task.status === 'stopped') return task.exitstatus ?? 'OK';
+        try {
+          const task = await get<{ status: string; exitstatus?: string }>(
+            `/nodes/${encodeURIComponent(node)}/tasks/${encodeURIComponent(upid)}/status`,
+          );
+          failures = 0;
+          if (task.status === 'stopped') return task.exitstatus ?? 'OK';
+        } catch (error) {
+          failures += 1;
+          if (failures >= WAIT_TASK_MAX_FAILURES) throw error;
+        }
         if (Date.now() - started > timeoutMs) return 'a correr';
         await new Promise((resolve) => setTimeout(resolve, 2_000));
       }
@@ -440,6 +464,10 @@ export function createProxmoxClient(conn: ProxmoxConnection): ProxmoxClient {
     runningTasks: (node) =>
       get<{ type: string; id?: string; upid: string }[]>(
         `/nodes/${encodeURIComponent(node)}/tasks?source=active`,
+      ),
+    guestTasks: (ref, limit = 50) =>
+      get<ProxmoxTaskEntry[]>(
+        `/nodes/${encodeURIComponent(ref.node)}/tasks?source=all&vmid=${ref.guest.vmid}&limit=${limit}`,
       ),
     nodeStatus: (node) =>
       get<ProxmoxNodeStatus>(`/nodes/${encodeURIComponent(node)}/status`),

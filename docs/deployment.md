@@ -40,9 +40,9 @@ with its own `add_header`), and `server_tokens` is off.
 | Script | Runs on | What it does |
 |---|---|---|
 | `ct-create.sh` | Proxmox host | Asks for the settings, creates the CT, clones the repo and runs `install.sh` inside it |
-| `install.sh` | inside the CT | Packages, Node, PostgreSQL, environment file and secrets, build, migrations, systemd units, nginx, backup cron, first admin user. Safe to re-run: existing config, secrets and data are kept |
-| `update.sh` (`myhomelab-update`) | inside the CT | Fetch, checkout, `npm ci`, build, database dump, migrations, publish frontend, rewrite units, nginx, cron and the root copy of the scripts, restart — with rollback |
-| `backup.sh` | cron, 03:30 | `pg_dump` to `/var/backups/myhomelab`, 14 days of retention |
+| `install.sh` | inside the CT | Packages, Node (major version from `.nvmrc`), PostgreSQL, environment file and secrets, build, migrations, systemd units, nginx, backup cron, root's copy of the repository, first admin user. Safe to re-run: existing config, secrets and data are kept (with data, the database is dumped before migrating and put back if the migrations fail; a missing environment file gets a new database password that is also set on the role) |
+| `update.sh` (`myhomelab-update`) | inside the CT | Fetch into root's copy of the repository, signature check, checkout, Node, `npm ci` and build (the previous build moved aside), stop, database dump, migrations, rewrite units, nginx, cron and the root copy of the scripts, restart, publish frontend — with rollback |
+| `backup.sh` | cron, 03:30 | `pg_dump` to `/var/backups/myhomelab` (14 days), optional copy to `BACKUP_OFFSITE_DIR`, restore test on Sundays (`--verify` any day), result in `state/backup-status.json` |
 | `restore.sh` (`myhomelab-restore`) | inside the CT | Restores a full MyHomeLab backup (`.zip`), with rollback; also run by `myhomelab-restore.path` when a restore is requested from the app |
 | `config.sh` (`myhomelab-config`) | inside the CT | Menu to edit the settings; `--raw` opens the file in an editor |
 
@@ -51,6 +51,23 @@ run as it), so root never runs the scripts from there. `install.sh` and every up
 `lib.sh`, `update.sh`, `restore.sh`, `backup.sh` and `config.sh` to `/usr/local/lib/myhomelab`
 (root:root, 755/644); the systemd units, the backup cron and `/usr/bin/myhomelab-*` point at
 that copy.
+
+The app user could also change its repository's `remote.origin.url`, create a local `v99.0.0`
+tag or swap a script between the checkout and the copy. So updates fetch (HTTPS only) into a
+bare repository that only root writes, `/var/lib/myhomelab-updates/repo.git`, pick the version
+and commit there, check the tag's signature, hand that commit to the app's repository and copy
+root's scripts **from that bare repository** (`git show <commit>:deploy/proxmox/…`). On older
+installs it is created on the first update from the origin of the time (or from
+`MYHOMELAB_REPO_URL`).
+
+**Signed releases.** With `/etc/myhomelab/allowed_signers` (the `ssh-keygen` allowed-signers
+format: one `email namespaces="git" ssh-ed25519 AAAA…` line per key), only tags signed by one of
+those keys are installed; without the file the update only warns. `npm run release -- --push`
+signs the tag (`git tag -s`) when git has a `user.signingkey`.
+
+The environment file is never sourced: `load_env` reads `/etc/myhomelab/myhomelab.env` line by
+line (like systemd's `EnvironmentFile`), so a value with `$(…)` stays text, and
+`myhomelab-config` refuses `"`, `$`, `` ` `` and `\`.
 
 ## 1. Create and install
 
@@ -123,6 +140,11 @@ The menu lists each setting with its current value (secrets masked). The databas
 |---|---|
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Gmail and Google Tasks. Register `<APP_URL>/api/connected-account/google/callback` as the redirect URI |
 | `GOOGLE_AGENT_CLIENT_ID`, `GOOGLE_AGENT_CLIENT_SECRET` | Optional. The OAuth client for the agents' Gmail and Google Drive MCP (below) |
+| `TRUSTED_PROXIES` | The reverse proxy in front (e.g. Nginx Proxy Manager): IPs or CIDRs, comma-separated. Without it every request seems to come from the proxy and the login limit blocks everyone at once |
+| `BACKUP_OFFSITE_DIR` | A folder mounted from another machine (NFS, SMB…) that receives a copy of each daily dump. Without it the backups only live in the CT and the app warns the admins |
+
+`TRUSTED_PROXIES` and `BACKUP_OFFSITE_DIR` can also be passed to the installer as environment
+variables.
 
 ### Gmail and Google Drive MCP for the agents (optional)
 
@@ -159,7 +181,9 @@ integration.
 
 ### AI (Claude)
 
-The installer installs the Claude CLI. Sign it in once, either inside the CT as the service
+The installer (and every update) installs the Claude CLI at the version pinned in
+`deploy/proxmox/claude-code.version`; a new Claude Code version only arrives when that file
+changes. Sign it in once, either inside the CT as the service
 user:
 
 ```bash
@@ -190,13 +214,24 @@ How it works:
    `myhomelab-updater.service`, which runs `/usr/local/lib/myhomelab/update.sh --from-request`.
 3. The script reads the request as the `myhomelab` user (and only if it is a regular file,
    not a symlink), writes progress to `state/status.json` and output to `state/update.log`,
-   and runs one update at a time. Steps: fetch, build, dump, migrate, publish, configure,
-   restart. After the checkout, stage 1 copies the new version's scripts to a root-only
-   temporary folder and stage 2 runs from there; the configure step installs that copy in
-   `/usr/local/lib/myhomelab`.
+   and runs one update at a time. Steps: fetch (root's copy of the repository, signature
+   check, checkout of that commit), space (1.5 GB free for the app, 300 MB for the backups),
+   node (the `.nvmrc` major version, latest patch), build (the running build — `node_modules`,
+   `dist`, the Prisma client — is moved aside to `/opt/myhomelab/.previous-build` first; the
+   backend keeps running meanwhile), stop, dump, migrate, configure, restart, publish. The
+   backend only stops after the build, so the dump is taken with nothing writing and the old
+   code never runs on the new schema. The new frontend goes live after the restart, and the
+   previous version's `/assets` files stay until the next update, so pages already open keep
+   working. Stage 1 copies the new version's scripts from root's copy of the repository to a
+   root-only temporary folder and stage 2 runs from there; the configure step installs that copy
+   in `/usr/local/lib/myhomelab`.
 4. **Rollback**: if any step fails, it restores the database from the pre-update dump (if
-   migrations had started), checks out the previous version, rebuilds, puts back the units,
-   the nginx site, the cron and `/usr/local/lib/myhomelab` as they were, and restarts — the
+   migrations had started) — loaded into a separate database and swapped in by name only at the
+   end, so a dump that does not load leaves the current database untouched and the backend is
+   started again instead of left stopped —, checks out the previous commit and moves the
+   previous build back (**no download, no compile**; it only rebuilds when the build on disk
+   was of an unknown commit), puts back the units, the nginx site, the cron and
+   `/usr/local/lib/myhomelab` as they were, restarts and republishes the previous frontend — the
    app keeps running on the version it had.
 5. **Installed version**: only an update that finishes (or a rollback that works) writes
    `state/installed-commit`, and the app shows that commit's version instead of git's `HEAD`.
@@ -209,7 +244,10 @@ The app refuses to update or restore MyHomeLab while an app update is installing
 verifying, an agent run is in progress, or (for an update) a restore is requested or running
 — the message lists what is running. If the updater or the restorer still finds the lock
 taken, it removes the request (and, for a restore, the zip and the password) and writes a
-`failed` status, so the request does not stay queued.
+`failed` status, so the request does not stay queued. The request is always removed, even
+when the running job is an update of its own (otherwise the `.path` unit re-triggers until
+systemd stops watching it); a cron entry every 10 minutes restarts the `.path` units if systemd
+did stop them, and a request still waiting after 15 minutes is shown as such in the app.
 
 `/var/lib/myhomelab-updates` belongs to root. `requests/` (myhomelab, 750) only holds the
 requests; `state/` (root:myhomelab, 750) holds the status, logs and lock, written with
@@ -257,11 +295,27 @@ Before migrations, the database is dumped to
 journalctl -u myhomelab -f                       # backend logs
 systemctl status myhomelab nginx postgresql
 /usr/local/lib/myhomelab/backup.sh               # back up now
+/usr/local/lib/myhomelab/backup.sh --verify      # back up now and test restoring it
 gunzip -c /var/backups/myhomelab/<file>.sql.gz | runuser -u postgres -- psql -d myhomelab   # restore
 ```
 
 A Proxmox `vzdump` of the container is useful too, but a snapshot taken while PostgreSQL is
 running is not always consistent — the daily dump is what guarantees the database.
+
+The daily dump waits for a running update or restore (same lock), leaves no `.tmp` behind on a
+full disk and, with `BACKUP_OFFSITE_DIR` (must be a mount point), copies the dump there. **On
+Sundays it is restored into a separate database** (`myhomelab_verify`), checked for users and
+dropped. The result goes to `/var/lib/myhomelab-updates/state/backup-status.json`; every 30
+minutes the backend reads it and notifies the admins when the last backup failed, is older
+than 36 hours or has no copy outside the CT.
+
+**Health.** `GET /api/system/health` (admins) checks the database, that every migration is
+applied, the last backup, the free disk space and that Claude Code starts. `GET /api/healthz`
+(public) only says whether the backend and the database answer (503 if not), for an external
+monitor.
+
+After a full-backup restore, the `Database:` and `TOKEN_ENCRYPTION_KEY:` lines of
+`/root/myhomelab-credentials.txt` are updated to the restored values.
 
 ### Full MyHomeLab backups (Admin → Backup)
 
@@ -288,7 +342,9 @@ password a backup cannot be restored.
 - **Download:** Admin → Backup → *Create and download*.
 - **Scheduled:** add a backup job in the same section, to a Nextcloud destination or to
   *This server* (a `LOCAL` destination: a folder on the CT, `BACKUP_LOCAL_DIR`, by default
-  `/var/lib/myhomelab/myhomelab-backups`). With frequency and retention.
+  `/var/lib/myhomelab/myhomelab-backups`; two such destinations cannot share a folder). With
+  frequency and retention; a failed run is retried after an hour instead of waiting for the
+  next full period, and a failed clean-up of old backups does not mark the backup as failed.
 - **Restore from the app:** Admin → Backup → *Restore a backup* (file, password, type
   `REPOR`). The backend opens the zip with the password and checks it (a backup from a newer
   version than the installed one is refused), leaves it and the password in
@@ -309,7 +365,7 @@ keys made deferrable while loading, it empties every table and inserts the `.jso
 (`json_populate_recordset`; columns that no longer exist are skipped, new ones get their
 default), then resets the sequences. It then merges the backup's environment into
 `/etc/myhomelab/myhomelab.env` itself — every key except the machine's wiring and the unsafe
-ones, and only values without characters the shell would expand, since root sources that file
+ones, and only values without characters the shell would expand
 (an invalid value in one of the four login keys fails the restore; in any other key, this
 server's value is kept) —, swaps in the Claude Code session (the previous one is kept until the
 end, for the rollback), runs the migrations and starts the backend, then checks

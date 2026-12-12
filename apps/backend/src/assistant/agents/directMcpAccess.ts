@@ -36,9 +36,21 @@ export function directMcpMode(
  * pelas ferramentas do MyHomeLab, com os cartões do chat e os travões delas.
  */
 const DESTRUCTIVE =
-  /(^|_)(delete|remove|destroy|drop|purge|trash|wipe|erase|uninstall|revoke|rollback|restore|reset|truncate|kill|send|forward|reply)(_|$)/i;
+  /(^|_)(delete|remove|destroy|drop|purge|trash|wipe|erase|uninstall|revoke|rollback|restore|reset|truncate|kill|send|forward|reply|cancel|unlink|unsubscribe|overwrite|book|pay|purchase|checkout|transfer)(_|$)/i;
 
-export const isDestructiveMcpTool = (name: string) => DESTRUCTIVE.test(name);
+/**
+ * O nome em palavras separadas por "_": "deleteTrip", "send-email", "Trips.Remove" e
+ * "HTTPDelete" ficam "delete_trip", "send_email", "trips_remove" e "http_delete".
+ */
+const words = (name: string) =>
+  name
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2')
+    .replace(/[^A-Za-z0-9]+/g, '_')
+    .toLowerCase();
+
+export const isDestructiveMcpTool = (name: string) =>
+  DESTRUCTIVE.test(words(name));
 
 /**
  * A lista explícita das ferramentas permitidas de um MCP (mcp__<servidor>__<nome>), nunca

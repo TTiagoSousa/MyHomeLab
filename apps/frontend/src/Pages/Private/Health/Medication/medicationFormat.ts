@@ -28,7 +28,17 @@ export const formatFrequency = (t: Translate, medication: Pick<Medication, 'time
 export const todayInput = () => dateInput(new Date());
 
 export const isStillTaking = (medication: Pick<Medication, 'endDate'>) =>
-  !medication.endDate || medication.endDate > todayInput();
+  !medication.endDate || medication.endDate >= todayInput();
+
+export const hasStarted = (medication: Pick<Medication, 'startDate'>) =>
+  !medication.startDate || medication.startDate <= todayInput();
+
+export const stopDate = (medication: Pick<Medication, 'startDate'>) => {
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  const day = dateInput(yesterday);
+  return medication.startDate && medication.startDate > day ? medication.startDate : day;
+};
 
 export const formatFullDate = (day: string) =>
   new Date(`${day}T12:00:00Z`).toLocaleDateString(dateLocale(), {

@@ -9,6 +9,7 @@ import {
 import { ConnectionProvider } from 'src/generated/prisma/client/client';
 import { SUBAGENT_MODEL } from '../claude-agent.client';
 import { mapWithLimit } from 'src/utils/concurrency/mapWithLimit';
+import { lisbonInstant, lisbonToday } from 'src/utils/lisbonTime';
 
 const MAX_MESSAGES = 40;
 
@@ -21,12 +22,13 @@ const SUMMARY_SYSTEM_PROMPT =
   '(sem #, **, listas com - ou *). Frases curtas separadas por linha em vez de marcadores. ' +
   'Destaca claramente no início se algo parece urgente ou importante, senão diz que não há nada de especial.';
 
+/**
+ * Desde a meia-noite de hoje em Portugal, em segundos desde 1970: o `after:AAAA/MM/DD`
+ * o Gmail lê na meia-noite do Pacífico, e a data do processo dependia do fuso da máquina.
+ */
 function todayGmailQuery(): string {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `in:inbox after:${year}/${month}/${day}`;
+  const midnight = lisbonInstant(lisbonToday(), '00:00');
+  return `in:inbox after:${Math.floor(midnight.getTime() / 1000)}`;
 }
 
 export async function summarizeEmailsToday(

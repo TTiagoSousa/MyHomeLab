@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Chevron } from '../../../Imports/icons';
 import './Global_Dropdown.scss';
+import { isActivationKey } from '../../../Service/activateOnKey';
 
 export interface Global_Dropdown_Option {
   value: string;
@@ -40,6 +41,7 @@ const Global_Dropdown = ({
   const [position, setPosition] = useState({ top: 0, left: 0, width: 0 });
   const fieldRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   const updatePosition = () => {
     if (!fieldRef.current) return;
@@ -66,7 +68,9 @@ const Global_Dropdown = ({
     };
 
     const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close();
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      close();
     };
 
     const handleReposition = () => updatePosition();
@@ -83,6 +87,16 @@ const Global_Dropdown = ({
       window.removeEventListener('resize', handleReposition);
     };
   }, [open]);
+
+  const choose = (optionValue: string) => {
+    onChange?.(optionValue);
+    close();
+  };
+
+  const chooseFromKeyboard = (optionValue: string) => {
+    choose(optionValue);
+    triggerRef.current?.focus();
+  };
 
   const selectedOption = options.find((option) => option.value === value);
 
@@ -101,7 +115,10 @@ const Global_Dropdown = ({
       <button
         id={id}
         type='button'
+        ref={triggerRef}
         className='Dropdown_Field_Trigger'
+        aria-haspopup='listbox'
+        aria-expanded={open}
         disabled={disabled}
         onClick={() => (open ? close() : setOpen(true))}
       >
@@ -129,6 +146,7 @@ const Global_Dropdown = ({
             )}
 
             <ul
+              role='listbox'
               className='Dropdown_Field_Options'
               style={{
                 maxHeight:
@@ -145,9 +163,14 @@ const Global_Dropdown = ({
                 <li
                   key={option.value}
                   className={option.value === value ? 'Selected' : ''}
-                  onClick={() => {
-                    onChange?.(option.value);
-                    close();
+                  role='option'
+                  aria-selected={option.value === value}
+                  tabIndex={0}
+                  onClick={() => choose(option.value)}
+                  onKeyDown={(event) => {
+                    if (!isActivationKey(event.key)) return;
+                    event.preventDefault();
+                    chooseFromKeyboard(option.value);
                   }}
                 >
                   {option.label}

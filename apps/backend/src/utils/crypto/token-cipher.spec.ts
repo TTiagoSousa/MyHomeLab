@@ -26,4 +26,29 @@ describe('token-cipher', () => {
       decryptToken([iv, tag, bytes.toString('base64')].join('.')),
     ).toThrow();
   });
+
+  describe('rotação da chave', () => {
+    const current = process.env.TOKEN_ENCRYPTION_KEY;
+    afterEach(() => {
+      process.env.TOKEN_ENCRYPTION_KEY = current;
+      delete process.env.TOKEN_ENCRYPTION_KEY_PREVIOUS;
+    });
+
+    it('lê com a chave anterior um valor cifrado antes da troca', () => {
+      const old = randomBytes(32).toString('base64');
+      process.env.TOKEN_ENCRYPTION_KEY = old;
+      const value = encryptToken('antigo');
+      process.env.TOKEN_ENCRYPTION_KEY = randomBytes(32).toString('base64');
+      process.env.TOKEN_ENCRYPTION_KEY_PREVIOUS = old;
+      expect(decryptToken(value)).toBe('antigo');
+      expect(decryptToken(encryptToken('novo'))).toBe('novo');
+    });
+
+    it('sem chave anterior, um valor de outra chave continua a falhar', () => {
+      process.env.TOKEN_ENCRYPTION_KEY = randomBytes(32).toString('base64');
+      const value = encryptToken('x');
+      process.env.TOKEN_ENCRYPTION_KEY = randomBytes(32).toString('base64');
+      expect(() => decryptToken(value)).toThrow();
+    });
+  });
 });

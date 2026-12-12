@@ -5,6 +5,7 @@ import Global_Input from '../../Inputs/Global_Input/Global_Input';
 import Global_Dropdown from '../../Inputs/Global_Dropdown/Global_Dropdown';
 import { FREQUENCY_OPTIONS } from '../../../Constants/runFrequency';
 import type { useOpenGym } from '../../../Hooks/Health/useOpenGym';
+import type { OpenGymPendingDelete } from '../../../Hooks/Health/healthTypes';
 import { dateLocale } from '../../../i18n';
 import Health_OpenGym_Status from './Health_OpenGym_Status';
 import OpenGym_Account_Modal from '../OpenGym_Account_Modal/OpenGym_Account_Modal';
@@ -23,7 +24,7 @@ const whenLabel = (iso: string) =>
 
 const Health_Import_OpenGym = ({ openGym, onSynced, onClose }: Health_Import_OpenGym_Props) => {
   const { t } = useTranslation('health');
-  const { connection, status, loading, busy, fetchStatus, connect, connectApp, updateSettings, syncNow, disconnect } = openGym;
+  const { connection, status, loading, busy, fetchStatus, connect, connectApp, updateSettings, previewSync, syncNow, disconnect } = openGym;
   const { connectedAccounts: apps, loading: loadingApps, fetchConnectedAccounts } = useConnectedAccounts('OPENGYM');
   const [baseUrl, setBaseUrl] = useState(DEFAULT_URL);
   const [code, setCode] = useState('');
@@ -31,6 +32,7 @@ const Health_Import_OpenGym = ({ openGym, onSynced, onClose }: Health_Import_Ope
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   const [pairOnly, setPairOnly] = useState(false);
   const [connectingApp, setConnectingApp] = useState(false);
+  const [pendingDeletes, setPendingDeletes] = useState<OpenGymPendingDelete[] | null>(null);
 
   if (loading || (!connection?.connected && loadingApps)) {
     return (
@@ -148,8 +150,19 @@ const Health_Import_OpenGym = ({ openGym, onSynced, onClose }: Health_Import_Ope
     );
   }
 
-  const handleSync = async () => {
+  const runSync = async () => {
+    setPendingDeletes(null);
     if (await syncNow()) onSynced();
+  };
+
+  const handleSync = async () => {
+    const deletes = await previewSync();
+    if (deletes === null) return;
+    if (deletes.length) {
+      setPendingDeletes(deletes);
+      return;
+    }
+    await runSync();
   };
 
   const handleDisconnect = async () => {
@@ -197,6 +210,19 @@ const Health_Import_OpenGym = ({ openGym, onSynced, onClose }: Health_Import_Ope
       {connection.sync?.unchanged && <span className='Health_Import_Modal_Info'>{t('import.openGym.unchanged')}</span>}
       {connection.lastError && <span className='Health_Import_Modal_Info error'>{connection.lastError}</span>}
 
+      {pendingDeletes && (
+        <div className='Health_Import_OpenGym_Deletes'>
+          <span className='Health_Import_Modal_Info error'>{t('import.openGym.deletesTitle')}</span>
+          <ul>
+            {pendingDeletes.map((workout) => (
+              <li key={workout.id}>
+                {workout.title ?? t('import.openGym.untitledWorkout')} · {new Date(workout.startAt).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <div className='Health_Import_OpenGym_Settings'>
         <label className='Health_Import_OpenGym_Toggle'>
           <input
@@ -235,9 +261,20 @@ const Health_Import_OpenGym = ({ openGym, onSynced, onClose }: Health_Import_Ope
           : t(connection.accountId ? 'import.openGym.stopApp' : 'import.openGym.disconnect')}
       </button>
       {closeButton}
-      <button type='button' className='Health_Import_Modal_Submit' disabled={busy} onClick={() => void handleSync()}>
-        {busy ? t('import.openGym.syncing') : t('import.openGym.syncNow')}
-      </button>
+      {pendingDeletes ? (
+        <>
+          <button type='button' className='Health_Import_Modal_Close' disabled={busy} onClick={() => setPendingDeletes(null)}>
+            {t('import.openGym.cancelDeletes')}
+          </button>
+          <button type='button' className='Health_Import_Modal_Close danger' disabled={busy} onClick={() => void runSync()}>
+            {busy ? t('import.openGym.syncing') : t('import.openGym.confirmDeletes')}
+          </button>
+        </>
+      ) : (
+        <button type='button' className='Health_Import_Modal_Submit' disabled={busy} onClick={() => void handleSync()}>
+          {busy ? t('import.openGym.syncing') : t('import.openGym.syncNow')}
+        </button>
+      )}
     </div>
     </>
   );

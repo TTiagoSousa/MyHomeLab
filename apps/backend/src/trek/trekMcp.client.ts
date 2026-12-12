@@ -1,5 +1,7 @@
 import axios from 'axios';
 import { Agent } from 'https';
+import { secretFingerprint } from 'src/integrations/secretFingerprint';
+import { singleFlight } from 'src/integrations/singleFlight';
 import { AppIntegrationError } from 'src/integrations/app-integration.error';
 
 /** Uma ferramenta do servidor MCP do TREK, como o tools/list a devolve. */
@@ -31,8 +33,10 @@ const toolCache = new Map<string, { at: number; tools: TrekMcpTool[] }>();
 const TOOLS_CACHE_MS = 10 * 60_000;
 
 const root = (baseUrl: string) => baseUrl.trim().replace(/\/+$/, '');
+/** O client secret entra na chave: mudá-lo deixa de usar o token e a sessão antigos. */
 const keyOf = (credentials: TrekMcpCredentials) =>
-  `${root(credentials.baseUrl)}|${credentials.clientId}`;
+  `${root(credentials.baseUrl)}|${credentials.clientId}|${secretFingerprint(credentials.clientSecret)}`;
+const tokenOnce = singleFlight<string>();
 
 const explain = (error: unknown, what: string) => {
   if (error instanceof AppIntegrationError) return error;
@@ -68,6 +72,10 @@ async function accessToken(credentials: TrekMcpCredentials, fresh = false) {
   const key = keyOf(credentials);
   const cached = tokens.get(key);
   if (!fresh && cached && cached.until > Date.now()) return cached.token;
+  return tokenOnce(key, () => requestToken(credentials, key));
+}
+
+async function requestToken(credentials: TrekMcpCredentials, key: string) {
   try {
     const { data } = await axios.post<{
       access_token?: string;
@@ -288,9 +296,19 @@ export function forgetTrekMcp(credentials: TrekMcpCredentials) {
   toolCache.delete(key);
 }
 
-/** Se uma ferramenta só lê (a anotação do TREK, ou o nome quando não a tem). */
+/** As palavras de um nome que mostram que a ferramenta muda alguma coisa. */
+const WRITE_WORD =
+  /(^|_)(create|add|update|set|edit|delete|remove|move|copy|import|upload|toggle|reorder|assign|unassign|archive|restore|send|share|invite|clear|reset|mark|check_in|checkin|save|write|put|post|patch)(_|$)/;
+
+/**
+ * Se uma ferramenta só lê: a anotação do TREK; sem ela, o nome — e só quando começa por
+ * uma palavra de leitura e não tem nenhuma de escrita ("get_or_create_…", "check_in_…"
+ * mexem). Na dúvida, escreve.
+ */
 export const isReadOnlyTool = (tool: TrekMcpTool) =>
   tool.annotations?.readOnlyHint ??
-  /^(list|get|search|read|find|lookup|show|count|check|describe)_/.test(
-    tool.name,
-  );
+  (!tool.annotations?.destructiveHint &&
+    /^(list|get|search|read|find|lookup|show|count|describe)_/.test(
+      tool.name,
+    ) &&
+    !WRITE_WORD.test(tool.name.replace(/^[a-z]+_/, '')));

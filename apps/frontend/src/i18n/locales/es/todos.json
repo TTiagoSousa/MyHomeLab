@@ -59,7 +59,10 @@
     "delete": "Borrar la lista",
     "confirmDelete": "Sí, borrar con las tareas",
     "deleteWarning_one": "Borra la lista, la tarea pendiente y las hechas.",
-    "deleteWarning_other": "Borra la lista, las {{count}} tareas pendientes y las hechas."
+    "deleteWarning_other": "Borra la lista, las {{count}} tareas pendientes y las hechas.",
+    "deleteSyncedWarning": "Está sincronizada: también se borra en las cuentas vinculadas (Google Tasks, Nextcloud).",
+    "newSub": "Nueva sublista",
+    "subPlaceholder": "Nombre de la sublista"
   },
   "detail": {
     "title": "Tarea",

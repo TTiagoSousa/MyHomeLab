@@ -54,7 +54,7 @@ export function parseLisbonDate(value: string): Date | null {
 }
 
 /** Minutos de diferença do fuso para UTC nesse instante (Lisboa: 0 ou 60). */
-function zoneOffsetMinutes(date: Date, timeZone: string): number {
+export function zoneOffsetMinutes(date: Date, timeZone: string): number {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone,
     hourCycle: 'h23',

@@ -21,7 +21,15 @@ export class ServiceMonitorScheduler {
     if (this.checkingServices) return;
     this.checkingServices = true;
     try {
-      await this.monitors.syncApps();
+      // Um erro a acertar as apps não pode saltar a verificação dos serviços.
+      await this.monitors
+        .syncApps()
+        .catch((error: unknown) =>
+          this.logger.error(
+            'Falha a acertar os serviços das apps',
+            error instanceof Error ? error.stack : undefined,
+          ),
+        );
       await this.monitors.checkDue();
     } catch (error) {
       this.logger.error(

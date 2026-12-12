@@ -120,6 +120,13 @@
     svg{ width: 13px; height: 13px; }
   }
 
+  .Assistant_Side_more{
+    @include Mixin.Ghost_Button;
+    flex-shrink: 0;
+    height: 30px;
+    font-size: 12px;
+  }
+
   .Assistant_Side_list{
     flex: 1;
     min-height: 0;
@@ -840,6 +847,12 @@
         color: var(--accent-bright);
       }
       &:focus-visible{ outline: 2px solid var(--accent); outline-offset: 2px; }
+    }
+
+    .Assistant_Mode_until{
+      margin-left: 4px;
+      color: var(--health-amber);
+      font-weight: 600;
     }
 
     .Assistant_Mode_rules{

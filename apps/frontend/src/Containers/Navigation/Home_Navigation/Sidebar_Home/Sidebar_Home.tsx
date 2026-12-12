@@ -8,6 +8,7 @@ import { useServers } from '../../../../Hooks/Servers/useServers';
 import { useNotificationCount } from '../../../../Hooks/Notifications/useNotificationCount';
 import * as Icon from '../../../../Imports/icons';
 import './Sidebar_Home.scss';
+import { activateOnKey } from '../../../../Service/activateOnKey';
 
 interface Sidebar_Home_Props {
   open?: boolean;
@@ -82,7 +83,11 @@ export const Sidebar_Home: React.FC<Sidebar_Home_Props> = ({ open = false }) => 
                   {item.subItems ? (
                     <div
                       className={`Menu_Item has-submenu`}
+                      role='button'
+                      tabIndex={0}
+                      aria-expanded={expandedMenus.has(item.id)}
                       onClick={() => toggleMenu(item.id)}
+                      onKeyDown={activateOnKey(() => toggleMenu(item.id))}
                     >
                       <span className="menu-icon"><item.icon /></span>
                       <span className="menu-label">{t(item.labelKey)}</span>

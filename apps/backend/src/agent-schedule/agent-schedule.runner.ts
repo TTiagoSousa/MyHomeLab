@@ -22,10 +22,19 @@ import { scheduleNotice } from './helpers/scheduleNotice';
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
+/**
+ * Quantos disparos correm ao mesmo tempo. Os que passam ficam para o minuto seguinte
+ * (continuam em atraso, por isso o due() volta a dá-los): sem teto, muitos à mesma hora
+ * punham o servidor e o gasto da IA a disparar de uma vez.
+ */
+const MAX_PARALLEL = 3;
+
 @Injectable()
 export class AgentScheduleRunner implements OnApplicationBootstrap {
   private readonly logger = new Logger(AgentScheduleRunner.name);
   private ticking = false;
+  /** Os disparos a correr neste processo: um "Correr agora" não o corre outra vez. */
+  private readonly running = new Set<string>();
 
   constructor(
     private readonly schedules: AgentScheduleService,
@@ -50,6 +59,16 @@ export class AgentScheduleRunner implements OnApplicationBootstrap {
           : 'Interrompido: o MyHomeLab reiniciou enquanto corria.',
       );
     }
+  }
+
+  /** Todas as noites: tira os disparos de uma vez só que já correram há muito. */
+  @Cron('0 40 4 * * *', { name: 'Limpar disparos antigos' })
+  async pruneOnce(): Promise<void> {
+    await this.schedules
+      .pruneFinishedOnce()
+      .catch((error: unknown) =>
+        this.logger.warn(`Limpar disparos antigos: ${errorText(error)}`),
+      );
   }
 
   // De minuto a minuto: primeiro os "rever mais tarde" das atualizações, depois o
@@ -86,6 +105,8 @@ export class AgentScheduleRunner implements OnApplicationBootstrap {
             continue;
           }
         }
+        if (this.running.has(schedule.id)) continue;
+        if (this.running.size >= MAX_PARALLEL) break;
         const run = await this.schedules.claim(schedule);
         if (!run) continue;
         const plannedAt = schedule.nextRunAt;
@@ -106,11 +127,27 @@ export class AgentScheduleRunner implements OnApplicationBootstrap {
 
   async runNow(userId: string, id: string): Promise<void> {
     const schedule = await this.schedules.get(userId, id);
-    if (schedule.runs.some((run) => run.status === 'RUNNING')) {
+    if (schedule.repeat === 'TASK_ENTERS') {
+      throw new BadRequestException(
+        'Este disparo corre quando entra uma tarefa na coluna dele: não se corre à mão.',
+      );
+    }
+    if (
+      this.running.has(schedule.id) ||
+      schedule.runs.some((run) => run.status === 'RUNNING')
+    ) {
       throw new BadRequestException('Este agendamento já está a correr.');
     }
-    const run = await this.schedules.startRun(schedule.id);
-    void this.execute(schedule, run.id);
+    // Reservado já (antes de esperar pela base de dados): dois cliques seguidos ou o
+    // minuto do agendador a seguir não o correm duas vezes.
+    this.running.add(schedule.id);
+    try {
+      const run = await this.schedules.startRun(schedule.id);
+      void this.execute(schedule, run.id);
+    } catch (error) {
+      this.running.delete(schedule.id);
+      throw error;
+    }
   }
 
   /** `late`: a hora marcada de um disparo de uma vez que corre com mais de 6 h de atraso. */
@@ -119,6 +156,7 @@ export class AgentScheduleRunner implements OnApplicationBootstrap {
     runId: string,
     late: Date | null = null,
   ): Promise<void> {
+    this.running.add(schedule.id);
     const note = late ? lateNote(late) : null;
     try {
       const result = await this.assistant.runScheduled(
@@ -155,15 +193,24 @@ ${summary}`
           )
           .catch(() => undefined);
       }
-      if (schedule.toChat && result.reply.trim()) {
-        // A resposta vai para uma conversa nova do Jarvis, e avisa-se que chegou.
-        await this.assistant.postScheduledReply(schedule, result.reply);
-        if (schedule.notify)
-          await this.notify(
-            schedule,
-            notice ?? result.reply.trim().slice(0, 300),
-          );
-      } else if (notice && schedule.notify) await this.notify(schedule, notice);
+      // O disparo já correu bem e ficou gravado: uma falha a entregar a resposta ou o
+      // aviso fica no registo, mas não o passa a falhado.
+      try {
+        if (schedule.toChat && result.reply.trim()) {
+          // A resposta vai para uma conversa nova do Jarvis, e avisa-se que chegou.
+          await this.assistant.postScheduledReply(schedule, result.reply);
+          if (schedule.notify)
+            await this.notify(
+              schedule,
+              notice ?? result.reply.trim().slice(0, 300),
+            );
+        } else if (notice && schedule.notify)
+          await this.notify(schedule, notice);
+      } catch (error) {
+        this.logger.warn(
+          `Agendamento "${schedule.title}": correu bem, mas a resposta ou o aviso não foi entregue: ${errorText(error)}`,
+        );
+      }
     } catch (error) {
       const message = errorText(error);
       this.logger.warn(`Agendamento "${schedule.title}": ${message}`);
@@ -180,6 +227,8 @@ ${message}`
         .catch(() => undefined);
       // Um disparo que falha avisa sempre (mesmo os que estão sem avisos).
       await this.notify(schedule, `Não correu: ${message}`);
+    } finally {
+      this.running.delete(schedule.id);
     }
   }
 

@@ -91,6 +91,11 @@
     font-size: 13px;
     border-color: var(--navbar-vertical-default-link-color);
     color: var(--navbar-vertical-default-link-color);
+
+    &.error{
+      border-color: var(--danger-color);
+      color: var(--danger-color);
+    }
   }
 
   .EmailRules_search{
@@ -373,6 +378,30 @@
       .EmailRules_row_delete:hover{
         background-color: var(--danger-color-soft);
         color: var(--danger-color);
+      }
+
+      .EmailRules_row_confirm{
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+
+        .EmailRules_row_confirm_yes{
+          height: 26px;
+          padding: 0 10px;
+          border: none;
+          border-radius: 13px;
+          cursor: pointer;
+          font-size: 12px;
+          font-weight: 600;
+          background-color: var(--danger-color-soft);
+          color: var(--danger-color);
+        }
+
+        button:disabled{
+          opacity: 0.5;
+          cursor: default;
+        }
       }
     }
   }

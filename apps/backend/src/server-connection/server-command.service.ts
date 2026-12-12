@@ -27,12 +27,22 @@ import { snapshotBeforeCommand } from './helpers/snapshotBeforeCommand';
 import { verifySshHostKey } from './helpers/verifySshHostKey';
 import { PrismaServerHostKeyRepository } from './repositories/prisma/prisma-server-host-key-repository';
 import { DocsService } from 'src/docs/docs.service';
+import {
+  REMOTE_TIMEOUT_CODES,
+  withRemoteTimeout,
+} from './helpers/withRemoteTimeout';
+
+/** O tempo de um comando pedido por um agente (o mesmo de sempre do sshExec). */
+const COMMAND_TIMEOUT_S = 120;
+import { BOOT_TIME } from 'src/utils/bootTime';
 
 export interface CommandRequest {
   command: string;
   reason?: string;
   requestedBy?: string;
   turnId?: string;
+  /** O "Parar" da volta que o pediu: o comando no servidor para com ela. */
+  signal?: AbortSignal;
 }
 
 /**
@@ -73,7 +83,12 @@ export class ServerCommandService implements OnApplicationBootstrap {
     );
     await this.prisma.serverCommand
       .updateMany({
-        where: { status: ServerCommandStatus.RUNNING },
+        // Só os do processo anterior: um agendador pode já ter começado outro.
+        where: {
+          status: ServerCommandStatus.RUNNING,
+          createdAt: { lt: BOOT_TIME },
+          OR: [{ decidedAt: null }, { decidedAt: { lt: BOOT_TIME } }],
+        },
         data: {
           status: ServerCommandStatus.FAILED,
           output: 'Interrompido: o MyHomeLab reiniciou enquanto corria.',
@@ -183,7 +198,7 @@ export class ServerCommandService implements OnApplicationBootstrap {
         autoApproved: kind === 'read',
       },
     });
-    return this.execute(row, server);
+    return this.execute(row, server, input.signal);
   }
 
   /** O registo de uma atualização de app: o snapshot, os comandos, a verificação e, se falhar, a volta ao snapshot. */
@@ -353,6 +368,7 @@ export class ServerCommandService implements OnApplicationBootstrap {
   private async execute(
     row: ServerCommand,
     server: ServerConnection,
+    signal?: AbortSignal,
   ): Promise<ServerCommand> {
     const running = await this.prisma.serverCommand.update({
       where: { id: row.id },
@@ -383,9 +399,19 @@ export class ServerCommandService implements OnApplicationBootstrap {
     let output = '';
     let exitCode: number | null = null;
     try {
-      const result = await sshExec(this.target(server), row.command);
-      output = snapshot.note + result.output;
+      // O servidor corta o comando 5 s antes de a ligação fechar: não fica a correr lá.
+      const result = await sshExec(
+        this.target(server),
+        withRemoteTimeout(row.command, COMMAND_TIMEOUT_S - 5),
+        { timeoutMs: COMMAND_TIMEOUT_S * 1000, signal },
+      );
       exitCode = result.exitCode;
+      output =
+        snapshot.note +
+        result.output +
+        (exitCode !== null && REMOTE_TIMEOUT_CODES.includes(exitCode)
+          ? `\n(O comando passou de ${COMMAND_TIMEOUT_S - 5} s e foi terminado no servidor.)`
+          : '');
       if (exitCode !== 0) status = ServerCommandStatus.FAILED;
     } catch (error) {
       status = ServerCommandStatus.FAILED;

@@ -1,5 +1,7 @@
+import { truncatedList } from 'src/integrations/truncatedList';
 import { AppIntegrationError } from 'src/integrations/app-integration.error';
 import { describeFetchError, parseAppJson } from 'src/integrations/app-fetch';
+import { fetchSameOrigin } from 'src/integrations/fetchSameOrigin';
 
 // O Plane (gestão de projetos): a API pública em <endereço>/api/v1/workspaces/<slug>/…, com o
 // token pessoal (Definições do perfil → Personal Access Tokens) no cabeçalho "X-API-Key".
@@ -133,7 +135,7 @@ async function request<T>(
 ): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(url, {
+    response = await fetchSameOrigin(url, {
       ...init,
       signal: AbortSignal.timeout(20_000),
     });
@@ -242,7 +244,7 @@ export function createPlaneClient(
       items.push(...(page.results ?? []));
       cursor = page.next_page_results ? page.next_cursor : undefined;
     } while (cursor && items.length < max);
-    return items;
+    return cursor ? truncatedList(items, 'Plane', what) : items;
   };
   const project = (id: string) => `/projects/${encodeURIComponent(id)}`;
 

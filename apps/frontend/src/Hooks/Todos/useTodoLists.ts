@@ -27,10 +27,10 @@ export const useTodoLists = () => {
     fetchLists();
   }, []);
 
-  const createList = async (name: string): Promise<TodoList | null> => {
+  const createList = async (name: string, parentId?: string): Promise<TodoList | null> => {
     setSaving(true);
     try {
-      const response = await http.post(End_Points.Todo_Lists_Endpoint(), { name }, { withCredentials: true });
+      const response = await http.post(End_Points.Todo_Lists_Endpoint(), { name, ...(parentId ? { parentId } : {}) }, { withCredentials: true });
       await fetchLists();
       setAlert({ open: true, message: i18n.t('todos:alerts.listCreated', { name: response.data.name }), type: 'success' });
       return response.data;

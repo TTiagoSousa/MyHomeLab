@@ -60,6 +60,18 @@ export class PrismaCategoryRepository implements CategoryRepository {
     await this.prisma.category.delete({ where: { id } });
   }
 
+  /** Apaga só se a categoria não tiver serviços (o cascade do schema apagava-os). */
+  async deleteIfEmpty(id: string): Promise<boolean> {
+    const { count } = await this.prisma.category.deleteMany({
+      where: { id, services: { none: {} } },
+    });
+    return count > 0;
+  }
+
+  async countServices(id: string): Promise<number> {
+    return this.prisma.service.count({ where: { categoryId: id } });
+  }
+
   async decrementOrderAfter(userId: string, order: number): Promise<void> {
     await this.prisma.category.updateMany({
       where: { userId, order: { gt: order } },

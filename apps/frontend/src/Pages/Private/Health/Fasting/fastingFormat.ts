@@ -1,6 +1,6 @@
 import type { Fast, FastPayload } from '../../../../Hooks/Health/healthLogTypes';
 import { dateLocale } from '../../../../i18n';
-import { dateInput } from '../Shared/healthFormat';
+import { dateInput, fixed } from '../Shared/healthFormat';
 import { averageOf } from '../Wellbeing/wellbeingFormat';
 
 export const FAST_TARGETS = [12, 14, 16, 18, 20, 24];
@@ -11,7 +11,7 @@ export const FAST_REACHED_COLOR = '#10b981';
 
 export const fastDay = (fast: Fast) => dateInput(new Date(fast.startAt));
 
-export const formatHours = (hours: number | null) => (hours == null ? '—' : `${hours.toFixed(1)} h`);
+export const formatHours = (hours: number | null) => (hours == null ? '—' : `${fixed(hours, 1)} h`);
 
 export const formatMoment = (date: Date) =>
   date.toLocaleString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });

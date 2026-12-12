@@ -9,7 +9,7 @@ import type { Medication as MedicationEntry, MedicationKind } from '../../../../
 import Medication_Modal from '../../../../Components/Modals/Medication_Modal/Medication_Modal';
 import Medication_Active_Card from './Medication_Active_Card';
 import Medication_Past_Row from './Medication_Past_Row';
-import { MEDICATION_KINDS, formatDose, formatFrequency, isStillTaking, todayInput, toPayload } from './medicationFormat';
+import { MEDICATION_KINDS, formatDose, formatFrequency, hasStarted, isStillTaking, stopDate, toPayload } from './medicationFormat';
 
 type Editing = { medication: MedicationEntry | null } | null;
 
@@ -25,10 +25,11 @@ const Medication = () => {
   const past = visible
     .filter((medication) => !isStillTaking(medication))
     .sort((a, b) => (b.endDate ?? '').localeCompare(a.endDate ?? ''));
-  const schedule = active
+  const started = active.filter((medication) => hasStarted(medication));
+  const schedule = started
     .flatMap((medication) => medication.times.map((time) => ({ time, medication })))
     .sort((a, b) => a.time.localeCompare(b.time));
-  const withoutTime = active.filter((medication) => !medication.times.length);
+  const withoutTime = started.filter((medication) => !medication.times.length);
 
   return (
     <div className='Health_Dashboard'>
@@ -94,7 +95,7 @@ const Medication = () => {
                 medication={medication}
                 saving={saving}
                 onEdit={() => setEditing({ medication })}
-                onStop={() => void stopMedication(medication.id, toPayload(medication, { endDate: todayInput() }))}
+                onStop={() => void stopMedication(medication.id, toPayload(medication, { endDate: stopDate(medication) }))}
                 onRemove={() => void removeMedication(medication.id)}
               />
             ))}
@@ -102,7 +103,7 @@ const Medication = () => {
         </section>
       )}
 
-      {active.length > 0 && (
+      {started.length > 0 && (
         <section className='Health_card'>
           <div className='Health_card_head'>
             <div>

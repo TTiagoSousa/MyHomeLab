@@ -20,7 +20,8 @@ import {
 } from 'src/generated/prisma/client/client';
 
 /** Pastas com "/" entre níveis, sem ".." nem caracteres que o Nextcloud recusa. */
-const FOLDER_PATTERN = /^(?!.*(^|\/)\.\.?(\/|$))[^\\:*?"<>|]+$/;
+// Os espaços à volta contam como nada (o joinPath tira-os): " .." também é "..".
+const FOLDER_PATTERN = /^(?!.*(^|\/)\s*\.\.?\s*(\/|$))[^\\:*?"<>|]+$/;
 const FOLDER_MESSAGE =
   'A pasta só pode ter nomes separados por "/", sem ".." nem \\ : * ? " < > |';
 

@@ -24,12 +24,14 @@ export const useChatTurn = (conversationId: string | null, active: boolean) => {
   const [steps, setSteps] = useState<Chat_Step[]>([]);
   const [stopping, setStopping] = useState(false);
   const revRef = useRef(0);
+  const shownConversation = useRef(conversationId);
   const { setAlert } = useAlert();
 
   const fetchTurn = async () => {
     if (!conversationId) return;
     try {
       const response = await http.get<Chat_Turn>(End_Points.Assistant_Conversation_Turn_Endpoint(conversationId, revRef.current), { withCredentials: true });
+      if (shownConversation.current !== conversationId) return;
       const live = response.data.live;
       if (live) {
         if (live.rev < revRef.current) setSteps(live.steps);
@@ -38,19 +40,27 @@ export const useChatTurn = (conversationId: string | null, active: boolean) => {
       }
       setTurn(response.data);
     } catch {
-      setTurn(null);
+      if (shownConversation.current === conversationId) setTurn(null);
     }
   };
 
   useEffect(() => {
+    shownConversation.current = conversationId;
     setTurn(null);
     setSteps([]);
     setStopping(false);
     revRef.current = 0;
     if (!active || !conversationId) return;
     fetchTurn();
-    const timer = setInterval(fetchTurn, POLL_MS);
-    return () => clearInterval(timer);
+    const refreshIfVisible = () => {
+      if (document.visibilityState === 'visible') fetchTurn();
+    };
+    const timer = setInterval(refreshIfVisible, POLL_MS);
+    document.addEventListener('visibilitychange', refreshIfVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshIfVisible);
+    };
   }, [conversationId, active]);
 
   const stopTurn = async () => {

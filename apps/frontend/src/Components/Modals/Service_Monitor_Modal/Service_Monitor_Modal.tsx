@@ -11,6 +11,7 @@ import type {
   ServiceMonitor,
   ServiceMonitorPayload,
 } from '../../../Hooks/ServiceMonitors/useServiceMonitors';
+import Modal_Shell from '../Modal_Shell/Modal_Shell';
 
 interface Guest {
   vmid: number;
@@ -104,88 +105,86 @@ const Service_Monitor_Modal = ({ existing, saving, onSave, onClose }: Service_Mo
   ];
 
   return (
-    <div className='Service_Monitor_Modal_Overlay' onClick={() => !saving && onClose()}>
-      <div className='Service_Monitor_Modal' onClick={(e) => e.stopPropagation()}>
-        <span className='Service_Monitor_Modal_Title'>
-          {existing ? t('monitors.modal.editTitle', { name: existing.name }) : t('monitors.modal.title')}
-        </span>
+    <Modal_Shell overlayClassName='Service_Monitor_Modal_Overlay' className='Service_Monitor_Modal' onClose={onClose} busy={saving}>
+      <span className='Service_Monitor_Modal_Title'>
+        {existing ? t('monitors.modal.editTitle', { name: existing.name }) : t('monitors.modal.title')}
+      </span>
 
-        <div className='Service_Monitor_Modal_Field'>
-          <label htmlFor='monitor-name'>{t('monitors.modal.name')}</label>
-          <Global_Input
-            id='monitor-name'
-            value={name}
-            placeholder={t('monitors.modal.namePlaceholder')}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </div>
-
-        {existing?.app && (
-          <span className='Service_Monitor_Modal_Hint'>{tServices('appMonitor.managedHint', { name: existing.app.name })}</span>
-        )}
-
-        {!existing?.app && (
-          <div className='Service_Monitor_Modal_Field'>
-            <label>{t('monitors.modal.kind')}</label>
-            <div className='Service_Monitor_Modal_Kinds'>
-              {KINDS.map((value) => (
-                <button
-                  key={value}
-                  type='button'
-                  className={kind === value ? 'active' : ''}
-                  onClick={() => setKind(value)}
-                >
-                  {t(`monitors.kind.${value}`)}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {!existing?.app && (
-          <div className='Service_Monitor_Modal_Field'>
-            <label htmlFor='monitor-target'>{t(`monitors.modal.target${kind}`)}</label>
-            <Global_Input
-              id='monitor-target'
-              value={target}
-              placeholder={kind === 'TCP' ? '192.168.1.10:53' : 'https://servico.example.com'}
-              onChange={(e) => setTarget(e.target.value)}
-            />
-            <span className='Service_Monitor_Modal_Hint'>{t(`monitors.modal.hint${kind}`)}</span>
-          </div>
-        )}
-
-        <div className='Service_Monitor_Modal_Field'>
-          <label>{t('monitors.modal.interval')}</label>
-          <Global_Dropdown value={intervalMinutes} options={intervalOptions} onChange={setIntervalMinutes} searchable={false} />
-        </div>
-
-        {!existing?.app && (
-          <div className='Service_Monitor_Modal_Field'>
-            <label>{t('monitors.modal.server')}</label>
-            <Global_Dropdown value={serverId} options={serverOptions} onChange={handleServerChange} searchable={false} />
-          </div>
-        )}
-
-        {serverId && !existing?.app && (
-          <div className='Service_Monitor_Modal_Field'>
-            <label>{t('monitors.modal.machine')}</label>
-            <Global_Dropdown value={guestVmid} options={guestOptions} onChange={setGuestVmid} />
-          </div>
-        )}
-
-        {error && <p className='Service_Monitor_Modal_Error'>{error}</p>}
-
-        <div className='Service_Monitor_Modal_Actions'>
-          <button type='button' className='Cancel_Button' onClick={onClose} disabled={saving}>
-            {t('common:actions.cancel')}
-          </button>
-          <button type='button' className='Save_Button' onClick={handleSave} disabled={!canSave}>
-            {saving ? t('monitors.modal.testing') : t('monitors.modal.save')}
-          </button>
-        </div>
+      <div className='Service_Monitor_Modal_Field'>
+        <label htmlFor='monitor-name'>{t('monitors.modal.name')}</label>
+        <Global_Input
+          id='monitor-name'
+          value={name}
+          placeholder={t('monitors.modal.namePlaceholder')}
+          onChange={(e) => setName(e.target.value)}
+        />
       </div>
-    </div>
+
+      {existing?.app && (
+        <span className='Service_Monitor_Modal_Hint'>{tServices('appMonitor.managedHint', { name: existing.app.name })}</span>
+      )}
+
+      {!existing?.app && (
+        <div className='Service_Monitor_Modal_Field'>
+          <label>{t('monitors.modal.kind')}</label>
+          <div className='Service_Monitor_Modal_Kinds'>
+            {KINDS.map((value) => (
+              <button
+                key={value}
+                type='button'
+                className={kind === value ? 'active' : ''}
+                onClick={() => setKind(value)}
+              >
+                {t(`monitors.kind.${value}`)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {!existing?.app && (
+        <div className='Service_Monitor_Modal_Field'>
+          <label htmlFor='monitor-target'>{t(`monitors.modal.target${kind}`)}</label>
+          <Global_Input
+            id='monitor-target'
+            value={target}
+            placeholder={kind === 'TCP' ? '192.168.1.10:53' : 'https://servico.example.com'}
+            onChange={(e) => setTarget(e.target.value)}
+          />
+          <span className='Service_Monitor_Modal_Hint'>{t(`monitors.modal.hint${kind}`)}</span>
+        </div>
+      )}
+
+      <div className='Service_Monitor_Modal_Field'>
+        <label>{t('monitors.modal.interval')}</label>
+        <Global_Dropdown value={intervalMinutes} options={intervalOptions} onChange={setIntervalMinutes} searchable={false} />
+      </div>
+
+      {!existing?.app && (
+        <div className='Service_Monitor_Modal_Field'>
+          <label>{t('monitors.modal.server')}</label>
+          <Global_Dropdown value={serverId} options={serverOptions} onChange={handleServerChange} searchable={false} />
+        </div>
+      )}
+
+      {serverId && !existing?.app && (
+        <div className='Service_Monitor_Modal_Field'>
+          <label>{t('monitors.modal.machine')}</label>
+          <Global_Dropdown value={guestVmid} options={guestOptions} onChange={setGuestVmid} />
+        </div>
+      )}
+
+      {error && <p className='Service_Monitor_Modal_Error'>{error}</p>}
+
+      <div className='Service_Monitor_Modal_Actions'>
+        <button type='button' className='Cancel_Button' onClick={onClose} disabled={saving}>
+          {t('common:actions.cancel')}
+        </button>
+        <button type='button' className='Save_Button' onClick={handleSave} disabled={!canSave}>
+          {saving ? t('monitors.modal.testing') : t('monitors.modal.save')}
+        </button>
+      </div>
+    </Modal_Shell>
   );
 };
 

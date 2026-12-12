@@ -52,6 +52,11 @@ jest.mock('./google/google-tasks.client', () => ({
     google.set(id, task);
     return Promise.resolve(task);
   },
+  moveTask: (_t: string, _l: string, id: string, parent: string | null) => {
+    const task = { ...google.get(id)!, parent, updated: tick() };
+    google.set(id, task);
+    return Promise.resolve(task);
+  },
   deleteTask: (_t: string, _l: string, id: string) => {
     google.delete(id);
     return Promise.resolve();
@@ -360,5 +365,118 @@ describe('sub-tarefas a vários níveis', () => {
     expect(google.get(remoteOf(granddaughter.id))!.parent).toBe(
       remoteOf(daughter.id),
     );
+  });
+});
+
+describe('conflitos e mudanças de lista', () => {
+  it('concluída cá e editada lá depois: fica com o texto de lá e continua feita', async () => {
+    const todo = newTodo({ title: 'A' });
+    todos.push(todo);
+    await run(true);
+
+    editHere(todo.id, {
+      status: TodoStatus.DONE,
+      completedAt: new Date(clock + 1000),
+    });
+    editThere(remoteOf(todo.id), { title: 'A editada' });
+    await run();
+
+    expect(todos[0].title).toBe('A editada');
+    expect(todos[0].status).toBe(TodoStatus.DONE);
+    expect(google.get(remoteOf(todo.id))!.completed).toBe(true);
+  });
+
+  it('com várias contas, conta a hora da alteração de lá e não a da escrita cá', async () => {
+    const todo = newTodo({ title: 'A' });
+    todos.push(todo);
+    await run(true);
+
+    const otherAccountAt = new Date(clock + 500);
+    editThere(remoteOf(todo.id), { title: 'desta conta (depois)' });
+    editHere(todo.id, { title: 'da outra conta (antes)' });
+    const changedAt = new Map([[todo.id, otherAccountAt]]);
+    await syncLink(
+      prisma,
+      { ...link, lastSyncAt: new Date() },
+      googleRemote('t'),
+      {
+        changedAt,
+      },
+    );
+
+    expect(todos[0].title).toBe('desta conta (depois)');
+  });
+
+  it('uma tarefa que mudou de lista lá muda de lista cá (a mesma, não uma cópia)', async () => {
+    const todo = newTodo({ title: 'Muda', listId: 'l2', priority: 'HIGH' });
+    todos.push(todo);
+    const moved = {
+      id: 'i-velho',
+      linkId: 'k2',
+      todoId: todo.id,
+      remoteId: 'gMovida',
+      localUpdatedAt: todo.updatedAt,
+      remoteUpdatedAt: new Date(clock),
+    };
+    items.push(moved);
+    google.set(
+      'gMovida',
+      fromInput(
+        'gMovida',
+        { title: 'Muda', notes: null, dueDay: null, completed: false },
+        null,
+      ),
+    );
+
+    await syncLink(
+      prisma,
+      { ...link, lastSyncAt: new Date() },
+      googleRemote('t'),
+      {
+        adopt: (remoteId) =>
+          Promise.resolve(remoteId === 'gMovida' ? moved : null),
+      },
+    );
+
+    expect(todos).toHaveLength(1);
+    expect(todos[0].listId).toBe('l1');
+    expect(todos[0].priority).toBe('HIGH');
+    expect(items.find((item) => item.id === 'i-velho')!.linkId).toBe('k1');
+  });
+
+  it('a lista de onde saiu não a apaga cá', async () => {
+    const todo = newTodo({ title: 'Saiu' });
+    todos.push(todo);
+    await run(true);
+    google.clear();
+
+    await syncLink(
+      prisma,
+      { ...link, lastSyncAt: new Date() },
+      googleRemote('t'),
+      {
+        elsewhere: () => true,
+      },
+    );
+
+    expect(todos).toHaveLength(1);
+    expect(items).toHaveLength(1);
+  });
+});
+
+describe('mães das sub-tarefas', () => {
+  it('mudar a mãe cá muda-a lá, e tirá-la lá tira-a cá', async () => {
+    const mother = newTodo({ title: 'Mãe' });
+    const child = newTodo({ title: 'Filha' });
+    todos.push(mother, child);
+    await run(true);
+
+    editHere(child.id, { parentId: mother.id });
+    await run();
+    expect(google.get(remoteOf(child.id))!.parent).toBe(remoteOf(mother.id));
+
+    editThere(remoteOf(child.id), { parent: null });
+    await run();
+    expect(todos.find((todo) => todo.id === child.id)!.parentId).toBeNull();
   });
 });

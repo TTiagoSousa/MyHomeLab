@@ -1,10 +1,10 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { HealthMetric, MetricPoint } from '../../../../Hooks/Health/healthTypes';
 import Health_Table_Head from '../Shared/Health_Table_Head';
 import { formatDay, localClock } from '../Shared/healthFormat';
 import { changeClass } from '../Weight/weightFormat';
 import { formatField, formatFieldChange, isTapeMetric } from './metricCatalog';
+import Confirm_Button from '../../../../Components/Buttons/Confirm_Button/Confirm_Button';
 
 interface Metric_Points_Panel_Props {
   metric: HealthMetric;
@@ -15,16 +15,6 @@ interface Metric_Points_Panel_Props {
 const Metric_Points_Panel = ({ metric, points, onRemove }: Metric_Points_Panel_Props) => {
   const { t } = useTranslation('health');
   const tape = isTapeMetric(metric);
-  const [confirmId, setConfirmId] = useState<string | null>(null);
-
-  const handleRemove = (id: string) => {
-    if (confirmId !== id) {
-      setConfirmId(id);
-      return;
-    }
-    setConfirmId(null);
-    onRemove(id);
-  };
 
   return (
     <section className='Health_card'>
@@ -55,14 +45,7 @@ const Metric_Points_Panel = ({ metric, points, onRemove }: Metric_Points_Panel_P
               <span className={`Health_Change ${changeClass(point.change)}`}>{formatFieldChange(metric, point.change)}</span>
               {!tape && <span className='Health_Table_Optional'>{point.device ?? '—'}</span>}
               <span className='Health_Table_Actions'>
-                <button
-                  type='button'
-                  className={`Health_see_all danger${confirmId === point.id ? ' confirm' : ''}`}
-                  onClick={() => handleRemove(point.id)}
-                  onBlur={() => setConfirmId(null)}
-                >
-                  {confirmId === point.id ? t('weight.confirmRemove') : t('weight.remove')}
-                </button>
+                <Confirm_Button className='Health_see_all danger' label={t('weight.remove')} confirmLabel={t('weight.confirmRemove')} onConfirm={() => onRemove(point.id)} />
               </span>
             </div>
           ))}

@@ -105,7 +105,7 @@ new version detected ──► available (no task yet)
 ```
 
 1. **Detection.** Version checks create an *available* update with no task. The app's
-   updates cron job (`updates.app`, plus `updates.ha_components` / `updates.nextcloud_apps`; AdGuard, TREK and openGym have no `updates.app`, their branch in the App updates workflow does it)
+   updates cron job (`updates.app`, plus `updates.ha_components` / `updates.nextcloud_apps`; AdGuard, TREK and openGym have no `updates.app`, their branch in the App updates workflow does it; Nextcloud keeps both cron jobs and also has two branches there, one for Nextcloud itself and one for its apps; Forgejo and Dispatcharr likewise keep `updates.app` and have one branch there each)
    puts it on the board in code: with "Put in a project" on, each available update goes to
    the chosen updates project, always in Waiting for study (it waits there until an update workflow asks for the study); one whose app or component
    already has an open update waits for the next run. The user turns the cron job on in the
@@ -160,7 +160,9 @@ new version detected ──► available (no task yet)
 Each preparation opens a new attempt: an install that went back to *Waiting for reply* or
 *Ready to update* closes its attempt (only an install paused while *In progress* continues the
 same one). A newer version released during the study drops what was prepared (commands, spec):
-the old study is refused and `update_run` refuses an attempt for another version. A study run
+the old study is refused and `update_run` refuses an attempt for another version. `update_run`
+only runs an update in *Ready to update*, an install paused while *In progress*, or when asked from
+the chat (where the tool already went through its approval card or Auto mode). A study run
 that fails before starting (no agent, no AI) counts as a failed attempt. On
 restart: an install requested but not started goes to *Waiting for reply*, a verification is
 resumed only once, and attempts still validating are stopped.
@@ -179,8 +181,9 @@ next check.
 
 ### Updates driven by a workflow
 
-The **Atualizar o Proxmox**, **Atualizar uma app**, **Atualizar o Home Assistant** and
-**Atualizar as apps do Home Assistant** workflow templates walk an update through its phases with
+The **Atualizar o Proxmox**, **Atualizar uma app**, **Atualizar o Home Assistant**,
+**Atualizar as apps do Home Assistant**, **Atualizar o Nextcloud**, **Atualizar as apps do
+Nextcloud**, **Atualizar o Forgejo**, **Atualizar o Dispatcharr** and **Atualizar o GamesTracker** workflow templates walk an update through its phases with
 the `update` node, while the study, the question and the install stay the ones above. *Take the
 next one* (`update.next`) claims one update of the server project (`workflowId`, `workflowRunId`; one another open run holds is skipped) and follows the
 phase it is in: *Wait for the study* → (the user's decision) → *Checks* → *Install and verify*.
@@ -198,7 +201,16 @@ phase it is in: *Wait for the study* → (the user's decision) → *Checks* → 
   (the same check as the update cron jobs, without placing) and opens the available ones in
   *Waiting for study*, one per target. The Home Assistant templates start with it: the HA itself
   (Core, Supervisor, OS) every 6 hours with the 02:00–06:00 window, its apps (add-ons) every hour
-  at any time.
+  at any time. The Nextcloud templates start with the Nextcloud step the same way: Nextcloud itself
+  every 6 hours with the 02:00–06:00 window (it is in maintenance mode during `occ upgrade`), its
+  apps every hour, each app its own update; both install with `occ` on the Nextcloud machine. The Forgejo template starts with the Forgejo
+  step: every 6 hours with the 02:00–06:00 window (Forgejo restarts and migrates its database), and
+  installs on the Forgejo machine with a snapshot, following the Forgejo rules. The Dispatcharr
+  template does the same with the Dispatcharr step: every 6 hours with the 02:00–06:00 window (the
+  container restarts and drops live streams), installing with `docker compose` on the Dispatcharr
+  machine with a snapshot, following the Dispatcharr rules. The GamesTracker template does the same
+  with the GamesTracker step (every 6 hours, 02:00–06:00 window, installing on the GamesTracker
+  machine with a snapshot).
 - The checks are fixed steps: nothing else installing, inside the install window (default
   02:00–06:00; outside it the step waits), for a host no vzdump running and enough free space
   on the system disk, and a new kernel, a new Proxmox VE version or a major app jump only with

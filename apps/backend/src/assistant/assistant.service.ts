@@ -5,6 +5,7 @@ import {
   ConflictException,
   HttpException,
   Injectable,
+  Logger,
   NotFoundException,
   OnModuleInit,
 } from '@nestjs/common';
@@ -95,7 +96,10 @@ import {
 } from 'src/user-memory/user-memory.service';
 import { TurnBusyError, turnState } from 'src/claude-code/claudeCodeQueue';
 import { ClaudeCodeError } from 'src/claude-code/claudeCode.runner';
+import { rm } from 'fs/promises';
 import {
+  ChatSessionMeta,
+  claudeTranscriptFile,
   dropSession,
   readSession,
   sessionDir,
@@ -116,6 +120,8 @@ import {
   isFailedReply,
   windowStart,
 } from './helpers/boundHistory';
+import { newInputTokens } from './helpers/newInputTokens';
+import { sessionToContinue } from './helpers/sessionToContinue';
 
 export interface ChatEntry {
   id: string;
@@ -273,6 +279,8 @@ COMO TRABALHAS
 
 @Injectable()
 export class AssistantService implements OnModuleInit {
+  private readonly logger = new Logger(AssistantService.name);
+
   /**
    * As voltas do chat só existem em memória: as que corriam quando o MyHomeLab parou
    * ficavam com a pergunta sem resposta e a página à espera. Ao arrancar, uma conversa
@@ -432,12 +440,12 @@ export class AssistantService implements OnModuleInit {
 
   // ── Conversas ───────────────────────────────────────────────────────────
 
-  /** As conversas, da mais recente para a mais antiga (a barra lateral). */
-  async conversations(userId: string) {
+  /** As conversas, da mais recente para a mais antiga (a barra lateral), até `take`. */
+  async conversations(userId: string, take = 200) {
     const rows = await this.prisma.conversation.findMany({
       where: { userId },
       orderBy: { lastMessageAt: 'desc' },
-      take: 200,
+      take,
       select: {
         id: true,
         title: true,
@@ -469,13 +477,20 @@ export class AssistantService implements OnModuleInit {
       select: { id: true, userId: true },
     });
     if (existing?.userId === userId) return { id: existing.id };
-    const created = await this.prisma.conversation.create({
-      data: {
+    // upsert: dois cliques seguidos em "Falar com o Jarvis" não chocam no boardTaskId único.
+    const created = await this.prisma.conversation.upsert({
+      where: { boardTaskId: taskId },
+      update: {},
+      create: {
         userId,
         boardTaskId: taskId,
         title: `${task.key} · ${task.title}`.slice(0, 120),
       },
+      select: { id: true, userId: true },
     });
+    if (created.userId !== userId) {
+      throw new NotFoundException('Esta tarefa já não existe.');
+    }
     return { id: created.id };
   }
 
@@ -499,6 +514,9 @@ export class AssistantService implements OnModuleInit {
 
   async deleteConversation(userId: string, id: string): Promise<void> {
     await this.findConversation(userId, id);
+    // Uma resposta a meio pára: senão continuava, voltava a criar a pasta da sessão e
+    // acabava num erro ao gravar numa conversa que já não existe.
+    stopTurn(userId, id);
     await this.prisma.conversation.delete({ where: { id } });
     // A sessão do Claude Code desta conversa vai com ela.
     await dropSession(id);
@@ -609,13 +627,8 @@ ${reply.trim()}`,
     }));
   }
 
-  /** Um ficheiro que ele mandou no chat (para o abrir na página). */
-  chatFile(userId: string, id: string) {
-    return this.chatFiles.get(userId, id);
-  }
-
-  /** As últimas mensagens da conversa mais recente, fora as das tarefas (o que a app Android mostra). */
-  async history(userId: string, limit: number): Promise<ChatEntry[]> {
+  /** As últimas mensagens da conversa mais recente, fora as das tarefas (a pré-visualização do estilo). */
+  private async history(userId: string, limit: number): Promise<ChatEntry[]> {
     const latest = await this.prisma.conversation.findFirst({
       where: { userId, boardTaskId: null },
       orderBy: { lastMessageAt: 'desc' },
@@ -624,10 +637,9 @@ ${reply.trim()}`,
     return this.messagesOf(latest.id, limit);
   }
 
-  /** "Limpar" da app Android: apaga todas as conversas. */
-  async clear(userId: string): Promise<void> {
-    await this.prisma.conversation.deleteMany({ where: { userId } });
-    await this.prisma.chatMessage.deleteMany({ where: { userId } });
+  /** Um ficheiro que ele mandou no chat (para o abrir na página). */
+  chatFile(userId: string, id: string) {
+    return this.chatFiles.get(userId, id);
   }
 
   /**
@@ -959,8 +971,15 @@ Responde-me agora a isto (o que a equipa já fez está na tua resposta anterior)
     // A sessão do Claude Code desta conversa: com ela, o Jarvis continua-a (--resume) e
     // lembra-se do que leu e correu; sem ela (a primeira mensagem, ou perdida), começa uma
     // com o histórico em texto, como antes.
-    const sessionMeta: { sessionId?: string; syncedAt?: string } =
-      await readSession(thread.id).catch(() => ({}));
+    // Uma sessão com muitas voltas não continua: começa outra (ver sessionToContinue).
+    const storedSession: ChatSessionMeta = await readSession(thread.id).catch(
+      () => ({}),
+    );
+    const sessionMeta = sessionToContinue(storedSession);
+    if (storedSession.sessionId && !sessionMeta.sessionId) {
+      const old = claudeTranscriptFile(thread.id, storedSession.sessionId);
+      if (old) void rm(old, { force: true }).catch(() => undefined);
+    }
     // A pergunta grava-se já: um pedido longo (o Jarvis a delegar) pode passar o tempo
     // de um proxy à frente do MyHomeLab, e a página volta a buscá-la ao histórico. Se a
     // equipa falhar, fica uma resposta a dizer porquê — nunca uma pergunta sem resposta.
@@ -1023,6 +1042,10 @@ Responde-me agora a isto (o que a equipa já fez está na tua resposta anterior)
       writeSession(thread.id, {
         sessionId,
         syncedAt: at.toISOString(),
+        turns:
+          sessionId === sessionMeta.sessionId
+            ? (sessionMeta.turns ?? 0) + 1
+            : 1,
       }).catch(() => undefined);
 
     // Daqui para baixo tudo o que falhe deixa uma resposta gravada (o porquê): a
@@ -1270,9 +1293,13 @@ Responde-me agora a isto (o que a equipa já fez está na tua resposta anterior)
     });
     if (context.session) await syncSession(context.session.id, saved.createdAt);
     if (learned === late) {
-      void learning.then(
-        (note) => note && this.memory.saveNote(saved.id, note),
-      );
+      void learning
+        .then((note) => note && this.memory.saveNote(saved.id, note))
+        .catch((error: unknown) =>
+          this.logger.warn(
+            `Memória da resposta ${saved.id}: ${error instanceof Error ? error.message : String(error)}`,
+          ),
+        );
     }
     // Os anexos que os agentes juntaram (ex.: os PDF de um email) ficam desta resposta.
     const sharedFiles = await this.chatFiles.attachToMessage(
@@ -1570,8 +1597,12 @@ ${recent}`
             : 'schedule',
       ),
       userMessage: schedule.userMessage ?? undefined,
+      scheduleIds: [
+        schedule.id,
+        ...(schedule.sourceId ? [schedule.sourceId] : []),
+      ],
       onUsage: (used) => {
-        usage.input += used.input;
+        usage.input += newInputTokens(used);
         usage.output += used.output;
       },
     };
@@ -1683,16 +1714,20 @@ ${recent}`
       .trim();
     const cacheRead = response.usage.cache_read_input_tokens ?? 0;
     const cacheWrite = response.usage.cache_creation_input_tokens ?? 0;
-    const tokensIn = response.usage.input_tokens + cacheRead + cacheWrite;
-    void this.aiUsage.record(input.userId, 'workflow', 'workflow', {
-      input: tokensIn,
+    const used = {
+      input: response.usage.input_tokens + cacheRead + cacheWrite,
       output: response.usage.output_tokens,
       model: response.model,
       fresh: response.usage.input_tokens,
       cacheRead,
       cacheWrite,
-    });
-    return { reply, tokensIn, tokensOut: response.usage.output_tokens };
+    };
+    void this.aiUsage.record(input.userId, 'workflow', 'workflow', used);
+    return {
+      reply,
+      tokensIn: newInputTokens(used),
+      tokensOut: response.usage.output_tokens,
+    };
   }
 
   /**
@@ -1750,7 +1785,7 @@ ${recent}`
         'workflow',
       ),
       onUsage: (used) => {
-        usage.input += used.input;
+        usage.input += newInputTokens(used);
         usage.output += used.output;
       },
     };

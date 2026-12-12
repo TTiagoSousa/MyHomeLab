@@ -6,6 +6,7 @@ const KEYS = {
   server: 'mhl.server',
   username: 'mhl.username',
   signedOut: 'mhl.signedOut',
+  logoutPending: 'mhl.logoutPending',
 };
 
 export const loadPrefs = async () => {
@@ -25,3 +26,8 @@ export const saveSignIn = (server: string, username: string) =>
   ]);
 
 export const saveSignOut = () => AsyncStorage.setItem(KEYS.signedOut, '1');
+
+export const isLogoutPending = async () => (await AsyncStorage.getItem(KEYS.logoutPending)) === '1';
+
+export const saveLogoutPending = (pending: boolean) =>
+  pending ? AsyncStorage.setItem(KEYS.logoutPending, '1') : AsyncStorage.removeItem(KEYS.logoutPending);

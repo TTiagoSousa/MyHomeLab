@@ -1,5 +1,6 @@
 @use '../../../../Styles/Fonts.scss' as Font;
 @use '../../../../Styles/Mixins.scss' as Mixin;
+@use '../../../../Styles/Breakpoints.scss' as Breakpoint;
 
 .Status {
   @include Mixin.Pages_Configs;
@@ -54,7 +55,7 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 12px;
 
-    @media (max-width: 1100px){ grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    @media (max-width: Breakpoint.$laptop){ grid-template-columns: repeat(2, minmax(0, 1fr)); }
     @media (max-width: 600px){ grid-template-columns: minmax(0, 1fr); }
   }
 

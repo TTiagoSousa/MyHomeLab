@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
 import { DiskHealthService } from './disk-health.service';
 
@@ -7,11 +7,16 @@ import { DiskHealthService } from './disk-health.service';
  * sendo substituída, por isso fica sempre a mais recente de cada dia.
  */
 @Injectable()
-export class DiskHealthScheduler {
+export class DiskHealthScheduler implements OnApplicationBootstrap {
   private readonly logger = new Logger(DiskHealthScheduler.name);
   private checking = false;
 
   constructor(private readonly diskHealth: DiskHealthService) {}
+
+  /** Depois de um reinício não espera uma hora: lê os discos dois minutos depois de arrancar. */
+  onApplicationBootstrap() {
+    setTimeout(() => void this.checkDisks(), 2 * 60_000).unref();
+  }
 
   @Interval(60 * 60_000)
   async checkDisks(): Promise<void> {

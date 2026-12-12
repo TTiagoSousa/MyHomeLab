@@ -146,6 +146,9 @@ const safeName = (name: string) =>
     .replace(/[\\/:*?"<>|]+/g, '-')
     .replace(/\s+/g, ' ')
     .trim()
+    // Sem pontos à frente: uma pasta ".." levava os ficheiros para fora da pasta temporária.
+    .replace(/^\.+/, '')
+    .trim()
     .slice(0, 80) || 'sem-nome';
 
 /** Os documentos em Markdown, nas pastas das secções, e os prompts dos agentes — só para ler. */

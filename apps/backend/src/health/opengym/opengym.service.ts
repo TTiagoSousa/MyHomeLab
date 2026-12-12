@@ -7,6 +7,7 @@ import { OpenGymConnection, Prisma } from 'src/generated/prisma/client/client';
 import { RUN_FREQUENCY_INTERVAL_MS } from '@myhomelab/shared';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { decryptToken, encryptToken } from 'src/utils/crypto/token-cipher';
+import { tokenExpiry } from 'src/opengym/opengym.client';
 import { ExerciseService } from '../exercise.service';
 import {
   OpenGymError,
@@ -199,9 +200,14 @@ export class OpenGymService {
         baseUrl: account.baseUrl,
         token: decryptToken(account.accessToken),
         save: async (token: string) => {
+          // A validade vem do próprio token: sem ela, a app ligada achava-o expirado.
+          const expiry = tokenExpiry(token);
           await this.prisma.connectedAccount.update({
             where: { id: account.id },
-            data: { accessToken: encryptToken(token) },
+            data: {
+              accessToken: encryptToken(token),
+              ...(expiry ? { tokenExpiresAt: expiry } : {}),
+            },
           });
         },
       };
@@ -239,10 +245,16 @@ export class OpenGymService {
     await this.prisma.openGymConnection.delete({ where: { userId } });
     const removed = removeWorkouts
       ? (
-          await this.prisma.workout.deleteMany({
-            where: { userId, source: SOURCE_OPENGYM },
-          })
-        ).count
+          await this.prisma.$transaction([
+            this.prisma.workout.updateMany({
+              where: { userId, parent: { source: SOURCE_OPENGYM } },
+              data: { parentId: null, partRole: null },
+            }),
+            this.prisma.workout.deleteMany({
+              where: { userId, source: SOURCE_OPENGYM },
+            }),
+          ])
+        )[1].count
       : 0;
     return { connected: false, removed };
   }
@@ -252,6 +264,45 @@ export class OpenGymService {
     try {
       const sync = await this.sync(userId, true);
       return { ...(await this.connection(userId)), sync };
+    } catch (error) {
+      throw this.badRequest(error);
+    }
+  }
+
+  /**
+   * O que um "Sincronizar agora" apagaria, sem gravar nada: os treinos
+   * guardados que já não estão no openGym (para confirmar antes).
+   */
+  async syncPreview(userId: string) {
+    const connection = await this.find(userId);
+    try {
+      const credentials = await this.credentials(connection);
+      let token = credentials.token;
+      const me = await openGymMe(credentials.baseUrl, token);
+      if (me.token) {
+        token = me.token;
+        await credentials.save(me.token);
+      }
+      const data = await openGymData(credentials.baseUrl, token);
+      const remote = new Set(
+        (Array.isArray(data.state.workouts) ? data.state.workouts : [])
+          .map((workout) => workout?.id)
+          .filter((id): id is string => typeof id === 'string' && !!id),
+      );
+      const existing = await this.prisma.workout.findMany({
+        where: { userId, source: SOURCE_OPENGYM },
+        select: { id: true, externalId: true, title: true, startAt: true },
+        orderBy: { startAt: 'desc' },
+      });
+      const gone = existing.filter((row) => !remote.has(row.externalId));
+      return {
+        remote: remote.size,
+        deletes: gone.map((row) => ({
+          id: row.id,
+          title: row.title,
+          startAt: row.startAt,
+        })),
+      };
     } catch (error) {
       throw this.badRequest(error);
     }
@@ -358,16 +409,23 @@ export class OpenGymService {
         'O openGym devolveu dados num formato que não conheço.',
       );
     }
-    const names = await this.exerciseNames(state);
-
     const existing = await this.prisma.workout.findMany({
       where: { userId, source: SOURCE_OPENGYM },
     });
+    // Uma resposta sem treinos nenhuns, havendo treinos guardados, é quase
+    // sempre uma falha do outro lado: não se apaga tudo por causa dela.
+    if (!workouts.length && existing.length) {
+      throw new OpenGymError(
+        `O openGym devolveu 0 treinos e há ${existing.length} guardados: não apaguei nada. Se os apagaste mesmo no openGym, desliga a ligação e escolhe apagar os treinos importados.`,
+      );
+    }
+    const names = await this.exerciseNames(state);
     const byExternalId = new Map(existing.map((row) => [row.externalId, row]));
 
     let created = 0;
     let updated = 0;
     const createdIds: string[] = [];
+    const relink: string[] = [];
     const touched: string[] = [];
     for (const workout of workouts) {
       const data = openGymWorkoutData(workout, state.unit, names);
@@ -387,28 +445,45 @@ export class OpenGymService {
         touched.push(row.id);
         continue;
       }
-      const changed =
+      const moved =
         current.startAt.getTime() !== data.startAt.getTime() ||
-        current.endAt.getTime() !== data.endAt.getTime() ||
+        current.endAt.getTime() !== data.endAt.getTime();
+      const changed =
+        moved ||
+        current.day.getTime() !== data.day.getTime() ||
+        current.timeZone !== data.timeZone ||
         current.title !== data.title ||
         current.volumeKg !== data.volumeKg ||
         stableJson(current.exercises) !== stableJson(data.exercises);
       if (changed) {
+        // Mudou de hora: a ligação ao treino da Huawei faz-se de novo (pode já
+        // não ser o mesmo, ou passar a haver um).
+        const unlink =
+          moved && current.partRole === 'PART'
+            ? { parentId: null, partRole: null }
+            : {};
         await this.prisma.workout.update({
           where: { id: current.id },
-          data: fields,
+          data: { ...fields, ...unlink },
         });
         updated++;
         touched.push(current.id);
+        if (moved && (current.partRole === 'PART' || !current.parentId))
+          relink.push(current.id);
       }
     }
 
     const keep = new Set(workouts.map((workout) => workout.id));
     const gone = existing.filter((row) => !keep.has(row.externalId));
     if (gone.length) {
-      await this.prisma.workout.deleteMany({
-        where: { id: { in: gone.map((row) => row.id) } },
-      });
+      const goneIds = gone.map((row) => row.id);
+      await this.prisma.$transaction([
+        this.prisma.workout.updateMany({
+          where: { parentId: { in: goneIds } },
+          data: { parentId: null, partRole: null },
+        }),
+        this.prisma.workout.deleteMany({ where: { id: { in: goneIds } } }),
+      ]);
     }
 
     let heart = 0;
@@ -417,8 +492,9 @@ export class OpenGymService {
     })) {
       if ((await this.exercise.syncWorkout(row)).heart) heart++;
     }
-    const linked = createdIds.length
-      ? await this.exercise.linkOpenGymWorkouts(userId, createdIds)
+    const toLink = [...createdIds, ...relink];
+    const linked = toLink.length
+      ? await this.exercise.linkOpenGymWorkouts(userId, toLink)
       : 0;
 
     return {

@@ -1,3 +1,6 @@
+import { addDays } from './addDays';
+import { localToday } from './localToday';
+
 export type UpcomingKind = 'APPOINTMENT' | 'FOLLOW_UP' | 'VACCINE' | 'LENS';
 
 export interface UpcomingItem {
@@ -35,9 +38,10 @@ export function healthUpcoming(
   aheadDays = 60,
   overdueDays = 30,
 ): UpcomingItem[] {
-  const today = iso(now);
-  const until = iso(new Date(now.getTime() + aheadDays * DAY_MS));
-  const since = iso(new Date(now.getTime() - overdueDays * DAY_MS));
+  // "hoje" na hora de Portugal; as datas (@db.Date) já são dias
+  const today = localToday(now);
+  const until = addDays(today, aheadDays);
+  const since = addDays(today, -overdueDays);
   const items: UpcomingItem[] = [];
   const add = (item: Omit<UpcomingItem, 'overdue'>) => {
     if (item.date > until || item.date < since) return;
@@ -58,7 +62,7 @@ export function healthUpcoming(
       add({
         kind: 'APPOINTMENT',
         id: appointment.id,
-        date: iso(appointment.at),
+        date: localToday(appointment.at),
         at: appointment.at,
         title,
       });

@@ -8,6 +8,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
   MinLength,
 } from 'class-validator';
@@ -18,6 +19,11 @@ export class CreateTodoListDto {
   @MinLength(1)
   @MaxLength(60)
   name!: string;
+
+  /** A lista-mãe: cria uma sub-lista dela. */
+  @IsOptional()
+  @IsUUID()
+  parentId?: string | null;
 
   @IsOptional()
   @IsString()
@@ -40,6 +46,11 @@ export class UpdateTodoListDto {
   @IsOptional()
   @IsInt()
   position?: number;
+
+  /** Passa a sub-lista desta lista (null = volta a ser uma lista solta). */
+  @IsOptional()
+  @IsUUID()
+  parentId?: string | null;
 }
 
 export class ListTodosQueryDto {

@@ -15,6 +15,14 @@ import './Today.scss';
 
 const EMAIL_RULES_PAGE = '/MyHomeLab/Apps/Gmail/Rules';
 
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+};
+
 const Today = () => {
   const { t } = useTranslation('tasks');
   const navigate = useNavigate();
@@ -25,7 +33,7 @@ const Today = () => {
 
   const describe = (shortcut: Today_Shortcut) => {
     if (shortcut.kind === 'LINK') {
-      return { icon: Icon.World, name: shortcut.label ?? '', hint: shortcut.url ? new URL(shortcut.url).host : '' };
+      return { icon: Icon.World, name: shortcut.label ?? '', hint: shortcut.url ? hostOf(shortcut.url) : '' };
     }
     if (shortcut.kind === 'HEALTH_FORM') {
       return { icon: Icon.Checklist, name: shortcut.form?.name ?? '', hint: t('today.shortcuts.hints.form') };

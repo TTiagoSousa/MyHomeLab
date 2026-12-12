@@ -36,6 +36,8 @@ export function indexOrder<T extends RankedDoc>(
 /** O que puxa um documento obrigatório (do mais certo para o menos). */
 export interface DocMatch {
   agentKey?: string;
+  /** O disparo que está a correr e o modelo de onde nasceu: os documentos ligados a eles leem-se sempre. */
+  schedules?: Set<string>;
   /** Os projetos em que o agente trabalha. */
   projects: Set<string>;
   /** O pedido, já normalizado. */
@@ -47,10 +49,19 @@ export interface DocMatch {
 }
 
 /**
- * Quão certo é que o documento toca no pedido: 0 ligado ao agente, 1 a um projeto dele,
- * 2 o pedido menciona aquilo a que está ligado, 3 só por uma etiqueta; null não toca.
+ * Quão certo é que o documento toca no pedido: -1 ligado ao disparo que corre (ou ao modelo
+ * de onde nasceu), 0 ao agente, 1 a um projeto dele, 2 o pedido menciona aquilo a que está ligado, 3 só por uma etiqueta;
+ * null não toca.
  */
 export function docMatchRank(doc: RankedDoc, match: DocMatch): number | null {
+  if (
+    doc.links.some(
+      (link) =>
+        link.type === DocLinkType.SCHEDULE &&
+        !!match.schedules?.has(link.targetId),
+    )
+  )
+    return -1;
   if (linkedTo(doc, match.agentKey)) return 0;
   if (
     doc.links.some(

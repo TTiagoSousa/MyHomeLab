@@ -104,6 +104,14 @@ tag message.
    also builds the Android APK and attaches it to that release (see [Mobile](./07-mobile.md));
    if that step fails, the tag stays — re-run `npm run release:android -- vX.Y.Z`.
 
+   When git has a `user.signingkey` (e.g. an SSH key with `gpg.format ssh`), the tag is
+   signed (`git tag -s`); servers with `/etc/myhomelab/allowed_signers` only install signed
+   tags. If pushing the tag fails, the local tag is deleted so `--push` can run again.
+   `release:android -- vX.Y.Z` refuses to build unless `HEAD` is that tag and `apps/mobile`
+   and `packages/shared` are clean (`git switch --detach vX.Y.Z` first), and it only deletes
+   the old APK from the release after the new one is uploaded. `--version X.Y.Z` must be
+   newer than the latest release.
+
 ## Options
 
 | Option | Effect |

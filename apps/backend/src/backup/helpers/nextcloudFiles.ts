@@ -1,8 +1,8 @@
 import { randomUUID } from 'crypto';
-import { Agent } from 'https';
 import { Readable } from 'stream';
 import axios, { AxiosRequestConfig } from 'axios';
 import { AppIntegrationError } from 'src/integrations/app-integration.error';
+import { createLanAxios } from 'src/integrations/lanAxios';
 
 /**
  * Sem fim, um pedido pendurado no Nextcloud parava todos os backups (correm um de
@@ -57,12 +57,12 @@ const encodePath = (path: string) =>
     .map((segment) => encodeURIComponent(segment))
     .join('/');
 
-/** Junta pastas ("backups", "Adguard") num caminho sem barras a mais. */
+/** Junta pastas ("backups", "Adguard") num caminho sem barras a mais (nem "." / ".."). */
 export const joinPath = (...parts: string[]) =>
   parts
     .flatMap((part) => part.split('/'))
     .map((segment) => segment.trim())
-    .filter(Boolean)
+    .filter((segment) => segment && segment !== '.' && segment !== '..')
     .join('/');
 
 /**
@@ -75,10 +75,9 @@ export function createNextcloudFiles(
   username: string,
   password: string,
 ) {
-  const http = axios.create({
+  const http = createLanAxios({
     baseURL: baseUrl.trim().replace(/\/+$/, ''),
     auth: { username, password },
-    httpsAgent: new Agent({ rejectUnauthorized: false }),
     timeout: 30_000,
     maxBodyLength: Infinity,
     maxContentLength: Infinity,

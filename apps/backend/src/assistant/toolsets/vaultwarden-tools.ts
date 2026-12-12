@@ -61,8 +61,10 @@ async function findUser(
   vault: VaultwardenClient,
   wanted: string,
 ): Promise<VaultwardenUser> {
-  const users = await vault.users();
   const text = fold(wanted ?? '');
+  // Sem texto, o "único que contém" era o único utilizador: a ação ia para ele.
+  if (!text) throw new Error('diz o email (ou o id) do utilizador');
+  const users = await vault.users();
   const found = users.find(
     (user) => fold(user.email) === text || user.id === wanted.trim(),
   );

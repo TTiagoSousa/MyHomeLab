@@ -60,16 +60,34 @@ const first =
   (...allowed: string[]): ArgsCheck =>
   (args) =>
     args.length > 0 && allowed.includes(args[0]);
-const without =
-  (...forbidden: string[]): ArgsCheck =>
-  (args) =>
-    !args.some((arg) =>
-      forbidden.some((word) => arg === word || arg.startsWith(`${word}=`)),
-    );
 
 /** Uma flag curta, sozinha ou junta com outras ("-K", "-tnK"). */
 const hasShortFlag = (args: string[], flag: string): boolean =>
   args.some((arg) => /^-[a-zA-Z]+$/.test(arg) && arg.includes(flag));
+
+/**
+ * Uma flag longa, também abreviada (o getopt aceita "--outp" por "--output") ou com o
+ * valor colado ("--output=/x").
+ */
+const hasLongFlag = (args: string[], flag: string): boolean =>
+  args.some((arg) => {
+    if (!arg.startsWith('--')) return false;
+    const name = arg.split('=')[0];
+    return name.length > 2 && (flag.startsWith(name) || name.startsWith(flag));
+  });
+
+/**
+ * Sem estas flags: as curtas em qualquer grupo ("-uo", "-o/etc/x" — o valor pode vir
+ * colado), as longas também abreviadas.
+ */
+const withoutFlags =
+  (short: string, long: string[] = []): ArgsCheck =>
+  (args) =>
+    !args.some(
+      (arg) =>
+        /^-[^-]/.test(arg) &&
+        [...short].some((letter) => arg.slice(1).includes(letter)),
+    ) && !long.some((flag) => hasLongFlag(args, flag));
 
 /** Só estas flags, e o resto são caminhos ou nomes ("fdisk -l /dev/sdd"). */
 const onlyFlags =
@@ -89,16 +107,136 @@ const CURL_FLAGS = new Set([
   '--verbose',
 ]);
 
-/** As flags do curl que levam um valor a seguir (um cabeçalho, um tempo, o formato). */
+/**
+ * As flags do curl que levam um valor a seguir (um cabeçalho, um tempo). O -w fica de
+ * fora: o "%output{/x}" do formato grava num ficheiro.
+ */
 const CURL_VALUE_FLAGS = new Set([
   '-H',
   '--header',
   '-m',
   '--max-time',
   '--connect-timeout',
-  '-w',
-  '--write-out',
 ]);
+
+/** As flags do hostname que só mostram (sem nome nem --file, que mudam o nome). */
+const HOSTNAME_FLAGS = new Set([
+  '-a',
+  '--alias',
+  '-A',
+  '--all-fqdns',
+  '-d',
+  '--domain',
+  '-f',
+  '--fqdn',
+  '--long',
+  '-i',
+  '--ip-address',
+  '-I',
+  '--all-ip-addresses',
+  '-s',
+  '--short',
+  '-y',
+  '--yp',
+  '--nis',
+]);
+
+/** O date só a mostrar: formato, UTC, outra data ou a de um ficheiro. Sem -s nem posicionais. */
+function dateOnlyShows(args: string[]): boolean {
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index];
+    if (arg.startsWith('+')) continue;
+    if (['-u', '--utc', '--universal', '-R', '--rfc-email'].includes(arg)) {
+      continue;
+    }
+    if (/^-I[a-z]*$/.test(arg) || /^--(iso-8601|rfc-3339)(=|$)/.test(arg)) {
+      continue;
+    }
+    if (/^--(date|reference)=/.test(arg)) continue;
+    if (['-d', '--date', '-r', '--reference'].includes(arg)) {
+      index++;
+      continue;
+    }
+    return false;
+  }
+  return true;
+}
+
+/** As flags do smartctl que só leem; -d e -l levam valor. O resto (-t, -s, -o, -S…) muda o disco. */
+const SMARTCTL_FLAGS = new Set([
+  '-a',
+  '--all',
+  '-x',
+  '--xall',
+  '-H',
+  '--health',
+  '-i',
+  '--info',
+  '-A',
+  '--attributes',
+  '-c',
+  '--capabilities',
+  '-j',
+  '--json',
+  '--scan',
+  '--scan-open',
+]);
+
+function smartctlOnlyReads(args: string[]): boolean {
+  let shows = false;
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index];
+    if (!arg.startsWith('-')) continue;
+    if (SMARTCTL_FLAGS.has(arg)) {
+      shows = true;
+      continue;
+    }
+    if (['-d', '-l'].includes(arg)) {
+      index++;
+      continue;
+    }
+    if (/^--(device|log)=/.test(arg)) continue;
+    return false;
+  }
+  return shows;
+}
+
+/**
+ * As flags do "docker exec" (as que levam valor saltam-no); outra flag qualquer ⇒ null,
+ * para o contentor e o comando nunca ficarem trocados.
+ */
+const DOCKER_EXEC_VALUE_FLAGS = new Set([
+  '-w',
+  '--workdir',
+  '-u',
+  '--user',
+  '-e',
+  '--env',
+  '--env-file',
+  '--detach-keys',
+]);
+
+function dockerExecCommand(args: string[]): string[] | null {
+  let index = 0;
+  while (index < args.length && args[index].startsWith('-')) {
+    const arg = args[index];
+    if (DOCKER_EXEC_VALUE_FLAGS.has(arg)) {
+      index += 2;
+      continue;
+    }
+    if (
+      /^-[it]+$/.test(arg) ||
+      ['--interactive', '--tty'].includes(arg) ||
+      /^--(workdir|user|env|env-file)=/.test(arg)
+    ) {
+      index += 1;
+      continue;
+    }
+    return null;
+  }
+  const rest = args.slice(index + 1);
+  return index < args.length && rest.length ? rest : null;
+}
 
 /** Os comandos que só leem, e com que argumentos. */
 const READ_COMMANDS: Record<string, ArgsCheck> = {
@@ -109,15 +247,16 @@ const READ_COMMANDS: Record<string, ArgsCheck> = {
   tree: (args) =>
     !hasShortFlag(args, 'o') && !args.some((arg) => arg.startsWith('--output')),
   stat: any,
-  file: any,
+  // file -C compila o ficheiro de magia (escreve um .mgc).
+  file: withoutFlags('C', ['--compile']),
   readlink: any,
   realpath: any,
   head: any,
-  tail: (args) => !args.includes('-f') && !args.includes('--follow'),
+  tail: withoutFlags('fF', ['--follow']),
   grep: any,
   egrep: any,
   wc: any,
-  sort: without('-o', '--output'),
+  sort: withoutFlags('o', ['--output', '--compress-program']),
   // uniq <entrada> <saída> escreve o resultado num ficheiro.
   uniq: (args) => args.filter((arg) => !arg.startsWith('-')).length <= 1,
   cut: any,
@@ -134,11 +273,11 @@ const READ_COMMANDS: Record<string, ArgsCheck> = {
   free: any,
   uptime: any,
   uname: any,
-  hostname: (args) => args.every((arg) => arg.startsWith('-')),
+  hostname: (args) => args.every((arg) => HOSTNAME_FLAGS.has(arg)),
   hostnamectl: (args) => args.length === 0 || args[0] === 'status',
   whoami: any,
   id: any,
-  date: (args) => !args.some((arg) => arg === '-s' || arg.startsWith('--set')),
+  date: dateOnlyShows,
   ps: any,
   top: (args) => args.some((arg) => arg.startsWith('-b') || arg === '-bn1'),
   lscpu: any,
@@ -150,14 +289,13 @@ const READ_COMMANDS: Record<string, ArgsCheck> = {
   sensors: any,
   findmnt: any,
   mount: (args) => args.length === 0 || args.every((arg) => arg === '-l'),
-  dmesg: without(
-    '-c',
-    '-C',
+  dmesg: withoutFlags('cCnDE', [
     '--clear',
     '--read-clear',
-    '-n',
     '--console-level',
-  ),
+    '--console-off',
+    '--console-on',
+  ]),
   last: any,
   w: any,
   who: any,
@@ -166,21 +304,29 @@ const READ_COMMANDS: Record<string, ArgsCheck> = {
   getent: any,
   which: any,
   whereis: any,
+  // "ip netns exec" corre outro comando; "-batch" lê comandos de um ficheiro.
   ip: (args) =>
-    !args.some((arg) =>
-      [
-        'add',
-        'del',
-        'delete',
-        'change',
-        'replace',
-        'set',
-        'flush',
-        'append',
-      ].includes(arg),
+    !args.some(
+      (arg) =>
+        [
+          'add',
+          'del',
+          'delete',
+          'change',
+          'replace',
+          'set',
+          'flush',
+          'append',
+          'exec',
+          'attach',
+          'save',
+          'restore',
+        ].includes(arg) ||
+        (/^-{1,2}b/.test(arg) && !/^-{1,2}br(i(e(f)?)?)?$/.test(arg)) ||
+        /^-{1,2}force$/.test(arg),
     ),
   // ss -K fecha as ligações que mostra.
-  ss: (args) => !hasShortFlag(args, 'K') && !args.includes('--kill'),
+  ss: withoutFlags('KDN', ['--kill', '--diag', '--net']),
   netstat: any,
   ping: (args) => args.includes('-c'),
   dig: any,
@@ -197,7 +343,7 @@ const READ_COMMANDS: Record<string, ArgsCheck> = {
     'cat',
     '--failed',
   ),
-  journalctl: without(
+  journalctl: withoutFlags('f', [
     '--vacuum-size',
     '--vacuum-time',
     '--vacuum-files',
@@ -206,9 +352,10 @@ const READ_COMMANDS: Record<string, ArgsCheck> = {
     '--sync',
     '--relinquish-var',
     '--smart-relinquish-var',
-    '-f',
+    '--setup-keys',
+    '--update-catalog',
     '--follow',
-  ),
+  ]),
   crontab: (args) => args.length === 1 && args[0] === '-l',
   pveversion: any,
   pvesh: first('get', 'ls'),
@@ -292,12 +439,7 @@ const READ_COMMANDS: Record<string, ArgsCheck> = {
     args[1] === 'list' ||
     (args[0] === 'cert' && args[1] === 'info'),
   zfs: first('list', 'get'),
-  smartctl: (args) =>
-    args.some((arg) =>
-      ['-a', '-H', '-i', '-x', '-A', '--all', '--health', '--info'].includes(
-        arg,
-      ),
-    ) && !args.some((arg) => ['-s', '-t', '-X', '-o', '-S'].includes(arg)),
+  smartctl: smartctlOnlyReads,
   apt: first('list', 'policy', 'show', 'search', 'depends', 'rdepends'),
   'apt-cache': any,
   'dpkg-query': any,
@@ -381,8 +523,8 @@ function isReadSegment(tokens: string[], filter: boolean): boolean {
     return Boolean(check?.(args.slice(2)));
   }
   if (name === 'docker' && args[0] === 'exec') {
-    const rest = args.slice(1).filter((arg) => !arg.startsWith('-'));
-    return rest.length > 1 && isReadSegment(rest.slice(1), false);
+    const inner = dockerExecCommand(args.slice(1));
+    return inner !== null && isReadSegment(inner, false);
   }
   if (args.length === 1 && VERSION_FLAGS.has(args[0])) return true;
   const check = READ_COMMANDS[name];
@@ -425,6 +567,9 @@ function splitPipeline(command: string): string[] | null {
 export function classifyCommand(command: string): CommandClass {
   const trimmed = command.trim();
   if (!trimmed) return 'write';
+  // Uma barra invertida escapa aspas e separadores ("\";rm …): o que parecia estar
+  // entre aspas corria à parte. Na dúvida, é write.
+  if (trimmed.includes('\\')) return 'write';
 
   // Redireções, encadeamentos e substituições fazem de tudo um "write".
   const cleaned = trimmed

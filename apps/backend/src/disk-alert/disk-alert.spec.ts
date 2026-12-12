@@ -348,4 +348,16 @@ describe('DiskAlertService — o check() não deixa avisos presos', () => {
       true,
     );
   });
+
+  it('logo abaixo do limite (na margem) não fecha: histerese', async () => {
+    // 14,2 de 16 GiB = 88,75%: abaixo dos 90%, acima dos 88% do fecho.
+    const { service, updates } = setup(
+      row({ status: DiskAlertStatus.OPEN }),
+      0,
+      14.2,
+    );
+    await service.check('u1', 's1', options);
+    expect(updates.some((data) => 'closedAt' in data)).toBe(false);
+    expect(updates.some((data) => data.percent !== undefined)).toBe(true);
+  });
 });

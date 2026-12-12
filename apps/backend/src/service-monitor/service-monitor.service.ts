@@ -17,13 +17,24 @@ import { ServerConnectionService } from 'src/server-connection/server-connection
 import { createProxmoxClient } from 'src/proxmox/proxmox.client';
 import { mapWithLimit } from 'src/utils/concurrency/mapWithLimit';
 import { appLabel } from 'src/docs/docs.service';
-import { CheckResult, checkTarget } from './helpers/checkTarget';
+import { checkTarget } from './helpers/checkTarget';
 import { appMonitorTarget } from './helpers/appMonitorTarget';
-import { ServiceDownTaskService } from './service-down-task.service';
+import { workflowNoticeOpen } from './helpers/workflowNoticeOpen';
 import { SaveServiceMonitorDto } from './dto/save-service-monitor.dto';
 
 const RETRY_AFTER_MS = 10_000;
+/**
+ * No agendador, uma falha só conta depois de mais duas tentativas (10 s e 30 s depois):
+ * com uma só, uma falha de rede de segundos dava o serviço como em baixo e abria avisos.
+ */
+const SCHEDULED_RETRIES_MS = [RETRY_AFTER_MS, 30_000];
 const CONCURRENCY = 5;
+/**
+ * No agendador, um serviço que estava bem só passa a "em baixo" (e avisa) à segunda
+ * verificação falhada seguida. A contagem fica em memória: depois de reiniciar o
+ * servidor, recomeça.
+ */
+const DOWN_AFTER_FAILURES = 2;
 const APP_INTERVAL_MINUTES = 5;
 
 const withServer = {
@@ -64,12 +75,13 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 @Injectable()
 export class ServiceMonitorService {
   private readonly logger = new Logger(ServiceMonitorService.name);
+  /** As verificações do agendador falhadas seguidas, por serviço. */
+  private readonly failures = new Map<string, number>();
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationService,
     private readonly servers: ServerConnectionService,
-    private readonly downTasks: ServiceDownTaskService,
   ) {}
 
   async list(userId: string) {
@@ -134,7 +146,6 @@ export class ServiceMonitorService {
           'Este serviço vem de uma app ligada: para deixar de o vigiar, tira-lhe o servidor em Apps ligadas.',
       });
     }
-    await this.downTasks.closeRemoved(monitor).catch(() => undefined);
     await this.prisma.serviceMonitor.delete({ where: { id } });
   }
 
@@ -163,8 +174,11 @@ export class ServiceMonitorService {
       kept.push(account.id);
       const monitor = account.serviceMonitor;
       if (!monitor) {
-        await this.prisma.serviceMonitor.create({
-          data: {
+        // upsert: o agendador e a abertura da lista podem correr isto ao mesmo tempo.
+        await this.prisma.serviceMonitor.upsert({
+          where: { accountId: account.id },
+          update: {},
+          create: {
             userId: account.userId,
             accountId: account.id,
             name: appLabel(account).slice(0, 60),
@@ -207,13 +221,6 @@ export class ServiceMonitorService {
       ...(userId ? { userId } : {}),
       accountId: { not: null, notIn: kept },
     };
-    // A tarefa da falha de uma app que deixou de ser vigiada ficava aberta para sempre.
-    const withTask = await this.prisma.serviceMonitor.findMany({
-      where: { ...removed, downTaskId: { not: null } },
-    });
-    for (const monitor of withTask) {
-      await this.downTasks.closeRemoved(monitor).catch(() => undefined);
-    }
     await this.prisma.serviceMonitor.deleteMany({ where: removed });
   }
 
@@ -227,7 +234,16 @@ export class ServiceMonitorService {
         now - monitor.lastCheckedAt.getTime() >=
           monitor.intervalMinutes * 60_000,
     );
-    await mapWithLimit(due, CONCURRENCY, (monitor) => this.check(monitor));
+    // Um erro inesperado num serviço não pode deixar os outros desta volta por verificar.
+    await mapWithLimit(due, CONCURRENCY, async (monitor) => {
+      try {
+        await this.check(monitor, SCHEDULED_RETRIES_MS, true);
+      } catch (error) {
+        this.logger.warn(
+          `Verificação de ${monitor.name}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    });
   }
 
   /**
@@ -303,11 +319,39 @@ export class ServiceMonitorService {
     }
   }
 
-  private async check(monitor: ServiceMonitor) {
+  private async check(
+    monitor: ServiceMonitor,
+    retriesMs: number[] = [RETRY_AFTER_MS],
+    confirmDown = false,
+  ) {
     let result = await checkTarget(monitor.kind, monitor.target);
-    if (!result.up) {
-      await sleep(RETRY_AFTER_MS);
+    for (const waitMs of retriesMs) {
+      if (result.up) break;
+      await sleep(waitMs);
       result = await checkTarget(monitor.kind, monitor.target);
+    }
+
+    if (result.up) {
+      this.failures.delete(monitor.id);
+    } else if (confirmDown) {
+      const failures = (this.failures.get(monitor.id) ?? 0) + 1;
+      this.failures.set(monitor.id, failures);
+      if (
+        failures < DOWN_AFTER_FAILURES &&
+        monitor.status !== MonitorStatus.DOWN
+      ) {
+        // Ainda não conta como em baixo: fica o erro, sem mudar o estado nem avisar.
+        const pending = await this.prisma.serviceMonitor.update({
+          where: { id: monitor.id },
+          data: {
+            lastCheckedAt: new Date(),
+            lastLatencyMs: result.latencyMs,
+            lastError: result.error,
+          },
+          include: withServer,
+        });
+        return toView(pending);
+      }
     }
 
     const updated = await this.prisma.serviceMonitor.update({
@@ -321,7 +365,21 @@ export class ServiceMonitorService {
       include: withServer,
     });
 
+    // Um workflow já avisou desta queda: fica só a notificação dele. As tarefas das quedas
+    // são do workflow (coluna Serviços em baixo); o monitor só avisa.
+    const byWorkflow =
+      !result.up &&
+      (await workflowNoticeOpen(
+        this.prisma,
+        monitor.userId,
+        monitor.accountId,
+      ));
     if (result.up) {
+      await this.notifications.resolve(
+        monitor.id,
+        NotificationKind.SERVICE_DOWN,
+      );
+    } else if (byWorkflow) {
       await this.notifications.resolve(
         monitor.id,
         NotificationKind.SERVICE_DOWN,
@@ -335,31 +393,7 @@ export class ServiceMonitorService {
         message: `${monitor.target} — ${result.error ?? 'sem resposta'}`,
       });
     }
-    await this.recordOnBoard(
-      monitor,
-      result,
-      updated.lastCheckedAt ?? new Date(),
-    );
     return toView(updated);
-  }
-
-  /**
-   * A falha vira tarefa (e o agente é disparado); a recuperação fica comentada nela.
-   * Um erro aqui não estraga a verificação: fica no registo.
-   */
-  private async recordOnBoard(
-    monitor: ServiceMonitor,
-    result: CheckResult,
-    at: Date,
-  ) {
-    try {
-      if (result.up) await this.downTasks.cameBack(monitor, result, at);
-      else await this.downTasks.wentDown(monitor, result, at);
-    } catch (error) {
-      this.logger.warn(
-        `Tarefa da falha de ${monitor.name}: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
   }
 
   private async validate(userId: string, dto: SaveServiceMonitorDto) {

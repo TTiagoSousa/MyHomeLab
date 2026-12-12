@@ -1,12 +1,14 @@
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useUpdate } from '../context/UpdateContext';
+import { useOpenLink } from '../hooks/useOpenLink';
 import { useColors } from '../theme/useColors';
 
 const UpdateBanner = () => {
   const { t } = useTranslation();
   const colors = useColors();
   const { release, dismiss } = useUpdate();
+  const openLink = useOpenLink();
   if (!release?.version || !release.downloadUrl) return null;
   const downloadUrl = release.downloadUrl;
 
@@ -19,7 +21,7 @@ const UpdateBanner = () => {
         <Pressable onPress={dismiss} hitSlop={6}>
           <Text style={[styles.action, { color: colors.textSoft }]}>{t('update.dismiss')}</Text>
         </Pressable>
-        <Pressable onPress={() => Linking.openURL(downloadUrl)} hitSlop={6}>
+        <Pressable onPress={() => openLink(downloadUrl)} hitSlop={6}>
           <Text style={[styles.action, { color: colors.accent }]}>{t('update.download')}</Text>
         </Pressable>
       </View>

@@ -1,5 +1,6 @@
 @use '../../../Styles/Fonts.scss' as Font;
 @use '../../../Styles/Mixins.scss' as Mixin;
+@use '../../../Styles/Breakpoints.scss' as Breakpoint;
 
 .Email_Rule_Form_Modal_Overlay{
   @include Mixin.Modal_Overlay;
@@ -391,7 +392,7 @@
   }
 }
 
-@media (max-width: 1100px){
+@media (max-width: Breakpoint.$laptop){
   .Email_Rule_Form_Modal_Overlay .Email_Rule_Form_Modal{
     .Email_Rule_Form_Modal_Columns{
       flex: none;

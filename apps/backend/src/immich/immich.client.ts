@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { Agent } from 'https';
 import { AppIntegrationError } from 'src/integrations/app-integration.error';
+import { createLanAxios } from 'src/integrations/lanAxios';
 
 // O Immich (as fotos e os vídeos self-hosted): a API REST em <endereço>/api, com uma
 // chave de API (Conta → Chaves de API) no cabeçalho x-api-key. A chave age como quem a
@@ -210,9 +211,8 @@ export async function immichVersion(baseUrl: string): Promise<string> {
 }
 
 export function createImmichClient(baseUrl: string, apiKey: string) {
-  const http = axios.create({
+  const http = createLanAxios({
     baseURL: `${normalizeImmichUrl(baseUrl)}/api`,
-    httpsAgent,
     timeout: 30_000,
     headers: { 'x-api-key': apiKey, Accept: 'application/json' },
   });

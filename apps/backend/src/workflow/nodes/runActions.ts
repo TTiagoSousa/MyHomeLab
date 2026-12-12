@@ -1,4 +1,9 @@
-import { ChatRole, NotificationKind } from 'src/generated/prisma/client/client';
+import {
+  BoardStateGroup,
+  ChatRole,
+  NotificationKind,
+  TodoStatus,
+} from 'src/generated/prisma/client/client';
 import { renderTemplate } from '../helpers/renderTemplate';
 import { NodeResult } from '../workflow.types';
 import { NodeContext, NodeRunner, configText } from './nodeContext';
@@ -6,19 +11,49 @@ import { NodeContext, NodeRunner, configText } from './nodeContext';
 const render = (context: Parameters<NodeRunner>[0], key: string) =>
   renderTemplate(configText(context, key), context.outputs).trim();
 
+/** "Só se não existir": compara o título sem maiúsculas. */
+const sameTitle = (title: string) => ({
+  equals: title,
+  mode: 'insensitive' as const,
+});
+
+const skipIfExists = (context: NodeContext) =>
+  context.node.config.skipIfExists === true;
+
 /** "Notificar": um aviso nas Notificações (um por execução e por nó). */
 export const runNotify: NodeRunner = async (context) => {
+  // "Serviço em baixo" aparece como as quedas do vigia (na app Android e nas Notificações).
+  const kind =
+    configText(context, 'kind') === 'serviceDown'
+      ? NotificationKind.SERVICE_DOWN
+      : NotificationKind.AGENT_NOTICE;
   const title = render(context, 'title') || context.workflow.name;
   const message = render(context, 'message') || '(sem mensagem)';
   // Com "Um aviso por", a mesma chave atualiza o mesmo aviso (ex.: um por disco) em vez de
   // criar um novo a cada execução.
   const key = render(context, 'dedupeKey').slice(0, 120);
+  if (skipIfExists(context)) {
+    const existing = await context.deps.prisma.notification.findFirst({
+      where: {
+        userId: context.userId,
+        resolvedAt: null,
+        title: sameTitle(title.slice(0, 200)),
+      },
+      select: { id: true },
+    });
+    if (existing) {
+      return {
+        output: { title, message, skipped: true, notificationId: existing.id },
+        summary: `já existe o aviso "${title.slice(0, 80)}"`,
+      };
+    }
+  }
   await context.deps.notifications.openUserSubject({
     userId: context.userId,
     subject: key
       ? `workflow:${context.workflow.id}:${context.node.id}:${key}`
       : `workflow:${context.runId}:${context.node.id}`,
-    kind: NotificationKind.AGENT_NOTICE,
+    kind,
     title: title.slice(0, 200),
     message: message.slice(0, 4000),
   });
@@ -59,23 +94,103 @@ export const runChat: NodeRunner = async (context) => {
   };
 };
 
-/** "Criar tarefa (Tarefas)": uma tarefa pessoal na lista escolhida. */
+/**
+ * "Criar tarefa (Tarefas)": uma tarefa pessoal na lista escolhida ou com o nome dado (criada
+ * se não existir), opcionalmente numa sub-lista dela (também criada se não existir).
+ * Com "Uma tarefa por", a mesma chave atualiza a mesma tarefa em vez de criar outra, e
+ * reabre-a se já estava feita.
+ */
 export const runTodo: NodeRunner = async (context) => {
-  const listId = configText(context, 'listId');
-  if (!listId) throw new Error('Escolhe a lista das Tarefas.');
-  const title = render(context, 'title') || context.workflow.name;
-  const todo = await context.deps.todos.create(
-    context.userId,
-    {
-      listId,
-      title: title.slice(0, 300),
-      notes: render(context, 'notes').slice(0, 20_000) || null,
-    },
-    `Workflow ${context.workflow.name}`.slice(0, 60),
+  const byName = configText(context, 'listMode') === 'name';
+  const listName = byName ? render(context, 'listName') : '';
+  const listId = byName ? '' : configText(context, 'listId');
+  if (byName && !listName) throw new Error('Põe o nome da lista das Tarefas.');
+  if (!byName && !listId) throw new Error('Escolhe a lista das Tarefas.');
+  const title = (render(context, 'title') || context.workflow.name).slice(
+    0,
+    300,
   );
+  const notes = render(context, 'notes').slice(0, 20_000) || null;
+  const parent = render(context, 'parent').slice(0, 300);
+  const key = render(context, 'dedupeKey').slice(0, 120);
+  const agentName = `Workflow ${context.workflow.name}`.slice(0, 60);
+  if (skipIfExists(context)) {
+    const existing = await context.deps.prisma.todo.findFirst({
+      where: {
+        userId: context.userId,
+        status: { in: [TodoStatus.OPEN, TodoStatus.IN_PROGRESS] },
+        title: sameTitle(title),
+      },
+      select: { id: true, title: true, listId: true, parentId: true },
+    });
+    if (existing) {
+      return {
+        output: {
+          todoId: existing.id,
+          title: existing.title,
+          listId: existing.listId,
+          parentId: existing.parentId,
+          skipped: true,
+        },
+        summary: `já existe a tarefa "${existing.title.slice(0, 80)}"`,
+      };
+    }
+  }
+  const todos = context.deps.todos;
+  const todo = key
+    ? await todos.openSubject(
+        context.userId,
+        `workflow:${context.workflow.id}:${context.node.id}:${key}`,
+        {
+          list: listName,
+          listId: listId || null,
+          parent,
+          title,
+          notes,
+          agentName,
+        },
+      )
+    : await (async () => {
+        const main = listId
+          ? await context.deps.prisma.todoList.findFirst({
+              where: { id: listId, userId: context.userId, hidden: false },
+            })
+          : await todos.ensureList(context.userId, listName);
+        if (!main) throw new Error('A lista escolhida já não existe.');
+        const list = parent
+          ? await todos.ensureSubList(context.userId, main, parent)
+          : main;
+        return todos.create(
+          context.userId,
+          { listId: list.id, title, notes },
+          agentName,
+        );
+      })();
   return {
-    output: { todoId: todo.id, title: todo.title },
+    output: {
+      todoId: todo.id,
+      title: todo.title,
+      listId: todo.listId,
+      parentId: todo.parentId,
+    },
     summary: `tarefa "${todo.title.slice(0, 80)}"`,
+  };
+};
+
+/**
+ * Quem mexe no quadro: este workflow e a cadeia de workflows de coluna que o trouxeram
+ * até aqui (um workflow de coluna que dispara outro não volta a disparar o primeiro).
+ */
+const boardSource = (context: NodeContext) => {
+  const chain = context.triggerData?.columnChain;
+  return {
+    workflowId: context.workflow.id,
+    columnChain: [
+      ...(Array.isArray(chain)
+        ? chain.filter((id): id is string => typeof id === 'string')
+        : []),
+      context.workflow.id,
+    ],
   };
 };
 
@@ -97,7 +212,7 @@ async function moveTask(context: NodeContext): Promise<NodeResult> {
     taskId,
     { stateId },
     'MyHomeLab',
-    { workflowId: context.workflow.id },
+    boardSource(context),
   );
   return {
     output: { taskId: task.id, from: before.state.name, to: task.state.name },
@@ -113,6 +228,32 @@ export const runBoard: NodeRunner = async (context) => {
   if (!projectId) throw new Error('Escolhe o projeto.');
   const stateId = configText(context, 'stateId');
   const title = render(context, 'title') || context.workflow.name;
+  if (skipIfExists(context)) {
+    const existing = await context.deps.prisma.boardTask.findFirst({
+      where: {
+        projectId,
+        project: { userId: context.userId },
+        title: sameTitle(title),
+        state: {
+          group: {
+            notIn: [BoardStateGroup.COMPLETED, BoardStateGroup.CANCELLED],
+          },
+        },
+      },
+      select: { id: true, number: true, title: true },
+    });
+    if (existing) {
+      return {
+        output: {
+          taskId: existing.id,
+          number: existing.number,
+          title: existing.title,
+          skipped: true,
+        },
+        summary: `já existe a tarefa "${existing.title.slice(0, 80)}" no quadro`,
+      };
+    }
+  }
   const task = await context.deps.board.createTask(
     context.userId,
     {
@@ -125,7 +266,7 @@ export const runBoard: NodeRunner = async (context) => {
         : {}),
     },
     'MyHomeLab',
-    { workflowId: context.workflow.id },
+    boardSource(context),
   );
   return {
     output: { taskId: task.id, number: task.number, title: task.title },

@@ -765,7 +765,8 @@
       "yesterday": "Ayer",
       "week": "Últimos 7 días",
       "older": "Más antiguas"
-    }
+    },
+    "showMore": "Mostrar más"
   },
   "access": {
     "title": "Agentes",
@@ -899,6 +900,8 @@
     "autoHint": "Jarvis actúa sin preguntar. Enviar y borrar emails, secretos, SQL y el equipo siguen preguntando.",
     "rules_one": "{{count}} regla sin preguntar · olvidar",
     "rules_other": "{{count}} reglas sin preguntar · olvidar",
-    "rulesHint": "Olvida las respuestas \"Sí, y no vuelvas a preguntar\" de esta conversación."
+    "rulesHint": "Olvida las respuestas \"Sí, y no vuelvas a preguntar\" de esta conversación.",
+    "autoUntil": "Auto activado hasta",
+    "autoUntilHint": "El modo Auto se desactiva solo a esta hora y vuelve a Preguntar. Para seguir, vuelve a elegir Auto."
   }
 }

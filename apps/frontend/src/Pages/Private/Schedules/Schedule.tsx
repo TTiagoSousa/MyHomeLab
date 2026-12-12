@@ -9,6 +9,7 @@ import Schedule_Modal from '../../../Components/Modals/Schedule_Modal/Schedule_M
 import Doc_Tags_Input from '../Docs/Doc_Tags_Input';
 import { Apps_Section } from '../Apps/appsShared';
 import Schedule_Run from './Schedule_Run';
+import Linked_Docs from '../../../Components/Linked_Docs/Linked_Docs';
 import * as Icon from '../../../Imports/icons';
 import '../Apps/Apps.scss';
 import '../../../Components/Schedule_Card/Schedule_Tags.scss';
@@ -107,9 +108,11 @@ const Schedule = () => {
                   <button type='button' onClick={() => setEditingTime(true)}>
                     {t('actions.edit')}
                   </button>
-                  <button type='button' className='active' onClick={() => void runSchedule()} disabled={running}>
-                    {running ? t('actions.running') : t('actions.run')}
-                  </button>
+                  {schedule.repeat !== 'TASK_ENTERS' && (
+                    <button type='button' className='active' onClick={() => void runSchedule()} disabled={running}>
+                      {running ? t('actions.running') : t('actions.run')}
+                    </button>
+                  )}
                 </>
               )}
             </div>
@@ -146,6 +149,8 @@ const Schedule = () => {
               </>
             )}
           </Apps_Section>
+
+          {!schedule.sourceId && <Linked_Docs type='SCHEDULE' targetId={schedule.id} label={schedule.title} />}
 
           <Apps_Section icon={<Icon.Folder />} title={t('detail.tags')} description={t('detail.tagsHint')}>
             <div className='Schedule_Tags_Field'>

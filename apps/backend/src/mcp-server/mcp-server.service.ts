@@ -14,6 +14,7 @@ import {
   mcpKeyOf,
 } from './mcpServer.constants';
 import { CreateMcpServerDto, UpdateMcpServerDto } from './dto/mcp-server.dto';
+import { sameOrigin } from './helpers/sameOrigin';
 
 /** O que a página recebe de um MCP (a chave nunca sai, só se há). */
 export const mcpServerView = (server: McpServer) => ({
@@ -23,6 +24,9 @@ export const mcpServerView = (server: McpServer) => ({
   url: server.url,
   hasSecret: Boolean(server.secret),
   builtin: server.builtin,
+  selfHosted: Boolean(
+    BUILTIN_MCPS.find((item) => item.builtin === server.builtin)?.selfHosted,
+  ),
   enabled: server.enabled,
   instructions: server.instructions,
   agentKeys: server.agentKeys,
@@ -78,8 +82,23 @@ export class McpServerService {
   async update(userId: string, id: string, dto: UpdateMcpServerDto) {
     const current = await this.owned(userId, id);
     const urlChanged = dto.url !== undefined && dto.url.trim() !== current.url;
-    if (current.builtin && urlChanged) {
+    const selfHosted = BUILTIN_MCPS.find(
+      (item) => item.builtin === current.builtin,
+    )?.selfHosted;
+    if (current.builtin && !selfHosted && urlChanged) {
       throw new BadRequestException('O endereço de um MCP de origem não muda.');
+    }
+    const finalUrl = urlChanged ? dto.url!.trim() : current.url;
+    // O segredo guardado era para o servidor antigo: noutro host não vai sem o voltar a escrever.
+    const dropSecret =
+      urlChanged &&
+      dto.secret === undefined &&
+      !!current.secret &&
+      !sameOrigin(current.url, finalUrl);
+    if (dto.enabled && !finalUrl) {
+      throw new BadRequestException(
+        'Põe o endereço do servidor antes de o ligar.',
+      );
     }
     const server = await this.prisma.mcpServer.update({
       where: { id },
@@ -94,7 +113,9 @@ export class McpServerService {
                 ? encryptToken(dto.secret.trim())
                 : null,
             }
-          : {}),
+          : dropSecret
+            ? { secret: null }
+            : {}),
         ...(dto.instructions !== undefined
           ? { instructions: dto.instructions.trim() }
           : {}),
@@ -144,6 +165,10 @@ export class McpServerService {
       where: { userId, tools: { hasSome: ['trek_overview', 'trek_read'] } },
       select: { key: true },
     });
+    const jarvis = await this.prisma.agent.findMany({
+      where: { userId, key: 'ceo' },
+      select: { key: true },
+    });
     for (const item of missing) {
       await this.prisma.mcpServer
         .create({
@@ -153,8 +178,11 @@ export class McpServerService {
             name: item.name,
             url: item.url,
             builtin: item.builtin,
+            enabled: !item.selfHosted,
             instructions: item.instructions,
-            agentKeys: travel.map((agent) => agent.key),
+            agentKeys: (item.selfHosted ? jarvis : travel).map(
+              (agent) => agent.key,
+            ),
             allowedTools: item.allowedTools,
             tools: item.allowedTools.map((name) => ({
               name,
@@ -169,6 +197,7 @@ export class McpServerService {
 
   /** Lê as ferramentas do servidor e guarda-as (ou o erro). */
   private async refreshTools(server: McpServer): Promise<McpServer> {
+    if (!server.url) return server;
     try {
       const builtin = BUILTIN_MCPS.find(
         (item) => item.builtin === server.builtin,
@@ -184,13 +213,20 @@ export class McpServerService {
           ? { ...tool, readOnly: true }
           : tool,
       );
+      // Primeira resposta de um que corre na máquina dele: autoriza só as de leitura.
+      const firstAnswer =
+        builtin?.selfHosted &&
+        !server.allowedTools.length &&
+        !((server.tools ?? []) as unknown as McpToolInfo[]).length;
       return await this.prisma.mcpServer.update({
         where: { id: server.id },
         data: {
           tools: tools as unknown as Prisma.InputJsonValue,
-          allowedTools: server.allowedTools.filter((name) =>
-            tools.some((tool) => tool.name === name),
-          ),
+          allowedTools: firstAnswer
+            ? tools.filter((tool) => tool.readOnly).map((tool) => tool.name)
+            : server.allowedTools.filter((name) =>
+                tools.some((tool) => tool.name === name),
+              ),
           checkedAt: new Date(),
           lastError: null,
         },

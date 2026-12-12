@@ -8,6 +8,11 @@ export const formatDateTime = (date: string) =>
   new Date(date).toLocaleString(dateLocale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export const scheduleWhen = (schedule: Schedule, t: TFunction) => {
+  if (schedule.repeat === 'TASK_ENTERS') {
+    return schedule.triggerState
+      ? t('schedules:when.taskEnters', { column: schedule.triggerState.name, project: schedule.triggerState.project.name })
+      : t('schedules:when.columnGone');
+  }
   if (schedule.repeat === 'ONCE') {
     return schedule.runAt ? t('schedules:when.once', { date: formatDateTime(schedule.runAt) }) : t('schedules:repeat.ONCE');
   }

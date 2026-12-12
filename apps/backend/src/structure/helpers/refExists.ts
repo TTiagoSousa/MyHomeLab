@@ -1,4 +1,7 @@
 import { DiagramRefType, StructureInventory } from '../structure.types';
+import { normalizeDeviceMac } from './refNodeId';
+
+const MAC = /^[0-9a-f]{2}([:-][0-9a-f]{2}){5}$/i;
 
 /** O `ref` aponta para algo que existe mesmo nesta casa (a IA não inventa servidores). */
 export function refExists(
@@ -22,9 +25,16 @@ export function refExists(
     case 'app':
       return inventory.apps.some((app) => app.id === ref.id);
     case 'device':
+      // Sem a lista de aparelhos de algum router (não foi pedida ao gravar, ou o router
+      // não respondeu) não se sabe: um MAC válido fica. Antes, gravar o diagrama pela
+      // página (que não lê os aparelhos) apagava-os todos.
+      if (inventory.routers.some((router) => router.devices === undefined)) {
+        return MAC.test(ref.id);
+      }
       return inventory.routers.some((router) =>
         (router.devices ?? []).some(
-          (device) => device.mac.toLowerCase() === ref.id.toLowerCase(),
+          (device) =>
+            normalizeDeviceMac(device.mac) === normalizeDeviceMac(ref.id),
         ),
       );
   }

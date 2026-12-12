@@ -18,7 +18,7 @@ export interface MergeOptions {
  * Junta o diagrama novo ao que estava guardado:
  * - as caixas com `ref` ficam com o id fixo e só entram se isso existir mesmo na casa;
  * - a divisão tem de ser desta casa (senão fica sem divisão);
- * - quem não traz posição fica com a que tinha;
+ * - quem não traz posição fica com a que tinha; num 'ai', quem já tinha posição fica nela;
  * - num 'ai', o que ele pôs à mão (manual) fica sempre, igual, e caixas novas da IA nunca
  *   são manuais; num 'user', o que é novo passa a manual;
  * - ligações sem uma das pontas, de uma caixa para si própria ou repetidas saem.
@@ -38,8 +38,12 @@ export function mergeDiagram(
   for (const node of incoming.nodes) {
     let id = node.id;
     if (node.ref) {
-      if (!refExists(inventory, node.ref)) continue;
-      id = refNodeId(node.ref.type, node.ref.id);
+      const refId = refNodeId(node.ref.type, node.ref.id);
+      // Um aparelho que já estava no diagrama e agora está desligado da rede continua a
+      // ser da casa: só não aparece na lista do router neste momento.
+      const knownDevice = node.ref.type === 'device' && before.has(refId);
+      if (!refExists(inventory, node.ref) && !knownDevice) continue;
+      id = refId;
     }
     idMap.set(node.id, id);
     if (nodes.has(id)) continue;
@@ -48,12 +52,20 @@ export function mergeDiagram(
       if (!removed.has(id)) nodes.set(id, old);
       continue;
     }
-    const position =
+    const oldPosition =
+      old?.x !== undefined && old?.y !== undefined
+        ? { x: old.x, y: old.y }
+        : null;
+    const newPosition =
       node.x !== undefined && node.y !== undefined
         ? { x: node.x, y: node.y }
-        : old?.x !== undefined && old?.y !== undefined
-          ? { x: old.x, y: old.y }
-          : {};
+        : null;
+    // Quando a IA refaz o diagrama, as caixas que já existiam ficam fixas onde ele as
+    // deixou; só a página (ou ele, pelo Jarvis) as muda de sítio.
+    const position =
+      (options.from === 'ai'
+        ? (oldPosition ?? newPosition)
+        : (newPosition ?? oldPosition)) ?? {};
     const manual =
       options.from === 'user' ? (old ? Boolean(old.manual) : true) : false;
     const { x: _x, y: _y, manual: _manual, ...rest } = node;

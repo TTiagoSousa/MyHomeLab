@@ -6,7 +6,7 @@ under `/api/…` and strips the prefix before proxying.
 
 ## Authentication and conventions
 
-- **Session**: `POST /auth/login` sets an httpOnly `access_token` cookie (JWT, 7 days,
+- **Session**: `POST /auth/login` sets an httpOnly `access_token` cookie (JWT,
   `sameSite: strict`, `secure` when served over HTTPS). Clients send it with
   `credentials: 'include'` / `withCredentials: true`.
   The JWT carries `aud: "session"` and the user's `tokenVersion` (`ver`); every request
@@ -14,11 +14,15 @@ under `/api/…` and strips the prefix before proxying.
   gone or the version changed. Logging out bumps `tokenVersion`, ending that user's sessions
   on every device. Other JWTs signed with the same secret (the Google OAuth `state`, with
   `aud: "google-oauth-state"`) are rejected as sessions.
+  The session ends after 3 days without requests; while in use, a request renews the cookie
+  once the token is over an hour old, up to 30 days after the login (then sign in again).
+  Passwords: 12 to 72 characters.
 - **Personal API tokens**: instead of the cookie, a client can send
   `Authorization: Bearer mhl_…` with a token created in Settings → API access. Only its
   SHA-256 hash is stored; the token is shown once. A `READ` token only passes `GET`/`HEAD`;
-  a `FULL` token does what the user does on the site, except `/api-tokens` (always
-  refused) and writes under `/auth` and `/user`. Tokens may expire (1–365 days) and are
+  a `FULL` token does what the user does on the site, except `/api-tokens`, `/backups/instance`
+  and `/system/update` (always refused, whatever the case or encoding of the path) and writes
+  under `/auth` and `/user`. Tokens may expire (1–365 days) and are
   revoked from the same card. Routes marked **JWT** accept either.
 - **Login throttle**: 5 failed logins per client IP and username in 15 minutes, or 30 per
   username from any IP in 5 minutes, return **429**. Behind a reverse proxy set
@@ -86,7 +90,7 @@ The diagram of how each house is put together (Home and lab → Structure): inte
 |---|---|---|---|
 | GET | `/structure/:houseId` | JWT | `{ diagram: { nodes, edges, generatedAt, updatedAt } \| null, generating, error, guideDocId }` |
 | PUT | `/structure/:houseId` | JWT | Save the diagram as it is `{ nodes, edges }` (positions, new boxes and links become `manual`; boxes pointing to something that is not in the house are dropped) |
-| POST | `/structure/:houseId/generate` | JWT | Ask the AI to redraw it `{ request? }` → 202 `{ generating: true }`; runs in the background (409 if already running), keeps positions and manual boxes |
+| POST | `/structure/:houseId/generate` | JWT | Ask the AI to redraw it `{ request? }` → 202 `{ generating: true }`; runs in the background (409 if already running), keeps the position of every box already on the diagram and the manual boxes |
 
 Nodes: `{ id, kind (internet|router|extender|switch|server|guest|app|device|custom), label, detail?, roomId?, ref?: { type: server|guest|router|app|device, id }, x?, y?, manual? }`; a node with `ref` gets a fixed id (`server:<id>`, `guest:<serverId>:<vmid>`…). Edges: `{ id, source, target, kind? (wan|lan|wifi|mesh|runs), label?, manual? }`.
 
@@ -108,7 +112,7 @@ Nodes: `{ id, kind (internet|router|extender|switch|server|guest|app|device|cust
 | GET | `/category/:id` | One category |
 | PATCH | `/category/reorder` | Reorder categories (must contain every id) |
 | PATCH | `/category/:id` | Rename |
-| DELETE | `/category/:id` | Delete (cascades to its services) |
+| DELETE | `/category/:id` | Delete an empty category (409 while it still has services) |
 | POST | `/service` | Create a service shortcut |
 | GET | `/service` | List services |
 | GET | `/service/:id` | One service |
@@ -127,7 +131,7 @@ Nodes: `{ id, kind (internet|router|extender|switch|server|guest|app|device|cust
 | GET | `/google-drive/:accountId/browse` | JWT | Folder browser: `?folderId=` (`root` = My Drive, the default; `shared` = Shared with me; or a folder id) and `?pageToken=`; returns `{ folderId, breadcrumb, items: [{ id, name, mimeType, isFolder }], nextPageToken }` (100 per page) |
 | POST | `/google-drive/:accountId/links` | JWT | Link a Drive folder or file to a project: `{ fileId, projectId }` (or `target`, a pasted link or id) |
 | DELETE | `/google-drive/links/:id` | JWT | Remove a link |
-| GET | `/connected-account/google/callback` | public | Google OAuth callback; authorised by a signed, short-lived `state` |
+| GET | `/connected-account/google/callback` | public | Google OAuth callback; authorised by a signed, short-lived `state` whose nonce must match the httpOnly `google_oauth_nonce` cookie set by the `connect` route (so only the browser that started the consent can finish it) |
 | POST | `/connected-account/nextcloud` | JWT | Connect a Nextcloud account |
 | GET | `/connected-account/:id/nextcloud-status` | JWT | Nextcloud version, apps and app updates |
 | POST | `/connected-account/forgejo` | JWT | Connect a Forgejo instance (token) |
@@ -163,7 +167,7 @@ Nodes: `{ id, kind (internet|router|extender|switch|server|guest|app|device|cust
 | POST | `/connected-account/nginx-proxy-manager` | JWT | Connect a Nginx Proxy Manager (`baseUrl`, `email`, `password`, optional `displayName` and location) |
 | GET | `/connected-account/:id/nginx-proxy-manager-status` | JWT | Current state: user, host counts, disabled and nginx-error hosts, certificates and those expiring within 30 days, version |
 | POST | `/connected-account/tplink-router` | JWT | Connect a TP-Link router (Archer) with the local management password (`baseUrl`, optional `username` — default `admin` —, `password`, optional `displayName`, location, `houseId` and `roomId`); detects the login scheme and reads the model and firmware |
-| GET | `/connected-account/:id/tplink-router-status` | JWT | `{ connection, router, version }` (`connection.kind` and `router.kind`: `router` or `extender`; `router.repeater` is an extender's backhaul to the main router, `null` on a router): `connection.state` is `connected`, `disconnected` (session interrupted or router unreachable — not an error, retried every 5 minutes, `nextRetryAt`) or `failed` (password refused); `router` has firmware, WAN/LAN, CPU and memory, Wi-Fi networks, devices, ports, mesh, DHCP leases and reservations, port forwards and access control (`null` when not connected). `?force=1` tries right away |
+| GET | `/connected-account/:id/tplink-router-status` | JWT | `{ connection, router, version }` (`connection.kind` and `router.kind`: `router` or `extender`; `router.repeater` is an extender's backhaul to the main router, `null` on a router): `connection.state` is `connected`, `disconnected` (session interrupted or router unreachable — not an error, retried every 5 minutes, `nextRetryAt`) or `failed` (password refused); `router` has firmware, WAN/LAN, CPU and memory, Wi-Fi networks, devices, ports, mesh, DHCP leases and reservations, port forwards and access control (`null` when not connected). `?force=1` tries right away (while the router is down, at most once every 30 seconds) |
 | POST | `/connected-account/:id/tplink-router-action` | JWT | An action: `wifi`, `block`, `unblock`, `accessControl`, `reservationAdd`, `reservationDelete`, `portForwardAdd`, `portForwardDelete`, `wanRenew`, `reboot` → `{ ok, message, connection }` (`ok: false` = disconnected, not an error) |
 | POST | `/connected-account/clickhouse` | JWT | Connect a ClickHouse (`baseUrl`, `username`, `password`, optional `displayName`, `serverConnectionId`, `guestVmid`) |
 | GET | `/connected-account/:id/clickhouse-status` | JWT | Current ClickHouse status (user, uptime, databases, tables, rows, bytes, disk, running queries, version) |
@@ -195,7 +199,7 @@ Nodes: `{ id, kind (internet|router|extender|switch|server|guest|app|device|cust
 | DELETE | `/connected-account/:id/mcp` | JWT | 204. Revoke the MCP token at Google and remove the MCP connection; the API connection (rules, stats, sending) is untouched |
 | GET | `/connected-account/:id/updates` | JWT | All tracked new versions of this app |
 | PATCH | `/connected-account/:id` | JWT | Where the app runs (server / guest), the house and room (`houseId`, `roomId`, routers; `null` clears them; the room must belong to the house, and changing the house without a room clears it) and "Installed by": `hostAccountId` (one of the user's Coolify accounts, never the account itself; `null` means installed directly and clears the resource) with `hostResourceUuid` / `hostResourceName`; `displayName` and `baseUrl` only for a custom app (400 for any other provider). When the Gmail rules run is the `gmail.rules_run` cron job; how often proposals are analysed, and whether they are applied straight away, is the `gmail.rule_proposals` cron job |
-| DELETE | `/connected-account/:id` | JWT | Disconnect (soft delete; reconnecting revives it) |
+| DELETE | `/connected-account/:id` | JWT | Disconnect (soft delete; reconnecting the same app — same address, user and email — revives the same row, so agent permissions, workflows, backups, shortcuts and Drive links keep working). On a Google account it also revokes the access at Google (API and agent MCP tokens) and removes the MCP connection, unless another connected Google account uses the same email (Google revokes the whole grant) |
 
 ## Gmail rules · `/connected-account/:accountId/email-rule`
 
@@ -249,8 +253,7 @@ none are left.
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/assistant/history` | Messages of the most recent conversation (`?limit=`) |
-| GET | `/assistant/conversations` | List conversations |
+| GET | `/assistant/conversations` | List conversations, most recent first (`?limit=`, default 200, up to 2000; the website and the app ask for 200 more with *Show more*) |
 | POST | `/assistant/conversations/task/:taskId` | Get or create the conversation of a board task |
 | GET | `/assistant/conversations/:id/messages` | Messages of a conversation |
 | PATCH | `/assistant/conversations/:id` | Rename a conversation |
@@ -258,7 +261,6 @@ none are left.
 | POST | `/assistant/chat` | Send a message to Jarvis (JSON, or multipart with up to 5 `files`: PDF, Word, Excel, CSV, text, images; 20 MB each); returns the reply and the documents used |
 | GET | `/assistant/files/:id` | A file sent in the chat (PDF and images open inline, the rest downloads) |
 | POST | `/assistant/preview-style` | Re-answer the last question with draft instructions (no tools, nothing saved) |
-| DELETE | `/assistant/history` | Delete all of the user's conversations |
 | GET | `/assistant/memory` | The assistant's memory of the user: `{ enabled, memories, notes, tidiedAt, tidyNote }` — each memory has `source` (`said`, `inferred` or `user`) and `conversationId` (when that conversation still exists); notes = the agents' own documents |
 | POST | `/assistant/memory` | Add a memory written by the user (`{ text, kind? }`, `kind` `STYLE` or `ABOUT`) |
 | PATCH | `/assistant/memory/:id` | Change a memory's text or kind |
@@ -337,7 +339,7 @@ SSH uses trust on first use: the first connection stores the server's host key f
 | DELETE | `/backups/destinations/:id` | Delete (409 while backups use it) |
 | GET | `/backups/destinations/:id/check` | Test a destination; reports free space |
 | GET | `/backups/jobs` | List MyHomeLab's own backup jobs with recent runs (connected apps no longer have backups here) |
-| POST | `/backups/jobs` | Create a MyHomeLab backup job (admin); an `accountId` is rejected with 400 |
+| POST | `/backups/jobs` | Create a MyHomeLab backup job (admin); an `accountId` is rejected with 400; 409 when another job already writes to the same folder of the same destination (their retention would delete each other's copies) — the same on PATCH. Jobs only run while their owner is an admin |
 | PATCH | `/backups/jobs/:id` | Update a job (frequency, retention, options) |
 | DELETE | `/backups/jobs/:id` | Delete a job (files already written stay) |
 | POST | `/backups/jobs/:id/run` | Run a backup now |
@@ -345,7 +347,7 @@ SSH uses trust on first use: the first connection stores the server's host key f
 | PUT | `/backups/instance/password` | Set the backup password (min. 10 characters; admin) |
 | POST | `/backups/instance/download` | Create a full backup and download it (password-protected `.zip`, one folder per area; admin) |
 | POST | `/backups/instance/restore` | Upload a backup (`file`, `password`); checks it and asks the server to restore it (202; admin) |
-| GET | `/backups/instance/restore/status` | Restore progress and log (admin) |
+| GET | `/backups/instance/restore/status` | Restore progress and log (admin); a restore still `running` after 3 hours was cut off and shows as `failed` |
 
 ## Documents · `/docs`
 
@@ -372,7 +374,7 @@ SSH uses trust on first use: the first connection stores the server's host key f
 | POST | `/docs/:id/check-conflicts` | Compare a rules document with the other rules |
 | GET | `/docs/:id` | One document with links, versions and conflicts |
 | POST | `/docs` | Create a document |
-| PATCH | `/docs/:id` | Update (previous version kept) |
+| PATCH | `/docs/:id` | Update (previous version kept); with `baseUpdatedAt`, 409 if the text changed since then |
 | DELETE | `/docs/:id` | Delete |
 | GET | `/docs/:id/versions/:versionId` | An older version |
 | POST | `/docs/:id/versions/:versionId/restore` | Restore an older version |
@@ -398,7 +400,7 @@ The update lifecycle itself is driven by the board and the agents' tools; see
 | GET | `/schedules` | List agent triggers with their last runs |
 | GET | `/schedules/summary` | "What the agents did" between two days |
 | GET | `/schedules/:id` | One trigger with its runs |
-| POST | `/schedules` | Create a trigger (once, daily, weekly, monthly) |
+| POST | `/schedules` | Create a trigger (once, daily, weekly, monthly, or when a task enters a board column: `repeat: TASK_ENTERS` with `triggerStateId`) |
 | PUT | `/schedules/:id` | Update a trigger |
 | DELETE | `/schedules/:id` | Delete a trigger and its history |
 | POST | `/schedules/:id/run` | Run now, in the background |
@@ -447,7 +449,7 @@ The update lifecycle itself is driven by the board and the agents' tools; see
 | PATCH | `/board/tasks/bulk` | Apply the same change to many tasks |
 | GET | `/board/tasks/:id` | One task with comments, links, activity, docs, triggers and update |
 | POST | `/board/tasks` | Create a task |
-| PATCH | `/board/tasks/:id` | Update a task (moving an update task changes the update's state) |
+| PATCH | `/board/tasks/:id` | Update a task (moving an update task changes the update's state). Dragging on the board sends `beforeId` (or `afterId`) instead of `position`: the server places the task among all the tasks of the column, including those hidden by the board filters |
 | DELETE | `/board/tasks/:id` | Delete a task |
 | POST | `/board/tasks/:id/comments` | Comment (a user comment answers the task's open question) |
 | POST | `/board/tasks/:id/links` | Add a link |
@@ -465,9 +467,9 @@ The update lifecycle itself is driven by the board and the agents' tools; see
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/todos/lists` | Lists with open counts |
-| POST | `/todos/lists` | Create a list |
-| PATCH | `/todos/lists/:id` | Rename, recolour or move a list |
-| DELETE | `/todos/lists/:id` | Delete a list and its tasks |
+| POST | `/todos/lists` | Create a list (`parentId` makes it a sub-list) |
+| PATCH | `/todos/lists/:id` | Rename, recolour or move a list (`parentId`: under another list, or `null`) |
+| DELETE | `/todos/lists/:id` | Delete a list and its tasks (its sub-lists become top-level) |
 | GET | `/todos` | List tasks (`?listId=&status=&search=`) |
 | POST | `/todos` | Create a task or sub-task |
 | PATCH | `/todos/:id` | Update a task |
@@ -522,7 +524,7 @@ send data to Anthropic using the user's own AI session and return 412 without on
 | Intakes | `GET\|POST /health/intakes`, `PUT /health/intakes/settings`, `POST /health/intakes/items`, `PUT\|DELETE /health/intakes/items/:id`, `PUT\|DELETE /health/intakes/:id` | Coffee and alcohol |
 | Wellbeing | `GET /health/wellbeing`, `PUT\|DELETE /health/mood/:day`, `POST /health/habits`, `PUT\|DELETE /health/habits/:id`, `PUT /health/habits/:id/checks/:day`, `POST /health/fasts`, `PUT\|DELETE /health/fasts/:id` | Mood, habits, fasting |
 | Medical | `GET /health/medical`, `POST\|PUT\|DELETE` on `/health/medical/appointments`, `/vaccines`, `/exams`, `/illnesses`, `/vision`, `/lenses` (`/:id` for update/delete), `POST /health/medical/exams/extract`, `POST\|GET /health/medical/exams/:id/pdf` | Appointments, vaccines, exams, illnesses, prescriptions, contact lenses (used by the assistant and reminders) |
-| openGym | `GET /health/opengym`, `GET /health/opengym/status`, `POST /health/opengym`, `POST /health/opengym/app`, `PUT /health/opengym`, `POST /health/opengym/sync`, `DELETE /health/opengym` | openGym connection and workout sync |
+| openGym | `GET /health/opengym`, `GET /health/opengym/status`, `POST /health/opengym`, `POST /health/opengym/app`, `PUT /health/opengym`, `GET /health/opengym/sync/preview`, `POST /health/opengym/sync`, `DELETE /health/opengym` | openGym connection and workout sync (the preview lists the workouts a sync would delete; an empty answer from openGym never deletes stored workouts) |
 
 ## System · `/system` (ADMIN)
 

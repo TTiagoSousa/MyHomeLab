@@ -28,14 +28,34 @@ export const roundTo = (value: number, digits = 0) => {
   return Math.round(value * factor) / factor;
 };
 
-/** Um ponto por minuto do dia (a Huawei às vezes repete o minuto), por ordem. */
+/**
+ * Um ponto por minuto do dia, por ordem. A Huawei às vezes repete o mesmo
+ * minuto (fica a última leitura); no dia em que a hora recua, a hora repetida
+ * traz duas leituras para o mesmo minuto local e fica a média das duas, em vez
+ * de uma apagar a outra.
+ */
 export function minutePoints(
   readings: Reading[],
   digits = 0,
 ): [number, number][] {
-  const byMinute = new Map<number, number>();
-  for (const [time, value, timeZone] of readings) {
-    byMinute.set(localMinute(time, timeZone), roundTo(value, digits));
+  const byInstant = new Map<number, Reading>();
+  for (const reading of readings) {
+    byInstant.set(Math.floor(reading[0] / 60_000), reading);
   }
-  return [...byMinute.entries()].sort((a, b) => a[0] - b[0]);
+  const byMinute = new Map<number, number[]>();
+  for (const [time, value, timeZone] of byInstant.values()) {
+    const minute = localMinute(time, timeZone);
+    const list = byMinute.get(minute);
+    if (list) list.push(value);
+    else byMinute.set(minute, [value]);
+  }
+  return [...byMinute.entries()]
+    .map(
+      ([minute, values]) =>
+        [
+          minute,
+          roundTo(values.reduce((a, b) => a + b, 0) / values.length, digits),
+        ] as [number, number],
+    )
+    .sort((a, b) => a[0] - b[0]);
 }

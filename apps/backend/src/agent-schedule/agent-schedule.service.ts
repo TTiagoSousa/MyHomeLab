@@ -1,11 +1,15 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
+  OnModuleInit,
 } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AppUpdateService } from 'src/app-update/app-update.service';
 import { NotificationService } from 'src/notification/notification.service';
+import { BoardService, TaskEntry } from 'src/board/board.service';
+import { taskKey } from 'src/board/helpers/projectIdentifier';
 import { assertAutomaticBudget } from 'src/ai-credential/helpers/assertAutomaticBudget';
 import {
   AgentSchedule,
@@ -20,6 +24,8 @@ import {
   nextRunAt,
   parseTime,
 } from './helpers/nextRunAt';
+import { BOOT_TIME } from 'src/utils/bootTime';
+import { ownedDocLinks } from 'src/docs/helpers/ownedDocLinks';
 
 /** Ficam as últimas execuções de cada agendamento. */
 const RUNS_KEPT = 20;
@@ -35,6 +41,8 @@ const DISK_TAG = 'disco';
 export const LATE_MS = 6 * 60 * 60 * 1000;
 /** Com o limite da IA atingido, um disparo de uma vez fica para daqui a uma hora. */
 const BUDGET_RETRY_MS = 60 * 60 * 1000;
+/** Dias que um disparo de uma vez só fica na lista depois de correr. */
+const ONCE_KEEP_DAYS = 30;
 
 /** O que se diz de um disparo que correu atrasado (no pedido e no resultado). */
 export const lateNote = (plannedAt: Date) =>
@@ -74,27 +82,131 @@ export interface ScheduleInput {
   linkType?: DocLinkType | null;
   targetId?: string | null;
   targetLabel?: string | null;
+  /** TASK_ENTERS: a coluna pelo id… */
+  triggerStateId?: string | null;
+  /** …ou pelos nomes (os agentes): o projeto e a coluna. */
+  triggerColumn?: { project: string; column: string };
 }
 
+const triggerState = {
+  select: {
+    id: true,
+    name: true,
+    project: { select: { id: true, name: true } },
+  },
+} as const;
+
 export type ScheduleWithRuns = Prisma.AgentScheduleGetPayload<{
-  include: { runs: true };
+  include: { runs: true; triggerState: typeof triggerState };
 }>;
 
 const withRuns = {
   runs: { orderBy: { startedAt: 'desc' as const }, take: 5 },
+  triggerState,
 };
 
 const withAllRuns = {
   runs: { orderBy: { startedAt: 'desc' as const }, take: RUNS_KEPT },
+  triggerState,
 };
 
+/** "Serviços em baixo (Homelab)": a coluna de um TASK_ENTERS, para os agentes. */
+export const triggerColumnLabel = (
+  state: { name: string; project: { name: string } } | null,
+) => (state ? `${state.name} (${state.project.name})` : null);
+
 @Injectable()
-export class AgentScheduleService {
+export class AgentScheduleService implements OnModuleInit {
+  private readonly logger = new Logger(AgentScheduleService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly updates: AppUpdateService,
     private readonly notifications: NotificationService,
+    private readonly board: BoardService,
   ) {}
+
+  onModuleInit() {
+    this.board.onTaskEntered((entry) => this.taskEntered(entry));
+  }
+
+  /**
+   * Uma tarefa entrou numa coluna (criada lá ou movida para lá): cada disparo "quando
+   * entra uma tarefa" ligado e dessa coluna cria um disparo de uma vez, para agora e
+   * ligado à tarefa — é esse que corre (com o registo, o limite da IA e os avisos de
+   * todos). Se já há um desse disparo para a mesma tarefa por correr ou a correr, não se
+   * cria outro: a tarefa que sai e volta a entrar enquanto o agente trabalha não o chama
+   * duas vezes.
+   */
+  async taskEntered(entry: TaskEntry): Promise<void> {
+    const triggers = await this.prisma.agentSchedule.findMany({
+      where: {
+        userId: entry.userId,
+        enabled: true,
+        repeat: AgentScheduleRepeat.TASK_ENTERS,
+        triggerStateId: entry.stateId,
+      },
+      include: { triggerState: triggerState },
+    });
+    if (!triggers.length) return;
+    const task = await this.prisma.boardTask.findFirst({
+      where: { id: entry.taskId, userId: entry.userId },
+      select: {
+        id: true,
+        number: true,
+        title: true,
+        project: { select: { identifier: true } },
+      },
+    });
+    if (!task) return;
+    const key = taskKey(task.project.identifier, task.number);
+    for (const trigger of triggers) {
+      const pending = await this.prisma.agentSchedule.count({
+        where: {
+          sourceId: trigger.id,
+          linkType: DocLinkType.TASK,
+          targetId: task.id,
+          OR: [
+            { enabled: true, nextRunAt: { not: null } },
+            {
+              runs: {
+                some: {
+                  status: AgentScheduleRunStatus.RUNNING,
+                  startedAt: { gt: new Date(Date.now() - RUN_LIMIT_MS) },
+                },
+              },
+            },
+          ],
+        },
+      });
+      if (pending) continue;
+      const now = new Date();
+      await this.prisma.agentSchedule.create({
+        data: {
+          userId: entry.userId,
+          agentKey: trigger.agentKey,
+          title: `${trigger.title} · ${key}`.slice(0, TITLE_MAX),
+          instruction: [
+            trigger.instruction,
+            '',
+            `A tarefa: ${key} "${task.title}", que entrou na coluna ${triggerColumnLabel(trigger.triggerState) ?? ''}. Lê-a com board_get antes de fazer alguma coisa.`,
+          ].join('\n'),
+          repeat: AgentScheduleRepeat.ONCE,
+          runAt: now,
+          nextRunAt: now,
+          notify: trigger.notify,
+          toChat: trigger.toChat,
+          tags: trigger.tags,
+          createdBy: trigger.createdBy,
+          sourceId: trigger.id,
+          linkType: DocLinkType.TASK,
+          targetId: task.id,
+          targetLabel: `${key} ${task.title}`.slice(0, 200),
+        },
+      });
+      this.logger.log(`"${trigger.title}": ${key} entrou na coluna.`);
+    }
+  }
 
   list(
     userId: string,
@@ -169,6 +281,7 @@ export class AgentScheduleService {
         tags: data.tags,
         nextRunAt: data.enabled ? nextRunAt(data, new Date()) : null,
         createdBy,
+        triggerStateId: data.triggerStateId,
         linkType: data.linkType,
         targetId: data.targetId,
         targetLabel: data.targetLabel,
@@ -237,6 +350,7 @@ export class AgentScheduleService {
         toChat: data.toChat,
         tags: data.tags,
         nextRunAt: data.enabled ? nextRunAt(data, new Date()) : null,
+        triggerStateId: data.triggerStateId,
         linkType: data.linkType,
         targetId: data.targetId,
         targetLabel: data.targetLabel,
@@ -260,7 +374,13 @@ export class AgentScheduleService {
     if (current.updateId && current.enabled) {
       await this.updates.setRecheckDate(userId, current.updateId, null);
     }
-    await this.prisma.agentSchedule.delete({ where: { id } });
+    // As ligações dos documentos a este disparo não ficam a apontar para nada.
+    await this.prisma.$transaction([
+      this.prisma.docLink.deleteMany({
+        where: { type: DocLinkType.SCHEDULE, targetId: id },
+      }),
+      this.prisma.agentSchedule.delete({ where: { id } }),
+    ]);
   }
 
   // ── Quem corre ──────────────────────────────────────────────────────────
@@ -387,7 +507,12 @@ export class AgentScheduleService {
    */
   async failInterrupted(): Promise<InterruptedSchedule[]> {
     const runs = await this.prisma.agentScheduleRun.findMany({
-      where: { status: AgentScheduleRunStatus.RUNNING },
+      // Só os do processo anterior: o agendador pode já ter começado outro (que
+      // ficava dado como falhado e, se fosse de uma vez só, corria duas vezes).
+      where: {
+        status: AgentScheduleRunStatus.RUNNING,
+        startedAt: { lt: BOOT_TIME },
+      },
       include: { schedule: true },
     });
     if (!runs.length) return [];
@@ -425,6 +550,28 @@ export class AgentScheduleService {
   }
 
   /**
+   * Os disparos de uma vez só (comentários no quadro, avisos de disco, serviços em
+   * baixo…) que já correram e não mexem há mais de ONCE_KEEP_DAYS dias saem: sem isto a
+   * lista crescia para sempre. Os desligados à mão sem nunca terem corrido ficam.
+   */
+  async pruneFinishedOnce(): Promise<number> {
+    const limit = new Date(Date.now() - ONCE_KEEP_DAYS * 24 * 60 * 60_000);
+    const { count } = await this.prisma.agentSchedule.deleteMany({
+      where: {
+        repeat: AgentScheduleRepeat.ONCE,
+        enabled: false,
+        nextRunAt: null,
+        updatedAt: { lt: limit },
+        runs: {
+          some: {},
+          none: { status: AgentScheduleRunStatus.RUNNING },
+        },
+      },
+    });
+    return count;
+  }
+
+  /**
    * As atualizações já não têm disparos: o estudo, o "rever mais tarde" e a instalação
    * são passos dos workflows. Os "Estudar …" e "Rever …" que ainda estejam por correr
    * saem (os que já correram ficam como histórico).
@@ -440,6 +587,48 @@ export class AgentScheduleService {
   }
 
   // ── Interno ─────────────────────────────────────────────────────────────
+
+  /** A coluna de um TASK_ENTERS: a pedida (id ou nomes) ou a que já tinha; tem de ser dele. */
+  private async triggerStateFor(
+    userId: string,
+    input: ScheduleInput,
+    current: AgentSchedule | null,
+  ): Promise<string> {
+    if (input.triggerColumn) {
+      const { project, column } = input.triggerColumn;
+      const states = await this.prisma.boardState.findMany({
+        where: {
+          name: { equals: column.trim(), mode: 'insensitive' },
+          project: {
+            userId,
+            name: { equals: project.trim(), mode: 'insensitive' },
+          },
+        },
+        select: { id: true },
+        take: 2,
+      });
+      if (states.length !== 1) {
+        throw new BadRequestException(
+          `Não encontrei a coluna "${column}" no projeto "${project}".`,
+        );
+      }
+      return states[0].id;
+    }
+    const id =
+      input.triggerStateId === undefined
+        ? (current?.triggerStateId ?? null)
+        : input.triggerStateId;
+    if (!id)
+      throw new BadRequestException(
+        'Diz em que coluna entra a tarefa que o dispara.',
+      );
+    const state = await this.prisma.boardState.findFirst({
+      where: { id, project: { userId } },
+      select: { id: true },
+    });
+    if (!state) throw new BadRequestException('Essa coluna já não existe.');
+    return state.id;
+  }
 
   private async validate(
     userId: string,
@@ -484,8 +673,13 @@ export class AgentScheduleService {
       );
 
     const once = repeat === AgentScheduleRepeat.ONCE;
+    const onEntry = repeat === AgentScheduleRepeat.TASK_ENTERS;
     const runAt = once ? (pick('runAt', current?.runAt ?? null) ?? null) : null;
-    const time = once ? null : (pick('time', current?.time ?? null) ?? null);
+    const time =
+      once || onEntry ? null : (pick('time', current?.time ?? null) ?? null);
+    const triggerStateId = onEntry
+      ? await this.triggerStateFor(userId, input, current)
+      : null;
     const weekday =
       repeat === AgentScheduleRepeat.WEEKLY
         ? (pick('weekday', current?.weekday ?? null) ?? null)
@@ -505,7 +699,7 @@ export class AgentScheduleService {
           `Essa hora já passou (${lisbonLabel(runAt)}).`,
         );
       }
-    } else if (!parseTime(time)) {
+    } else if (!onEntry && !parseTime(time)) {
       throw new BadRequestException('A hora tem de ser HH:mm (ex.: 05:00).');
     }
     if (
@@ -532,6 +726,21 @@ export class AgentScheduleService {
     }
     if (linkType && !targetId)
       throw new BadRequestException('Falta a que está ligado.');
+    // Só se liga a coisas dele; uma ligação que já tinha e não mudou não se revê
+    // (a coisa pode ter sido apagada entretanto e não deve impedir de o editar).
+    const linkChanged =
+      linkType !== (current?.linkType ?? null) ||
+      targetId !== (current?.targetId ?? null);
+    if (
+      linkType &&
+      targetId &&
+      linkChanged &&
+      !(
+        await ownedDocLinks(this.prisma, userId, [{ type: linkType, targetId }])
+      ).length
+    ) {
+      throw new BadRequestException('Não encontrei aquilo a que o ligas.');
+    }
 
     return {
       agentKey: agent.key,
@@ -546,6 +755,7 @@ export class AgentScheduleService {
       notify,
       toChat,
       tags,
+      triggerStateId,
       linkType,
       targetId,
       targetLabel: linkType
@@ -559,11 +769,13 @@ export class AgentScheduleService {
 export function scheduleLine(schedule: ScheduleWithRuns): string {
   const last = schedule.runs[0];
   return [
-    `- "${schedule.title}" (${schedule.id}) — ${schedule.agentKey}, ${describeWhen(schedule)}`,
+    `- "${schedule.title}" (${schedule.id}) — ${schedule.agentKey}, ${describeWhen(schedule, triggerColumnLabel(schedule.triggerState))}`,
     schedule.enabled
-      ? schedule.nextRunAt
-        ? `próxima ${lisbonLabel(schedule.nextRunAt)}`
-        : 'sem próxima'
+      ? schedule.repeat === AgentScheduleRepeat.TASK_ENTERS
+        ? null
+        : schedule.nextRunAt
+          ? `próxima ${lisbonLabel(schedule.nextRunAt)}`
+          : 'sem próxima'
       : 'desligado',
     last
       ? `última ${lisbonLabel(last.startedAt)} (${last.status === 'DONE' ? 'ok' : last.status === 'FAILED' ? 'falhou' : 'a correr'})`

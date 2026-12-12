@@ -2,6 +2,9 @@ import { Agent } from 'https';
 import { Readable } from 'stream';
 import axios, { AxiosRequestConfig, AxiosResponse } from 'axios';
 import { AppIntegrationError } from 'src/integrations/app-integration.error';
+import { secretFingerprint } from 'src/integrations/secretFingerprint';
+import { singleFlight } from 'src/integrations/singleFlight';
+import { createLanAxios } from 'src/integrations/lanAxios';
 
 /** A parte de /api/auth/app-config que interessa (é pública — o ecrã de login usa-a). */
 export interface TrekAppConfig {
@@ -23,6 +26,11 @@ export interface TrekAppConfig {
 
 /** "https://trek.exemplo.com/" → "https://trek.exemplo.com". */
 export const normalizeTrekUrl = (url: string) => url.trim().replace(/\/+$/, '');
+
+/** Criar um backup no TREK pode demorar, mas não para sempre. */
+const TREK_BACKUP_TIMEOUT_MS = 10 * 60_000;
+/** Descarregar o zip do backup (em stream). */
+const TREK_DOWNLOAD_TIMEOUT_MS = 60 * 60_000;
 
 /** O repositório das releases do TREK (antes mauriceboe/TREK). */
 export const TREK_REPOSITORY = 'liketrek/TREK';
@@ -89,6 +97,7 @@ export class TrekRateLimitError extends AppIntegrationError {}
 
 /** As sessões abertas no TREK, por endereço + email, para não fazer login a cada pedido. */
 const trekSessions = new Map<string, string>();
+const trekLoginOnce = singleFlight<string>();
 
 const trekErrorText = (error: unknown) => {
   if (!axios.isAxiosError(error)) return String(error);
@@ -109,16 +118,20 @@ export function createTrekAdminClient(
   password: string,
 ) {
   const root = baseUrl.replace(/\/+$/, '');
-  const sessionKey = `${root}|${email.toLowerCase()}`;
-  const http = axios.create({
+  // A password entra na chave: mudá-la deixa de usar a sessão antiga.
+  const sessionKey = `${root}|${email.toLowerCase()}|${secretFingerprint(password)}`;
+  const http = createLanAxios({
     baseURL: root,
-    httpsAgent: new Agent({ rejectUnauthorized: false }),
     timeout: 30_000,
     maxBodyLength: Infinity,
     maxContentLength: Infinity,
   });
 
-  async function login(): Promise<string> {
+  function login(): Promise<string> {
+    return trekLoginOnce(sessionKey, freshLogin);
+  }
+
+  async function freshLogin(): Promise<string> {
     let data: TrekLoginResponse;
     try {
       const response = await http.post<TrekLoginResponse>('/api/auth/login', {
@@ -258,7 +271,7 @@ export function createTrekAdminClient(
       const response = await request<{ backup: TrekRawBackup }>({
         method: 'POST',
         url: '/api/backup/create',
-        timeout: 0,
+        timeout: TREK_BACKUP_TIMEOUT_MS,
       });
       return response.data.backup;
     },
@@ -273,7 +286,7 @@ export function createTrekAdminClient(
         method: 'GET',
         url: `/api/backup/download/${encodeURIComponent(filename)}`,
         responseType: 'stream',
-        timeout: 0,
+        timeout: TREK_DOWNLOAD_TIMEOUT_MS,
       });
       const length = Number(response.headers['content-length']);
       return {

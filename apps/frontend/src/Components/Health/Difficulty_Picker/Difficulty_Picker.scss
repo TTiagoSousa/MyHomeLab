@@ -2,10 +2,10 @@
 @use '../../../Styles/Mixins.scss' as Mixin;
 
 .Difficulty_Picker{
-  --difficulty-easy: #34d399;
-  --difficulty-moderate: #60a5fa;
-  --difficulty-hard: #f59e0b;
-  --difficulty-max: #f43f5e;
+  --difficulty-easy: var(--health-mint);
+  --difficulty-moderate: var(--health-blue);
+  --difficulty-hard: var(--health-amber);
+  --difficulty-max: var(--health-red);
   display: flex;
   flex-direction: column;
   gap: 6px;

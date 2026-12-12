@@ -115,7 +115,7 @@ const SERVICE_DOWN: StarterDoc = {
   links: [],
   content: `# Serviço em baixo – como se trata
 
-Quando uma verificação falha, o MyHomeLab abre o alerta, cria a tarefa e pede ao agente dos servidores para estudar porque caiu.
+Quem vigia os serviços é um workflow (ex.: "Serviços em baixo", com um ping de 5 em 5 minutos): quando um falha, põe a tarefa na coluna **Serviços em baixo** do projeto. Quem chama o agente dos servidores é o disparo "quando entra uma tarefa" dessa coluna (Projetos → Disparos); sem esse disparo ligado, a tarefa fica à espera. O MyHomeLab não fecha estas tarefas sozinho: és tu que as fechas.
 
 ## Estudar (só ler)
 - A máquina onde corre está ligada? Tem disco, memória e CPU?
@@ -132,9 +132,10 @@ Quando uma verificação falha, o MyHomeLab abre o alerta, cria a tarefa e pede 
 - Repor um snapshot ou um backup, mudar recursos, apagar dados, ou qualquer coisa que não se desfaz.
 
 ## No fim
-- Dizer a causa, o que se fez e se voltou. O alerta fecha sozinho quando o serviço responde.
-- A tarefa: quando o serviço volta, o MyHomeLab passa-a a Verifying e, estável 10 minutos, fecha-a (Done). Se precisas de uma resposta dele, deixa-a em Waiting for reply: aí não lhe toca.
-- Durante uma atualização dessa app (ou do Proxmox) não se abre tarefa: a falha fica dita na tarefa da atualização.
+- Confirmar que voltou: o serviço responde (check_service_monitor ou check_service_status) e não só que o CT/VM ou o processo arrancou.
+- Escrever na tarefa a causa, o que se fez e que voltou (board_comment).
+- Voltou: passar a tarefa a Done (board_update). Não voltou, ou precisas de um sim dele: perguntar com board_ask_user (a tarefa fica em Waiting for reply).
+- Se a falha coincide com uma atualização dessa app (ou do Proxmox) a correr, dizê-lo na tarefa e não mexer: a atualização trata dela.
 - Deixar registo e, se aprendeste algo, propor a regra.
 `,
 };
@@ -163,9 +164,38 @@ Nos disparos (Projetos → Disparos) ninguém está a acompanhar. Vale tudo o qu
 `,
 };
 
+const SCHEDULES: StarterDoc = {
+  title: 'Disparos – como funcionam',
+  kind: DocKind.RULES,
+  tags: ['disparo', 'processo'],
+  summary:
+    'Os tipos de disparo (a uma hora ou quando entra uma tarefa numa coluna), o que o agente recebe e o que pode fazer sozinho.',
+  links: [],
+  content: `# Disparos – como funcionam
+
+Um disparo põe um agente a trabalhar sem ninguém a acompanhar (Projetos → Disparos). Vale sempre o "Quando corro sem ti".
+
+## Os tipos
+- **A uma hora:** uma vez, todos os dias, todas as semanas ou todos os meses (hora de Lisboa).
+- **Quando entra uma tarefa numa coluna:** corre sempre que uma tarefa é criada numa coluna escolhida ou movida para ela. Não tem hora nem se corre à mão.
+
+## Quando entra uma tarefa
+- Por cada tarefa que entra, o MyHomeLab cria um disparo de uma vez, para agora e ligado à tarefa, com o nome do disparo e a chave da tarefa (ex.: "Pôr online o que caiu · HOME-7"). É esse que corre e fica com o resultado.
+- O agente recebe o texto do disparo e a tarefa (chave, título e coluna). Começa por lê-la com board_get.
+- Enquanto há um desses disparos da mesma tarefa por correr ou a correr, a tarefa que sai e volta a entrar não chama o agente outra vez.
+- Se a coluna for apagada, o disparo fica sem coluna e não corre até lhe escolheres outra.
+
+## Exemplo: serviços em baixo
+- O workflow "Serviços em baixo" põe a tarefa da falha na coluna Serviços em baixo.
+- O disparo "Pôr online o que caiu" (Engenheiro de Servidores, coluna Serviços em baixo) segue o "Serviço em baixo – como se trata": vê porque caiu, põe de pé o que caiu (ligar ou reiniciar o serviço, o container ou o CT/VM) escreve a causa na tarefa e, quando o serviço responde, passa-a a Done.
+- O que não se desfaz pergunta-se na tarefa (board_ask_user), e a tarefa fica em Waiting for reply.
+`,
+};
+
 export const PROCESS_DOCS: StarterDoc[] = [
   TEAM,
   UPDATES,
   SERVICE_DOWN,
   UNATTENDED,
+  SCHEDULES,
 ];

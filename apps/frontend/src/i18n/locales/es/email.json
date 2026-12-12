@@ -45,7 +45,14 @@
     },
     "allAccounts": "Todas las cuentas",
     "accountsLabel": "Cuenta",
-    "pickAccount": "Elige una cuenta para crear la regla"
+    "pickAccount": "Elige una cuenta para crear la regla",
+    "autoName": {
+      "from": "De",
+      "subject": "Asunto",
+      "bulk": "Publicidad y boletines",
+      "fallback": "Nueva regla"
+    },
+    "confirmDelete": "¿Borrar la regla?"
   },
   "form": {
     "name": "Nombre de la regla (opcional)",
@@ -138,6 +145,7 @@
       "result_other": "Atraparía {{count}} emails de los últimos 90 días.",
       "capped_one": "Atraparía {{count}} o más emails de los últimos 90 días.",
       "capped_other": "Atraparía {{count}} o más emails de los últimos 90 días.",
+      "cappedHint": "Solo se revisaron los 100 correos más recientes de la búsqueda: puede haber más. Al ejecutarse, cada regla trata como máximo 200 correos cada vez (el resto queda para las siguientes pasadas).",
       "none": "Ningún email de los últimos 90 días cumple estas condiciones.",
       "everything": "Sin condiciones: esta regla atrapa todos los emails.",
       "inInbox": "en la bandeja de entrada",

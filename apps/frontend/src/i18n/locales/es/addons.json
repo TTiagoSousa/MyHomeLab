@@ -2710,7 +2710,7 @@
     "name": "Nombre (opcional)",
     "namePlaceholder": "Ej: Analítica",
     "url": "Dirección",
-    "urlPlaceholder": "https://clickhouse.exemplo.com",
+    "urlPlaceholder": "https://clickhouse.ejemplo.com",
     "urlHint": "La dirección de la interfaz HTTP (puerto 8123, u 8443 con TLS). Puedes pegar el enlace de /play: el /play se quita.",
     "username": "Usuario",
     "password": "Contraseña",
@@ -2722,7 +2722,7 @@
     "name": "Nombre (opcional)",
     "namePlaceholder": "Ej: Producción",
     "host": "Host",
-    "hostPlaceholder": "db.exemplo.com o 10.0.0.20",
+    "hostPlaceholder": "db.ejemplo.com o 10.0.0.20",
     "hostHint": "El propio servidor PostgreSQL, accesible desde MyHomeLab — no la dirección de una interfaz web como pgAdmin o Adminer (https://postgres.… suele ser eso).",
     "port": "Puerto",
     "database": "Base de datos",
@@ -2743,7 +2743,7 @@
     "name": "Nombre (opcional)",
     "namePlaceholder": "Ej: Caja fuerte",
     "url": "Dirección",
-    "urlPlaceholder": "https://vault.example.com",
+    "urlPlaceholder": "https://vault.ejemplo.com",
     "adminToken": "Token de administración",
     "adminTokenHint": "El ADMIN_TOKEN del servidor, en texto: lo que escribes para entrar en /admin (no el hash argon2). Sin él definido, el panel está apagado. Se guarda cifrado en MyHomeLab.",
     "connect": "Conectar"
@@ -2753,7 +2753,7 @@
     "name": "Nombre (opcional)",
     "namePlaceholder": "Ej: Secretos",
     "url": "Dirección",
-    "urlPlaceholder": "https://secrets.example.com",
+    "urlPlaceholder": "https://secrets.ejemplo.com",
     "clientId": "Client ID",
     "clientSecret": "Client Secret",
     "identityHint": "En Infisical: Organización → Access Control → Identities → Create Identity, método Universal Auth → Create Client Secret. Después añade la identidad a los proyectos (Access Control → Machine Identities). El secreto se guarda cifrado en MyHomeLab.",
@@ -2822,6 +2822,10 @@
     },
     "search": "Buscar un MCP",
     "allGroups": "Todos los MCP",
-    "noResults": "Ningún MCP con estos filtros."
+    "noResults": "Ningún MCP con estos filtros.",
+    "selfHosted": {
+      "nextcloud": "Ejecuta nextcloud-mcp-server en una máquina tuya (por ejemplo un CT) con la dirección de Nextcloud, tu usuario y una contraseña de app (Nextcloud → Ajustes → Seguridad). Pon aquí su dirección, terminada en /mcp, pruébala y actívalo. Al principio solo se permiten las herramientas de lectura.",
+      "forgejo": "Ejecuta forgejo-mcp (codeberg.org/goern/forgejo-mcp) en una máquina tuya en modo HTTP/SSE, con la dirección de tu Forgejo y un token de acceso (Forgejo → Ajustes → Aplicaciones). Pon aquí su dirección, pruébala y actívalo. Al principio solo se permiten las herramientas de lectura."
+    }
   }
 }

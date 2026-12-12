@@ -10,6 +10,23 @@ const EOCD = 0x06054b50;
 const CENTRAL = 0x02014b50;
 const LOCAL = 0x04034b50;
 
+/** Um ficheiro pequeno que se expande para gigas (zip bomb) não enche a memória. */
+const MAX_FILE_BYTES = 50 * 1024 * 1024;
+const MAX_TOTAL_BYTES = 100 * 1024 * 1024;
+
+function inflateCapped(raw: Buffer, limit: number): Buffer {
+  try {
+    return inflateRawSync(raw, { maxOutputLength: limit });
+  } catch (error) {
+    if (
+      error instanceof RangeError ||
+      (error as { code?: string }).code === 'ERR_BUFFER_TOO_LARGE'
+    )
+      throw new Error('o ficheiro descomprimido é grande demais');
+    throw error;
+  }
+}
+
 /** Os ficheiros de dentro do zip (nome → conteúdo), só os que `wanted` aceitar. */
 export function unzip(data: Buffer, wanted: (name: string) => boolean) {
   let end = -1;
@@ -23,6 +40,7 @@ export function unzip(data: Buffer, wanted: (name: string) => boolean) {
   const count = data.readUInt16LE(end + 10);
   let offset = data.readUInt32LE(end + 16);
   const files = new Map<string, Buffer>();
+  let total = 0;
   for (let n = 0; n < count; n++) {
     if (data.readUInt32LE(offset) !== CENTRAL) break;
     const method = data.readUInt16LE(offset + 10);
@@ -40,8 +58,20 @@ export function unzip(data: Buffer, wanted: (name: string) => boolean) {
       data.readUInt16LE(local + 26) +
       data.readUInt16LE(local + 28);
     const raw = data.subarray(start, start + size);
-    if (method === 0) files.set(name, raw);
-    else if (method === 8) files.set(name, inflateRawSync(raw));
+    const content =
+      method === 0
+        ? raw
+        : method === 8
+          ? inflateCapped(
+              raw,
+              Math.max(1, Math.min(MAX_FILE_BYTES, MAX_TOTAL_BYTES - total)),
+            )
+          : null;
+    if (!content) continue;
+    total += content.length;
+    if (total > MAX_TOTAL_BYTES)
+      throw new Error('o ficheiro descomprimido é grande demais');
+    files.set(name, content);
   }
   return files;
 }

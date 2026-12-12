@@ -5,6 +5,7 @@ import Health_Table_Head from '../Shared/Health_Table_Head';
 import { formatDay, localClock } from '../Shared/healthFormat';
 import { changeClass, formatKg, formatKgChange } from './weightFormat';
 import { COMPOSITION_METRICS, formatField } from '../Metrics/metricCatalog';
+import Confirm_Button from '../../../../Components/Buttons/Confirm_Button/Confirm_Button';
 
 interface Weight_Entries_Panel_Props {
   entries: WeightEntry[];
@@ -15,17 +16,7 @@ const compositionCount = (entry: WeightEntry) => COMPOSITION_METRICS.filter((fie
 
 const Weight_Entries_Panel = ({ entries, onRemove }: Weight_Entries_Panel_Props) => {
   const { t } = useTranslation('health');
-  const [confirmId, setConfirmId] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
-
-  const handleRemove = (id: string) => {
-    if (confirmId !== id) {
-      setConfirmId(id);
-      return;
-    }
-    setConfirmId(null);
-    onRemove(id);
-  };
 
   return (
     <section className='Health_card'>
@@ -66,14 +57,7 @@ const Weight_Entries_Panel = ({ entries, onRemove }: Weight_Entries_Panel_Props)
               <span className='Health_Table_Optional'>{entry.device ?? '—'}</span>
               <span className='Health_Table_Optional'>{compositionCount(entry) ? t('weight.compositionCount', { count: compositionCount(entry) }) : '—'}</span>
               <span className='Health_Table_Actions'>
-                <button
-                  type='button'
-                  className={`Health_see_all danger${confirmId === entry.id ? ' confirm' : ''}`}
-                  onClick={() => handleRemove(entry.id)}
-                  onBlur={() => setConfirmId(null)}
-                >
-                  {confirmId === entry.id ? t('weight.confirmRemove') : t('weight.remove')}
-                </button>
+                <Confirm_Button className='Health_see_all danger' label={t('weight.remove')} confirmLabel={t('weight.confirmRemove')} onConfirm={() => onRemove(entry.id)} />
               </span>
             </div>
             {openId === entry.id && (

@@ -15,6 +15,7 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import { PeriodDaysPipe } from './pipes/periodDays.pipe';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Request } from 'express';
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
@@ -39,7 +40,8 @@ export class BodyController {
 
   @Get('body')
   overview(
-    @Query('days', new DefaultValuePipe(90), ParseIntPipe) days: number,
+    @Query('days', new DefaultValuePipe(90), ParseIntPipe, PeriodDaysPipe)
+    days: number,
     @Req() req: AuthedRequest,
   ) {
     return this.body.body(req.user.id, days);

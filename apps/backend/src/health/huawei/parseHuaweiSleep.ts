@@ -60,6 +60,9 @@ const STAGE_BY_CODE: Record<number, SleepStage> = {
   5: 'NAP',
 };
 
+/** Uma sessão sem fases mais curta do que isto é uma sesta. */
+const NAP_MAX_MIN = 180;
+
 /** A Huawei usa 255 (e 0 na pontuação das sestas) para "sem valor". */
 const value = (raw: unknown, { zeroIsEmpty = false } = {}) => {
   if (typeof raw !== 'number' || !Number.isFinite(raw) || raw === 255)
@@ -125,17 +128,18 @@ export function parseHuaweiSleep(
           .reduce((total, segment) => total + segment.seconds, 0) / 60,
       );
 
-    const isNap =
-      segments.length > 0 &&
-      segments.every((segment) => segment.stage === 'NAP');
+    // Sesta: só fases NAP, ou uma sessão curta sem fases nenhumas (não é uma noite).
+    const durationMin = (wakeAt.getTime() - asleepAt.getTime()) / 60_000;
+    const isNap = segments.length
+      ? segments.every((segment) => segment.stage === 'NAP')
+      : durationMin < NAP_MAX_MIN;
     const deepMin = minutesOf('DEEP');
     const lightMin = minutesOf('LIGHT');
     const remMin = minutesOf('REM');
     const awakeMin = minutesOf('AWAKE');
-    const asleepMin = isNap
-      ? minutesOf('NAP')
-      : deepMin + lightMin + remMin ||
-        Math.round((wakeAt.getTime() - asleepAt.getTime()) / 60_000);
+    const asleepMin =
+      (isNap ? minutesOf('NAP') : deepMin + lightMin + remMin) ||
+      Math.round(durationMin);
 
     // As fases acabam quando ele acorda: contam-se para trás a partir daí.
     const totalSeconds = segments.reduce(

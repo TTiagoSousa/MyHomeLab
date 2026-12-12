@@ -14,9 +14,15 @@ import {
   reconcileGroup,
 } from './helpers/reconcileGroup';
 
+const renamed: { id: string; title: string }[] = [];
+
 jest.mock('./google/google-tasks.client', () => ({
   createTaskList: (_token: string, title: string) =>
     Promise.resolve({ id: `novo-${title}`, title }),
+  renameTaskList: (_token: string, id: string, title: string) => {
+    renamed.push({ id, title });
+    return Promise.resolve();
+  },
 }));
 
 let lists: TodoList[] = [];
@@ -28,12 +34,26 @@ const matches = (link: TodoSyncLink, where: Where) =>
     const own = link[field as keyof TodoSyncLink];
     if (value && typeof value === 'object' && 'notIn' in value)
       return !(value.notIn as unknown[]).includes(own);
+    if (value && typeof value === 'object' && 'in' in value)
+      return (value.in as unknown[]).includes(own);
     return own === value;
   });
 
 const prisma = {
   todoList: {
     findMany: () => Promise.resolve([...lists]),
+    update: ({
+      where,
+      data,
+    }: {
+      where: { id: string };
+      data: Partial<TodoList>;
+    }) => {
+      lists = lists.map((list) =>
+        list.id === where.id ? { ...list, ...data } : list,
+      );
+      return Promise.resolve(lists.find((list) => list.id === where.id));
+    },
     create: ({
       data,
     }: {
@@ -44,6 +64,7 @@ const prisma = {
         color: null,
         position: 0,
         hidden: false,
+        parentId: null,
         createdAt: new Date(),
         updatedAt: new Date(),
         ...data,
@@ -66,7 +87,12 @@ const prisma = {
   todoSyncItem: {
     deleteMany: () => Promise.resolve({ count: 0 }),
   },
+  todoSyncGroup: {
+    update: () => Promise.resolve(null),
+  },
   todoSyncLink: {
+    findMany: ({ where }: { where: Where }) =>
+      Promise.resolve(links.filter((link) => matches(link, where))),
     findFirst: ({ where }: { where: Where }) =>
       Promise.resolve(links.find((link) => matches(link, where)) ?? null),
     create: ({
@@ -132,6 +158,23 @@ const account = (id: string, titles: string[]): GroupAccount => ({
 beforeEach(() => {
   lists = [];
   links = [];
+  renamed.length = 0;
+});
+
+const localList = (
+  id: string,
+  name: string,
+  parentId: string | null = null,
+): TodoList => ({
+  id,
+  userId: 'u1',
+  name,
+  color: null,
+  position: 0,
+  hidden: false,
+  parentId,
+  createdAt: new Date(),
+  updatedAt: new Date(),
 });
 
 describe('groupListNames', () => {
@@ -164,6 +207,7 @@ describe('reconcileGroup', () => {
       color: null,
       position: 0,
       hidden: false,
+      parentId: null,
       createdAt: new Date(),
       updatedAt: new Date(),
     });
@@ -187,6 +231,34 @@ describe('reconcileGroup', () => {
         (link) => link.accountId === 'a2' && link.remoteListName === 'Servidor',
       )?.remoteListId,
     ).toBe('novo-Servidor');
+  });
+
+  it('uma sub-lista vai lá fora pelo nome completo, e uma de lá com "Mãe / Filha" volta como sub-lista', async () => {
+    const base = {
+      userId: 'u1',
+      color: null,
+      position: 0,
+      hidden: false,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    lists.push(
+      { ...base, id: 'srv', name: 'Servidores', parentId: null },
+      { ...base, id: 'down', name: 'Serviços em baixo', parentId: 'srv' },
+    );
+    const one = account('a1', ['Servidores / Rede']);
+
+    await reconcileGroup(prisma, group({ accountIds: ['a1'] }), [one]);
+
+    expect(one.lists.map((list) => list.title).sort()).toEqual([
+      'Servidores',
+      'Servidores / Rede',
+      'Servidores / Serviços em baixo',
+    ]);
+    expect(links.find((link) => link.listId === 'down')?.remoteListName).toBe(
+      'Servidores / Serviços em baixo',
+    );
+    expect(lists.find((list) => list.name === 'Rede')?.parentId).toBe('srv');
   });
 
   it('uma segunda volta não cria nada de novo', async () => {
@@ -265,6 +337,7 @@ describe('reconcileGroup', () => {
       color: null,
       position: 0,
       hidden: false,
+      parentId: null,
       createdAt: new Date(),
       updatedAt: new Date(),
     });
@@ -279,5 +352,82 @@ describe('reconcileGroup', () => {
     expect(links.every((link) => link.listId === bridge.id)).toBe(true);
     expect(links.some((link) => link.listId === 'l1')).toBe(false);
     expect(accounts[0].lists.map((list) => list.title)).toEqual(['Compras']);
+  });
+  it('mudar o nome cá muda-o lá, sem criar listas novas dos dois lados', async () => {
+    lists.push(localList('l1', 'Compras'));
+    const one = account('a1', ['Compras']);
+    await reconcileGroup(prisma, group({ accountIds: ['a1'] }), [one]);
+    const before = links.map((link) => link.id);
+
+    lists[0] = { ...lists[0], name: 'Mercado' };
+    const problems = await reconcileGroup(
+      prisma,
+      group({ accountIds: ['a1'] }),
+      [one],
+    );
+
+    expect(problems).toEqual([]);
+    expect(renamed).toEqual([{ id: 'a1-Compras', title: 'Mercado' }]);
+    expect(one.lists.map((list) => list.title)).toEqual(['Mercado']);
+    expect(lists.map((list) => list.name)).toEqual(['Mercado']);
+    expect(links.map((link) => link.id)).toEqual(before);
+    expect(links[0].remoteListName).toBe('Mercado');
+  });
+
+  it('mudar o nome lá muda-o cá e nas outras contas', async () => {
+    lists.push(localList('l1', 'Compras'));
+    const one = account('a1', ['Compras']);
+    const two = account('a2', ['Compras']);
+    await reconcileGroup(prisma, group(), [one, two]);
+
+    one.lists[0].title = 'Mercado';
+    await reconcileGroup(prisma, group(), [one, two]);
+
+    expect(lists.map((list) => list.name)).toEqual(['Mercado']);
+    expect(two.lists.map((list) => list.title)).toEqual(['Mercado']);
+    expect(links).toHaveLength(2);
+    expect(links.every((link) => link.remoteListName === 'Mercado')).toBe(true);
+  });
+
+  it('mudar o nome da mãe muda o nome completo da sub-lista lá', async () => {
+    lists.push(
+      localList('srv', 'Servidores'),
+      localList('down', 'Rede', 'srv'),
+    );
+    const one = account('a1', []);
+    await reconcileGroup(prisma, group({ accountIds: ['a1'] }), [one]);
+
+    lists[0] = { ...lists[0], name: 'Máquinas' };
+    await reconcileGroup(prisma, group({ accountIds: ['a1'] }), [one]);
+
+    expect(one.lists.map((list) => list.title).sort()).toEqual([
+      'Máquinas',
+      'Máquinas / Rede',
+    ]);
+    expect(lists).toHaveLength(2);
+  });
+
+  it('sem o servidor, mudar o nome numa conta muda-o nas outras e na ponte', async () => {
+    const one = account('a1', ['Compras']);
+    const two = account('a2', ['Compras']);
+    await reconcileGroup(prisma, group({ includeLocal: false }), [one, two]);
+
+    two.lists[0].title = 'Mercado';
+    await reconcileGroup(prisma, group({ includeLocal: false }), [one, two]);
+
+    expect(one.lists.map((list) => list.title)).toEqual(['Mercado']);
+    expect(lists.map((list) => list.name)).toEqual([
+      bridgeName('grupo1', 'Mercado'),
+    ]);
+    expect(links).toHaveLength(2);
+  });
+
+  it('um nome comprido de lá não é cortado (não cria outra lista)', async () => {
+    const long = 'x'.repeat(150);
+    const one = account('a1', [long]);
+    await reconcileGroup(prisma, group({ accountIds: ['a1'] }), [one]);
+    await reconcileGroup(prisma, group({ accountIds: ['a1'] }), [one]);
+    expect(one.lists).toHaveLength(1);
+    expect(lists.map((list) => list.name)).toEqual([long]);
   });
 });

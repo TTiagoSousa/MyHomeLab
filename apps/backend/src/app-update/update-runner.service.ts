@@ -66,13 +66,24 @@ export class UpdateRunnerService {
       const output = `${summary}\n\n${log.join('\n')}`;
       const installedOk = status === AppUpdateStatus.VERIFYING;
       await this.serverCommands.finishUpdate(row.id, installedOk, output);
+      // Cancelada a meio (por ele ou pelo agente): o resultado fica no registo, mas
+      // o cancelamento manda — não volta a Verifying nem a Failed.
+      const fresh = await this.prisma.appUpdate.findUnique({
+        where: { id: update.id },
+        select: { status: true },
+      });
+      const cancelled = fresh?.status === AppUpdateStatus.CANCELLED;
       await this.record.save(
-        update,
-        {
-          status,
-          result: output,
-          ...(installedOk ? { verifyStartedAt: null } : { finishedAt: now() }),
-        },
+        cancelled ? { ...update, status: AppUpdateStatus.CANCELLED } : update,
+        cancelled
+          ? { result: output }
+          : {
+              status,
+              result: output,
+              ...(installedOk
+                ? { verifyStartedAt: null }
+                : { finishedAt: now() }),
+            },
         `${summary}\n\n\`\`\`\n${log.join('\n')}\n\`\`\``,
       );
     };
@@ -83,9 +94,11 @@ export class UpdateRunnerService {
       `A atualizar (registo ${row.code})…`,
     );
 
-    const server = await this.prisma.serverConnection.findUnique({
-      where: { id: row.serverConnectionId },
-    });
+    const server = row.serverConnectionId
+      ? await this.prisma.serverConnection.findUnique({
+          where: { id: row.serverConnectionId },
+        })
+      : null;
     // No host (Proxmox VE) os comandos correm no próprio servidor: não há máquina
     // nem snapshot, e por isso também não há volta atrás automática.
     const host = isHostUpdate(update);
@@ -200,11 +213,18 @@ export class UpdateRunnerService {
     }
     if (failure && snapshotName && guest) {
       step(`Falhou: ${failure}. A voltar ao snapshot ${snapshotName}…`);
+      // Só se diz "voltei ao snapshot" quando o rollback terminou OK e a app responde.
+      let rolledBack = false;
       try {
         const upid = await client.rollbackSnapshot(guest.ref, snapshotName);
-        step(
-          `Rollback: ${await client.waitTask(guest.ref.node, upid, 10 * 60_000)}.`,
+        const rollbackStatus = await client.waitTask(
+          guest.ref.node,
+          upid,
+          10 * 60_000,
         );
+        step(`Rollback: ${rollbackStatus}.`);
+        if (rollbackStatus !== 'OK')
+          throw new Error(`o Proxmox respondeu ${rollbackStatus}`);
         const status = await client.getGuestStatus(guest.ref).catch(() => null);
         if (status && status.status !== 'running') {
           const started = await client.guestPower(guest.ref, 'start');
@@ -213,6 +233,7 @@ export class UpdateRunnerService {
           );
         }
         const back = await waitForVersion(update, 2 * 60_000, true);
+        rolledBack = Boolean(back);
         step(
           back
             ? `Depois do rollback a app responde na ${back}.`
@@ -222,6 +243,13 @@ export class UpdateRunnerService {
         step(
           `O rollback falhou: ${error instanceof Error ? error.message : String(error)} — vê já a máquina.`,
         );
+      }
+      if (!rolledBack) {
+        await finish(
+          AppUpdateStatus.FAILED,
+          `❌ A atualização falhou (${failure}) e não consegui confirmar a volta ao snapshot ${snapshotName}: vê já a máquina.`,
+        );
+        return;
       }
       // Com o agente a acompanhar, a falha não fecha a instalação: ele vê porquê e,
       // se for simples e seguro, corrige e corre outra vez (até INSTALL_RUNS).

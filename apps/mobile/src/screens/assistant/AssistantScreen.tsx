@@ -11,6 +11,7 @@ import { useAssistant } from '../../hooks/useAssistant';
 import { useChatApprovals } from '../../hooks/useChatApprovals';
 import { useChatPermissions } from '../../hooks/useChatPermissions';
 import { useChatTurn } from '../../hooks/useChatTurn';
+import { useAppActive } from '../../hooks/useAppActive';
 import { useConversationActions } from '../../hooks/useConversationActions';
 import i18n from '../../i18n';
 import { useColors } from '../../theme/useColors';
@@ -40,7 +41,7 @@ const AssistantScreen = () => {
   const { conversations, activeId, openConversation, startConversation } = useConversations();
   const { openActions, dialog } = useConversationActions();
 
-  const { messages, busy, fetching, sendMessage, continueAfterCard, turnEnded } = useAssistant(activeId, openConversation);
+  const { messages, busy, fetching, unsent, sendMessage, continueAfterCard, turnEnded, refresh } = useAssistant(activeId, openConversation);
   const { approvals, busyId, fetchApprovals, approveApproval, rejectApproval } = useChatApprovals(activeId);
   const { turn, steps, stopping, stopTurn } = useChatTurn(activeId, busy);
   const { mode, allow, setMode, forgetRules } = useChatPermissions(activeId, messages.length + (turn?.mode === 'auto' ? 1000 : 0));
@@ -60,9 +61,14 @@ const AssistantScreen = () => {
     if (turn && !turn.running) turnEnded();
   }, [turn?.running]);
 
+  useAppActive(() => {
+    refresh();
+    fetchApprovals();
+  });
+
   const approveAndContinue = async (id: string, remember = false) => {
     const done = await approveApproval(id, remember);
-    if (done && done.status !== 'REJECTED') continueAfterCard(id);
+    if (done && done.status !== 'REJECTED') continueAfterCard(id, done.conversationId);
   };
 
   const approvalActions: ApprovalActions = {
@@ -145,6 +151,7 @@ const AssistantScreen = () => {
           showMode={Boolean(activeId)}
           mode={mode}
           rulesCount={allow.length}
+          unsent={unsent}
           onSend={(text) => void sendMessage(text)}
           onStop={() => void stopTurn()}
           onMode={(option) => void setMode(option)}

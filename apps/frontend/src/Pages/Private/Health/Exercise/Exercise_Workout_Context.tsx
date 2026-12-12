@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import type { WorkoutDetail } from '../../../../Hooks/Health/healthTypes';
 import Error_Boundary from '../../../../Components/Error_Boundary/Error_Boundary';
 import Health_Stat from '../Shared/Health_Stat';
-import { valueOrDash } from '../Shared/healthFormat';
+import { fixed, valueOrDash } from '../Shared/healthFormat';
 import Exercise_Context_Chart from './Exercise_Context_Chart';
 import { CONTEXT_COLORS } from './exerciseFormat';
 
@@ -14,7 +14,7 @@ const Exercise_Workout_Context = ({ workout }: Exercise_Workout_Context_Props) =
   const { t } = useTranslation('health');
   const { context } = workout;
   const bpm = ` ${t('units.bpm')}`;
-  const celsius = (value: number) => `${value.toFixed(1)} °C`;
+  const celsius = (value: number) => `${fixed(value, 1)} °C`;
   const percent = (value: number) => `${value}%`;
 
   const charts = [

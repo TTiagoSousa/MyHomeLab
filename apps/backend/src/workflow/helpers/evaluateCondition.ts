@@ -1,3 +1,6 @@
+import { parseLooseDate } from './parseLooseDate';
+import { parseLooseNumber } from './parseLooseNumber';
+
 export const CONDITION_OPS = [
   'equals',
   'not_equals',
@@ -26,7 +29,27 @@ const plain = (value: string) =>
 /** Vazio: sem texto, lista vazia ou objeto vazio (um "0" é um valor, não vazio). */
 const EMPTY_VALUES = ['', '[]', '{}'];
 
-/** O nó "Se": compara o valor (já com as fichas trocadas) com o que ele escreveu. */
+/**
+ * Os dois lados como números ("1.234,56", "3,5") ou, se não forem, como datas ("11/12/2026",
+ * ISO, a data de um email) — em milissegundos. Nenhum dos dois: null.
+ */
+const comparable = (
+  value: string,
+  compare: string,
+): [number, number] | null => {
+  const a = parseLooseNumber(value);
+  const b = parseLooseNumber(compare);
+  if (a !== null && b !== null) return [a, b];
+  const dateA = parseLooseDate(value);
+  const dateB = parseLooseDate(compare);
+  return dateA && dateB ? [dateA.getTime(), dateB.getTime()] : null;
+};
+
+/**
+ * O nó "Se": compara o valor (já com as fichas trocadas) com o que ele escreveu. Números
+ * e datas comparam-se pelo valor; o resto como texto, sem maiúsculas nem acentos. "Contém"
+ * um texto vazio é falso (uma ficha vazia não faz tudo passar).
+ */
 export function evaluateCondition(
   value: string,
   op: ConditionOp,
@@ -34,19 +57,18 @@ export function evaluateCondition(
 ): boolean {
   const left = plain(value);
   const right = plain(compare);
-  const a = Number(left.replace(',', '.'));
-  const b = Number(right.replace(',', '.'));
-  const numbers =
-    left !== '' && right !== '' && Number.isFinite(a) && Number.isFinite(b);
+  const pair = comparable(value, compare);
+  const numbers = pair !== null;
+  const [a, b] = pair ?? [0, 0];
   switch (op) {
     case 'equals':
       return numbers ? a === b : left === right;
     case 'not_equals':
       return numbers ? a !== b : left !== right;
     case 'contains':
-      return left.includes(right);
+      return right !== '' && left.includes(right);
     case 'not_contains':
-      return !left.includes(right);
+      return right === '' || !left.includes(right);
     case 'gt':
       return numbers && a > b;
     case 'gte':

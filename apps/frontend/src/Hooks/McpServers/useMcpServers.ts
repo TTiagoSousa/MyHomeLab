@@ -17,6 +17,7 @@ export interface McpServer {
   url: string;
   hasSecret: boolean;
   builtin: string | null;
+  selfHosted: boolean;
   enabled: boolean;
   instructions: string;
   agentKeys: string[];

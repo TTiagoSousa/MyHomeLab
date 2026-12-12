@@ -2,6 +2,7 @@ import { useConnectedAccounts } from '../ConnectedAccount/useConnectedAccounts';
 import { accountLabel } from '../ConnectedAccount/accountLabel';
 import { useAgentNames } from '../Agent/useAgentNames';
 import { useTodoLists } from '../Todos/useTodoLists';
+import { listLabel, listsInOrder } from '../Todos/todoTypes';
 import { useBoardProjects } from '../Board/useBoardProjects';
 import { useDocs } from '../Docs/useDocs';
 import { useWorkflows } from './useWorkflows';
@@ -17,7 +18,7 @@ export interface Workflow_Options {
   docs: { id: string; title: string }[];
   workflows: { id: string; name: string }[];
   servers: { id: string; name: string }[];
-  apps: { id: string; label: string; provider: string }[];
+  apps: { id: string; label: string; provider: string; serverConnectionId: string | null }[];
 }
 
 const NO_DOC_FILTERS = { search: '', kind: '' as const, linkType: '' as const, sort: 'title' as const };
@@ -35,11 +36,11 @@ export const useWorkflowOptions = (): Workflow_Options => {
   return {
     gmailAccounts: connectedAccounts.map((account) => ({ id: account.id, label: accountLabel(account) })),
     agents: agents.filter((agent) => agent.isActive),
-    todoLists: lists.map((list) => ({ id: list.id, name: list.name })),
+    todoLists: listsInOrder(lists).map((list) => ({ id: list.id, name: listLabel(list, lists) })),
     projects,
     docs: docs.map((doc) => ({ id: doc.id, title: doc.title })),
     workflows: workflows.map((workflow) => ({ id: workflow.id, name: workflow.name })),
     servers: servers.map((server) => ({ id: server.id, name: server.name })),
-    apps: allAccounts.filter((account) => account.provider !== 'GMAIL').map((account) => ({ id: account.id, label: accountLabel(account), provider: account.provider })),
+    apps: allAccounts.filter((account) => account.provider !== 'GMAIL').map((account) => ({ id: account.id, label: accountLabel(account), provider: account.provider, serverConnectionId: account.serverConnectionId ?? null })),
   };
 };

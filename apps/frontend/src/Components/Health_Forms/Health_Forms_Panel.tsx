@@ -5,6 +5,7 @@ import type { HealthForm } from '../../Hooks/Health/healthTypes';
 import { useHealthForms } from '../../Hooks/Health/useHealthForms';
 import Health_Form_Editor from './Health_Form_Editor';
 import Health_Form_Fill from './Health_Form_Fill';
+import Confirm_Button from '../Buttons/Confirm_Button/Confirm_Button';
 
 type View = { mode: 'list' } | { mode: 'edit'; form: HealthForm | null } | { mode: 'fill'; form: HealthForm };
 
@@ -16,16 +17,6 @@ const Health_Forms_Panel = ({ onSaved }: Health_Forms_Panel_Props) => {
   const { t } = useTranslation('health');
   const { forms, loading, saving, saveForm, removeForm, submitForm } = useHealthForms();
   const [view, setView] = useState<View>({ mode: 'list' });
-  const [confirmId, setConfirmId] = useState<string | null>(null);
-
-  const handleRemove = (id: string) => {
-    if (confirmId !== id) {
-      setConfirmId(id);
-      return;
-    }
-    setConfirmId(null);
-    void removeForm(id);
-  };
 
   if (view.mode === 'edit') {
     return (
@@ -86,14 +77,7 @@ const Health_Forms_Panel = ({ onSaved }: Health_Forms_Panel_Props) => {
             <button type='button' className='Health_Forms_Ghost' onClick={() => setView({ mode: 'edit', form })}>
               {t('forms.edit')}
             </button>
-            <button
-              type='button'
-              className={`Health_Forms_Ghost danger${confirmId === form.id ? ' confirm' : ''}`}
-              onClick={() => handleRemove(form.id)}
-              onBlur={() => setConfirmId(null)}
-            >
-              {confirmId === form.id ? t('forms.confirmRemove') : t('forms.remove')}
-            </button>
+            <Confirm_Button className='Health_Forms_Ghost danger' label={t('forms.remove')} confirmLabel={t('forms.confirmRemove')} onConfirm={() => void removeForm(form.id)} />
           </li>
         ))}
       </ul>

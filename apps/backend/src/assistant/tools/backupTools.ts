@@ -86,10 +86,13 @@ export async function runBackup(
 ) {
   const needle = name.trim().toLowerCase();
   const jobs = await backups.jobs(userId);
-  const job =
-    jobs.find((item) => jobName(item).toLowerCase() === needle) ??
-    jobs.find((item) => jobName(item).toLowerCase().includes(needle)) ??
-    (jobs.length === 1 ? jobs[0] : null);
+  // Só o backup com esse nome: o único que há não é "o que ele pediu" (pedir o do
+  // Forgejo corria o do MyHomeLab).
+  const job = needle
+    ? (jobs.find((item) => jobName(item).toLowerCase() === needle) ??
+      jobs.find((item) => jobName(item).toLowerCase().includes(needle)) ??
+      null)
+    : null;
   if (!job) {
     return jobs.length
       ? `Não há backup para "${name}": as apps ligadas já não têm backups no MyHomeLab. Para uma app, faz o backup do CT/VM no Proxmox (pve_backup_now, pelo Operador Proxmox). O que existe: ${jobs.map(jobName).join(', ')}.`

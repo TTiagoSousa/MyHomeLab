@@ -1,6 +1,6 @@
 import axios from 'axios';
-import { Agent } from 'https';
 import { AppIntegrationError } from 'src/integrations/app-integration.error';
+import { createLanAxios } from 'src/integrations/lanAxios';
 
 // O Stirling-PDF (as ferramentas de PDF): a API REST em <endereço>/api/v1, com a chave de API
 // da conta (Definições da conta → Chave de API) no cabeçalho "X-API-KEY". As operações são
@@ -11,8 +11,6 @@ import { AppIntegrationError } from 'src/integrations/app-integration.error';
 
 /** O repositório das releases (as notas e as issues das atualizações). */
 export const STIRLING_REPOSITORY = 'Stirling-Tools/Stirling-PDF';
-
-const httpsAgent = new Agent({ rejectUnauthorized: false });
 
 /** Tira o que se cola a mais: espaços, a barra do fim e um /api colado. */
 export const normalizeStirlingUrl = (url: string) =>
@@ -206,9 +204,8 @@ const fileName = (disposition: string | undefined, fallback: string) => {
 
 export function createStirlingClient(baseUrl: string, apiKey: string) {
   const root = normalizeStirlingUrl(baseUrl);
-  const http = axios.create({
+  const http = createLanAxios({
     baseURL: root,
-    httpsAgent,
     timeout: 60_000,
     maxBodyLength: Infinity,
     maxContentLength: Infinity,

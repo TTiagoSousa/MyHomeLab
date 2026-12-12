@@ -7,7 +7,11 @@ import {
   filesOf,
 } from 'src/ai-credential/ai-client';
 import type { ModelUsage } from 'src/ai-credential/ai-usage.service';
-import { runClaudeCode } from 'src/claude-code/claudeCode.runner';
+import {
+  ClaudeCodeError,
+  ClaudeCodeUsage,
+  runClaudeCode,
+} from 'src/claude-code/claudeCode.runner';
 import type { LiveEvent } from 'src/claude-code/liveEvents';
 import type { LiveInput } from 'src/claude-code/liveInput';
 import { TurnOptions, inTurn } from 'src/claude-code/claudeCodeQueue';
@@ -110,7 +114,29 @@ export async function runAgent(
       { ...options.turn, signal: options.signal },
     );
   }
-  const bridge = openBridge(tools);
+  // Depois do "Parar", nenhuma ferramenta começa: o Claude Code ainda pode pedir uma
+  // antes de o processo morrer, e uma escrita nessa janela já não era o que ele queria.
+  const bridge = openBridge(
+    tools.map((tool) => ({
+      ...tool,
+      handler: (input: unknown) =>
+        options.signal?.aborted
+          ? Promise.resolve('Parado a pedido dele: a ferramenta não correu.')
+          : tool.handler(input),
+    })),
+  );
+  const report = (usage: ClaudeCodeUsage[]) => {
+    for (const entry of usage) {
+      options.onUsage?.({
+        input: entry.fresh + entry.cacheRead + entry.cacheWrite,
+        output: entry.output,
+        model: entry.model,
+        fresh: entry.fresh,
+        cacheRead: entry.cacheRead,
+        cacheWrite: entry.cacheWrite,
+      });
+    }
+  };
   try {
     const result = await runClaudeCode({
       systemPrompt,
@@ -147,17 +173,12 @@ export async function runAgent(
             : name,
           input,
         ),
+    }).catch((error: unknown) => {
+      // Parado, tempo esgotado ou falha: os tokens já gastos contam para o limite.
+      if (error instanceof ClaudeCodeError) report(error.usage);
+      throw error;
     });
-    for (const entry of result.usage) {
-      options.onUsage?.({
-        input: entry.fresh + entry.cacheRead + entry.cacheWrite,
-        output: entry.output,
-        model: entry.model,
-        fresh: entry.fresh,
-        cacheRead: entry.cacheRead,
-        cacheWrite: entry.cacheWrite,
-      });
-    }
+    report(result.usage);
     return {
       replyText: result.text,
       messages: [...messages, { role: 'assistant', content: result.text }],

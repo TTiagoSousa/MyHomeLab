@@ -56,6 +56,7 @@ export interface IntakesData {
     drinksPerWeek: number | null;
     caffeineDays: number | null;
     alcoholFreeDays: number | null;
+    countedDays: number;
   };
   presets: IntakePreset[];
   items: IntakeItem[];

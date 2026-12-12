@@ -13,15 +13,21 @@
 # Progress goes to $STATE_DIR/status.json (read by the app) and the output to
 # $STATE_DIR/update.log.
 #
-# Root never runs the scripts in the repo, which belongs to the app user: after the
-# checkout, stage 1 copies the new scripts to a folder of root's and runs stage 2 from
-# there; the configure step installs that copy in $ROOT_LIB.
+# Root never runs the scripts in the repo, which belongs to the app user (it could change
+# the remote, add a tag or swap a file): the versions come from root's own copy of the
+# repository ($MIRROR_DIR), where the tag's signature is checked (with $ALLOWED_SIGNERS)
+# and from where stage 1 copies the new scripts to a folder of root's and runs stage 2;
+# the configure step installs that copy in $ROOT_LIB. The app's repo gets the same commit
+# from that copy.
 #
-# Before the migrations the database is dumped to /var/backups/myhomelab. If a step
-# fails, the previous version is checked out, rebuilt and restarted (and, if the
-# migrations had already started, the database is restored from that dump), and the
-# units, nginx site and root scripts go back to what they were, so the app keeps
-# running on the version and the data it had.
+# The build that is running is moved aside (not deleted) before the new one is built,
+# and the backend keeps running until the build is done. Then it is stopped, the
+# database is dumped to /var/backups/myhomelab and migrated, the services are updated,
+# the backend restarts and only then is the new frontend published (the previous one's
+# files stay for pages already open). If a step fails, the previous commit and build go
+# back in place (no download, no compile), the database is restored from the dump if
+# the migrations had started, and the units, nginx site and root scripts go back to
+# what they were, so the app keeps running on the version and the data it had.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
@@ -71,12 +77,15 @@ if [ "${MYHOMELAB_STAGE:-1}" = 1 ]; then
   # One update (or restore) at a time; the lock is inherited by stage 2.
   exec 9>"$STATE_DIR/.lock"
   if ! flock -n 9; then
-    # An app request while a restore runs: drop it (while it exists the .path unit keeps
-    # re-triggering) and tell the app, unless it is our own update that is running.
-    if [ "${1:-}" = "--from-request" ] && ! grep -q '"state":"running"' "$STATE_DIR/status.json" 2>/dev/null; then
+    # An app request while something else runs: always drop it (while it exists the .path
+    # unit keeps re-triggering until systemd stops watching), and tell the app unless it
+    # is our own update that is running.
+    if [ "${1:-}" = "--from-request" ]; then
       rm -f "$REQUESTS_DIR/request"
-      STARTED_AT="$(date -Is)"
-      status failed request "Another update or restore is running. Ask again when it finishes."
+      if ! grep -q '"state":"running"' "$STATE_DIR/status.json" 2>/dev/null; then
+        STARTED_AT="$(date -Is)"
+        status failed request "Another update or restore is running. Ask again when it finishes."
+      fi
     fi
     die "Another update or restore is already running."
   fi
@@ -109,14 +118,17 @@ if [ "${MYHOMELAB_STAGE:-1}" = 1 ]; then
   # Only the checkout can have changed at this stage: put it back (a new tag left in
   # HEAD made the next try say "Already up to date" without building) and record it.
   set -E
-  trap '[ -z "${BEFORE:-}" ] || as_app git checkout --quiet --force "$BEFORE" || true
+  # In a ( … ) subshell the ERR trap fires there and again in this shell: only here.
+  trap '[ "$BASHPID" = "$$" ] || exit 1
+    [ -z "${BEFORE:-}" ] || as_app git checkout --quiet --force "$BEFORE" || true
     status failed fetch "Could not fetch or check out ${TARGET_LABEL} (see update.log)"' ERR
   trap '[ -z "${UPDATE_WORK:-}" ] || rm -rf "$UPDATE_WORK"' EXIT
 
-  msg "Fetching from origin…"
-  as_app git fetch --quiet --tags --force origin
+  msg "Fetching from origin (root's copy of the repository)…"
+  ensure_mirror
+  fetch_mirror
   if [ "$TARGET" = latest ]; then
-    TARGET="$(as_app git tag -l 'v*' --sort=-v:refname | head -1)"
+    TARGET="$(mirror_git tag -l 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)"
     # No release yet: follow main.
     [ -n "$TARGET" ] || TARGET=main
   fi
@@ -126,34 +138,55 @@ if [ "${MYHOMELAB_STAGE:-1}" = 1 ]; then
   # enough — an update cut off after the checkout (power loss) left it on the new tag
   # with the old build, and the next run would skip the build.
   BEFORE="$(as_app git rev-parse HEAD)"
+  # The commit the build on disk belongs to, when that is known (HEAD and the last good
+  # install agree): stage 2 moves that build aside and the rollback puts it back.
+  BUILD_OF=""
   installed="$(head -c 64 "$STATE_DIR/installed-commit" 2>/dev/null | tr -d '[:space:]' || true)"
+  [ "$installed" != "$BEFORE" ] || BUILD_OF="$BEFORE"
   if [[ "$installed" =~ ^[0-9a-f]{40}$ ]] && [ "$installed" != "$BEFORE" ] \
       && as_app git cat-file -e "$installed^{commit}" 2>/dev/null; then
     warn "The last update did not finish (code at $(as_app git rev-parse --short HEAD), last good install $(as_app git rev-parse --short "$installed")): building again."
     BEFORE="$installed"
+    # Cut off after its build was moved aside: that build is the good one.
+    if [ "$(as_app cat "$PREVIOUS_BUILD_DIR/.commit" 2>/dev/null || true)" = "$installed" ]; then
+      BUILD_OF="$installed"
+    fi
     FROM_LABEL="$(as_app git describe --tags --exact-match --match 'v*' "$installed" 2>/dev/null || as_app git rev-parse --short "$installed")"
   fi
+  # The commit comes from root's copy: a tag or branch the app user made in its own repo
+  # does not count.
   if [[ "$TARGET" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    as_app git rev-parse -q --verify "refs/tags/$TARGET" >/dev/null \
-      || { status failed fetch "Release $TARGET does not exist"; die "Release $TARGET does not exist."; }
-    msg "Checking out release $TARGET…"
-    as_app git checkout --quiet --force "refs/tags/$TARGET"
+    COMMIT="$(mirror_git rev-parse -q --verify "refs/tags/$TARGET^{commit}" || true)"
+    [ -n "$COMMIT" ] || { status failed fetch "Release $TARGET does not exist"; die "Release $TARGET does not exist."; }
+    if ! verify_release_tag "$TARGET"; then
+      status failed fetch "The release $TARGET is not signed by a trusted key"
+      die "The release $TARGET is not signed by a trusted key."
+    fi
   else
-    as_app git rev-parse -q --verify "refs/remotes/origin/$TARGET" >/dev/null \
-      || { status failed fetch "Branch $TARGET does not exist"; die "Branch $TARGET does not exist."; }
-    msg "Checking out branch $TARGET…"
-    as_app git checkout --quiet --force "$TARGET" 2>/dev/null \
-      || as_app git checkout --quiet --force -b "$TARGET" "origin/$TARGET"
-    as_app git reset --quiet --hard "origin/$TARGET"
+    if [[ ! "$TARGET" =~ ^[A-Za-z0-9._/-]+$ ]] || [[ "$TARGET" == -* ]]; then
+      status failed fetch "Invalid branch name: $TARGET"; die "Invalid branch name: $TARGET"
+    fi
+    COMMIT="$(mirror_git rev-parse -q --verify "refs/heads/$TARGET^{commit}" || true)"
+    [ -n "$COMMIT" ] || { status failed fetch "Branch $TARGET does not exist"; die "Branch $TARGET does not exist."; }
+    if [ -f "$ALLOWED_SIGNERS" ]; then warn "Branch $TARGET: only release tags carry a signature to check."; fi
   fi
 
+  msg "Checking out $TARGET (${COMMIT:0:7})…"
+  app_fetch_from_mirror
+  if [[ "$TARGET" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    as_app git checkout --quiet --force --detach "$COMMIT"
+  else
+    as_app git checkout --quiet --force -B "$TARGET" "$COMMIT"
+  fi
+  [ "$(as_app git rev-parse HEAD)" = "$COMMIT" ] || die "The checkout is not at $COMMIT."
+
   UPDATE_WORK="$(mktemp -d /var/tmp/myhomelab-update.XXXXXX)"
-  stage_root_scripts "$APP_DIR/deploy/proxmox" "$UPDATE_WORK/scripts"
+  stage_root_scripts_from_mirror "$COMMIT" "$UPDATE_WORK/scripts"
 
   # exec does not run the EXIT trap: stage 2 cleans $UPDATE_WORK up.
   export UPDATE_WORK
-  MYHOMELAB_STAGE=2 BEFORE="$BEFORE" TARGET_LABEL="$TARGET_LABEL" FROM_LABEL="$FROM_LABEL" \
-    STARTED_AT="$STARTED_AT" exec bash "$UPDATE_WORK/scripts/update.sh"
+  MYHOMELAB_STAGE=2 BEFORE="$BEFORE" AFTER="$COMMIT" BUILD_OF="$BUILD_OF" TARGET_LABEL="$TARGET_LABEL" \
+    FROM_LABEL="$FROM_LABEL" STARTED_AT="$STARTED_AT" exec bash "$UPDATE_WORK/scripts/update.sh"
 fi
 
 # ======================================================================================
@@ -182,7 +215,7 @@ fi
 # Stage 2 — build and switch to the new code; roll back if anything fails.
 # ======================================================================================
 trap 'rm -rf "$UPDATE_WORK"' EXIT
-AFTER="$(as_app git rev-parse HEAD)"
+AFTER="${AFTER:-$(as_app git rev-parse HEAD)}"
 
 if [ "$BEFORE" = "$AFTER" ] && [ "${FORCE:-}" != "1" ]; then
   msg "Already up to date (${TARGET_LABEL}). To rebuild anyway: FORCE=1 myhomelab-update"
@@ -205,6 +238,8 @@ STEP=""
 MIGRATED=0
 DB_DUMP=""
 rollback() {
+  # A failure inside a ( … ) subshell fires the trap there and again here: only here.
+  [ "$BASHPID" = "$$" ] || exit 1
   local failed_step="$STEP" restored=true
   trap - ERR
   set +e
@@ -214,11 +249,22 @@ rollback() {
   if [ "$MIGRATED" = 1 ] && [ -n "$DB_DUMP" ]; then
     restore_db "$DB_DUMP" || restored=false
   fi
-  if $restored && as_app git checkout --quiet --force "$BEFORE" \
-      && build_app && publish_frontend && restore_system "$SNAPSHOT" && restart_backend; then
+  if ! $restored; then
+    # A base ficou como estava antes da tentativa de reposição: arranca o que está em
+    # disco em vez de deixar o MyHomeLab desligado.
+    systemctl start "$SERVICE" || true
+    status failed "$failed_step" "Update failed at '$failed_step' and the database could not be restored (the dump is $DB_DUMP). Check update.log."
+    exit 1
+  fi
+  # O build de antes volta sem rede nem compilar; sem ele (não se sabia de que commit era
+  # o que estava em disco) compila-se.
+  if as_app git checkout --quiet --force "$BEFORE" \
+      && { restore_stashed_build "$BEFORE" || build_app; } \
+      && restore_system "$SNAPSHOT" && restart_backend && publish_frontend; then
     printf '%s\n' "$BEFORE" | write_state_file installed-commit
     status failed "$failed_step" "Update to $TARGET_LABEL failed at '$failed_step'. Still running $FROM_LABEL."
   else
+    systemctl start "$SERVICE" || true
     status failed "$failed_step" "Update failed at '$failed_step' and the rollback failed too. Check update.log."
   fi
   exit 1
@@ -230,11 +276,23 @@ step() { STEP="$1"; status running "$1" "$2"; }
 
 protect_from_oom
 
-step build "Installing dependencies and building";   build_app
+# Room for the new node_modules and build next to the previous ones, and for the dump.
+step space "Checking the free disk space"
+require_free_space "$APP_DIR" 1500
+require_free_space "$BACKUP_DIR" 300
+step node "Checking Node";                             ensure_node
+# The backend keeps running on the previous build (moved aside, not deleted) while the
+# new one is built.
+step build "Installing dependencies and building"
+if [ -n "${BUILD_OF:-}" ]; then stash_build "$BUILD_OF"; fi
+build_app
+install_claude_code
+# Only now does the backend stop: the dump is taken with nothing writing to the database
+# (a rollback would lose those writes) and the old code never runs on the new schema.
+step stop "Stopping the backend";                      systemctl stop "$SERVICE"
 step dump "Saving the database";                      dump_db
 MIGRATED=1
 step migrate "Applying database migrations";          migrate_db
-step publish "Publishing the frontend";                publish_frontend
 step configure "Updating services and nginx"
 configure_postgres
 install_root_scripts "$UPDATE_WORK/scripts"
@@ -243,10 +301,12 @@ configure_updater
 configure_backup_cron
 install_commands
 configure_nginx
-install_claude_code
 step restart "Restarting the backend";                 restart_backend
+# After the restart: the pages already open keep the previous files until they reload.
+step publish "Publishing the frontend";                publish_frontend
 
 trap - ERR
+drop_stashed_build
 # Only now is the new version the installed one (the app reads it instead of HEAD).
 printf '%s\n' "$AFTER" | write_state_file installed-commit
 status success "done" "Updated to $TARGET_LABEL"

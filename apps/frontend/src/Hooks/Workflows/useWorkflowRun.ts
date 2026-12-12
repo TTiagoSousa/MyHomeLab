@@ -12,6 +12,7 @@ export const useWorkflowRun = (runId?: string | null) => {
   const [run, setRun] = useState<WorkflowRunDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [fetches, setFetches] = useState(0);
   const currentRunId = useRef(runId);
   const { setAlert } = useAlert();
 
@@ -27,7 +28,10 @@ export const useWorkflowRun = (runId?: string | null) => {
       if (currentRunId.current !== requested) return;
       setError(workflowErrorMessage(error));
     } finally {
-      if (currentRunId.current === requested) setLoading(false);
+      if (currentRunId.current === requested) {
+        setLoading(false);
+        setFetches((count) => count + 1);
+      }
     }
   };
 
@@ -44,7 +48,7 @@ export const useWorkflowRun = (runId?: string | null) => {
     if (!run || !['QUEUED', 'RUNNING', 'WAITING'].includes(run.status)) return;
     const timer = setTimeout(fetchRun, run.status === 'WAITING' ? WAITING_REFRESH_MS : LIVE_REFRESH_MS);
     return () => clearTimeout(timer);
-  }, [run]);
+  }, [run, fetches]);
 
   const runAction = async (action: 'cancel' | 'resume') => {
     if (!runId) return;

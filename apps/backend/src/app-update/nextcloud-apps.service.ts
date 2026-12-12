@@ -17,6 +17,7 @@ import { repositoryFromUrl } from './helpers/releaseSources';
 import { isAvailable } from './helpers/updateFields';
 import { newerVersion } from './helpers/newerVersion';
 import { now } from './helpers/updateDates';
+import { verifiedOnce } from './helpers/verifiedOnce';
 
 /** O grupo das apps dentro do Nextcloud (componentGroup). */
 export const NEXTCLOUD_APPS_GROUP = 'apps';
@@ -124,7 +125,8 @@ export class NextcloudAppsService {
       const open = await this.prisma.appUpdate.findUnique({
         where: { id: row.id },
       });
-      if (!open || !STILL_OPEN.includes(open.status)) continue;
+      if (!open || !STILL_OPEN.includes(open.status) || verifiedOnce(open))
+        continue;
       await this.record.save(
         open,
         isAvailable(open)

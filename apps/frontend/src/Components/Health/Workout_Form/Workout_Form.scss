@@ -251,14 +251,14 @@
       border-color: rgba(16, 185, 129, .5);
       background: rgba(16, 185, 129, .08);
 
-      b{ color: #10b981; }
+      b{ color: var(--health-green); }
     }
 
     &.pending{
       border-color: rgba(245, 158, 11, .5);
       background: rgba(245, 158, 11, .08);
 
-      b{ color: #f59e0b; }
+      b{ color: var(--health-amber); }
     }
 
     &.neutral b{ color: var(--text-faint); }

@@ -11,11 +11,11 @@ import { SaveMealDto } from './dto/save-health-logs.dto';
 import { estimateMeal, MealImage } from './ai/estimateMeal';
 import { localDayDate } from './helpers/localDayDate';
 import { dayOf } from './helpers/dayOf';
-import { nutritionDays } from './helpers/nutritionDays';
+import { MealMacro, nutritionDays } from './helpers/nutritionDays';
+import { addDays } from './helpers/addDays';
+import { localToday } from './helpers/localToday';
 import { requireAnthropic } from './helpers/requireAnthropic';
 import { roundTo } from './helpers/readings';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 const IMAGE_TYPES = /^image\/(jpeg|png|webp|gif)$/;
 
@@ -70,32 +70,47 @@ export class NutritionService {
   ) {}
 
   async nutrition(userId: string, days: number) {
+    // Os últimos `days` dias inteiros (hoje incluído), pelo dia local do registo.
     const since =
-      days > 0 ? { gte: new Date(Date.now() - days * DAY_MS) } : undefined;
+      days > 0
+        ? {
+            day: {
+              gte: new Date(`${addDays(localToday(), 1 - days)}T00:00:00Z`),
+            },
+          }
+        : {};
     const [meals, intakes] = await Promise.all([
       this.prisma.meal.findMany({
-        where: { userId, ...(since ? { at: since } : {}) },
+        where: { userId, ...since },
         orderBy: { at: 'desc' },
         select: MEAL_SELECT,
       }),
       this.prisma.intakeEntry.findMany({
-        where: { userId, ...(since ? { at: since } : {}) },
+        where: { userId, ...since },
         orderBy: { at: 'desc' },
       }),
     ]);
 
     const perDay = nutritionDays(meals, intakes);
     const withMeals = perDay.filter((day) => day.meals > 0);
+    // Um dia com uma refeição sem kcal (ou sem um macro) não entra nessa média:
+    // contava a refeição como 0 e puxava a média para baixo.
+    const averageOf = (field: MealMacro) =>
+      average(
+        withMeals
+          .filter((day) => !day.incomplete.includes(field))
+          .map((day) => day[field]),
+      );
 
     return {
       meals: meals.map(toMealView),
       days: perDay,
       averages: {
         days: withMeals.length,
-        kcal: average(withMeals.map((day) => day.kcal)),
-        proteinG: average(withMeals.map((day) => day.proteinG)),
-        carbsG: average(withMeals.map((day) => day.carbsG)),
-        fatG: average(withMeals.map((day) => day.fatG)),
+        kcal: averageOf('kcal'),
+        proteinG: averageOf('proteinG'),
+        carbsG: averageOf('carbsG'),
+        fatG: averageOf('fatG'),
         caffeineMg: average(perDay.map((day) => day.caffeineMg)),
         alcoholUnits: average(perDay.map((day) => day.alcoholUnits)),
       },

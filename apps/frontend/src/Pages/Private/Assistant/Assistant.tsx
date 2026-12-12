@@ -25,6 +25,7 @@ import Assistant_Heard from './Assistant_Heard';
 import { useChatApprovals } from '../../../Hooks/Assistant/useChatApprovals';
 import { useChatTurn } from '../../../Hooks/Assistant/useChatTurn';
 import { useChatPermissions } from '../../../Hooks/Assistant/useChatPermissions';
+import { dateLocale } from '../../../i18n';
 import type { Chat_Step } from '../../../Hooks/Assistant/chatStepTypes';
 import Assistant_Steps from './Assistant_Steps';
 import '../Docs/Doc_Proposals.scss';
@@ -42,7 +43,7 @@ const workingSteps = (steps: Chat_Step[]) => {
 const Assistant = () => {
   const { t } = useTranslation('assistant');
   const [searchParams, setSearchParams] = useSearchParams();
-  const { conversations, fetchConversations, renameConversation, deleteConversation } = useConversations();
+  const { conversations, hasMore, fetchConversations, showMore, renameConversation, deleteConversation } = useConversations();
   const requested = searchParams.get('c');
   const activeId = requested && requested !== NEW ? requested : null;
   const [sideOpen, setSideOpen] = useState(false);
@@ -65,7 +66,7 @@ const Assistant = () => {
   const { proposals, busyId, fetchProposals, approveProposal, rejectProposal } = useDocProposals(activeId);
   const { approvals, busyId: approvalBusyId, fetchApprovals, approveApproval, rejectApproval } = useChatApprovals(activeId);
   const { turn, steps, stopping, stopTurn } = useChatTurn(activeId, loading);
-  const { mode, allow, setMode, forgetRules } = useChatPermissions(activeId, messages.length + (turn?.mode === 'auto' ? 1000 : 0));
+  const { mode, autoUntil, allow, setMode, forgetRules } = useChatPermissions(activeId, messages.length + (turn?.mode === 'auto' ? 1000 : 0));
 
   const waitingIds = steps.filter((step) => step.status === 'waiting' && step.approvalId).map((step) => step.approvalId as string);
 
@@ -257,6 +258,8 @@ const Assistant = () => {
           onRename={renameConversation}
           onDelete={(id) => void removeConversation(id)}
           answeringIds={running.map((ask) => ask.conversationId)}
+          hasMore={hasMore}
+          onShowMore={() => void showMore()}
         />
 
         <section
@@ -412,6 +415,11 @@ const Assistant = () => {
                     {t(`mode.${option}`)}
                   </button>
                 ))}
+                {mode === 'auto' && autoUntil && (
+                  <span className='Assistant_Mode_until' role='status' title={t('mode.autoUntilHint')}>
+                    {t('mode.autoUntil')} {new Date(autoUntil).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                )}
                 {allow.length > 0 && (
                   <button type='button' className='Assistant_Mode_rules' title={t('mode.rulesHint')} onClick={() => void forgetRules()}>
                     {t('mode.rules', { count: allow.length })}

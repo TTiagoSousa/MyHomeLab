@@ -103,7 +103,8 @@ export const RULE_FIELDS_SCHEMA = {
   },
   hasAttachment: {
     type: 'boolean' as const,
-    description: 'Exigir que o email tenha anexo.',
+    description:
+      'Filtro de anexo: true = só emails COM anexo; false = só emails SEM anexo. Para "tanto faz", NÃO mandes este campo (false não quer dizer "tanto faz").',
   },
   markAsRead: { type: 'boolean' as const, description: 'Marcar como lido.' },
   markAsImportant: {

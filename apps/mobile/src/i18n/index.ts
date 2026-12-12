@@ -9,7 +9,8 @@ const deviceLanguage = () => {
   const code = getLocales()[0]?.languageCode;
   if (code === 'en') return 'en';
   if (code === 'es') return 'es';
-  return 'pt-PT';
+  if (code === 'pt') return 'pt-PT';
+  return 'en';
 };
 
 i18n.use(initReactI18next).init({
@@ -19,7 +20,7 @@ i18n.use(initReactI18next).init({
     es: { translation: es },
   },
   lng: deviceLanguage(),
-  fallbackLng: 'pt-PT',
+  fallbackLng: 'en',
   interpolation: { escapeValue: false },
 });
 

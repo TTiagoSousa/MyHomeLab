@@ -49,17 +49,48 @@ export function githubHeaders(): Record<string, string> {
 export const cleanVersion = (version: string) =>
   version.trim().replace(/^v/i, '').split('+')[0];
 
-/** Compara "4.10.0" com "4.9.2" número a número; > 0 quando `a` é mais recente. */
+/** "1.2.0-rc.1" → números [1, 2, 0] e a pré-versão ["rc", 1]; "-4" sem letras é mais um número. */
+function versionParts(version: string) {
+  const text = cleanVersion(version).toLowerCase();
+  const match = /^(\d+(?:[.-]\d+)*)(.*)$/.exec(text);
+  const core = (match?.[1] ?? '')
+    .split(/[.-]/)
+    .map((part) => Number(part) || 0);
+  const rest = (match?.[2] ?? text).replace(/^[.-]/, '');
+  const tokens: string[] = /[a-z]/.test(rest)
+    ? (rest.match(/[a-z]+|\d+/g) ?? [])
+    : [];
+  const pre: (string | number)[] = tokens.map((token) =>
+    /^\d+$/.test(token) ? Number(token) : token,
+  );
+  return { core, pre };
+}
+
+/**
+ * Compara "4.10.0" com "4.9.2" número a número; > 0 quando `a` é mais recente.
+ * Uma pré-versão vem antes da final: 1.2.0-rc.1 < 1.2.0 e 2025.1.0b3 < 2025.1.0.
+ */
 export function compareVersions(a: string, b: string): number {
-  const partsA = cleanVersion(a)
-    .split(/[.-]/)
-    .map((part) => parseInt(part, 10) || 0);
-  const partsB = cleanVersion(b)
-    .split(/[.-]/)
-    .map((part) => parseInt(part, 10) || 0);
-  for (let i = 0; i < Math.max(partsA.length, partsB.length); i++) {
-    const diff = (partsA[i] ?? 0) - (partsB[i] ?? 0);
+  const partsA = versionParts(a);
+  const partsB = versionParts(b);
+  for (let i = 0; i < Math.max(partsA.core.length, partsB.core.length); i++) {
+    const diff = (partsA.core[i] ?? 0) - (partsB.core[i] ?? 0);
     if (diff) return diff;
+  }
+  // Mesmos números: a final (sem pré-versão) é a mais recente.
+  if (!partsA.pre.length || !partsB.pre.length)
+    return partsB.pre.length - partsA.pre.length;
+  for (let i = 0; i < Math.max(partsA.pre.length, partsB.pre.length); i++) {
+    const x = partsA.pre[i];
+    const y = partsB.pre[i];
+    if (x === undefined) return -1;
+    if (y === undefined) return 1;
+    if (x === y) continue;
+    if (typeof x === 'number' && typeof y === 'number') return x - y;
+    // Números antes de letras (como no semver); letras por ordem (alpha < beta < rc).
+    if (typeof x === 'number') return -1;
+    if (typeof y === 'number') return 1;
+    return x < y ? -1 : 1;
   }
   return 0;
 }

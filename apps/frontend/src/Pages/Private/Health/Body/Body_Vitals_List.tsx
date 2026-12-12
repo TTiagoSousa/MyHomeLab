@@ -1,8 +1,8 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { VitalKind, VitalReading } from '../../../../Hooks/Health/healthLogTypes';
 import { formatDay, localClock } from '../Shared/healthFormat';
 import { formatVital, levelTone, vitalLevel } from './bodyFormat';
+import Confirm_Button from '../../../../Components/Buttons/Confirm_Button/Confirm_Button';
 
 interface Body_Vitals_List_Props {
   kind: VitalKind;
@@ -12,16 +12,6 @@ interface Body_Vitals_List_Props {
 
 const Body_Vitals_List = ({ kind, readings, onRemove }: Body_Vitals_List_Props) => {
   const { t } = useTranslation('health');
-  const [confirmId, setConfirmId] = useState<string | null>(null);
-
-  const handleRemove = (id: string) => {
-    if (confirmId !== id) {
-      setConfirmId(id);
-      return;
-    }
-    setConfirmId(null);
-    onRemove(id);
-  };
 
   return (
     <section className='Health_card'>
@@ -48,14 +38,7 @@ const Body_Vitals_List = ({ kind, readings, onRemove }: Body_Vitals_List_Props) 
                 <span className={`Body_Level ${levelTone(level)}`}>{t(`body.vitals.levels.${level}`)}</span>
               </div>
               {reading.notes && <p className='Body_Vital_Notes'>{reading.notes}</p>}
-              <button
-                type='button'
-                className={`Health_see_all danger${confirmId === reading.id ? ' confirm' : ''}`}
-                onClick={() => handleRemove(reading.id)}
-                onBlur={() => setConfirmId(null)}
-              >
-                {confirmId === reading.id ? t('body.confirmRemove') : t('body.remove')}
-              </button>
+              <Confirm_Button className='Health_see_all danger' label={t('body.remove')} confirmLabel={t('body.confirmRemove')} onConfirm={() => onRemove(reading.id)} />
             </div>
           );
         })}

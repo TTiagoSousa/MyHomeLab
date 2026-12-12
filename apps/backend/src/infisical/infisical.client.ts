@@ -1,4 +1,6 @@
 import { AppIntegrationError } from 'src/integrations/app-integration.error';
+import { secretFingerprint } from 'src/integrations/secretFingerprint';
+import { singleFlight } from 'src/integrations/singleFlight';
 import { describeFetchError, parseAppJson } from 'src/integrations/app-fetch';
 import { cleanVersion } from 'src/integrations/releases';
 
@@ -182,6 +184,7 @@ export async function infisicalUpdate(baseUrl: string) {
 
 /** Os tokens das identidades, por endereço e client id. */
 const tokens = new Map<string, { token: string; until: number }>();
+const loginOnce = singleFlight<{ token: string; until: number }>();
 
 /** Só para os testes: esquece os tokens guardados. */
 export function forgetInfisicalTokens() {
@@ -223,12 +226,15 @@ export function createInfisicalClient(
   clientSecret: string,
 ) {
   const root = normalizeInfisicalUrl(baseUrl);
-  const key = `${root}\n${clientId}`;
+  // O client secret entra na chave: mudá-lo deixa de usar o token antigo.
+  const key = `${root}\n${clientId}\n${secretFingerprint(clientSecret)}`;
 
   const accessToken = async (fresh = false) => {
     const cached = tokens.get(key);
     if (!fresh && cached && cached.until > Date.now()) return cached.token;
-    const entry = await universalAuthLogin(root, clientId, clientSecret);
+    const entry = await loginOnce(key, () =>
+      universalAuthLogin(root, clientId, clientSecret),
+    );
     tokens.set(key, entry);
     return entry.token;
   };

@@ -38,6 +38,10 @@ const LoginScreen = () => {
       setError(t('login.errorMissing'));
       return;
     }
+    if (isInsecureServer(server)) {
+      setError(t('login.insecureServer'));
+      return;
+    }
     setLoading(true);
     setError(null);
     try {

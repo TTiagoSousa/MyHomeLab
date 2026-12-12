@@ -20,6 +20,9 @@ function fakePrisma() {
     docLink: { deleteMany: jest.fn() },
     agentSchedule: { updateMany: jest.fn() },
     workflow: { updateMany: jest.fn() },
+    boardTask: { updateMany: jest.fn() },
+    diskAlert: { updateMany: jest.fn() },
+    agentSetting: { deleteMany: jest.fn() },
     $executeRaw: jest.fn(),
   };
   const prisma = {
@@ -68,7 +71,19 @@ describe('deleteTeamAgent', () => {
       where: { userId: 'u1', agentKey: 'infra' },
       data: { agentKey: null },
     });
-    expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
+    expect(tx.boardTask.updateMany).toHaveBeenCalledWith({
+      where: { userId: 'u1', assignee: 'infra' },
+      data: { assignee: null },
+    });
+    expect(tx.diskAlert.updateMany).toHaveBeenCalledWith({
+      where: { userId: 'u1', agentKey: 'infra' },
+      data: { agentKey: null },
+    });
+    expect(tx.agentSetting.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'u1', agentKey: 'infra' },
+    });
+    // Projetos e servidores MCP: tira a chave das listas agentKeys.
+    expect(tx.$executeRaw).toHaveBeenCalledTimes(2);
     expect(tx.agent.delete).toHaveBeenCalledWith({ where: { id: 'infra-id' } });
     expect(result).toMatchObject({
       team: 2,

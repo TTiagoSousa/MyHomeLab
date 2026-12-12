@@ -32,6 +32,7 @@ import {
 } from './dto/doc.dto';
 import { normalizeText, searchWords, snippet } from './helpers/docText';
 import { starterDocs } from './helpers/starterDocs';
+import { ownedDocLinks } from './helpers/ownedDocLinks';
 import { indexOrder, pickDocsFor } from './helpers/rankDocs';
 import { listTemplateSets, loadTemplateSet } from './helpers/docTemplates';
 import {
@@ -192,6 +193,11 @@ export class DocsService {
     private readonly notifications: NotificationService,
   ) {}
 
+  /** As ligações sem repetidas e só a coisas dele (um id de outra pessoa fica de fora). */
+  private ownedLinks(userId: string, links: DocLinkDto[]) {
+    return ownedDocLinks(this.prisma, userId, uniqueLinks(links));
+  }
+
   /** As atualizações ouvem isto: regras novas invalidam o que foi preparado com as antigas. */
   onChange(listener: DocChangeListener) {
     this.changeListeners.push(listener);
@@ -301,7 +307,7 @@ export class DocsService {
         summary: input.summary?.trim() || null,
         tags: cleanTags(input.tags) ?? [],
         updatedBy: authorName(author),
-        links: { create: uniqueLinks(input.links ?? []) },
+        links: { create: await this.ownedLinks(userId, input.links ?? []) },
       },
       include: { links: true },
     });
@@ -321,6 +327,22 @@ export class DocsService {
     if (author.kind === 'agent' && doc.owner !== DocOwner.AGENT) {
       throw new BadRequestException(
         `"${doc.title}" é um documento do utilizador: propõe a mudança com docs_propose.`,
+      );
+    }
+    // Só conta uma mudança do texto (cada uma guarda uma versão): a verificação de
+    // conflitos e outras marcas também mexem no updatedAt e não estragam nada.
+    if (
+      input.baseUpdatedAt &&
+      new Date(input.baseUpdatedAt).getTime() !== doc.updatedAt.getTime() &&
+      (await this.prisma.docVersion.count({
+        where: {
+          docId: doc.id,
+          createdAt: { gt: new Date(input.baseUpdatedAt) },
+        },
+      }))
+    ) {
+      throw new ConflictException(
+        `"${doc.title}" foi alterado (${doc.updatedBy && doc.updatedBy !== 'user' ? `pelo agente ${doc.updatedBy}` : 'noutro sítio'}) depois de começares a editar. Copia as tuas mudanças, recarrega o documento e volta a aplicá-las.`,
       );
     }
     const place = await this.placement(userId, input, doc.id);
@@ -347,7 +369,7 @@ export class DocsService {
           ? {
               links: {
                 deleteMany: {},
-                create: uniqueLinks(input.links),
+                create: await this.ownedLinks(userId, input.links),
               },
             }
           : {}),
@@ -398,6 +420,17 @@ export class DocsService {
         if (!section) throw new NotFoundException('Secção não encontrada');
       }
       place.sectionId = sectionId;
+      // Mudar de secção sem dizer o pai: se o pai fica noutra secção, deixa de o ser
+      // (senão o documento continuava pendurado no pai antigo).
+      if (input.parentId === undefined && selfId) {
+        const self = await this.prisma.doc.findUnique({
+          where: { id: selfId },
+          select: { parent: { select: { sectionId: true } } },
+        });
+        if (self?.parent && self.parent.sectionId !== sectionId) {
+          place.parentId = null;
+        }
+      }
     }
     return place;
   }
@@ -618,7 +651,10 @@ export class DocsService {
         content: input.content,
         reason: input.reason?.trim() || null,
         links: input.links
-          ? (uniqueLinks(input.links) as unknown as Prisma.InputJsonValue)
+          ? ((await this.ownedLinks(
+              userId,
+              input.links,
+            )) as unknown as Prisma.InputJsonValue)
           : undefined,
         tags: cleanTags(input.tags) ?? [],
         replaces: input.replaces ?? [],
@@ -846,10 +882,10 @@ export class DocsService {
   /**
    * Tudo a que um documento se pode ligar: servidores e as máquinas deles (lidas do
    * Proxmox; um servidor que não responda fica só com o nome), apps ligadas,
-   * serviços vigiados, agentes e outros documentos.
+   * serviços vigiados, agentes, projetos, disparos e outros documentos.
    */
   async targets(userId: string): Promise<DocTarget[]> {
-    const [servers, accounts, monitors, agents, docs, projects] =
+    const [servers, accounts, monitors, agents, docs, projects, schedules] =
       await Promise.all([
         this.prisma.serverConnection.findMany({
           where: { userId },
@@ -875,6 +911,12 @@ export class DocsService {
         this.prisma.project.findMany({
           where: { userId },
           orderBy: { name: 'asc' },
+        }),
+        // Os que nascem de outro (um por tarefa que entra) herdam os documentos do modelo.
+        this.prisma.agentSchedule.findMany({
+          where: { userId, sourceId: null },
+          select: { id: true, title: true, agentKey: true },
+          orderBy: { title: 'asc' },
         }),
       ]);
 
@@ -932,6 +974,15 @@ export class DocsService {
         group: 'project',
       });
     }
+    const agentNames = new Map(agents.map((agent) => [agent.key, agent.name]));
+    for (const schedule of schedules) {
+      targets.push({
+        type: DocLinkType.SCHEDULE,
+        targetId: schedule.id,
+        label: schedule.title,
+        group: agentNames.get(schedule.agentKey) ?? schedule.agentKey,
+      });
+    }
     for (const doc of docs) {
       targets.push({
         type: DocLinkType.DOC,
@@ -977,12 +1028,14 @@ export class DocsService {
    * Os documentos que um agente tem de ler antes de mexer no que o pedido toca: os
    * ligados a ele e aos projetos em que trabalha, e os que o pedido menciona — pelo
    * nome daquilo a que estão ligados (a app, a máquina, o servidor) ou por uma etiqueta.
+   * Num disparo, os ligados a ele (ou ao modelo de onde nasceu) vêm sempre, à frente.
    * No máximo FORCED_READS_LIMIT, os mais certos primeiro (ver pickDocsFor).
    */
   async docsFor(
     userId: string,
     text: string,
     agentKey?: string,
+    scheduleIds: string[] = [],
   ): Promise<DocWithLinks[]> {
     const haystack = normalizeText(text);
     const [docs, projects] = await Promise.all([
@@ -1002,6 +1055,7 @@ export class DocsService {
       docs,
       {
         agentKey,
+        schedules: new Set(scheduleIds),
         projects: new Set(projects.map((project) => project.id)),
         haystack,
         matchedLinks: MATCHED_LINKS,
@@ -1113,7 +1167,7 @@ export class DocsService {
             ? {
                 links: {
                   deleteMany: {},
-                  create: uniqueLinks(input.links),
+                  create: await this.ownedLinks(userId, input.links),
                 },
               }
             : {}),
@@ -1165,7 +1219,7 @@ ${entry}`,
     const known = new Set(
       current.links.map((link) => `${link.type}:${link.targetId}`),
     );
-    const extra = uniqueLinks(input.links ?? []).filter(
+    const extra = (await this.ownedLinks(userId, input.links ?? [])).filter(
       (link) => !known.has(`${link.type}:${link.targetId}`),
     );
     return this.prisma.doc.update({

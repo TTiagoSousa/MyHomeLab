@@ -71,6 +71,11 @@ describe('toAccountView', () => {
     });
   });
 
+  it('um endereço inválido não deita a vista abaixo', () => {
+    const view = toAccountView({ ...account, baseUrl: 'não é url' });
+    expect(view.appHost).toBe('não é url');
+  });
+
   it('a lista usa a mesma vista', async () => {
     const repository = {
       findAllByUser: jest.fn().mockResolvedValue([account]),

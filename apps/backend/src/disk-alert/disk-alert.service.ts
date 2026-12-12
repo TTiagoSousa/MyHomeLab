@@ -27,6 +27,7 @@ import { isInstallApproval } from 'src/board/helpers/isInstallApproval';
 import { DiskAlertOptions, diskAlertOptions } from './disk-alert.options';
 import { GuestDisk, measureGuestDisks } from './helpers/measureGuestDisks';
 import { diskNoticeStep } from './helpers/diskNoticeStep';
+import { diskCloseLevel } from './helpers/diskCloseLevel';
 
 const GIB = 1024 ** 3;
 /** Depois de fechar, o agente só volta a pegar no mesmo disco passadas 6 horas. */
@@ -55,8 +56,9 @@ const COLUMN: Record<DiskAlertStatus, string> = {
   CANCELLED: 'cancelled',
 };
 
+/** As medições estão em GiB (1024³), como o Proxmox: a unidade diz isso. */
 const gb = (bytes: number) =>
-  `${(bytes / GIB).toLocaleString('pt-PT', { maximumFractionDigits: 1 })} GB`;
+  `${(bytes / GIB).toLocaleString('pt-PT', { maximumFractionDigits: 1 })} GiB`;
 
 const guestLabel = (
   alert: Pick<DiskAlert, 'guestKind' | 'vmid' | 'guestName'>,
@@ -94,6 +96,8 @@ export function studyAction(value: string): StudyAction {
 @Injectable()
 export class DiskAlertService implements OnModuleInit {
   private readonly logger = new Logger(DiskAlertService.name);
+  /** A última percentagem comentada na tarefa de cada aviso (num reinício, conta a do início). */
+  private readonly commentedPercent = new Map<string, number>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -159,14 +163,21 @@ export class DiskAlertService implements OnModuleInit {
         alert.status === DiskAlertStatus.FIXING;
       const busy = working && (await this.agentBusy(alert));
       if (alert.status === DiskAlertStatus.FIXING && busy) continue;
-      if (disk.percent < options.thresholdPercent) {
+      // Histerese: fecha só abaixo do limite menos a margem, para um disco à volta do
+      // limite não abrir e fechar avisos a cada medição.
+      const closeBelow = diskCloseLevel(options.thresholdPercent);
+      if (disk.percent < closeBelow) {
         await this.close(
           alert,
           DiskAlertStatus.DONE,
-          `✅ Baixou para ${disk.percent}% (abaixo de ${options.thresholdPercent}%): fechada.`,
+          `✅ Baixou para ${disk.percent}% (abaixo de ${closeBelow}%; o limite é ${options.thresholdPercent}%): fechada.`,
           disk,
         );
         continue;
+      }
+      // Na margem (abaixo do limite, acima do fecho) não está no "over": mede-se aqui.
+      if (disk.percent < options.thresholdPercent) {
+        await this.remeasure(alert, disk, options);
       }
       if (working && !busy) {
         await this.ask(
@@ -288,10 +299,15 @@ export class DiskAlertService implements OnModuleInit {
         measuredAt: new Date(),
       },
     });
+    // Compara com a última medição comentada (não com a anterior): a crescer devagar,
+    // cada medição mudava menos de 1% e o comentário quase nunca saía.
+    const lastCommented =
+      this.commentedPercent.get(alert.id) ?? alert.firstPercent;
     if (
       alert.boardTaskId &&
-      Math.abs(disk.percent - alert.percent) >= COMMENT_STEP
+      Math.abs(disk.percent - lastCommented) >= COMMENT_STEP
     ) {
+      this.commentedPercent.set(alert.id, disk.percent);
       await this.board
         .comment(
           alert.userId,
@@ -793,6 +809,7 @@ export class DiskAlertService implements OnModuleInit {
     note: string,
     disk?: GuestDisk,
   ) {
+    this.commentedPercent.delete(alert.id);
     await this.prisma.diskAlert.update({
       where: { id: alert.id },
       data: {

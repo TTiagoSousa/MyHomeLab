@@ -46,6 +46,11 @@ jest.mock('src/proxmox/proxmox.client', () => ({
     guestPower,
     createSnapshot,
     waitTask: () => Promise.resolve('OK'),
+    getGuestStatus: () => Promise.resolve({ status: 'stopped' }),
+    guestTasks: () =>
+      Promise.resolve([
+        { type: 'vzshutdown', upid: 'UPID:9', user: 'root@pam', starttime: 9 },
+      ]),
   }),
 }));
 
@@ -90,6 +95,28 @@ describe('Proxmox · CTs, VMs, storage e snapshots', () => {
     await expect(
       runProxmox(context({ operation: 'guest.start', target: 'nada' })),
     ).rejects.toThrow('Não há nenhum CT ou VM');
+  });
+
+  it('desligado manualmente? segue por sim ou não', async () => {
+    const manual = await runProxmox(
+      context({ operation: 'guest.manualStop', target: '{{cada.item.vmid}}' }),
+    );
+    expect(manual.port).toBe('sim');
+    expect(manual.output).toMatchObject({ manual: true, user: 'root@pam' });
+    const empty = await runProxmox(
+      context({ operation: 'guest.manualStop', target: '' }),
+    );
+    expect(empty.port).toBe('nao');
+    const missing = await runProxmox(
+      context({ operation: 'guest.manualStop', target: 'nada' }),
+    );
+    expect(missing.port).toBe('nao');
+    expect(
+      isWriteNode({
+        type: 'proxmox',
+        config: { operation: 'guest.manualStop' },
+      }),
+    ).toBe(false);
   });
 
   it('o snapshot precisa de um nome que o Proxmox aceite', async () => {

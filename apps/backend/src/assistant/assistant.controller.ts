@@ -32,25 +32,26 @@ import {
 } from './dto/ask-assistant.dto';
 import { PreviewStyleDto } from './dto/preview-style.dto';
 
+const CONVERSATIONS_PAGE = 200;
+const CONVERSATIONS_MAX = 2000;
+
 @Controller('assistant')
 @UseGuards(JwtAuthGuard)
 export class AssistantController {
   constructor(private readonly assistantService: AssistantService) {}
 
-  @Get('history')
-  async history(
+  /** `?limit=` (200 por omissão, até 2000): a lista cresce com "Mostrar mais". */
+  @Get('conversations')
+  conversations(
     @Req() req: Request & { user: JwtPayload },
     @Query('limit') limit?: string,
   ) {
     const parsed = Number(limit);
     const take =
-      Number.isFinite(parsed) && parsed > 0 ? Math.min(parsed, 200) : 10;
-    return this.assistantService.history(req.user.id, take);
-  }
-
-  @Get('conversations')
-  conversations(@Req() req: Request & { user: JwtPayload }) {
-    return this.assistantService.conversations(req.user.id);
+      Number.isInteger(parsed) && parsed > 0
+        ? Math.min(parsed, CONVERSATIONS_MAX)
+        : CONVERSATIONS_PAGE;
+    return this.assistantService.conversations(req.user.id, take);
   }
 
   /**
@@ -194,11 +195,5 @@ export class AssistantController {
     @Req() req: Request & { user: JwtPayload },
   ) {
     return this.assistantService.previewStyle(req.user, dto.customPrompt);
-  }
-
-  @Delete('history')
-  @HttpCode(204)
-  async clear(@Req() req: Request & { user: JwtPayload }) {
-    await this.assistantService.clear(req.user.id);
   }
 }

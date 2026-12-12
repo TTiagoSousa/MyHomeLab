@@ -66,7 +66,8 @@ export const useCronJobs = (scope: CronScope) => {
   const [jobs, setJobs] = useState<CronJob[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
-  const [watching, setWatching] = useState<string | null>(null);
+  const [watching, setWatching] = useState<{ key: string; after: string | null } | null>(null);
+  const [checkedAt, setCheckedAt] = useState(0);
   const { setAlert } = useAlert();
 
   const replace = (job: CronJob) => setJobs((current) => current.map((entry) => (entry.key === job.key ? job : entry)));
@@ -80,18 +81,19 @@ export const useCronJobs = (scope: CronScope) => {
       setAlert({ open: true, message: errorMessage(error), type: 'error' });
     } finally {
       setLoading(false);
+      setCheckedAt(Date.now());
     }
   };
 
   useEffect(() => {
-    if (!jobs.some((job) => job.running)) return;
+    if (!watching && !jobs.some((job) => job.running)) return;
     const timer = setTimeout(fetchJobs, RUNNING_REFRESH_MS);
     return () => clearTimeout(timer);
-  }, [jobs]);
+  }, [jobs, watching, checkedAt]);
 
   useEffect(() => {
-    const job = jobs.find((entry) => entry.key === watching);
-    if (!job || job.running) return;
+    const job = jobs.find((entry) => entry.key === watching?.key);
+    if (!job || job.running || job.lastRunAt === watching?.after) return;
     setWatching(null);
     setAlert({
       open: true,
@@ -142,10 +144,11 @@ export const useCronJobs = (scope: CronScope) => {
   const runNow = async (key: string) => {
     if (!accountId) return;
     setBusy(key);
+    const after = jobs.find((job) => job.key === key)?.lastRunAt ?? null;
     try {
       const response = await http.post<CronJob>(endpoints(scope, accountId).run(key), {}, { withCredentials: true });
+      setWatching({ key, after });
       replace(response.data);
-      setWatching(key);
     } catch (error) {
       setAlert({ open: true, message: errorMessage(error), type: 'error' });
     } finally {

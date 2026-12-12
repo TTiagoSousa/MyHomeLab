@@ -225,7 +225,18 @@ const Todos = () => {
           <div className='Todos_main_head'>
             <h2>{heading}</h2>
             {currentList && (
-              <Todo_List_Actions list={currentList} saving={savingList} onRename={renameList} onDelete={removeList} />
+              <Todo_List_Actions
+                key={currentList.id}
+                list={currentList}
+                saving={savingList}
+                onRename={renameList}
+                onDelete={removeList}
+                onCreateSub={async (parentId, name) => {
+                  const created = await createList(name, parentId);
+                  if (created) selectList(created.id);
+                  return Boolean(created);
+                }}
+              />
             )}
           </div>
 
@@ -251,7 +262,7 @@ const Todos = () => {
 
         {openTodo && (
           <Todo_Detail
-            key={`${openTodo.id}-${openTodo.updatedAt}`}
+            key={openTodo.id}
             todo={openTodo}
             lists={lists}
             subtasks={todos.filter((todo) => todo.parentId === openTodo.id)}

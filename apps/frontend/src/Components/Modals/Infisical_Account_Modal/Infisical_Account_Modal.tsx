@@ -4,6 +4,7 @@ import '../Forgejo_Account_Modal/Forgejo_Account_Modal.scss';
 import Global_Input from '../../Inputs/Global_Input/Global_Input';
 import { useConnectedAccount } from '../../../Hooks/ConnectedAccount/useConnectedAccount';
 import App_Location_Fields from '../../App_Location_Fields/App_Location_Fields';
+import Modal_Shell from '../Modal_Shell/Modal_Shell';
 
 interface Infisical_Account_Modal_Props {
   onClose: () => void;
@@ -37,56 +38,54 @@ const Infisical_Account_Modal = ({ onClose, onSaved, initialUrl = '' }: Infisica
   };
 
   return (
-    <div className='Forgejo_Account_Modal_Overlay' onClick={onClose}>
-      <div className='Forgejo_Account_Modal' onClick={(e) => e.stopPropagation()}>
-        <span className='Forgejo_Account_Modal_Title'>{t('infisicalModal.title')}</span>
+    <Modal_Shell overlayClassName='Forgejo_Account_Modal_Overlay' className='Forgejo_Account_Modal' onClose={onClose}>
+      <span className='Forgejo_Account_Modal_Title'>{t('infisicalModal.title')}</span>
 
-        <div className='Forgejo_Account_Modal_Field'>
-          <label>{t('infisicalModal.name')}</label>
-          <Global_Input id='infisical-account-name' value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder={t('infisicalModal.namePlaceholder')} />
-        </div>
-
-        <div className='Forgejo_Account_Modal_Field'>
-          <label>{t('infisicalModal.url')}</label>
-          <Global_Input id='infisical-account-url' value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder={t('infisicalModal.urlPlaceholder')} />
-        </div>
-
-        <div className='Forgejo_Account_Modal_Field'>
-          <label>{t('infisicalModal.clientId')}</label>
-          <Global_Input id='infisical-account-client-id' value={clientId} onChange={(e) => setClientId(e.target.value)} />
-        </div>
-
-        <div className='Forgejo_Account_Modal_Field'>
-          <label>{t('infisicalModal.clientSecret')}</label>
-          <Global_Input id='infisical-account-client-secret' type='password' value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} />
-          <span className='Forgejo_Account_Modal_Hint'>{t('infisicalModal.identityHint')}</span>
-        </div>
-
-        <div className='Forgejo_Account_Modal_Location'>
-          <App_Location_Fields
-            serverId={serverId}
-            vmid={vmid}
-            onChange={(nextServerId, nextVmid) => {
-              setServerId(nextServerId);
-              setVmid(nextVmid);
-            }}
-            className='Forgejo_Account_Modal_Location_Fields'
-            fieldClassName='Forgejo_Account_Modal_Field'
-            errorClassName='Forgejo_Account_Modal_Hint error'
-          />
-          <span className='Forgejo_Account_Modal_Hint'>{t('apps.account.location.connectHint')}</span>
-        </div>
-
-        <div className='Forgejo_Account_Modal_Actions'>
-          <button className='Cancel_Button' onClick={onClose} disabled={loading}>
-            {t('common:actions.cancel')}
-          </button>
-          <button className='Save_Button' onClick={handleSave} disabled={loading || !canSave}>
-            {t('infisicalModal.connect')}
-          </button>
-        </div>
+      <div className='Forgejo_Account_Modal_Field'>
+        <label>{t('infisicalModal.name')}</label>
+        <Global_Input id='infisical-account-name' value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder={t('infisicalModal.namePlaceholder')} />
       </div>
-    </div>
+
+      <div className='Forgejo_Account_Modal_Field'>
+        <label>{t('infisicalModal.url')}</label>
+        <Global_Input id='infisical-account-url' value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder={t('infisicalModal.urlPlaceholder')} />
+      </div>
+
+      <div className='Forgejo_Account_Modal_Field'>
+        <label>{t('infisicalModal.clientId')}</label>
+        <Global_Input id='infisical-account-client-id' value={clientId} onChange={(e) => setClientId(e.target.value)} />
+      </div>
+
+      <div className='Forgejo_Account_Modal_Field'>
+        <label>{t('infisicalModal.clientSecret')}</label>
+        <Global_Input id='infisical-account-client-secret' type='password' value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} />
+        <span className='Forgejo_Account_Modal_Hint'>{t('infisicalModal.identityHint')}</span>
+      </div>
+
+      <div className='Forgejo_Account_Modal_Location'>
+        <App_Location_Fields
+          serverId={serverId}
+          vmid={vmid}
+          onChange={(nextServerId, nextVmid) => {
+            setServerId(nextServerId);
+            setVmid(nextVmid);
+          }}
+          className='Forgejo_Account_Modal_Location_Fields'
+          fieldClassName='Forgejo_Account_Modal_Field'
+          errorClassName='Forgejo_Account_Modal_Hint error'
+        />
+        <span className='Forgejo_Account_Modal_Hint'>{t('apps.account.location.connectHint')}</span>
+      </div>
+
+      <div className='Forgejo_Account_Modal_Actions'>
+        <button className='Cancel_Button' onClick={onClose} disabled={loading}>
+          {t('common:actions.cancel')}
+        </button>
+        <button className='Save_Button' onClick={handleSave} disabled={loading || !canSave}>
+          {t('infisicalModal.connect')}
+        </button>
+      </div>
+    </Modal_Shell>
   );
 };
 

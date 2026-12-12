@@ -2710,7 +2710,7 @@
     "name": "Name (optional)",
     "namePlaceholder": "E.g. Analytics",
     "url": "Address",
-    "urlPlaceholder": "https://clickhouse.exemplo.com",
+    "urlPlaceholder": "https://clickhouse.example.com",
     "urlHint": "The HTTP interface address (port 8123, or 8443 with TLS). You can paste the /play link: /play is dropped.",
     "username": "User",
     "password": "Password",
@@ -2722,7 +2722,7 @@
     "name": "Name (optional)",
     "namePlaceholder": "E.g. Production",
     "host": "Host",
-    "hostPlaceholder": "db.exemplo.com or 10.0.0.20",
+    "hostPlaceholder": "db.example.com or 10.0.0.20",
     "hostHint": "The PostgreSQL server itself, reachable from MyHomeLab — not the address of a web UI such as pgAdmin or Adminer (https://postgres.… is usually that).",
     "port": "Port",
     "database": "Database",
@@ -2822,6 +2822,10 @@
     },
     "search": "Search an MCP",
     "allGroups": "All MCP",
-    "noResults": "No MCP matches these filters."
+    "noResults": "No MCP matches these filters.",
+    "selfHosted": {
+      "nextcloud": "Run nextcloud-mcp-server on one of your machines (a CT, for example) with your Nextcloud address, your user and an app password (Nextcloud → Settings → Security). Put its address here, ending in /mcp, test it and turn it on. Only the read tools are allowed at first.",
+      "forgejo": "Run forgejo-mcp (codeberg.org/goern/forgejo-mcp) on one of your machines in HTTP/SSE mode, with your Forgejo address and an access token (Forgejo → Settings → Applications). Put its address here, test it and turn it on. Only the read tools are allowed at first."
+    }
   }
 }

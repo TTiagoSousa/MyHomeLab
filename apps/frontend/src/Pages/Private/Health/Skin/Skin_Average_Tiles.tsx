@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import '../Shared/Health_Dashboard.scss';
 import type { SkinTemperatureAverages } from '../../../../Hooks/Health/healthTypes';
 import Health_Stat from '../Shared/Health_Stat';
-import { formatDay, valueOrDash } from '../Shared/healthFormat';
+import { fixed, formatDay, valueOrDash } from '../Shared/healthFormat';
 import Skin_Range_Bar from './Skin_Range_Bar';
 import { coldShare, formatTemp, rangesTotal } from './skinFormat';
 
@@ -40,7 +40,7 @@ const Skin_Average_Tiles = ({ averages, detailed = false }: Skin_Average_Tiles_P
         <div className='Health_Stats columns-4'>
           <Health_Stat
             label={t('skin.metrics.spread')}
-            value={averages.avgSpread == null ? '—' : `${averages.avgSpread.toFixed(1)} °C`}
+            value={averages.avgSpread == null ? '—' : `${fixed(averages.avgSpread, 1)} °C`}
           />
           <Health_Stat label={t('skin.metrics.days')} value={String(averages.days)} />
           <Health_Stat label={t('skin.metrics.samplesPerDay')} value={valueOrDash(averages.samplesPerDay)} />

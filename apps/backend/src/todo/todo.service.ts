@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import {
   Prisma,
   TodoPriority,
@@ -19,6 +20,7 @@ import {
 } from './dto/todo.dto';
 import { normalizeName } from './helpers/normalizeName';
 import { statusChange } from './helpers/statusChange';
+import { TodoSyncService } from 'src/todo-sync/todo-sync.service';
 
 /** A lista que se cria quando ele ainda não tem nenhuma. */
 const FIRST_LIST = 'Pessoal';
@@ -30,7 +32,12 @@ const OPEN_STATUSES: TodoStatus[] = [TodoStatus.OPEN, TodoStatus.IN_PROGRESS];
 
 /** Uma tarefa que o código abre e fecha sozinho (ex.: responder a uma atualização). */
 export interface SubjectTodo {
+  /** O nome da lista (criada se não existir); ignorado quando vem o `listId`. */
   list: string;
+  /** Uma lista que já existe (escolhida pelo id). */
+  listId?: string | null;
+  /** A sub-lista da lista, pelo nome, criada se não existir: a tarefa fica nela. */
+  parent?: string | null;
   title: string;
   notes?: string | null;
   dueAt?: Date | null;
@@ -43,7 +50,12 @@ export interface SubjectTodo {
 /** As tarefas do utilizador (os afazeres), com listas, prazos e sub-tarefas. */
 @Injectable()
 export class TodoService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    // A sincronização vem pelo ModuleRef: importar o módulo dela fazia um ciclo de módulos
+    // (contas ligadas → atualizações → tarefas).
+    private readonly moduleRef: ModuleRef,
+  ) {}
 
   // ── Listas ──────────────────────────────────────────────────────────────
 
@@ -62,24 +74,32 @@ export class TodoService {
       orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
       include: {
         _count: {
-          select: { todos: { where: { status: { in: OPEN_STATUSES } } } },
+          select: {
+            todos: { where: { status: { in: OPEN_STATUSES } } },
+            syncLinks: true,
+          },
         },
       },
     });
     return lists.map(({ _count, ...list }) => ({
       ...list,
       openCount: _count.todos,
+      // Apagar uma lista sincronizada apaga-a também nas contas ligadas (o aviso diz isso).
+      synced: _count.syncLinks > 0,
     }));
   }
 
   async createList(userId: string, input: CreateTodoListDto) {
     const name = cleanName(input.name);
     await this.assertFreeName(userId, name);
+    const parentId = input.parentId
+      ? (await this.parentFor(userId, input.parentId)).id
+      : null;
     const position = await this.prisma.todoList.count({
-      where: { userId, hidden: false },
+      where: { userId, hidden: false, parentId },
     });
     return this.prisma.todoList.create({
-      data: { userId, name, color: input.color ?? null, position },
+      data: { userId, name, color: input.color ?? null, position, parentId },
     });
   }
 
@@ -87,15 +107,89 @@ export class TodoService {
     await this.ownList(userId, id);
     const name = input.name === undefined ? undefined : cleanName(input.name);
     if (name) await this.assertFreeName(userId, name, id);
+    let parentId: string | null | undefined;
+    if (input.parentId !== undefined) {
+      parentId = input.parentId
+        ? (await this.parentFor(userId, input.parentId, id)).id
+        : null;
+    }
     return this.prisma.todoList.update({
       where: { id },
-      data: { name, color: input.color, position: input.position },
+      data: { name, color: input.color, position: input.position, parentId },
     });
   }
 
+  /**
+   * A lista que fica como mãe: tem de ser uma lista solta (um nível só), e a que passa a
+   * sub-lista não pode ter sub-listas dela.
+   */
+  private async parentFor(userId: string, parentId: string, childId?: string) {
+    const parent = await this.ownList(userId, parentId);
+    if (parent.parentId) {
+      throw new BadRequestException(
+        'Uma sub-lista não pode ter sub-listas: escolhe uma lista principal.',
+      );
+    }
+    if (childId) {
+      if (childId === parentId) {
+        throw new BadRequestException(
+          'Uma lista não pode ser mãe dela própria.',
+        );
+      }
+      const children = await this.prisma.todoList.count({
+        where: { userId, parentId: childId },
+      });
+      if (children) {
+        throw new BadRequestException(
+          'Esta lista tem sub-listas: não pode passar a sub-lista.',
+        );
+      }
+    }
+    return parent;
+  }
+
+  /** Apaga a lista e as tarefas dela; se está sincronizada, apaga-a também nas contas ligadas. */
   async deleteList(userId: string, id: string) {
     await this.ownList(userId, id);
+    await this.moduleRef
+      .get(TodoSyncService, { strict: false })
+      .forgetList(userId, id);
     await this.prisma.todoList.delete({ where: { id } });
+  }
+
+  /**
+   * A sub-lista de uma lista pelo nome (sem maiúsculas nem acentos), criada se não existir.
+   * Os nomes das listas não se repetem: se o nome já é de outra lista, dá erro.
+   */
+  async ensureSubList(
+    userId: string,
+    parent: { id: string; name: string; parentId: string | null },
+    name: string,
+  ) {
+    if (parent.parentId) {
+      throw new BadRequestException(
+        `"${parent.name}" já é uma sub-lista: escolhe uma lista principal.`,
+      );
+    }
+    const wanted = normalizeName(name);
+    const lists = await this.prisma.todoList.findMany({
+      where: { userId, hidden: false },
+    });
+    const found = lists.find((list) => normalizeName(list.name) === wanted);
+    if (found?.parentId === parent.id) return found;
+    if (found) {
+      throw new ConflictException(
+        `Já existe a lista "${found.name}" fora de "${parent.name}": muda o nome da sub-lista.`,
+      );
+    }
+    return this.prisma.todoList.create({
+      data: {
+        userId,
+        name: cleanName(name),
+        parentId: parent.id,
+        position: lists.filter((list) => list.parentId === parent.id).length,
+      },
+    });
   }
 
   /** A lista pelo nome (sem maiúsculas nem acentos), criada se não existir. */
@@ -178,36 +272,42 @@ export class TodoService {
 
   async update(userId: string, id: string, input: UpdateTodoDto) {
     const todo = await this.get(userId, id);
-    if (input.listId && input.listId !== todo.listId) {
-      await this.ownList(userId, input.listId);
-      await this.prisma.todo.updateMany({
-        where: { userId, id: { in: await this.descendantIds(userId, id) } },
-        data: { listId: input.listId },
+    const movesList = Boolean(input.listId && input.listId !== todo.listId);
+    if (movesList) await this.ownList(userId, input.listId!);
+    const descendants = movesList ? await this.descendantIds(userId, id) : [];
+    // Mudar de lista é a tarefa e as sub-tarefas juntas: tudo ou nada.
+    return this.prisma.$transaction(async (tx) => {
+      if (movesList) {
+        await tx.todo.updateMany({
+          where: { userId, id: { in: descendants } },
+          data: { listId: input.listId },
+        });
+      }
+      return tx.todo.update({
+        where: { id },
+        data: {
+          listId: input.listId,
+          // Uma sub-tarefa que muda de lista deixa de ser sub-tarefa.
+          ...(input.listId && input.listId !== todo.listId && todo.parentId
+            ? { parentId: null }
+            : {}),
+          title: input.title?.trim(),
+          notes:
+            input.notes === undefined ? undefined : input.notes?.trim() || null,
+          ...(input.dueAt === undefined
+            ? input.dueAllDay === undefined || !todo.dueAt
+              ? {}
+              : { dueAllDay: input.dueAllDay }
+            : {
+                dueAt: input.dueAt ? new Date(input.dueAt) : null,
+                dueAllDay: Boolean(input.dueAt && input.dueAllDay),
+              }),
+          priority: input.priority,
+          links:
+            input.links === undefined ? undefined : cleanLinks(input.links),
+          ...statusChange(todo.status, input.status),
+        },
       });
-    }
-    return this.prisma.todo.update({
-      where: { id },
-      data: {
-        listId: input.listId,
-        // Uma sub-tarefa que muda de lista deixa de ser sub-tarefa.
-        ...(input.listId && input.listId !== todo.listId && todo.parentId
-          ? { parentId: null }
-          : {}),
-        title: input.title?.trim(),
-        notes:
-          input.notes === undefined ? undefined : input.notes?.trim() || null,
-        ...(input.dueAt === undefined
-          ? input.dueAllDay === undefined || !todo.dueAt
-            ? {}
-            : { dueAllDay: input.dueAllDay }
-          : {
-              dueAt: input.dueAt ? new Date(input.dueAt) : null,
-              dueAllDay: Boolean(input.dueAt && input.dueAllDay),
-            }),
-        priority: input.priority,
-        links: input.links === undefined ? undefined : cleanLinks(input.links),
-        ...statusChange(todo.status, input.status),
-      },
     });
   }
 
@@ -223,8 +323,15 @@ export class TodoService {
    * volta a ficar por fazer; se ele a mudou de lista, fica onde ele a pôs.
    */
   async openSubject(userId: string, subject: string, input: SubjectTodo) {
-    const list = await this.ensureList(userId, input.list);
+    const main = input.listId
+      ? await this.ownList(userId, input.listId)
+      : await this.ensureList(userId, input.list);
+    const list = input.parent?.trim()
+      ? await this.ensureSubList(userId, main, input.parent)
+      : main;
     const data = {
+      listId: list.id,
+      parentId: null,
       title: input.title,
       notes: input.notes ?? null,
       dueAt: input.dueAt ?? null,
@@ -237,7 +344,7 @@ export class TodoService {
     };
     return this.prisma.todo.upsert({
       where: { userId_subject: { userId, subject } },
-      create: { userId, subject, listId: list.id, ...data },
+      create: { userId, subject, ...data },
       update: data,
     });
   }

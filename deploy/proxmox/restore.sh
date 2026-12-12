@@ -111,10 +111,13 @@ if ! flock -n 9; then
   # Pedido da app com uma atualização a correr: sai o pedido (senão a unit .path volta a
   # disparar) e o .zip e a password (não ficam no disco), e a app vê a falha. Uma
   # reposição a correr usa estes ficheiros: aí não se lhes mexe.
-  if [ "${1:-}" = "--from-request" ] && ! grep -q '"state":"running"' "$STATE_DIR/restore-status.json" 2>/dev/null; then
+  # O pedido sai sempre (senão a unit .path dispara em ciclo até o systemd a travar).
+  if [ "${1:-}" = "--from-request" ]; then
     rm -f "$REQUESTS_DIR/restore-request"
-    as_app rm -rf "$REQUEST_DIR" || true
-    status failed request "An update or another restore is running. Try again when it finishes."
+    if ! grep -q '"state":"running"' "$STATE_DIR/restore-status.json" 2>/dev/null; then
+      as_app rm -rf "$REQUEST_DIR" || true
+      status failed request "An update or another restore is running. Try again when it finishes."
+    fi
   fi
   die "An update or a restore is already running."
 fi
@@ -152,7 +155,7 @@ if [ "${1:-}" = "--from-request" ]; then
     status failed request "Invalid restore request"
     die "Invalid restore request: '$content'"
   fi
-  MYHOMELAB_BACKUP_PASSWORD="$(as_app cat "$REQUEST_DIR/password")"
+  BACKUP_PASSWORD="$(as_app cat "$REQUEST_DIR/password")"
   as_app rm -f "$REQUEST_DIR/password"
 else
   ZIP="${1:-}"
@@ -163,15 +166,19 @@ else
   # onde está (ex: /root): vai uma cópia para a pasta dele.
   as_app tee "$APP_WORK/backup.zip" < "$ZIP" > /dev/null
   ZIP="$APP_WORK/backup.zip"
-  if [ -z "${MYHOMELAB_BACKUP_PASSWORD:-}" ]; then
-    read -rsp "Backup password: " MYHOMELAB_BACKUP_PASSWORD
+  BACKUP_PASSWORD="${MYHOMELAB_BACKUP_PASSWORD:-}"
+  if [ -z "$BACKUP_PASSWORD" ]; then
+    read -rsp "Backup password: " BACKUP_PASSWORD
     echo
   fi
 fi
-export MYHOMELAB_BACKUP_PASSWORD
+# A password só vai para o ambiente do backup-tool (que a lê de lá), e não para todos os
+# programas que a reposição lança (psql, git, systemctl…).
+unset MYHOMELAB_BACKUP_PASSWORD
+backup_tool() { MYHOMELAB_BACKUP_PASSWORD="$BACKUP_PASSWORD" as_app "$@"; }
 
 status running check "Reading the backup"
-if ! summary="$(as_app node "$TOOL" check "$ZIP" 2>&1)"; then
+if ! summary="$(backup_tool node "$TOOL" check "$ZIP" 2>&1)"; then
   status failed check "$summary"
   die "$summary"
 fi
@@ -191,6 +198,9 @@ DB_DUMP=""
 ENV_BEFORE="$WORK/env.before"
 KEYS="$APP_WORK/keys.env"
 rollback() {
+  # Uma falha dentro de um subshell ( … ) dispara o trap lá e outra vez aqui: só aqui
+  # (duas vezes perdia a sessão do Claude Code guardada em claude.before).
+  [ "$BASHPID" = "$$" ] || exit 1
   trap - ERR
   set +e
   warn "Step '$STEP' failed — putting back what was there before."
@@ -245,7 +255,8 @@ step database "Restoring the data"
 load_env
 systemctl stop "$SERVICE"
 REPLACED=1
-as_app env DATABASE_URL="$DATABASE_URL" node "$TOOL" import "$ZIP" "$KEYS"
+backup_tool env DATABASE_URL="$DATABASE_URL" node "$TOOL" import "$ZIP" "$KEYS"
+BACKUP_PASSWORD=""
 
 step keys "Restoring the keys"
 merge_env_keys "$KEYS"
@@ -263,6 +274,11 @@ systemctl start "$SERVICE"
 wait_backend
 
 trap - ERR
+# As chaves mudaram com o .env do backup: o ficheiro de credenciais do root fica a par.
+if [ -f /root/myhomelab-credentials.txt ]; then
+  write_credentials_keys /root/myhomelab-credentials.txt "restore of the backup from ${BACKUP_CREATED_AT:-?} on $(date '+%Y-%m-%d %H:%M')" \
+    || warn "Could not update /root/myhomelab-credentials.txt."
+fi
 # A sessão do Claude Code ficou a valer? (não falha a reposição: entra-se outra vez em
 # Definições → IA ou com claude auth login como o utilizador da app)
 if command -v claude >/dev/null 2>&1; then

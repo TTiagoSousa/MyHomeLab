@@ -15,6 +15,7 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+import { NotInFuture } from './notInFuture';
 import { AVERAGE_TABS } from '../helpers/healthMetrics';
 
 export const DOSE_UNITS = [
@@ -248,6 +249,7 @@ export class SaveHealthConditionDto {
 
 export class SaveDiaryEntryDto {
   @IsISO8601()
+  @NotInFuture()
   at!: string;
 
   /** O fuso do browser no formato da Huawei ("+0100"), para o dia local. */

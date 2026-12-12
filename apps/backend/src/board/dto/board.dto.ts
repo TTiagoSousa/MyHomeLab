@@ -161,6 +161,18 @@ export class SaveTaskDto {
   @IsNumber()
   position?: number;
 
+  /** Arrastar no quadro: fica antes desta tarefa (o servidor calcula a posição). */
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsUUID()
+  beforeId?: string | null;
+
+  /** Arrastar no quadro: fica a seguir a esta (quando não há beforeId). */
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsUUID()
+  afterId?: string | null;
+
   @IsOptional()
   @ValidateIf((_, value) => value !== null)
   @IsUUID()

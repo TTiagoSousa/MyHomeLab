@@ -35,7 +35,7 @@ const Intakes_Stats_Card = ({ data, days }: Intakes_Stats_Card_Props) => {
         <Health_Stat
           label={t('intakes.stats.alcoholFree')}
           value={averages.alcoholFreeDays == null ? '—' : String(averages.alcoholFreeDays)}
-          sub={days && averages.alcoholFreeDays != null ? t('intakes.stats.ofDays', { count: days }) : undefined}
+          sub={days && averages.alcoholFreeDays != null ? t('intakes.stats.ofDays', { count: averages.countedDays }) : undefined}
         />
       </div>
 

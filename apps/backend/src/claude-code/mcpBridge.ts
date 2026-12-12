@@ -155,6 +155,9 @@ export interface BridgeResponse {
   end(): unknown;
   writeHead(code: number, headers: Record<string, string>): unknown;
   write(chunk: string): unknown;
+  readonly writableEnded?: boolean;
+  readonly destroyed?: boolean;
+  once?(event: 'close', listener: () => void): unknown;
 }
 
 /**
@@ -171,7 +174,10 @@ export async function sendBridgeReply(
   quickMs = QUICK_REPLY_MS,
   keepaliveMs = KEEPALIVE_MS,
 ): Promise<void> {
+  // O Claude Code pode fechar a ligação antes da resposta: não se escreve num socket fechado.
+  const closed = () => Boolean(res.writableEnded || res.destroyed);
   const reply = (result: { status: number; body: unknown }) => {
+    if (closed()) return;
     if (result.body === null) res.status(result.status).end();
     else res.status(result.status).json(result.body);
   };
@@ -192,17 +198,18 @@ export async function sendBridgeReply(
     Connection: 'keep-alive',
   });
   res.write(': a trabalhar\n\n');
-  const keepalive = setInterval(
-    () => res.write(': a trabalhar\n\n'),
-    keepaliveMs,
-  );
+  const keepalive = setInterval(() => {
+    if (!closed()) res.write(': a trabalhar\n\n');
+  }, keepaliveMs);
+  res.once?.('close', () => clearInterval(keepalive));
   try {
     const { body } = await pending;
     for (const message of Array.isArray(body) ? body : [body]) {
+      if (closed()) break;
       res.write(`event: message\ndata: ${JSON.stringify(message)}\n\n`);
     }
   } finally {
     clearInterval(keepalive);
-    res.end();
+    if (!closed()) res.end();
   }
 }

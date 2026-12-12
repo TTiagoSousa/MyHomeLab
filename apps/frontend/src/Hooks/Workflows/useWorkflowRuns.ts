@@ -17,6 +17,7 @@ export const useWorkflowRuns = (filters: Runs_Filters, refreshKey = 0) => {
   const [runs, setRuns] = useState<WorkflowRunListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [fetches, setFetches] = useState(0);
   const filtersKey = JSON.stringify([filters.workflowId, filters.projectId, filters.status, filters.q]);
   const currentKey = useRef(filtersKey);
 
@@ -39,7 +40,10 @@ export const useWorkflowRuns = (filters: Runs_Filters, refreshKey = 0) => {
       if (currentKey.current !== requested) return;
       setError(workflowErrorMessage(error));
     } finally {
-      if (currentKey.current === requested) setLoading(false);
+      if (currentKey.current === requested) {
+        setLoading(false);
+        setFetches((count) => count + 1);
+      }
     }
   };
 
@@ -52,7 +56,7 @@ export const useWorkflowRuns = (filters: Runs_Filters, refreshKey = 0) => {
     if (!runs.some((run) => OPEN_RUN_STATUSES.includes(run.status))) return;
     const timer = setTimeout(fetchRuns, REFRESH_MS);
     return () => clearTimeout(timer);
-  }, [runs, filtersKey]);
+  }, [runs, filtersKey, fetches]);
 
   return { runs, loading, error, fetchRuns };
 };

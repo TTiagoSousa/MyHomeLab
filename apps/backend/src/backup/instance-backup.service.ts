@@ -11,6 +11,7 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { decryptToken, encryptToken } from 'src/utils/crypto/token-cipher';
 import { getInstalledVersion } from 'src/system/helpers/getInstalledVersion';
 import { findRunningWork } from 'src/system/helpers/findRunningWork';
+import { staleRestore } from 'src/system/helpers/staleRestore';
 import {
   readUpdateStatus,
   requestsDir,
@@ -66,6 +67,9 @@ const ANSI_COLOURS = new RegExp(`${ESC}\\[[0-9;]*m`, 'g');
  */
 @Injectable()
 export class InstanceBackupService {
+  /** Um pedido de reposição a ser verificado e escrito agora. */
+  private restoreRequesting = false;
+
   constructor(private readonly prisma: PrismaService) {}
 
   async settings() {
@@ -146,6 +150,21 @@ export class InstanceBackupService {
    * repor e pede a reposição. O ficheiro enviado é apagado no fim, corra bem ou não.
    */
   async requestRestore(uploadPath: string, password: string) {
+    // Dois pedidos ao mesmo tempo passavam os dois a verificação (que lê o disco):
+    // o trinco fica ligado desde a verificação até o pedido estar escrito.
+    if (this.restoreRequesting) {
+      await fs.rm(uploadPath, { force: true });
+      throw new ConflictException('Já há uma reposição a ser pedida.');
+    }
+    this.restoreRequesting = true;
+    try {
+      return await this.writeRestoreRequest(uploadPath, password);
+    } finally {
+      this.restoreRequesting = false;
+    }
+  }
+
+  private async writeRestoreRequest(uploadPath: string, password: string) {
     const dir = this.restoreDir();
     try {
       const status = await this.restoreStatus(0);
@@ -230,6 +249,15 @@ export class InstanceBackupService {
       } catch {
         // a meio de ser escrito: fica para a próxima leitura
       }
+    }
+    // Cortada a meio (o restore.sh nunca escreveu o fim): sem isto ficava "em curso"
+    // para sempre e não deixava repor outra vez nem atualizar.
+    if (staleRestore(status.state, status.startedAt)) {
+      status = {
+        ...status,
+        state: 'failed',
+        message: `A reposição foi interrompida a meio (passo ${status.step ?? '?'}). Podes repor outra vez.`,
+      };
     }
     if (pending && status.state !== 'running')
       status = { ...IDLE, state: 'queued' };

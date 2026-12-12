@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import {
   AppMcp,
@@ -13,21 +13,44 @@ import {
 } from 'src/generated/prisma/client/client';
 import { encryptToken, decryptToken } from 'src/utils/crypto/token-cipher';
 
+/**
+ * Um segredo em claro, ou null se não se conseguir decifrar (chave trocada, valor
+ * estragado): um campo ilegível não pode deitar abaixo a conta inteira — o resto dela
+ * continua a servir e o campo em falta pede para voltar a ligar.
+ */
+function decryptField(
+  account: ConnectedAccount,
+  field: string,
+  value: string | null,
+): string | null {
+  if (!value) return null;
+  try {
+    return decryptToken(value);
+  } catch (error) {
+    new Logger('ConnectedAccount').warn(
+      `Conta ${account.id}: o campo ${field} não se decifra (${error instanceof Error ? error.message : String(error)}) — fica vazio.`,
+    );
+    return null;
+  }
+}
+
 /** A conta com os segredos em claro (na base de dados estão cifrados). */
 export function decryptAccount(account: ConnectedAccount): ConnectedAccount {
   return {
     ...account,
-    accessToken: account.accessToken ? decryptToken(account.accessToken) : null,
-    refreshToken: account.refreshToken
-      ? decryptToken(account.refreshToken)
-      : null,
-    caldavPassword: account.caldavPassword
-      ? decryptToken(account.caldavPassword)
-      : null,
-    appPassword: account.appPassword ? decryptToken(account.appPassword) : null,
-    apiClientSecret: account.apiClientSecret
-      ? decryptToken(account.apiClientSecret)
-      : null,
+    accessToken: decryptField(account, 'accessToken', account.accessToken),
+    refreshToken: decryptField(account, 'refreshToken', account.refreshToken),
+    caldavPassword: decryptField(
+      account,
+      'caldavPassword',
+      account.caldavPassword,
+    ),
+    appPassword: decryptField(account, 'appPassword', account.appPassword),
+    apiClientSecret: decryptField(
+      account,
+      'apiClientSecret',
+      account.apiClientSecret,
+    ),
   };
 }
 
@@ -124,6 +147,29 @@ export class PrismaConnectedAccountRepository implements ConnectedAccountReposit
     apiClientId?: string;
     apiClientSecret?: string;
   }): Promise<ConnectedAccount> {
+    const encrypted = {
+      ...data,
+      accessToken: data.accessToken ? encryptToken(data.accessToken) : null,
+      refreshToken: data.refreshToken ? encryptToken(data.refreshToken) : null,
+      caldavPassword: data.caldavPassword
+        ? encryptToken(data.caldavPassword)
+        : null,
+      appPassword: data.appPassword ? encryptToken(data.appPassword) : null,
+      apiClientSecret: data.apiClientSecret
+        ? encryptToken(data.apiClientSecret)
+        : null,
+    };
+    // Religar a mesma app (mesmo endereço e utilizador) revive a linha desligada: as
+    // permissões dos agentes, os workflows, os backups, os atalhos e as ligações ao Drive
+    // estão presos ao id e continuam a valer. Antes nascia outra conta e perdia-se tudo.
+    const previous = await this.findDisconnectedTwin(data);
+    if (previous) {
+      const revived = await this.prisma.connectedAccount.update({
+        where: { id: previous.id },
+        data: { ...encrypted, disconnectedAt: null, isActive: true },
+      });
+      return decryptAccount(revived);
+    }
     const account = await this.prisma.connectedAccount.create({
       data: {
         ...data,
@@ -141,6 +187,34 @@ export class PrismaConnectedAccountRepository implements ConnectedAccountReposit
       },
     });
     return decryptAccount(account);
+  }
+
+  /**
+   * A conta desligada mais recente com a mesma identidade (app, endereço, CalDAV,
+   * utilizador e email). Sem nada que a identifique (nem endereço nem email), nenhuma.
+   */
+  private async findDisconnectedTwin(data: {
+    userId: string;
+    provider: ConnectionProvider;
+    baseUrl?: string;
+    caldavUrl?: string;
+    username?: string;
+    emailAddress?: string;
+  }) {
+    if (!data.baseUrl && !data.caldavUrl && !data.emailAddress) return null;
+    return this.prisma.connectedAccount.findFirst({
+      where: {
+        userId: data.userId,
+        provider: data.provider,
+        disconnectedAt: { not: null },
+        baseUrl: data.baseUrl ?? null,
+        caldavUrl: data.caldavUrl ?? null,
+        username: data.username ?? null,
+        emailAddress: data.emailAddress ?? null,
+      },
+      orderBy: { disconnectedAt: 'desc' },
+      select: { id: true },
+    });
   }
 
   /** As versões novas de uma conta (Apps ligadas → Atualizações), as mais recentes primeiro. */
@@ -409,6 +483,32 @@ export class PrismaConnectedAccountRepository implements ConnectedAccountReposit
         ...(check.toolCount === null ? {} : { toolCount: check.toolCount }),
       },
     });
+  }
+
+  /**
+   * As outras contas Google ainda ligadas com este email (de qualquer utilizador): usam o
+   * mesmo cliente OAuth, e revogar um token na Google tira a autorização a todas.
+   */
+  async otherLiveGoogleAccounts(
+    id: string,
+    emailAddress: string,
+  ): Promise<{ id: string; hasMcp: boolean }[]> {
+    const rows = await this.prisma.connectedAccount.findMany({
+      where: {
+        id: { not: id },
+        disconnectedAt: null,
+        provider: {
+          in: [
+            ConnectionProvider.GMAIL,
+            ConnectionProvider.GOOGLE_TASKS,
+            ConnectionProvider.GOOGLE_DRIVE,
+          ],
+        },
+        emailAddress: { equals: emailAddress, mode: 'insensitive' },
+      },
+      select: { id: true, mcp: { select: { id: true } } },
+    });
+    return rows.map((row) => ({ id: row.id, hasMcp: Boolean(row.mcp) }));
   }
 
   async deleteMcp(accountId: string): Promise<void> {

@@ -1,4 +1,6 @@
 import { AppIntegrationError } from 'src/integrations/app-integration.error';
+import { secretFingerprint } from 'src/integrations/secretFingerprint';
+import { singleFlight } from 'src/integrations/singleFlight';
 import {
   describeFetchError,
   htmlResponseError,
@@ -246,6 +248,7 @@ interface CachedToken {
 
 /** Os JWT em memória, por endereço e utilizador, para não fazer login a cada pedido. */
 const tokens = new Map<string, CachedToken>();
+const loginOnce = singleFlight<string>();
 
 const parseExpiry = (expires?: string) => {
   const time = expires ? Date.parse(expires) : NaN;
@@ -258,9 +261,12 @@ export function createNginxProxyManagerClient(
   password: string,
 ) {
   const root = normalizeNginxProxyManagerUrl(baseUrl);
-  const cacheKey = `${root}|${email.trim().toLowerCase()}`;
+  // A password entra na chave: mudá-la deixa de usar o token do login antigo.
+  const cacheKey = `${root}|${email.trim().toLowerCase()}|${secretFingerprint(password)}`;
 
-  const login = async () => {
+  const login = () => loginOnce(cacheKey, freshLogin);
+
+  const freshLogin = async () => {
     const body = await request<{
       token?: string;
       expires?: string;
@@ -426,7 +432,9 @@ export type NginxProxyManagerClient = ReturnType<
 
 /** Esquece o login guardado (ex.: ao trocar a password). */
 export function forgetNginxProxyManagerToken(baseUrl: string, email: string) {
-  tokens.delete(
-    `${normalizeNginxProxyManagerUrl(baseUrl)}|${email.trim().toLowerCase()}`,
-  );
+  // A chave leva também a impressão da password: saem todas as deste utilizador.
+  const prefix = `${normalizeNginxProxyManagerUrl(baseUrl)}|${email.trim().toLowerCase()}|`;
+  for (const key of [...tokens.keys()]) {
+    if (key.startsWith(prefix)) tokens.delete(key);
+  }
 }

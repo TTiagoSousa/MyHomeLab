@@ -40,6 +40,29 @@ LEGACY_UPDATES_DIR="$APP_HOME/updates"
 # backend or an npm postinstall) can change.
 ROOT_LIB="/usr/local/lib/myhomelab"
 ROOT_SCRIPTS=(lib.sh update.sh restore.sh backup.sh config.sh)
+# A cópia do repositório que só o root mexe: é daqui que a atualização escolhe a versão,
+# verifica a assinatura da tag e tira os scripts que corre. O repo em $APP_DIR é do
+# utilizador da app (pode mudar o remote, criar tags ou trocar ficheiros).
+MIRROR_DIR="$UPDATES_DIR/repo.git"
+# Com este ficheiro (formato allowed_signers do ssh-keygen), só se instalam tags
+# assinadas por uma das chaves lá postas.
+ALLOWED_SIGNERS="/etc/myhomelab/allowed_signers"
+# Cópia offsite dos dumps diários (BACKUP_OFFSITE_DIR no ficheiro de ambiente) e o
+# resultado do último backup, que o backend lê para avisar.
+BACKUP_STATUS="backup-status.json"
+# O build que estava a correr, posto de lado durante uma atualização: o rollback volta
+# a ele sem rede nem compilar.
+PREVIOUS_BUILD_DIR="$APP_DIR/.previous-build"
+BUILD_PATHS=(
+  node_modules
+  packages/shared/node_modules
+  packages/shared/dist
+  apps/backend/node_modules
+  apps/backend/dist
+  apps/backend/src/generated
+  apps/frontend/node_modules
+  apps/frontend/dist
+)
 # What the configure step of myhomelab-update rewrites; saved before and put back by the
 # rollback (snapshot_system / restore_system).
 SYSTEM_PATHS=(
@@ -75,13 +98,50 @@ as_app() {
 }
 
 # Carrega o ficheiro de ambiente para os comandos seguintes (o Prisma precisa do
-# DATABASE_URL nas migrações).
+# DATABASE_URL nas migrações). Lido linha a linha e não com `source`: um valor com
+# $(…) ou `…` corria como root. Aceita KEY=valor, KEY="valor" e KEY='valor', como o
+# EnvironmentFile do systemd; o resto da linha fica tal e qual (sem expansões).
 load_env() {
   [ -f "$ENV_FILE" ] || die "Missing $ENV_FILE — run install.sh first."
-  set -a
-  # shellcheck disable=SC1090
-  . "$ENV_FILE"
-  set +a
+  local line key value
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    [[ "$line" =~ ^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]] || continue
+    key="${BASH_REMATCH[2]}"
+    value="${BASH_REMATCH[3]}"
+    case "$key" in
+      PATH|HOME|SHELL|IFS|ENV|BASH_ENV|PS4|LD_*|BASH_FUNC*) continue ;;
+    esac
+    if [[ "$value" =~ ^\"(.*)\"[[:space:]]*$ ]] || [[ "$value" =~ ^\'(.*)\'[[:space:]]*$ ]]; then
+      value="${BASH_REMATCH[1]}"
+    fi
+    export "$key=$value"
+  done < "$ENV_FILE"
+}
+
+# write_credentials_keys FILE — as linhas da base de dados e da TOKEN_ENCRYPTION_KEY no
+# ficheiro de credenciais do root, com os valores do ficheiro de ambiente de agora (a
+# instalação escreve-as; uma reposição troca as chaves e tem de as pôr a par).
+write_credentials_keys() {
+  local file="$1" tmp
+  load_env
+  tmp="$(mktemp "$file.XXXXXX")"
+  if [ -f "$file" ]; then
+    grep -v -e '^Database: ' -e '^TOKEN_ENCRYPTION_KEY: ' -e '^Keys updated: ' "$file" > "$tmp" || true
+  fi
+  {
+    echo "Database:             ${DATABASE_URL:-}"
+    echo "TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY:-}   (never change it)"
+    [ -z "${2:-}" ] || echo "Keys updated:         $2"
+  } >> "$tmp"
+  chmod 600 "$tmp"
+  mv -f "$tmp" "$file"
+}
+
+# Um valor que pode ir para o ficheiro de ambiente: sem aspas, $, `, \ nem quebras de
+# linha (o systemd e o load_env leem-no igual, e nada é executado).
+env_value_ok() {
+  [[ "$1" != *[\"\$\`\\]* ]] && [[ "$1" != *$'\n'* ]]
 }
 
 # --- pastas dos pedidos e do estado ------------------------------------------------
@@ -139,6 +199,92 @@ stage_root_scripts() {
   done
   printf 'APP_DIR=%q\n' "$APP_DIR" > "$dest/install.env"
   chmod 644 "$dest/install.env"
+}
+
+# stage_root_scripts_from_mirror COMMIT DEST — o mesmo, mas lidos do $MIRROR_DIR (do
+# root) no commit dado: o utilizador da app não consegue trocá-los a meio.
+stage_root_scripts_from_mirror() {
+  local commit="$1" dest="$2" file
+  mkdir -p "$dest"
+  chown root:root "$dest"
+  chmod 755 "$dest"
+  for file in "${ROOT_SCRIPTS[@]}"; do
+    if ! mirror_git cat-file -e "$commit:deploy/proxmox/$file" 2>/dev/null; then
+      case "$file" in
+        lib.sh|update.sh) warn "Missing deploy/proxmox/$file in $commit."; return 1 ;;
+        *) continue ;;
+      esac
+    fi
+    mirror_git show "$commit:deploy/proxmox/$file" > "$dest/$file" || return 1
+    chown root:root "$dest/$file"
+    if [ "$file" = lib.sh ]; then chmod 644 "$dest/$file"; else chmod 755 "$dest/$file"; fi
+  done
+  printf 'APP_DIR=%q\n' "$APP_DIR" > "$dest/install.env"
+  chmod 644 "$dest/install.env"
+}
+
+# --- a cópia do repositório do root ---------------------------------------------------
+
+mirror_git() { git --git-dir="$MIRROR_DIR" "$@"; }
+
+# O endereço do repositório: só https, sem credenciais nem caracteres estranhos (o git
+# do root não pode ir buscar a um transporte que corra comandos).
+valid_repo_url() {
+  [[ "$1" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~-]+)+/?$ ]]
+}
+
+# ensure_mirror [URL] — cria o $MIRROR_DIR (bare, do root) se ainda não existir. Sem
+# URL usa o MYHOMELAB_REPO_URL ou o origin do repo da app (numa instalação que ainda não
+# tinha a cópia: confia-se nele uma vez, como na instalação).
+ensure_mirror() {
+  local url="${1:-${MYHOMELAB_REPO_URL:-}}"
+  if [ -d "$MIRROR_DIR" ] && [ ! -L "$MIRROR_DIR" ]; then return 0; fi
+  [ -n "$url" ] || url="$(as_app git -C "$APP_DIR" remote get-url origin 2>/dev/null || true)"
+  url="${url%.git}.git"
+  valid_repo_url "$url" || { warn "Invalid repository address: '$url' (set MYHOMELAB_REPO_URL to the https address)."; return 1; }
+  msg "Creating root's copy of the repository ($url)…"
+  rm -rf "$MIRROR_DIR"
+  git init --quiet --bare "$MIRROR_DIR"
+  mirror_git remote add origin "$url"
+  chown -R root:root "$MIRROR_DIR"
+  chmod -R go-w,a+rX "$MIRROR_DIR"
+}
+
+# fetch_mirror — as branches e as tags do origin, como root (só https).
+fetch_mirror() {
+  local url
+  url="$(mirror_git remote get-url origin)"
+  valid_repo_url "$url" || { warn "Invalid repository address in $MIRROR_DIR: '$url'."; return 1; }
+  GIT_PROTOCOL_FROM_USER=0 mirror_git -c protocol.allow=never -c protocol.https.allow=always \
+    fetch --quiet --prune --force origin '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*'
+  chmod -R go-w,a+rX "$MIRROR_DIR"
+}
+
+# verify_release_tag TAG — com $ALLOWED_SIGNERS, a tag tem de estar assinada (ssh) por
+# uma das chaves de lá. Sem o ficheiro só avisa.
+verify_release_tag() {
+  if [ ! -f "$ALLOWED_SIGNERS" ]; then
+    warn "No $ALLOWED_SIGNERS: the signature of $1 is not checked."
+    return 0
+  fi
+  msg "Checking the signature of $1…"
+  mirror_git -c gpg.format=ssh -c gpg.ssh.allowedSignersFile="$ALLOWED_SIGNERS" verify-tag "refs/tags/$1" \
+    || { warn "The tag $1 is not signed by a key in $ALLOWED_SIGNERS."; return 1; }
+}
+
+# app_fetch_from_mirror — o repo da app recebe da cópia do root as tags e as branches
+# (como origin/*). O git recusa um repo de outro dono sem o safe.directory.
+app_fetch_from_mirror() {
+  local attempt
+  for attempt in 1 2 3; do
+    if as_app git -c safe.directory="$MIRROR_DIR" -C "$APP_DIR" fetch --quiet --force --no-write-fetch-head \
+        "$MIRROR_DIR" '+refs/tags/*:refs/tags/*' '+refs/heads/*:refs/remotes/origin/*'; then
+      return 0
+    fi
+    # O backend também faz fetch das tags (de 5 em 5 minutos): um cadeado ocupado passa.
+    [ "$attempt" = 3 ] || sleep 5
+  done
+  return 1
 }
 
 # install_root_scripts STAGED — põe em $ROOT_LIB os scripts já copiados por
@@ -200,19 +346,112 @@ build_app() {
   ( cd "$APP_DIR" && as_app env VITE_API_URL=/api npm run build -w @myhomelab/frontend )
 }
 
+# stash_build COMMIT — põe de lado (mv, na mesma pasta: não copia nada) o build que está
+# a correr, que é o do COMMIT. O npm ci e o nest build apagavam-no logo no início; assim
+# um build que falha (rede, disco cheio) não deixa a app sem a versão que funcionava, e o
+# rollback volta a ela sem rede nem compilar (restore_stashed_build).
+# Um stash que ficou de uma atualização cortada a meio e é do mesmo COMMIT é o bom: fica
+# ele, e o que está no lugar (meio build) vai fora.
+stash_build() {
+  local commit="$1" path kept=""
+  kept="$(as_app cat "$PREVIOUS_BUILD_DIR/.commit" 2>/dev/null || true)"
+  if [ -n "$kept" ] && [ "$kept" = "$commit" ]; then
+    msg "Keeping the build of ${commit:0:7} left by an interrupted update."
+    return 0
+  fi
+  as_app rm -rf "$PREVIOUS_BUILD_DIR"
+  as_app mkdir -p "$PREVIOUS_BUILD_DIR"
+  for path in "${BUILD_PATHS[@]}"; do
+    if as_app test -e "$APP_DIR/$path"; then
+      as_app mkdir -p "$PREVIOUS_BUILD_DIR/$(dirname "$path")"
+      as_app mv "$APP_DIR/$path" "$PREVIOUS_BUILD_DIR/$path"
+    fi
+  done
+  printf '%s\n' "$commit" | as_app tee "$PREVIOUS_BUILD_DIR/.commit" > /dev/null
+}
+
+# restore_stashed_build COMMIT — volta a pôr o build guardado por stash_build, se for do
+# COMMIT. Falha (e o rollback compila) se não houver um.
+restore_stashed_build() {
+  local commit="$1" path kept
+  kept="$(as_app cat "$PREVIOUS_BUILD_DIR/.commit" 2>/dev/null || true)"
+  [ -n "$kept" ] && [ "$kept" = "$commit" ] || return 1
+  msg "Putting back the previous build (no download, no compile)…"
+  for path in "${BUILD_PATHS[@]}"; do
+    as_app rm -rf "${APP_DIR:?}/$path"
+    if as_app test -e "$PREVIOUS_BUILD_DIR/$path"; then
+      as_app mv "$PREVIOUS_BUILD_DIR/$path" "$APP_DIR/$path" || return 1
+    fi
+  done
+  as_app rm -rf "$PREVIOUS_BUILD_DIR"
+}
+
+drop_stashed_build() { as_app rm -rf "$PREVIOUS_BUILD_DIR" || true; }
+
+# require_free_space PATH MB — falha se a partição de PATH tiver menos de MB livres.
+require_free_space() {
+  local avail
+  avail="$(df -Pm "$1" 2>/dev/null | awk 'NR==2 {print $4}')"
+  [ -n "$avail" ] || return 0
+  if [ "$avail" -lt "$2" ]; then
+    warn "Only ${avail} MB free in $(df -P "$1" | awk 'NR==2 {print $6}') — need at least $2 MB."
+    return 1
+  fi
+}
+
 # Dump da base de dados antes de uma atualização (as migrações podem apagar dados e o
 # rollback do código não os traz de volta). Fica em $BACKUP_DIR com os dumps do cron,
 # e é apagado com eles ao fim de 14 dias. Deixa o caminho em DB_DUMP.
-# O argumento opcional dá o fim do nome (por omissão before-update).
+# O argumento opcional dá o fim do nome (por omissão before-update). Um dump que falha
+# (ex: disco cheio) não deixa o .tmp para trás.
 dump_db() {
   ensure_postgres
   mkdir -p "$BACKUP_DIR"
   chmod 700 "$BACKUP_DIR"
   DB_DUMP="$BACKUP_DIR/$DB_NAME-$(date +%Y%m%d-%H%M)-${1:-before-update}.sql.gz"
   msg "Saving the database to $DB_DUMP…"
-  runuser -u postgres -- pg_dump --clean --if-exists "$DB_NAME" | gzip > "$DB_DUMP.tmp"
-  mv "$DB_DUMP.tmp" "$DB_DUMP"
-  chmod 600 "$DB_DUMP"
+  if ! dump_to "$DB_DUMP"; then
+    warn "Could not save the database (disk full?)."
+    return 1
+  fi
+}
+
+# dump_to FILE — pg_dump comprimido para FILE, por um .tmp que sai se falhar.
+dump_to() {
+  local file="$1"
+  if ! { runuser -u postgres -- pg_dump --clean --if-exists "$DB_NAME" | gzip > "$file.tmp"; }; then
+    rm -f "$file.tmp"
+    return 1
+  fi
+  mv "$file.tmp" "$file"
+  chmod 600 "$file"
+}
+
+# load_dump DB FILE — cria a base DB vazia (do $DB_USER) e carrega o dump. Para a
+# reposição e para o teste dos backups.
+load_dump() {
+  local db="$1" dump="$2"
+  runuser -u postgres -- dropdb --if-exists --force "$db" || return 1
+  runuser -u postgres -- createdb -O "$DB_USER" "$db" || return 1
+  if ! { gunzip -c "$dump" | runuser -u postgres -- psql -q -v ON_ERROR_STOP=1 -d "$db" > /dev/null; }; then
+    runuser -u postgres -- dropdb --if-exists --force "$db" || true
+    return 1
+  fi
+}
+
+# verify_dump FILE — repõe o dump numa base à parte, confirma que tem as tabelas da app
+# (e utilizadores) e apaga-a. Um backup que nunca se experimentou repor não conta.
+verify_dump() {
+  local db="${DB_NAME}_verify" users
+  msg "Testing the dump: restoring it into $db…"
+  load_dump "$db" "$1" || { warn "The dump $1 could not be restored."; return 1; }
+  users="$(runuser -u postgres -- psql -d "$db" -tAc 'SELECT count(*) FROM "User"' 2>/dev/null || true)"
+  runuser -u postgres -- dropdb --if-exists --force "$db" || true
+  if ! [[ "$users" =~ ^[0-9]+$ ]] || [ "$users" -eq 0 ]; then
+    warn "The restored dump has no users — it is not a usable backup."
+    return 1
+  fi
+  msg "Dump OK: restored and read back ($users users)."
 }
 
 # Garante que o PostgreSQL aceita ligações. Se o OOM killer o matou, o cluster fica
@@ -246,15 +485,33 @@ EOF
   systemctl daemon-reload
 }
 
-# Repõe a base de dados de um dump: recria-a vazia (assim também saem as tabelas que
-# as migrações novas criaram) e carrega o dump. O backend tem de estar parado.
+# Repõe a base de dados de um dump: carrega-o numa base nova à parte (assim também saem
+# as tabelas que as migrações novas criaram) e só no fim troca as duas pelo nome. Se o
+# dump não carregar, a base atual fica como estava. Para o backend antes da troca.
 restore_db() {
-  local dump="$1"
+  local dump="$1" staging="${DB_NAME}_restoring" old
   msg "Restoring the database from $dump…"
+  ensure_postgres || return 1
+  if ! load_dump "$staging" "$dump"; then
+    warn "The dump could not be loaded — the current database was not touched."
+    return 1
+  fi
+  old="${DB_NAME}_replaced_$(date +%Y%m%d%H%M%S)"
   systemctl stop "$SERVICE"
-  runuser -u postgres -- dropdb --if-exists --force "$DB_NAME"
-  runuser -u postgres -- createdb -O "$DB_USER" "$DB_NAME"
-  gunzip -c "$dump" | runuser -u postgres -- psql -q -v ON_ERROR_STOP=1 -d "$DB_NAME" > /dev/null
+  if ! runuser -u postgres -- psql -q -v ON_ERROR_STOP=1 -d postgres >/dev/null <<SQL
+SELECT pg_terminate_backend(pid, 10000) FROM pg_stat_activity WHERE datname = '${DB_NAME}' AND pid <> pg_backend_pid();
+ALTER DATABASE "${DB_NAME}" RENAME TO "${old}";
+ALTER DATABASE "${staging}" RENAME TO "${DB_NAME}";
+SQL
+  then
+    # A meio da troca: a base atual volta ao nome dela.
+    if ! runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_database WHERE datname='${DB_NAME}'" -d postgres | grep -q 1; then
+      runuser -u postgres -- psql -q -d postgres -c "ALTER DATABASE \"${old}\" RENAME TO \"${DB_NAME}\";" || true
+    fi
+    warn "Could not swap in the restored database — the current one was kept."
+    return 1
+  fi
+  runuser -u postgres -- dropdb --if-exists --force "$old" || warn "Could not drop $old (drop it by hand)."
 }
 
 migrate_db() {
@@ -263,12 +520,54 @@ migrate_db() {
   ( cd "$APP_DIR/apps/backend" && as_app env DATABASE_URL="$DATABASE_URL" npx prisma migrate deploy )
 }
 
+# Publica o frontend sem apagar o que está lá: quem tem a página aberta continua a pedir
+# os ficheiros (/assets, com hash no nome) da versão anterior, e um 404 partia a
+# navegação até recarregar. Os assets novos entram primeiro e o index.html por último;
+# ficam os da versão nova e os da anterior (a lista vai em $ASSETS_MANIFEST, fora do
+# que o nginx serve), o resto sai. Os ficheiros são lidos como o utilizador da app (o
+# dist é dele) e os atalhos ficam de fora.
+ASSETS_MANIFEST="${WEB_ROOT}.assets"
 publish_frontend() {
+  local src="$APP_DIR/apps/frontend/dist" stage name
+  local -A keep=()
   msg "Publishing the frontend to $WEB_ROOT…"
-  mkdir -p "$WEB_ROOT"
-  rm -rf "${WEB_ROOT:?}"/*
-  cp -r "$APP_DIR/apps/frontend/dist/." "$WEB_ROOT/"
-  chown -R root:root "$WEB_ROOT"
+  as_app test -f "$src/index.html" || { warn "Missing $src/index.html."; return 1; }
+  mkdir -p "$WEB_ROOT/assets"
+  stage="$(mktemp -d "${WEB_ROOT}.new.XXXXXX")"
+  if ! { as_app tar -C "$src" -cf - . | tar -C "$stage" -xf - --no-same-owner --no-same-permissions; }; then
+    rm -rf "$stage"
+    return 1
+  fi
+  find "$stage" ! -type f ! -type d -delete
+  chown -R root:root "$stage"
+  chmod -R a+rX,go-w "$stage"
+  [ ! -d "$stage/assets" ] || cp -a "$stage/assets/." "$WEB_ROOT/assets/"
+  for name in "$stage"/* "$stage"/.[!.]*; do
+    [ -e "$name" ] || continue
+    case "$(basename "$name")" in assets|index.html) continue ;; esac
+    rm -rf "${WEB_ROOT:?}/$(basename "$name")"
+    cp -a "$name" "$WEB_ROOT/"
+  done
+  cp -a "$stage/index.html" "$WEB_ROOT/.index.html.new"
+  mv -f "$WEB_ROOT/.index.html.new" "$WEB_ROOT/index.html"
+  # Fora da versão nova: os ficheiros de topo saem já; dos assets ficam os desta versão e
+  # os da anterior.
+  for name in "$WEB_ROOT"/* "$WEB_ROOT"/.[!.]*; do
+    [ -e "$name" ] || continue
+    [ -e "$stage/$(basename "$name")" ] || rm -rf "$name"
+  done
+  ( cd "$stage/assets" 2>/dev/null && find . -type f ) > "$ASSETS_MANIFEST.new" || true
+  # Sem lista (a primeira vez) não se sabe quais são os da anterior: ficam todos.
+  if [ -f "$ASSETS_MANIFEST" ]; then
+    while IFS= read -r name; do [ -z "$name" ] || keep[$name]=1; done < "$ASSETS_MANIFEST"
+    while IFS= read -r name; do [ -z "$name" ] || keep[$name]=1; done < "$ASSETS_MANIFEST.new"
+    while IFS= read -r -d '' name; do
+      [ -n "${keep[$name]+set}" ] || rm -f "$WEB_ROOT/assets/$name"
+    done < <(cd "$WEB_ROOT/assets" && find . -type f -print0)
+  fi
+  find "$WEB_ROOT/assets" -mindepth 1 -type d -empty -delete
+  mv -f "$ASSETS_MANIFEST.new" "$ASSETS_MANIFEST"
+  rm -rf "$stage"
   chmod -R a+rX "$WEB_ROOT"
 }
 
@@ -291,12 +590,15 @@ protect_from_oom() {
   fi
 }
 
-# Espera até o backend responder (o Nest demora uns segundos a arrancar).
+# Espera até o backend responder e chegar à base de dados (/healthz; o Nest demora uns
+# segundos a arrancar). Uma versão antiga sem /healthz (um rollback) responde 404 lá:
+# aí basta o /.
 wait_backend() {
+  local base="http://127.0.0.1:${BACKEND_PORT}" code
   for _ in $(seq 1 60); do
-    if curl -fsS "http://127.0.0.1:${BACKEND_PORT}/" >/dev/null 2>&1; then
-      return 0
-    fi
+    code="$(curl -sS -o /dev/null -w '%{http_code}' "$base/healthz" 2>/dev/null || true)"
+    if [ "$code" = 200 ]; then return 0; fi
+    if [ "$code" = 404 ] && curl -fsS "$base/" >/dev/null 2>&1; then return 0; fi
     sleep 1
   done
   warn "The backend did not answer within 60 s. Logs: journalctl -u $SERVICE -n 100"
@@ -311,7 +613,7 @@ cat > "/etc/systemd/system/${SERVICE}.service" <<EOF
 [Unit]
 Description=MyHomeLab (backend)
 After=network-online.target postgresql.service
-Wants=network-online.target
+Wants=network-online.target postgresql.service
 Requires=postgresql.service
 
 [Service]
@@ -324,9 +626,16 @@ Environment=APP_DIR=${APP_DIR}
 Environment=SYSTEM_UPDATES_DIR=${UPDATES_DIR}
 Environment=MYHOMELAB_ENV_FILE=${ENV_FILE}
 Environment=HOME=${APP_HOME}
+# O postgresql.service do Debian só embrulha os clusters (postgresql@…) e dá-se por
+# arrancado antes de eles aceitarem ligações: espera até 60 s que a base responda (depois
+# de reiniciar a máquina, o arranque do Nest falhava a meio).
+ExecStartPre=-/usr/bin/timeout 60 /bin/sh -c 'until pg_isready -q -h 127.0.0.1; do sleep 1; done'
 ExecStart=/usr/local/bin/node dist/src/main.js
 Restart=on-failure
 RestartSec=5
+# Uma paragem (restart, atualização) não fica 90 s à espera das ligações SSE abertas
+# antes do SIGKILL.
+TimeoutStopSec=30
 # O primeiro a sair quando falta memória (volta em 5 s); o PostgreSQL fica (configure_postgres).
 # Os processos do Claude Code sobem para 1000 (claudeCode.runner) e saem antes do backend;
 # OOMPolicy=continue evita que um deles morto pare o serviço inteiro.
@@ -344,19 +653,101 @@ systemctl daemon-reload
 systemctl enable "$SERVICE" >/dev/null
 }
 
+# A versão do Claude Code fixada no repositório (deploy/proxmox/claude-code.version):
+# uma versão nova só entra quando é revista e mudada lá, não a cada atualização.
+claude_code_version_wanted() {
+  local version
+  version="$(as_app head -c 32 "$APP_DIR/deploy/proxmox/claude-code.version" 2>/dev/null | tr -dc '0-9A-Za-z.+-' || true)"
+  printf '%s' "$version"
+}
+
 # O Claude Code (a IA dos agentes, com a subscrição): o binário oficial pelo npm, em
 # /usr/local/bin. A sessão fica em $APP_HOME/.claude (claude auth login como o
 # utilizador da app) ou num token guardado em Definições → IA. Não falha a instalação.
 install_claude_code() {
-  msg "Installing Claude Code…"
+  local version current
+  version="$(claude_code_version_wanted)"
+  if [ -z "$version" ]; then
+    warn "deploy/proxmox/claude-code.version is missing: Claude Code left as it is."
+    return 0
+  fi
+  current="$(cd / && timeout -k 5 20 claude --version </dev/null 2>/dev/null | awk 'NR==1{print $1}' || true)"
+  if [ "$current" = "$version" ]; then
+    msg "Claude Code ${version} (already installed)"
+    return 0
+  fi
+  msg "Installing Claude Code ${version}…"
   # Em / e não no repo: o npm, como root, leria o .npmrc da pasta onde está, e o repo é
   # do utilizador da app. Com limite de tempo: um npm pendurado (rede, registo) não pode
   # prender a instalação nem a atualização (que só reinicia o backend depois deste passo).
-  if ( cd / && timeout -k 15 300 npm install -g --no-fund --no-audit @anthropic-ai/claude-code </dev/null >/dev/null 2>&1 ); then
+  if ( cd / && timeout -k 15 300 npm install -g --no-fund --no-audit "@anthropic-ai/claude-code@${version}" </dev/null >/dev/null 2>&1 ); then
     msg "Claude Code $(cd / && timeout -k 5 20 claude --version </dev/null 2>/dev/null | head -1)"
   else
-    warn "Claude Code could not be installed now (the agents need it). Try: npm install -g @anthropic-ai/claude-code"
+    warn "Claude Code could not be installed now (the agents need it). Try: npm install -g @anthropic-ai/claude-code@${version}"
   fi
+}
+
+# --- Node ---------------------------------------------------------------------------
+
+# A versão principal do Node que a versão do código pede (o .nvmrc, o mesmo do CI).
+node_major_wanted() {
+  local major
+  major="$(as_app head -c 16 "$APP_DIR/.nvmrc" 2>/dev/null | tr -dc '0-9.' | cut -d. -f1 || true)"
+  printf '%s' "${major:-${NODE_MAJOR:-22}}"
+}
+
+# latest_node_tarball MAJOR — o nome do tarball mais recente dessa versão principal.
+latest_node_tarball() {
+  local arch
+  case "$(uname -m)" in
+    x86_64) arch="x64" ;;
+    aarch64) arch="arm64" ;;
+    *) warn "Unsupported architecture: $(uname -m)"; return 1 ;;
+  esac
+  curl -fsSL "https://nodejs.org/dist/latest-v$1.x/SHASUMS256.txt" \
+    | awk -v a="linux-${arch}.tar.xz" '$2 ~ a {print $2; exit}'
+}
+
+# install_node MAJOR — instala (ou atualiza) o Node mais recente dessa versão principal em
+# /usr/local, com o checksum verificado. Extrai à parte e copia com --remove-destination:
+# um `node` a correr não impede a troca do binário.
+install_node() {
+  local major="$1" base tarball tmp
+  base="https://nodejs.org/dist/latest-v${major}.x"
+  tarball="$(latest_node_tarball "$major")"
+  [ -n "$tarball" ] || { warn "Node ${major} not found."; return 1; }
+  msg "Installing ${tarball%.tar.xz}…"
+  tmp="$(mktemp -d)"
+  if ! curl -fsSL "$base/$tarball" -o "$tmp/$tarball" \
+      || ! ( cd "$tmp" && curl -fsSL "$base/SHASUMS256.txt" | grep " $tarball\$" | sha256sum -c - >/dev/null ); then
+    rm -rf "$tmp"
+    warn "Could not download Node (or the checksum does not match)."
+    return 1
+  fi
+  mkdir -p "$tmp/node"
+  tar -xJf "$tmp/$tarball" -C "$tmp/node" --strip-components=1 \
+    --exclude='*/CHANGELOG.md' --exclude='*/LICENSE' --exclude='*/README.md'
+  cp -a --remove-destination "$tmp/node/." /usr/local/
+  rm -rf "$tmp"
+}
+
+# ensure_node — o Node na versão principal do .nvmrc e na última correção dela (as de
+# segurança incluídas). Sem rede fica o que está, se for da versão principal certa.
+ensure_node() {
+  local major current latest
+  major="$(node_major_wanted)"
+  current="$(node -v 2>/dev/null || true)"
+  latest="$(latest_node_tarball "$major" 2>/dev/null || true)"
+  if [ -n "$latest" ] && [[ "$latest" == "node-${current}-"* ]]; then
+    msg "Node $current (latest ${major}.x)."
+    return 0
+  fi
+  if [ -z "$latest" ] && [[ "$current" == "v${major}."* ]]; then
+    warn "Could not check for a newer Node ${major}.x — keeping $current."
+    return 0
+  fi
+  install_node "$major" || return 1
+  msg "Node $(node -v), npm $(npm -v)"
 }
 
 configure_nginx() {
@@ -391,10 +782,12 @@ server {
     server_tokens off;
     include /etc/nginx/snippets/myhomelab-headers.conf;
 
-    # Uploads grandes (exports de dados) passam pelo backend.
-    client_max_body_size 300m;
-
     location /api/ {
+        # Uploads grandes (exports de dados, um backup para repor) passam pelo backend:
+        # o mesmo limite que a app (5 GB, instance-backup.controller), e sem os guardar
+        # primeiro num ficheiro temporário do nginx.
+        client_max_body_size 5g;
+        proxy_request_buffering off;
         proxy_pass http://127.0.0.1:${BACKEND_PORT}/;
         proxy_http_version 1.1;
         proxy_set_header Host \$host;
@@ -453,6 +846,8 @@ configure_updater() {
   msg "Configuring in-app updates…"
   ensure_update_dirs
 
+  # O script apaga sempre o pedido; se mesmo assim a unit disparar em ciclo e o systemd a
+  # travar (trigger-limit-hit), o cron de vigia (configure_backup_cron) volta a ligá-la.
   cat > /etc/systemd/system/myhomelab-updater.path <<EOF
 [Unit]
 Description=MyHomeLab — watch for update requests from the app
@@ -468,6 +863,7 @@ EOF
   cat > /etc/systemd/system/myhomelab-updater.service <<EOF
 [Unit]
 Description=MyHomeLab — update requested from the app
+StartLimitIntervalSec=0
 
 [Service]
 Type=oneshot
@@ -495,6 +891,7 @@ EOF
   cat > /etc/systemd/system/myhomelab-restore.service <<EOF
 [Unit]
 Description=MyHomeLab — backup restore requested from the app
+StartLimitIntervalSec=0
 
 [Service]
 Type=oneshot
@@ -508,10 +905,14 @@ EOF
   systemctl enable myhomelab-updater.path >/dev/null 2>&1
   systemctl enable myhomelab-restore.path >/dev/null 2>&1
   # restart and not just --now: an existing unit has to start watching the new path.
+  systemctl reset-failed myhomelab-updater.path myhomelab-restore.path >/dev/null 2>&1 || true
   systemctl restart myhomelab-updater.path myhomelab-restore.path >/dev/null 2>&1
 }
 
-# Dump diário da base de dados às 03:30 (guarda 14 dias), pela cópia do root do backup.sh.
+# Dump diário da base de dados às 03:30 (guarda 14 dias), pela cópia do root do backup.sh;
+# ao domingo o dump é também reposto numa base à parte para confirmar que serve. E, de
+# 10 em 10 minutos, as units que vigiam os pedidos da app voltam a ser ligadas se o
+# systemd as tiver travado.
 configure_backup_cron() {
   mkdir -p "$BACKUP_DIR"
   chmod 700 "$BACKUP_DIR"
@@ -519,6 +920,8 @@ configure_backup_cron() {
 # Dump diário da base de dados às 03:30 (guarda 14 dias). Um snapshot do container
 # com o Postgres a correr nem sempre é consistente; o dump é.
 30 3 * * * root ${ROOT_LIB}/backup.sh >/var/log/myhomelab-backup.log 2>&1
+# Os pedidos de atualização e de reposição da app: a vigia não pode ficar desligada.
+*/10 * * * * root for u in myhomelab-updater.path myhomelab-restore.path; do systemctl is-active --quiet "\$u" || { systemctl reset-failed "\$u"; systemctl start "\$u"; }; done >/dev/null 2>&1
 EOF
 }
 

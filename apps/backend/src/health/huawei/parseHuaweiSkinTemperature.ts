@@ -84,11 +84,14 @@ export function parseHuaweiSkinTemperature(
 
   const days: ParsedSkinTemperatureDay[] = [];
   for (const [day, dayReadings] of byDay(readings)) {
-    const points = minutePoints(dayReadings, 1);
+    const all = minutePoints(dayReadings, 1);
+    // Abaixo de 32 °C é o relógio fora do pulso: conta na faixa "fria", mas
+    // fica fora das médias, do mínimo e do gráfico.
+    const points = all.filter((point) => point[1] >= RANGE_LIMITS.cool);
     if (!points.length) continue;
 
     const ranges: SkinTemperatureRanges = {
-      cold: 0,
+      cold: all.length - points.length,
       cool: 0,
       normal: 0,
       warm: 0,

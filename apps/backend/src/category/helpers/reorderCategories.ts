@@ -12,8 +12,9 @@ export async function reorderCategories(
   const ownedIds = new Set(categories.map((category) => category.id));
   const sameSize = dto.orderedIds.length === categories.length;
   const allOwned = dto.orderedIds.every((id) => ownedIds.has(id));
+  const noRepeats = new Set(dto.orderedIds).size === dto.orderedIds.length;
 
-  if (!sameSize || !allOwned) {
+  if (!sameSize || !allOwned || !noRepeats) {
     throw new BadRequestException('Lista de categorias inválida');
   }
 

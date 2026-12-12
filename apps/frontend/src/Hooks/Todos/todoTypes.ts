@@ -15,8 +15,21 @@ export interface TodoList {
   name: string;
   color: string | null;
   position: number;
+  parentId: string | null;
   openCount: number;
+  synced: boolean;
 }
+
+export const listLabel = (list: Pick<TodoList, 'name' | 'parentId'>, lists: Pick<TodoList, 'id' | 'name'>[]) => {
+  const parent = list.parentId ? lists.find((item) => item.id === list.parentId) : undefined;
+  return parent ? `${parent.name} / ${list.name}` : list.name;
+};
+
+export const listsInOrder = <List extends Pick<TodoList, 'id' | 'parentId'>>(lists: List[]): List[] => {
+  const ids = new Set(lists.map((list) => list.id));
+  const top = lists.filter((list) => !list.parentId || !ids.has(list.parentId));
+  return top.flatMap((list) => [list, ...lists.filter((child) => child.parentId === list.id)]);
+};
 
 export interface Todo {
   id: string;

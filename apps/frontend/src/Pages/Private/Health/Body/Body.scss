@@ -1,5 +1,6 @@
 @use '../../../../Styles/Fonts.scss' as Font;
 @use '../../../../Styles/Mixins.scss' as Mixin;
+@use '../../../../Styles/Breakpoints.scss' as Breakpoint;
 
 .Health_Dashboard{
   .Body_Sections button{
@@ -13,13 +14,13 @@
 
     > .Health_Form_Field:first-child{ grid-column: span 2; }
 
-    @media (max-width: 700px){ grid-template-columns: 1fr 1fr; }
+    @media (max-width: Breakpoint.$compact){ grid-template-columns: 1fr 1fr; }
   }
 
   .Health_Form.Body_Photo_Form{
     grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
 
-    @media (max-width: 700px){ grid-template-columns: 1fr; }
+    @media (max-width: Breakpoint.$compact){ grid-template-columns: 1fr; }
   }
 
   .Health_Form.Body_Vitals_Form{
@@ -212,9 +213,9 @@
     padding: 3px 8px;
     border-radius: 999px;
 
-    &.ok{ color: #10b981; background: rgba(16, 185, 129, .1); }
-    &.warn{ color: #f59e0b; background: rgba(245, 158, 11, .12); }
+    &.ok{ color: var(--health-green); background: rgba(16, 185, 129, .1); }
+    &.warn{ color: var(--health-amber); background: rgba(245, 158, 11, .12); }
     &.high{ color: #f97316; background: rgba(249, 115, 22, .12); }
-    &.danger{ color: #f43f5e; background: rgba(244, 63, 94, .12); }
+    &.danger{ color: var(--health-red); background: rgba(244, 63, 94, .12); }
   }
 }

@@ -29,6 +29,7 @@ import {
 } from './helpers/defaultStates';
 import { projectIdentifier, taskKey } from './helpers/projectIdentifier';
 import { isInstallApproval } from './helpers/isInstallApproval';
+import { placeTask, type TaskAnchor } from './helpers/placeTask';
 import { updatesAgentKey } from 'src/agent/helpers/updatesAgentKey';
 
 export interface ProjectInput {
@@ -57,6 +58,9 @@ export interface TaskInput {
   /** Em vez de moduleIds: os nomes (criam-se se faltarem). */
   moduleNames?: string[];
   position?: number;
+  /** Arrastar no quadro: a posição sai dos vizinhos de toda a coluna, não da vista filtrada. */
+  beforeId?: string | null;
+  afterId?: string | null;
   updateId?: string | null;
   cycleId?: string | null;
 }
@@ -97,11 +101,14 @@ export interface TaskEntry {
   projectId: string;
   stateId: string;
   workflowId?: string;
+  /** Os workflows de coluna que levaram a esta mudança (para não se dispararem em ciclo). */
+  columnChain?: string[];
 }
 
 /** Quem mexeu, quando foi um workflow (para ele não se disparar a si próprio). */
 export interface BoardSource {
   workflowId?: string;
+  columnChain?: string[];
 }
 
 const PRIORITY_NAMES: Record<TaskPriority, string> = {
@@ -322,7 +329,7 @@ export class BoardService {
     if (project.name !== current.name) {
       // O nome que os documentos mostram (e que os agentes procuram nos pedidos).
       await this.prisma.docLink.updateMany({
-        where: { type: DocLinkType.PROJECT, targetId: id },
+        where: { type: DocLinkType.PROJECT, targetId: id, doc: { userId } },
         data: { label: project.name },
       });
     }
@@ -516,11 +523,31 @@ export class BoardService {
         ),
       );
     }
-    return this.prisma.boardState.update({ where: { id: stateId }, data });
+    const saved = await this.prisma.boardState.update({
+      where: { id: stateId },
+      data,
+    });
+    // A coluna passou a ser (ou deixou de ser) de fechadas: as tarefas dela acompanham.
+    const wasClosed = CLOSED_GROUPS.includes(state.group);
+    const isClosed = CLOSED_GROUPS.includes(saved.group);
+    if (wasClosed !== isClosed) {
+      await this.prisma.boardTask.updateMany({
+        where: { stateId, ...(isClosed ? { completedAt: null } : {}) },
+        data: { completedAt: isClosed ? new Date() : null },
+      });
+    }
+    return saved;
   }
 
   async removeState(userId: string, stateId: string) {
-    await this.ownedState(userId, stateId);
+    const state = await this.ownedState(userId, stateId);
+    const columns = await this.prisma.boardState.count({
+      where: { projectId: state.projectId },
+    });
+    if (columns <= 1)
+      throw new BadRequestException(
+        'É a única coluna do projeto: cria outra antes de a apagar.',
+      );
     const tasks = await this.prisma.boardTask.count({ where: { stateId } });
     if (tasks) {
       throw new BadRequestException(
@@ -560,10 +587,21 @@ export class BoardService {
     moduleId: string,
     input: { name?: string; description?: string },
   ) {
-    await this.ownedModule(userId, moduleId);
+    const module = await this.ownedModule(userId, moduleId);
     const name = input.name?.trim().slice(0, 80);
     if (input.name !== undefined && !name) {
       throw new BadRequestException('Dá um nome ao módulo.');
+    }
+    if (name && name !== module.name) {
+      const taken = await this.prisma.boardModule.findFirst({
+        where: {
+          projectId: module.projectId,
+          id: { not: moduleId },
+          name: { equals: name, mode: 'insensitive' },
+        },
+        select: { id: true },
+      });
+      if (taken) throw new BadRequestException(`Já há um módulo "${name}".`);
     }
     return this.prisma.boardModule.update({
       where: { id: moduleId },
@@ -747,7 +785,7 @@ export class BoardService {
     if (!stateId) throw new BadRequestException('O projeto não tem colunas.');
     const moduleIds = await this.moduleIdsFor(project, input);
     const parentId = input.parentId
-      ? (await this.ownedTask(userId, input.parentId)).id
+      ? (await this.parentFor(userId, input.parentId, projectId)).id
       : null;
     const task = await this.prisma.$transaction(async (tx) => {
       const counter = await tx.project.update({
@@ -787,6 +825,7 @@ export class BoardService {
       projectId,
       stateId,
       workflowId: source.workflowId,
+      columnChain: source.columnChain,
     });
     return this.view(task);
   }
@@ -830,8 +869,12 @@ export class BoardService {
       : undefined;
     if (nextState && nextState.id !== current.stateId) {
       data.stateId = nextState.id;
+      // De "Feito" para "Cancelado" (fechada → fechada) fica a data em que se fechou.
+      const wasClosed = CLOSED_GROUPS.includes(current.state.group);
       data.completedAt = CLOSED_GROUPS.includes(nextState.group)
-        ? new Date()
+        ? wasClosed && current.completedAt
+          ? current.completedAt
+          : new Date()
         : null;
       changes.push(`${current.state.name} → ${nextState.name}.`);
     }
@@ -875,13 +918,24 @@ export class BoardService {
           'Uma tarefa não é sub-tarefa dela própria.',
         );
       data.parentId = input.parentId
-        ? (await this.ownedTask(userId, input.parentId)).id
+        ? (await this.parentFor(userId, input.parentId, current.projectId, id))
+            .id
         : null;
       changes.push(
         input.parentId ? 'Passou a sub-tarefa.' : 'Deixou de ser sub-tarefa.',
       );
     }
     if (input.position !== undefined) data.position = input.position;
+    if (input.beforeId !== undefined || input.afterId !== undefined) {
+      const placed = await this.placeInColumn(
+        userId,
+        current.projectId,
+        nextState?.id ?? current.stateId,
+        id,
+        input,
+      );
+      if (placed !== null) data.position = placed;
+    }
     if (input.cycleId !== undefined && input.cycleId !== current.cycleId) {
       const cycle = input.cycleId
         ? await this.ownedCycle(userId, input.cycleId, current.projectId)
@@ -942,9 +996,14 @@ export class BoardService {
         projectId: current.projectId,
         stateId: nextState.id,
         workflowId: source.workflowId,
+        columnChain: source.columnChain,
       });
-      // Mudar a tarefa de coluna à mão também é uma resposta: fecha a pergunta.
-      if (actor === 'user' && current.awaitingReply) {
+      // Mudar a tarefa de coluna à mão também é uma resposta, e uma tarefa fechada (por ele,
+      // pelo agente ou pelo MyHomeLab, ex.: o serviço voltou) já não espera resposta: fecha a pergunta.
+      if (
+        current.awaitingReply &&
+        (actor === 'user' || CLOSED_GROUPS.includes(nextState.group))
+      ) {
         await this.closeQuestion(userId, id);
       }
     }
@@ -1498,6 +1557,73 @@ export class BoardService {
     });
     if (!server) throw new NotFoundException('Esse servidor já não existe.');
     return server.id;
+  }
+
+  /**
+   * A tarefa-mãe: do mesmo projeto, e sem dar uma volta (a mãe não pode ser uma
+   * sub-tarefa, a qualquer nível, da própria tarefa).
+   */
+  /**
+   * A posição de uma tarefa arrastada para antes (ou depois) de outra na coluna. Conta
+   * com todas as tarefas da coluna, também as escondidas pelo filtro. Quando os
+   * vizinhos têm a mesma posição, renumera a coluna e devolve null (já ficou gravado).
+   */
+  private async placeInColumn(
+    userId: string,
+    projectId: string,
+    stateId: string,
+    taskId: string,
+    anchor: TaskAnchor,
+  ): Promise<number | null> {
+    const siblings = await this.prisma.boardTask.findMany({
+      where: { userId, projectId, stateId },
+      orderBy: [{ position: 'asc' }, { number: 'desc' }],
+      select: { id: true, position: true },
+    });
+    const placed = placeTask(siblings, taskId, anchor);
+    if ('position' in placed) return placed.position;
+    await this.prisma.$transaction(
+      placed.order.map((id, index) =>
+        this.prisma.boardTask.update({
+          where: { id },
+          data: { position: index + 1 },
+        }),
+      ),
+    );
+    return null;
+  }
+
+  private async parentFor(
+    userId: string,
+    parentId: string,
+    projectId: string,
+    taskId?: string,
+  ) {
+    const parent = await this.ownedTask(userId, parentId);
+    if (parent.projectId !== projectId)
+      throw new BadRequestException(
+        'A tarefa-mãe tem de ser do mesmo projeto.',
+      );
+    if (!taskId) return parent;
+    const seen = new Set<string>();
+    for (
+      let ancestor: string | null = parent.id;
+      ancestor && !seen.has(ancestor);
+      ancestor =
+        (
+          await this.prisma.boardTask.findFirst({
+            where: { id: ancestor, userId },
+            select: { parentId: true },
+          })
+        )?.parentId ?? null
+    ) {
+      if (ancestor === taskId)
+        throw new BadRequestException(
+          'Essa tarefa é sub-tarefa desta: uma não pode ser mãe da outra.',
+        );
+      seen.add(ancestor);
+    }
+    return parent;
   }
 
   private async ownedTask(userId: string, id: string) {

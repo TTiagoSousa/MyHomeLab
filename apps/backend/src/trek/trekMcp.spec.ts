@@ -44,5 +44,8 @@ describe('as respostas do MCP do TREK', () => {
     ).toBe(true);
     expect(isReadOnlyTool({ name: 'list_trips' })).toBe(true);
     expect(isReadOnlyTool({ name: 'delete_trip' })).toBe(false);
+    expect(isReadOnlyTool({ name: 'get_or_create_trip' })).toBe(false);
+    expect(isReadOnlyTool({ name: 'check_in_place' })).toBe(false);
+    expect(isReadOnlyTool({ name: 'find_and_delete_items' })).toBe(false);
   });
 });

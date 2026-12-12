@@ -1,6 +1,6 @@
 import { useEffect, useState, type DragEvent, type RefObject, type WheelEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { BoardState, BoardTask } from '../../../Hooks/Board/boardTypes';
+import type { BoardState, BoardTask, TaskPlacement } from '../../../Hooks/Board/boardTypes';
 import Task_Card from './Task_Card';
 import { loadCollapsed, saveCollapsed } from './boardPrefs';
 import type { Process_Phase } from './updatePhases';
@@ -20,7 +20,7 @@ interface Tasks_Columns_Props {
   tasks: BoardTask[];
   assigneeName: (key: string | null) => string | null;
   onOpen: (task: BoardTask) => void;
-  onMove: (task: BoardTask, stateId: string, position: number) => void;
+  onMove: (task: BoardTask, stateId: string, placement: TaskPlacement) => void;
   onAdd: (stateId: string) => void;
   phases?: Process_Phase[];
 }
@@ -75,7 +75,7 @@ const Tasks_Columns = ({ boardRef, hideEmpty, projectId, states, tasks, assignee
     const current = columnTasks(stateId);
     const own = current.findIndex((task) => task.id === dragging.id);
     const unchanged = own >= 0 && (beforeId === dragging.id || beforeId === (current[own + 1]?.id ?? null));
-    if (!unchanged) onMove(dragging, stateId, position);
+    if (!unchanged) onMove(dragging, stateId, { position, beforeId: next?.id ?? null, afterId: next ? null : (previous?.id ?? null) });
     finishDrag();
   };
 

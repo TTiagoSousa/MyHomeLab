@@ -86,6 +86,13 @@ export class SaveAgentScheduleDto {
   @MaxLength(40, { each: true })
   tags?: string[];
 
+  /** TASK_ENTERS: a coluna do quadro que o dispara. */
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(60)
+  triggerStateId?: string | null;
+
   @IsOptional()
   @ValidateIf((_, value) => value !== null)
   @IsEnum(DocLinkType)

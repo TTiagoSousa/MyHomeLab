@@ -55,7 +55,7 @@ describe('passo "Mover tarefa para coluna"', () => {
       't1',
       { stateId: 's2' },
       'MyHomeLab',
-      { workflowId: 'w1' },
+      { workflowId: 'w1', columnChain: ['w1'] },
     );
     expect(result.summary).toBe('Espera → Study');
   });
@@ -75,28 +75,35 @@ describe('modelos de instalação: a tarefa muda de coluna em cada fase', () => 
     typeof import('../workflow.templates')
   >('../workflow.templates');
 
-  it.each(['proxmox-install', 'app-install', 'ha-install', 'ha-apps-install'])(
-    '%s tem um "Mover" entre as fases e as ligações batem certo',
-    (key) => {
-      const template = WORKFLOW_TEMPLATES.find((item) => item.key === key)!;
-      const ids = new Set(template.nodes.map((node) => node.id as string));
-      for (const edge of template.edges) {
-        expect(ids.has(edge.from)).toBe(true);
-        expect(ids.has(edge.to)).toBe(true);
-      }
-      const moves = template.nodes.filter((node) => node.type === 'board');
-      expect(moves.length).toBe(12);
-      const target = (from: string, port: string) => {
-        const edge = template.edges.find(
-          (item) => item.from === from && item.port === port,
-        )!;
-        const node = template.nodes.find((item) => item.id === edge.to)!;
-        return (node.config as Record<string, unknown>).stateKey;
-      };
-      expect(target('pegar', 'estudar')).toBe('studying');
-      expect(target('validacoes', 'passou')).toBe('in_progress');
-      expect(target('instalar', 'feito')).toBe('done');
-      expect(target('instalar', 'falhou')).toBe('failed');
-    },
-  );
+  it.each([
+    'proxmox-install',
+    'app-install',
+    'ha-install',
+    'ha-apps-install',
+    'nextcloud-install',
+    'nextcloud-apps-install',
+    'forgejo-install',
+    'dispatcharr-install',
+    'gametracker-install',
+  ])('%s tem um "Mover" entre as fases e as ligações batem certo', (key) => {
+    const template = WORKFLOW_TEMPLATES.find((item) => item.key === key)!;
+    const ids = new Set(template.nodes.map((node) => node.id as string));
+    for (const edge of template.edges) {
+      expect(ids.has(edge.from)).toBe(true);
+      expect(ids.has(edge.to)).toBe(true);
+    }
+    const moves = template.nodes.filter((node) => node.type === 'board');
+    expect(moves.length).toBe(12);
+    const target = (from: string, port: string) => {
+      const edge = template.edges.find(
+        (item) => item.from === from && item.port === port,
+      )!;
+      const node = template.nodes.find((item) => item.id === edge.to)!;
+      return (node.config as Record<string, unknown>).stateKey;
+    };
+    expect(target('pegar', 'estudar')).toBe('studying');
+    expect(target('validacoes', 'passou')).toBe('in_progress');
+    expect(target('instalar', 'feito')).toBe('done');
+    expect(target('instalar', 'falhou')).toBe('failed');
+  });
 });

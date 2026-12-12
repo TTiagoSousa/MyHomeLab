@@ -13,6 +13,8 @@ interface Assistant_Conversations_Props {
   onRename: (id: string, title: string) => Promise<boolean>;
   onDelete: (id: string) => void;
   answeringIds: string[];
+  hasMore: boolean;
+  onShowMore: () => void;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -28,7 +30,7 @@ const groupOf = (date: string) => {
   return 'older';
 };
 
-const Assistant_Conversations = ({ conversations, activeId, open, onSelect, onNew, onRename, onDelete, answeringIds }: Assistant_Conversations_Props) => {
+const Assistant_Conversations = ({ conversations, activeId, open, onSelect, onNew, onRename, onDelete, answeringIds, hasMore, onShowMore }: Assistant_Conversations_Props) => {
   const { t } = useTranslation('assistant');
   const [renaming, setRenaming] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
@@ -115,6 +117,12 @@ const Assistant_Conversations = ({ conversations, activeId, open, onSelect, onNe
             ))}
           </div>
         ))}
+
+        {hasMore && (
+          <button type='button' className='Assistant_Side_more' onClick={onShowMore}>
+            {t('conversations.showMore')}
+          </button>
+        )}
       </div>
     </aside>
   );

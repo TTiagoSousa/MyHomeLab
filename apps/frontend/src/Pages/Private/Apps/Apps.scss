@@ -1,5 +1,6 @@
 @use '../../../Styles/Fonts.scss' as Font;
 @use '../../../Styles/Mixins.scss' as Mixin;
+@use '../../../Styles/Breakpoints.scss' as Breakpoint;
 
 .Apps {
   @include Mixin.Pages_Configs;
@@ -339,7 +340,7 @@
     gap: 15px;
     align-items: stretch;
 
-    @media (max-width: 1100px){
+    @media (max-width: Breakpoint.$laptop){
       grid-template-columns: minmax(0, 1fr);
     }
   }
@@ -388,7 +389,7 @@
     border: var(--card-border);
     border-radius: var(--ctrl-radius);
 
-    @media (max-width: 560px){
+    @media (max-width: Breakpoint.$narrow){
       flex-wrap: wrap;
     }
   }
@@ -545,7 +546,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
 
-    @media (max-width: 560px){
+    @media (max-width: Breakpoint.$narrow){
       grid-template-columns: minmax(0, 1fr);
     }
   }
@@ -910,13 +911,13 @@
     grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
     gap: 8px;
 
-    @media (max-width: 900px){
+    @media (max-width: Breakpoint.$tablet){
       grid-template-columns: repeat(2, minmax(0, 1fr));
 
       .Apps_search{ grid-column: 1 / -1; }
     }
 
-    @media (max-width: 560px){ grid-template-columns: minmax(0, 1fr); }
+    @media (max-width: Breakpoint.$narrow){ grid-template-columns: minmax(0, 1fr); }
 
     .Dropdown_Field{ height: 38px; }
   }
@@ -1080,9 +1081,9 @@
   .Apps_mcp_filters{
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
 
-    @media (max-width: 900px){ grid-template-columns: minmax(0, 1fr) auto; }
+    @media (max-width: Breakpoint.$tablet){ grid-template-columns: minmax(0, 1fr) auto; }
 
-    @media (max-width: 560px){ grid-template-columns: minmax(0, 1fr); }
+    @media (max-width: Breakpoint.$narrow){ grid-template-columns: minmax(0, 1fr); }
   }
 
   .Apps_mcp_add{

@@ -20,6 +20,9 @@ import type {
   UpdateInstallPayload,
 } from './chat-approval.types';
 import { chatDecisionBlock } from './helpers/chatDecisionBlock';
+import { toolRunFailed } from './helpers/toolRunFailed';
+import { latestApprovalIntent } from './helpers/latestApprovalIntent';
+import { AUTO_MODE_MS, effectiveMode } from './helpers/effectiveMode';
 import { approvalIntent } from './helpers/approvalIntent';
 import {
   PermissionMode,
@@ -113,14 +116,26 @@ export class ChatApprovalService {
       });
       const replaced = open.filter((row) => sameAs(row.payload));
       if (replaced.length) {
+        const decidedAt = new Date();
+        const result = 'Substituída por uma proposta nova.';
         await this.prisma.chatApproval.updateMany({
-          where: { id: { in: replaced.map((row) => row.id) } },
-          data: {
-            status: ChatApprovalStatus.REJECTED,
-            result: 'Substituída por uma proposta nova.',
-            decidedAt: new Date(),
+          where: {
+            id: { in: replaced.map((row) => row.id) },
+            status: ChatApprovalStatus.PENDING,
           },
+          data: { status: ChatApprovalStatus.REJECTED, result, decidedAt },
         });
+        // A ferramenta que esperava pelo cartão antigo deixa de esperar (senão ficava
+        // parada até ao fim do tempo) e o pedido dele sai da memória.
+        for (const row of replaced) {
+          this.toolRuns.delete(row.id);
+          this.wake({
+            ...row,
+            status: ChatApprovalStatus.REJECTED,
+            result,
+            decidedAt,
+          });
+        }
       }
     }
     return this.prisma.chatApproval.create({
@@ -254,9 +269,12 @@ export class ChatApprovalService {
     return intent.ids.length;
   }
 
-  /** O modo das permissões desta conversa: "ask" (pede o sim) ou "auto" (faz sem perguntar). */
+  /**
+   * O modo das permissões desta conversa: "ask" (pede o sim) ou "auto" (faz sem
+   * perguntar, até ao prazo do Auto).
+   */
   async modeOf(conversationId: string): Promise<PermissionMode> {
-    return (await readSession(conversationId)).mode ?? 'ask';
+    return effectiveMode(await readSession(conversationId)).mode;
   }
 
   /** Muda o modo (o seletor do chat, o "faz tudo" dele, o Parar). Só nas conversas dele. */
@@ -270,7 +288,14 @@ export class ChatApprovalService {
       select: { id: true },
     });
     if (!owned) throw new NotFoundException('Conversa não encontrada');
-    await writeSession(conversationId, { mode });
+    // O Auto liga-se com prazo (ligá-lo outra vez renova-o); o Perguntar tira o prazo.
+    await writeSession(conversationId, {
+      mode,
+      autoUntil:
+        mode === 'auto'
+          ? new Date(Date.now() + AUTO_MODE_MS).toISOString()
+          : undefined,
+    });
     return mode;
   }
 
@@ -282,7 +307,8 @@ export class ChatApprovalService {
     });
     if (!owned) throw new NotFoundException('Conversa não encontrada');
     const session = await readSession(conversationId);
-    return { mode: session.mode ?? 'ask', allow: session.allow ?? [] };
+    const { mode, autoUntil } = effectiveMode(session);
+    return { mode, autoUntil, allow: session.allow ?? [] };
   }
 
   /** Esquece uma regra "não perguntes mais" (ou todas, sem chave). */
@@ -290,7 +316,7 @@ export class ChatApprovalService {
     const current = await this.permissions(userId, conversationId);
     const allow = key ? current.allow.filter((rule) => rule !== key) : [];
     await writeSession(conversationId, { allow });
-    return { mode: current.mode, allow };
+    return { ...current, allow };
   }
 
   /**
@@ -302,7 +328,7 @@ export class ChatApprovalService {
     rule: ToolRule | null,
   ): Promise<boolean> {
     const session = await readSession(conversationId);
-    if (session.mode === 'auto') return true;
+    if (effectiveMode(session).mode === 'auto') return true;
     return Boolean(rule && session.allow?.includes(rule.key));
   }
 
@@ -503,14 +529,22 @@ export class ChatApprovalService {
   /** Ele carregou em Recusar no cartão. */
   async reject(userId: string, id: string) {
     const approval = await this.findPending(userId, id);
-    this.toolRuns.delete(approval.id);
-    const row = await this.prisma.chatApproval.update({
-      where: { id: approval.id },
+    // Só recusa se ainda estiver por decidir: um "Sim" ao mesmo tempo (na app ou no
+    // site) já a marcou e não pode ficar aprovada e recusada.
+    const claimed = await this.prisma.chatApproval.updateMany({
+      where: { id: approval.id, status: ChatApprovalStatus.PENDING },
       data: {
         status: ChatApprovalStatus.REJECTED,
         decidedAt: new Date(),
         result: 'Recusada.',
       },
+    });
+    if (!claimed.count) {
+      throw new NotFoundException('Esta proposta já não está por decidir');
+    }
+    this.toolRuns.delete(approval.id);
+    const row = await this.prisma.chatApproval.findUniqueOrThrow({
+      where: { id: approval.id },
     });
     this.wake(row);
     return row;
@@ -531,6 +565,8 @@ export class ChatApprovalService {
       conversationId?: string;
       turnId: string;
       userMessage?: string;
+      /** O que ele escreveu a meio desta volta (também conta para decidir). */
+      turnMessages?: { text: string }[];
     },
   ): Promise<string> {
     await this.expireOld(userId);
@@ -543,8 +579,11 @@ export class ChatApprovalService {
     const open = (await this.pending(userId, turn.conversationId)).filter(
       (row) => row.turnId !== turn.turnId,
     );
-    const intent = approvalIntent(
-      turn.userMessage,
+    const intent = latestApprovalIntent(
+      [
+        turn.userMessage,
+        ...(turn.turnMessages ?? []).map((message) => message.text),
+      ],
       open.map((row) => ({ id: row.id, text: describe(row) })),
     );
     if (typeof intent === 'string') return intent;
@@ -587,8 +626,13 @@ export class ChatApprovalService {
     let status: ChatApprovalStatus = ChatApprovalStatus.APPROVED;
     let result: string;
     try {
+      // Uma falha sai como erro; nos cartões de ferramenta, também a forma fixa
+      // "Não deu: …" com que as ferramentas devolvem os próprios erros.
       result = await this.run(approval);
-      if (/^(Não deu|Não há|Esse rascunho já não existe)/.test(result)) {
+      if (
+        approval.kind === ChatApprovalKind.TOOL_RUN &&
+        toolRunFailed(result)
+      ) {
         status = ChatApprovalStatus.FAILED;
       }
     } catch (error) {
@@ -624,7 +668,9 @@ export class ChatApprovalService {
       const run = this.toolRuns.get(approval.id);
       this.toolRuns.delete(approval.id);
       if (!run) {
-        return 'Não deu: o pedido já não está guardado (o servidor reiniciou). Pede outra vez ao Jarvis.';
+        throw new Error(
+          'O pedido já não está guardado (o servidor reiniciou). Pede outra vez ao Jarvis.',
+        );
       }
       return (await run()).slice(0, RESULT_MAX);
     }

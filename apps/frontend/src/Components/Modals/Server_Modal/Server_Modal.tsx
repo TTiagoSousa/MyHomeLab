@@ -6,6 +6,7 @@ import Global_Dropdown from '../../Inputs/Global_Dropdown/Global_Dropdown';
 import { roomsOf, useHouses } from '../../../Hooks/Settings/useHouses';
 import type { ServerEntry, ServerPayload } from '../../../Hooks/Servers/useServers';
 import type { ServerKindInfo } from '../../../Constants/serverKinds';
+import Modal_Shell from '../Modal_Shell/Modal_Shell';
 
 interface Server_Modal_Props {
   kind: ServerKindInfo;
@@ -100,100 +101,98 @@ const Server_Modal = ({ kind, existing, saving, onSave, onClose }: Server_Modal_
   );
 
   return (
-    <div className='Server_Modal_Overlay' onClick={() => !saving && onClose()}>
-      <div className='Server_Modal' onClick={(e) => e.stopPropagation()}>
-        <div className='Server_Modal_Head'>
-          <span className='Server_Modal_Mark'>{kind.name.charAt(0)}</span>
-          <div>
-            <span className='Server_Modal_Title'>
-              {existing ? t('servers.modal.editTitle', { name: existing.name }) : t('servers.modal.title', { kind: kind.name })}
-            </span>
-            <span className='Server_Modal_Kind'>{kind.name}</span>
-          </div>
-        </div>
-
-        <details className='Server_Modal_Guide' open={!existing}>
-          <summary>{t('servers.modal.guide.title')}</summary>
-          <ol>
-            {GUIDE_STEPS.map((step) => (
-              <li key={step}>{t(`servers.modal.guide.${step}`)}</li>
-            ))}
-          </ol>
-          <p>{t('servers.modal.guide.readOnly')}</p>
-        </details>
-
-        {field('server-name', t('servers.modal.name'), name, setName, { placeholder: t('servers.modal.namePlaceholder') })}
-
-        <div className='Server_Modal_Row'>
-          {field('server-host', t('servers.modal.host'), host, setHost, {
-            placeholder: t('servers.modal.hostPlaceholder'),
-          })}
-          {field('server-port', t('servers.modal.port'), port, setPort, { placeholder: '8006' })}
-        </div>
-        <span className='Server_Modal_Hint Server_Modal_Hint_Row'>
-          {t('servers.modal.hostHint')}
-          {proxmoxUrl(host, port) && (
-            <a href={proxmoxUrl(host, port)!} target='_blank' rel='noreferrer'>
-              {t('servers.modal.openProxmox')} ↗
-            </a>
-          )}
-        </span>
-
-        {field('server-token-id', t('servers.modal.tokenId'), tokenId, setTokenId, {
-          placeholder: t('servers.modal.tokenIdPlaceholder'),
-          hint: t('servers.modal.tokenIdHint'),
-          invalid: tokenId.trim().length > 0 && !tokenIdValid,
-        })}
-
-        {field('server-token-secret', t('servers.modal.tokenSecret'), tokenSecret, setTokenSecret, {
-          type: 'password',
-          placeholder: existing ? t('servers.modal.keepSecret') : t('servers.modal.secretPlaceholder'),
-          hint: t('servers.modal.secretHint'),
-        })}
-
-        {houses.length > 0 && (
-          <div className='Server_Modal_Field'>
-            <label>{t('servers.modal.house')}</label>
-            <Global_Dropdown
-              value={houseId}
-              options={[{ value: '', label: t('servers.modal.noHouse') }, ...houses.map((house) => ({ value: house.id, label: house.name }))]}
-              onChange={chooseHouse}
-            />
-            <span className='Server_Modal_Hint'>{t('servers.modal.houseHint')}</span>
-          </div>
-        )}
-
-        {rooms.length > 0 && (
-          <div className='Server_Modal_Field'>
-            <label>{t('servers.modal.room')}</label>
-            <Global_Dropdown
-              value={roomId}
-              options={[{ value: '', label: t('servers.modal.noRoom') }, ...rooms.map((room) => ({ value: room.id, label: room.name }))]}
-              onChange={setRoomId}
-            />
-          </div>
-        )}
-
-        <label className='Server_Modal_Check'>
-          <span>
-            {t('servers.modal.verifyTls')}
-            <small>{t('servers.modal.verifyTlsHint')}</small>
+    <Modal_Shell overlayClassName='Server_Modal_Overlay' className='Server_Modal' onClose={onClose} busy={saving}>
+      <div className='Server_Modal_Head'>
+        <span className='Server_Modal_Mark'>{kind.name.charAt(0)}</span>
+        <div>
+          <span className='Server_Modal_Title'>
+            {existing ? t('servers.modal.editTitle', { name: existing.name }) : t('servers.modal.title', { kind: kind.name })}
           </span>
-          <input type='checkbox' checked={verifyTls} onChange={(e) => setVerifyTls(e.target.checked)} />
-        </label>
-
-        {error && <p className='Server_Modal_Error'>{error}</p>}
-
-        <div className='Server_Modal_Actions'>
-          <button type='button' className='Cancel_Button' onClick={onClose} disabled={saving}>
-            {t('common:actions.cancel')}
-          </button>
-          <button type='button' className='Save_Button' onClick={() => void handleSave()} disabled={!canSave}>
-            {saving ? t('servers.modal.testing') : t('servers.modal.save')}
-          </button>
+          <span className='Server_Modal_Kind'>{kind.name}</span>
         </div>
       </div>
-    </div>
+
+      <details className='Server_Modal_Guide' open={!existing}>
+        <summary>{t('servers.modal.guide.title')}</summary>
+        <ol>
+          {GUIDE_STEPS.map((step) => (
+            <li key={step}>{t(`servers.modal.guide.${step}`)}</li>
+          ))}
+        </ol>
+        <p>{t('servers.modal.guide.readOnly')}</p>
+      </details>
+
+      {field('server-name', t('servers.modal.name'), name, setName, { placeholder: t('servers.modal.namePlaceholder') })}
+
+      <div className='Server_Modal_Row'>
+        {field('server-host', t('servers.modal.host'), host, setHost, {
+          placeholder: t('servers.modal.hostPlaceholder'),
+        })}
+        {field('server-port', t('servers.modal.port'), port, setPort, { placeholder: '8006' })}
+      </div>
+      <span className='Server_Modal_Hint Server_Modal_Hint_Row'>
+        {t('servers.modal.hostHint')}
+        {proxmoxUrl(host, port) && (
+          <a href={proxmoxUrl(host, port)!} target='_blank' rel='noreferrer'>
+            {t('servers.modal.openProxmox')} ↗
+          </a>
+        )}
+      </span>
+
+      {field('server-token-id', t('servers.modal.tokenId'), tokenId, setTokenId, {
+        placeholder: t('servers.modal.tokenIdPlaceholder'),
+        hint: t('servers.modal.tokenIdHint'),
+        invalid: tokenId.trim().length > 0 && !tokenIdValid,
+      })}
+
+      {field('server-token-secret', t('servers.modal.tokenSecret'), tokenSecret, setTokenSecret, {
+        type: 'password',
+        placeholder: existing ? t('servers.modal.keepSecret') : t('servers.modal.secretPlaceholder'),
+        hint: t('servers.modal.secretHint'),
+      })}
+
+      {houses.length > 0 && (
+        <div className='Server_Modal_Field'>
+          <label>{t('servers.modal.house')}</label>
+          <Global_Dropdown
+            value={houseId}
+            options={[{ value: '', label: t('servers.modal.noHouse') }, ...houses.map((house) => ({ value: house.id, label: house.name }))]}
+            onChange={chooseHouse}
+          />
+          <span className='Server_Modal_Hint'>{t('servers.modal.houseHint')}</span>
+        </div>
+      )}
+
+      {rooms.length > 0 && (
+        <div className='Server_Modal_Field'>
+          <label>{t('servers.modal.room')}</label>
+          <Global_Dropdown
+            value={roomId}
+            options={[{ value: '', label: t('servers.modal.noRoom') }, ...rooms.map((room) => ({ value: room.id, label: room.name }))]}
+            onChange={setRoomId}
+          />
+        </div>
+      )}
+
+      <label className='Server_Modal_Check'>
+        <span>
+          {t('servers.modal.verifyTls')}
+          <small>{t('servers.modal.verifyTlsHint')}</small>
+        </span>
+        <input type='checkbox' checked={verifyTls} onChange={(e) => setVerifyTls(e.target.checked)} />
+      </label>
+
+      {error && <p className='Server_Modal_Error'>{error}</p>}
+
+      <div className='Server_Modal_Actions'>
+        <button type='button' className='Cancel_Button' onClick={onClose} disabled={saving}>
+          {t('common:actions.cancel')}
+        </button>
+        <button type='button' className='Save_Button' onClick={() => void handleSave()} disabled={!canSave}>
+          {saving ? t('servers.modal.testing') : t('servers.modal.save')}
+        </button>
+      </div>
+    </Modal_Shell>
   );
 };
 

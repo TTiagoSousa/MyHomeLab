@@ -1,6 +1,7 @@
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AppUpdateService } from 'src/app-update/app-update.service';
 import { NotificationService } from 'src/notification/notification.service';
+import { BoardService } from 'src/board/board.service';
 import { AgentScheduleService } from './agent-schedule.service';
 
 describe('AgentScheduleService.reconcileUpdates', () => {
@@ -14,6 +15,7 @@ describe('AgentScheduleService.reconcileUpdates', () => {
       prisma,
       {} as AppUpdateService,
       {} as NotificationService,
+      {} as BoardService,
     );
     await service.reconcileUpdates();
     expect(deleteMany).toHaveBeenCalledWith({

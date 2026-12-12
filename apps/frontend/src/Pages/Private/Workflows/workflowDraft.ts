@@ -9,6 +9,7 @@ export interface Workflow_Draft {
   docIds: string[];
   maxParallel: string;
   maxSendsPerDay: string;
+  maxTokensPerDay: string;
   quietFrom: string;
   quietTo: string;
   retentionDays: string;
@@ -25,6 +26,7 @@ export const emptyDraft: Workflow_Draft = {
   docIds: [],
   maxParallel: '1',
   maxSendsPerDay: '',
+  maxTokensPerDay: '',
   quietFrom: '',
   quietTo: '',
   retentionDays: '',
@@ -45,6 +47,7 @@ export const draftFrom = (workflow: Workflow): Workflow_Draft => {
     docIds: workflow.docIds,
     maxParallel: String(workflow.maxParallel),
     maxSendsPerDay: numberText(settings.maxSendsPerDay),
+    maxTokensPerDay: numberText(settings.maxTokensPerDay),
     quietFrom: settings.quietFrom ?? '',
     quietTo: settings.quietTo ?? '',
     retentionDays: numberText(settings.retentionDays),
@@ -59,6 +62,7 @@ const draftSettings = (draft: Workflow_Draft): WorkflowSettingsPayload => {
   const quiet = Boolean(draft.quietFrom && draft.quietTo);
   return {
     maxSendsPerDay: draft.maxSendsPerDay.trim() !== '' ? Number(draft.maxSendsPerDay) : null,
+    maxTokensPerDay: draft.maxTokensPerDay.trim() !== '' ? Number(draft.maxTokensPerDay) : null,
     quietFrom: quiet ? draft.quietFrom : null,
     quietTo: quiet ? draft.quietTo : null,
     retentionDays: draft.retentionDays.trim() !== '' ? Number(draft.retentionDays) : null,

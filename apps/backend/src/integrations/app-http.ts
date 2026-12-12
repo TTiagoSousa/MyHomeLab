@@ -1,6 +1,6 @@
-import { Agent } from 'https';
 import axios, { AxiosInstance, AxiosRequestConfig } from 'axios';
 import { AppIntegrationError } from './app-integration.error';
+import { createLanAxios } from './lanAxios';
 
 /**
  * Um cliente axios para uma app da LAN (certificados self-signed aceites) cujos
@@ -12,9 +12,8 @@ export function createAppHttp(
   baseUrl: string,
   config: AxiosRequestConfig = {},
 ) {
-  const http: AxiosInstance = axios.create({
+  const http: AxiosInstance = createLanAxios({
     baseURL: baseUrl.replace(/\/+$/, ''),
-    httpsAgent: new Agent({ rejectUnauthorized: false }),
     timeout: 15_000,
     ...config,
   });

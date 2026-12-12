@@ -6,11 +6,13 @@ import {
 } from '../remote/taskRemote';
 
 import { GOOGLE_TIMEOUT_MS } from 'src/connected-account/google/google-oauth.client';
+import { googleFetch } from 'src/connected-account/google/googleFetch';
 
 const GOOGLE_TASKS_API_BASE = 'https://tasks.googleapis.com/tasks/v1';
 
+// Espera e repete quando a Google responde 429 (googleFetch).
 const tasksFetch = (url: string, init: RequestInit = {}) =>
-  fetch(url, { ...init, signal: AbortSignal.timeout(GOOGLE_TIMEOUT_MS) });
+  googleFetch(url, init, GOOGLE_TIMEOUT_MS);
 
 export type GoogleTaskList = RemoteTaskList;
 export type GoogleTaskInput = RemoteTaskInput;
@@ -78,6 +80,43 @@ export async function createTaskList(
     throw await failure(response, 'Falha ao criar a lista no Google Tasks');
   const list = (await response.json()) as GoogleTaskList;
   return { id: list.id, title: list.title };
+}
+
+export async function renameTaskList(
+  accessToken: string,
+  taskListId: string,
+  title: string,
+): Promise<void> {
+  const response = await tasksFetch(
+    `${GOOGLE_TASKS_API_BASE}/users/@me/lists/${taskListId}`,
+    {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ title }),
+    },
+  );
+  if (response.status === 404)
+    throw new GoogleTaskListNotFoundError(taskListId);
+  if (!response.ok)
+    throw await failure(
+      response,
+      'Falha ao mudar o nome da lista no Google Tasks',
+    );
+}
+
+export async function deleteTaskList(
+  accessToken: string,
+  taskListId: string,
+): Promise<void> {
+  const response = await tasksFetch(
+    `${GOOGLE_TASKS_API_BASE}/users/@me/lists/${taskListId}`,
+    { method: 'DELETE', headers: { Authorization: `Bearer ${accessToken}` } },
+  );
+  if (!response.ok && response.status !== 404)
+    throw await failure(response, 'Falha ao apagar a lista no Google Tasks');
 }
 
 interface GoogleTaskResponse {
@@ -211,4 +250,22 @@ export async function deleteTask(
   );
   if (!response.ok && response.status !== 404)
     throw await failure(response, 'Falha ao apagar a tarefa no Google Tasks');
+}
+
+/** Muda a mãe de uma tarefa (sem mãe, passa a tarefa principal). */
+export async function moveTask(
+  accessToken: string,
+  taskListId: string,
+  taskId: string,
+  parentId: string | null,
+): Promise<GoogleTask> {
+  const params = new URLSearchParams();
+  if (parentId) params.set('parent', parentId);
+  const response = await tasksFetch(
+    `${GOOGLE_TASKS_API_BASE}/lists/${taskListId}/tasks/${taskId}/move?${params.toString()}`,
+    { method: 'POST', headers: { Authorization: `Bearer ${accessToken}` } },
+  );
+  if (!response.ok)
+    throw await failure(response, 'Falha ao mover a tarefa no Google Tasks');
+  return toGoogleTask((await response.json()) as GoogleTaskResponse);
 }

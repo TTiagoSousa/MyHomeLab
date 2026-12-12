@@ -1,5 +1,6 @@
 import { Fragment } from 'react';
-import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useOpenLink } from '../../hooks/useOpenLink';
 import { monoFont } from '../../theme/fonts';
 import { useColors } from '../../theme/useColors';
 import { parseInline, parseMarkdown, type MarkdownBlock } from './parseMarkdown';
@@ -8,6 +9,7 @@ const HEADING_SIZES = [20, 18, 16, 15, 15, 15];
 
 const InlineText = ({ text }: { text: string }) => {
   const colors = useColors();
+  const openLink = useOpenLink();
   return (
     <>
       {parseInline(text).map((part, index) => {
@@ -35,7 +37,7 @@ const InlineText = ({ text }: { text: string }) => {
         if (part.type === 'link') {
           const url = part.url;
           return (
-            <Text key={index} style={{ color: colors.accent }} onPress={() => Linking.openURL(url)}>
+            <Text key={index} style={{ color: colors.accent }} onPress={() => openLink(url)}>
               {part.text}
             </Text>
           );

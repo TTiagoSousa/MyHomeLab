@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { EmailRule } from '../../../../Hooks/EmailRule/useEmailRules';
 import { useEmailRule } from '../../../../Hooks/EmailRule/useEmailRule';
+import { ruleDisplayName } from '../../../../Hooks/EmailRule/ruleDisplayName';
 import type { RuleMatch, RuleSearchField } from './ruleSearch';
 import Highlight_Text from './Highlight_Text';
 import * as Icon from '../../../../Imports/icons';
@@ -17,14 +19,17 @@ interface Email_Rule_Row_Props {
 
 const Email_Rule_Row = ({ rule, hits, terms, field, accountLabel, onEdit, onChanged }: Email_Rule_Row_Props) => {
   const { t } = useTranslation('email');
-  const { updateEmailRule, deleteEmailRule } = useEmailRule(rule.accountId);
+  const { updateEmailRule, deleteEmailRule, loading } = useEmailRule(rule.accountId);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const toggleActive = async () => {
     if (await updateEmailRule(rule.id, { isActive: !rule.isActive }, true)) onChanged();
   };
 
   const remove = async () => {
+    if (loading) return;
     if (await deleteEmailRule(rule.id)) onChanged();
+    else setConfirmingDelete(false);
   };
 
   return (
@@ -35,7 +40,7 @@ const Email_Rule_Row = ({ rule, hits, terms, field, accountLabel, onEdit, onChan
 
       <div className='EmailRules_row_info' role='button' tabIndex={0} onClick={onEdit} onKeyDown={(e) => e.key === 'Enter' && onEdit()}>
         <span className='EmailRules_row_name'>
-          <Highlight_Text text={rule.name} terms={field === 'all' || field === 'name' ? terms : []} />
+          <Highlight_Text text={ruleDisplayName(rule)} terms={field === 'all' || field === 'name' ? terms : []} />
           {rule.mailKind !== 'ANY' && (
             <span className={`EmailRules_row_kind ${rule.mailKind.toLowerCase()}`}>
               {t(`rules.mailKindTag.${rule.mailKind}`)}
@@ -67,9 +72,20 @@ const Email_Rule_Row = ({ rule, hits, terms, field, accountLabel, onEdit, onChan
         <Icon.Pencil />
       </button>
 
-      <button className='EmailRules_row_delete' onClick={remove} aria-label={t('common:actions.delete')}>
-        <Icon.Close />
-      </button>
+      {confirmingDelete ? (
+        <span className='EmailRules_row_confirm'>
+          <button className='EmailRules_row_confirm_yes' onClick={remove} disabled={loading} title={t('rules.confirmDelete')}>
+            {t('common:actions.delete')}
+          </button>
+          <button className='EmailRules_row_delete' onClick={() => setConfirmingDelete(false)} disabled={loading} aria-label={t('common:actions.cancel')}>
+            <Icon.Close />
+          </button>
+        </span>
+      ) : (
+        <button className='EmailRules_row_delete' onClick={() => setConfirmingDelete(true)} aria-label={t('common:actions.delete')}>
+          <Icon.Close />
+        </button>
+      )}
     </div>
   );
 };

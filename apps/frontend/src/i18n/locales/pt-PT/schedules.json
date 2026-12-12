@@ -10,13 +10,16 @@
     "ONCE": "Uma vez",
     "DAILY": "Todos os dias",
     "WEEKLY": "Todas as semanas",
-    "MONTHLY": "Todos os meses"
+    "MONTHLY": "Todos os meses",
+    "TASK_ENTERS": "Quando entra uma tarefa numa coluna"
   },
   "when": {
     "once": "Uma vez, a {{date}}",
     "daily": "Todos os dias às {{time}}",
     "weekly": "{{day}} às {{time}}",
-    "monthly": "Dia {{day}} de cada mês às {{time}}"
+    "monthly": "Dia {{day}} de cada mês às {{time}}",
+    "taskEnters": "Quando entra uma tarefa em {{column}} ({{project}})",
+    "columnGone": "Quando entra uma tarefa (a coluna foi apagada: não corre)"
   },
   "weekdays": {
     "1": "Segunda",
@@ -81,6 +84,10 @@
     "instructionHint": "Escreve como se lho pedisses agora: o agente não te pode perguntar nada enquanto corre.",
     "when": "Quando",
     "runAt": "Data e hora",
+    "project": "Projeto",
+    "column": "Coluna",
+    "columnPlaceholder": "Escolhe a coluna",
+    "columnHint": "Corre sempre que uma tarefa é criada nesta coluna ou movida para ela, com a tarefa junta ao pedido. Enquanto o agente trata de uma tarefa, ela não o chama outra vez.",
     "time": "Hora",
     "weekday": "Dia da semana",
     "monthDay": "Dia do mês",

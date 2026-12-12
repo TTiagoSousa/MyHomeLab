@@ -59,7 +59,10 @@
     "delete": "Apagar a lista",
     "confirmDelete": "Sim, apagar com as tarefas",
     "deleteWarning_one": "Apaga a lista, a tarefa por fazer e as feitas.",
-    "deleteWarning_other": "Apaga a lista, as {{count}} tarefas por fazer e as feitas."
+    "deleteWarning_other": "Apaga a lista, as {{count}} tarefas por fazer e as feitas.",
+    "deleteSyncedWarning": "Está sincronizada: é apagada também nas contas ligadas (Google Tasks, Nextcloud).",
+    "newSub": "Nova sub-lista",
+    "subPlaceholder": "Nome da sub-lista"
   },
   "detail": {
     "title": "Tarefa",

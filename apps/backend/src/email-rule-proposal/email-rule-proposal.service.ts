@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   Logger,
   NotFoundException,
@@ -450,18 +451,31 @@ export class EmailRuleProposalService {
   private async implementProposal(proposal: EmailRuleProposal) {
     const rule = await validateRule(proposal.rule);
     if (!rule) throw new BadRequestException('A regra proposta não é válida.');
-    const created = await createEmailRule(
-      proposal.accountId,
-      rule,
-      this.emailRules,
-    );
+    // Reserva a proposta antes de criar a regra: dois cliques (ou o botão e o "implantar
+    // sozinho" ao mesmo tempo) criavam duas regras iguais.
+    const claimed = await this.prisma.emailRuleProposal.updateMany({
+      where: { id: proposal.id, status: ProposalStatus.PENDING },
+      data: { status: ProposalStatus.IMPLEMENTED, decidedAt: new Date() },
+    });
+    if (!claimed.count)
+      throw new ConflictException('Esta proposta já foi implementada.');
+    let created: Awaited<ReturnType<typeof createEmailRule>>;
+    try {
+      created = await createEmailRule(
+        proposal.accountId,
+        rule,
+        this.emailRules,
+      );
+    } catch (error) {
+      await this.prisma.emailRuleProposal.update({
+        where: { id: proposal.id },
+        data: { status: ProposalStatus.PENDING, decidedAt: null },
+      });
+      throw error;
+    }
     await this.prisma.emailRuleProposal.update({
       where: { id: proposal.id },
-      data: {
-        status: ProposalStatus.IMPLEMENTED,
-        implementedRuleId: created.id,
-        decidedAt: new Date(),
-      },
+      data: { implementedRuleId: created.id },
     });
     return created;
   }

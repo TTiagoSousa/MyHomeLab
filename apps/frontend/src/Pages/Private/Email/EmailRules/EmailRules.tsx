@@ -24,7 +24,7 @@ const EmailRules = () => {
   const { t } = useTranslation('email');
   const [params, setParams] = useSearchParams();
   const { connectedAccounts } = useConnectedAccounts('GMAIL');
-  const { emailRules, fetchEmailRules } = useAllEmailRules(connectedAccounts.map((account) => account.id));
+  const { emailRules, loading: loadingRules, error: rulesError, fetchEmailRules } = useAllEmailRules(connectedAccounts.map((account) => account.id));
 
   const requested = params.get('account');
   const account =
@@ -202,7 +202,16 @@ const EmailRules = () => {
       )}
 
       <div className='EmailRules_list'>
-        {accountRules.length === 0 && <div className='EmailRules_empty'>{t('rules.empty')}</div>}
+        {rulesError && (
+          <div className='EmailRules_empty error' role='alert'>
+            {rulesError}{' '}
+            <button type='button' className='EmailRules_empty_clear' onClick={() => void fetchEmailRules()}>
+              {t('common:actions.retry')}
+            </button>
+          </div>
+        )}
+
+        {!rulesError && !loadingRules && accountRules.length === 0 && <div className='EmailRules_empty'>{t('rules.empty')}</div>}
 
         {accountRules.length > 0 && matches.length === 0 && (
           <div className='EmailRules_empty'>

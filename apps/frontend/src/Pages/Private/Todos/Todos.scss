@@ -102,6 +102,11 @@
     gap: 8px;
     min-height: 34px;
     padding: 0 10px;
+
+    &.sub{
+      padding-left: 24px;
+      font-weight: 500;
+    }
     border: 1px solid transparent;
     border-radius: var(--ctrl-radius);
     background: transparent;

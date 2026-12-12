@@ -52,6 +52,40 @@ const previous: Diagram = {
 };
 
 describe('mergeDiagram', () => {
+  it('num refazer da IA, as caixas que já existiam ficam onde estavam', () => {
+    const merged = mergeDiagram(
+      previous,
+      {
+        nodes: [
+          {
+            id: 'x',
+            kind: 'server',
+            label: 'pve',
+            ref: { type: 'server', id: 's1' },
+            x: 0,
+            y: 0,
+          },
+        ],
+        edges: [],
+      },
+      inventory,
+      { from: 'ai' },
+    );
+    const server = merged.nodes.find((node) => node.id === 'server:s1');
+    expect(server).toMatchObject({ x: 400, y: 120 });
+  });
+
+  it('a página pode mudar a posição de uma caixa', () => {
+    const merged = mergeDiagram(
+      previous,
+      { nodes: [{ ...previous.nodes[0], x: 50, y: 60 }], edges: [] },
+      inventory,
+      { from: 'user' },
+    );
+    const server = merged.nodes.find((node) => node.id === 'server:s1');
+    expect(server).toMatchObject({ x: 50, y: 60 });
+  });
+
   it('a IA não inventa: refs que não existem saem, e as ligações a elas também', () => {
     const merged = mergeDiagram(
       previous,
@@ -165,6 +199,49 @@ describe('mergeDiagram', () => {
 });
 
 describe('parseDiagram e jsonFromReply', () => {
+  it('gravar da página sem a lista de aparelhos não apaga os aparelhos', () => {
+    const device = {
+      id: 'device:aa:bb:cc:dd:ee:ff',
+      kind: 'device' as const,
+      label: 'Portátil',
+      ref: { type: 'device' as const, id: 'aa:bb:cc:dd:ee:ff' },
+    };
+    const merged = mergeDiagram(
+      { nodes: [device], edges: [] },
+      { nodes: [device], edges: [] },
+      inventory,
+      { from: 'user' },
+    );
+    expect(merged.nodes.map((node) => node.id)).toContain(device.id);
+  });
+
+  it('com a lista lida, um aparelho que já estava e agora está desligado fica', () => {
+    const device = {
+      id: 'device:aa:bb:cc:dd:ee:ff',
+      kind: 'device' as const,
+      label: 'Portátil',
+      ref: { type: 'device' as const, id: 'aa:bb:cc:dd:ee:ff' },
+    };
+    const withDevices: StructureInventory = {
+      ...inventory,
+      routers: inventory.routers.map((router) => ({ ...router, devices: [] })),
+    };
+    const kept = mergeDiagram(
+      { nodes: [device], edges: [] },
+      { nodes: [device], edges: [] },
+      withDevices,
+      { from: 'ai' },
+    );
+    expect(kept.nodes.map((node) => node.id)).toContain(device.id);
+    const invented = mergeDiagram(
+      { nodes: [], edges: [] },
+      { nodes: [device], edges: [] },
+      withDevices,
+      { from: 'ai' },
+    );
+    expect(invented.nodes).toHaveLength(0);
+  });
+
   it('limpa tipos desconhecidos e caixas sem nome', () => {
     const parsed = parseDiagram({
       nodes: [

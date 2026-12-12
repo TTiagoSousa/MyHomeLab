@@ -7,6 +7,7 @@ import Global_Input from '../../../Components/Inputs/Global_Input/Global_Input';
 import { Apps_Section } from './appsShared';
 import { dateLocale } from '../../../i18n';
 import * as Icon from '../../../Imports/icons';
+import { copyText } from '../../../Service/copyText';
 
 const HISTORY_SHOWN = 15;
 
@@ -39,8 +40,7 @@ const Proxmox_Server_Commands = ({ server, onChanged }: Proxmox_Server_Commands_
   };
 
   const copySetup = async () => {
-    await navigator.clipboard.writeText(setupCommand);
-    setCopied(true);
+    setCopied(await copyText(setupCommand));
   };
 
   if (!server.sshEnabled) {

@@ -132,6 +132,16 @@ export async function extractBackup(
   }
 }
 
+/** O ficheiro de uma tabela, que tem de estar dentro da pasta extraída (o manifesto vem do .zip). */
+function insideFolder(folder: string, file: string): string {
+  const root = resolve(folder);
+  const target = resolve(root, file);
+  if (!target.startsWith(root + sep)) {
+    throw new BackupFormatError(`Caminho inválido no manifesto: ${file}`);
+  }
+  return target;
+}
+
 async function* lines(path: string) {
   const input = createInterface({
     input: createReadStream(path),
@@ -156,6 +166,8 @@ export async function importBackup(
   const manifest = JSON.parse(
     await readFile(join(folder, MANIFEST_FILE), 'utf8'),
   ) as InstanceBackupManifest;
+  // Antes de tocar na base de dados: um manifesto com "../" não lê nada fora da pasta.
+  for (const entry of manifest.tables) insideFolder(folder, entry.file);
   const client = await connectDatabase(databaseUrl);
   const deferred: { table: string; name: string }[] = [];
   try {
@@ -196,7 +208,7 @@ export async function importBackup(
           rows += batch.length;
           batch = [];
         };
-        for await (const line of lines(join(folder, entry.file))) {
+        for await (const line of lines(insideFolder(folder, entry.file))) {
           batch.push(line);
           if (batch.length >= INSERT_ROWS) await flush();
         }

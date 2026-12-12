@@ -203,6 +203,7 @@
       "ERROR": "Failed",
       "PARTIAL": "Done with gaps"
     },
-    "missing": "Left out: {{list}}"
+    "missing": "Left out: {{list}}",
+    "retentionFailed": "Done, but cleaning up the old backups failed."
   }
 }

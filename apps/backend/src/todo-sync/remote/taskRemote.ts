@@ -33,6 +33,10 @@ export interface RemoteTask {
 export interface TaskRemote {
   listLists(): Promise<RemoteTaskList[]>;
   createList(title: string): Promise<RemoteTaskList>;
+  /** Muda o nome da lista lá (a lista e as tarefas ficam as mesmas). */
+  renameList(listId: string, title: string): Promise<void>;
+  /** Apaga a lista lá, com as tarefas (uma que já não existe conta como apagada). */
+  deleteList(listId: string): Promise<void>;
   /** As tarefas da lista, com as concluídas; as apagadas ficam de fora (é o sinal de que se apagaram lá). */
   listTasks(listId: string): Promise<RemoteTask[]>;
   insertTask(
@@ -46,6 +50,12 @@ export interface TaskRemote {
     task: RemoteTaskInput,
   ): Promise<RemoteTask>;
   deleteTask(listId: string, taskId: string): Promise<void>;
+  /** Muda a mãe de uma tarefa (null = deixa de ser sub-tarefa). */
+  moveTask(
+    listId: string,
+    taskId: string,
+    parentId: string | null,
+  ): Promise<RemoteTask>;
 }
 
 /** A lista deixou de existir lá (foi apagada). */

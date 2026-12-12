@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { Agent } from 'https';
 import { AppIntegrationError } from 'src/integrations/app-integration.error';
+import { createLanAxios } from 'src/integrations/lanAxios';
 
 // O GamesTracker Vault (a prateleira de jogos self-hosted): a API REST em <endereço>/api,
 // com um token pessoal "gtv_…" (Definições → API → Novo token). O token age como quem o
@@ -150,9 +151,8 @@ export async function gameTrackerVersion(baseUrl: string): Promise<string> {
 }
 
 export function createGameTrackerClient(baseUrl: string, token: string) {
-  const http = axios.create({
+  const http = createLanAxios({
     baseURL: `${normalizeGameTrackerUrl(baseUrl)}/api`,
-    httpsAgent,
     timeout: 30_000,
     headers: { Authorization: `Bearer ${token}` },
   });

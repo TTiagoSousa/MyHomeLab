@@ -26,6 +26,7 @@ const Doc_Detail = ({ docId, docState, sections, docs, onChanged, onDeleted, onO
   const { doc: loadedDoc, loading, saving, error, saveDoc, deleteDoc, fetchVersion, restoreVersion, checking, checkConflicts } = docState;
   const doc = loadedDoc?.id === docId ? loadedDoc : null;
   const [editing, setEditing] = useState(false);
+  const [editBase, setEditBase] = useState<string | null>(null);
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [versionOpen, setVersionOpen] = useState(false);
   const [version, setVersion] = useState<DocVersion | null>(null);
@@ -35,7 +36,8 @@ const Doc_Detail = ({ docId, docState, sections, docs, onChanged, onDeleted, onO
   }
 
   const save = async (draft: DocDraft) => {
-    if (await saveDoc(draftToPayload(draft))) {
+    const payload = editBase ? { ...draftToPayload(draft), baseUpdatedAt: editBase } : draftToPayload(draft);
+    if (await saveDoc(payload)) {
       setEditing(false);
       onChanged();
     }
@@ -83,7 +85,10 @@ const Doc_Detail = ({ docId, docState, sections, docs, onChanged, onDeleted, onO
       <Doc_Breadcrumb doc={doc} sections={sections} docs={docs} onOpen={onOpen} />
       <Doc_View
         doc={doc}
-        onEdit={() => setEditing(true)}
+        onEdit={() => {
+          setEditBase(doc.updatedAt);
+          setEditing(true);
+        }}
         versionsOpen={versionsOpen}
         onToggleVersions={() => setVersionsOpen(!versionsOpen)}
         checking={checking}

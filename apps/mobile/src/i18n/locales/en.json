@@ -8,7 +8,8 @@
     "generic": "Something went wrong. Try again.",
     "chatBusy": "Jarvis is still answering in this conversation. Wait for the reply or tap Stop.",
     "keyMissing": "The AI key is missing. Set it up on the website, in Assistant → Settings → AI.",
-    "replyTimeout": "The reply is taking too long. Open the conversation again in a little while."
+    "replyTimeout": "The reply is taking too long. Open the conversation again in a little while.",
+    "openLink": "Couldn't open the link."
   },
   "login": {
     "title": "Sign in",
@@ -23,7 +24,7 @@
     "errorCredentials": "Wrong username or password.",
     "errorMissing": "Enter your username and password.",
     "errorServer": "Enter the server address.",
-    "insecureServer": "No padlock (http://) and outside your home network: the password travels in plain text. Use https://."
+    "insecureServer": "No padlock (http://) and outside your home network: the password would travel in plain text, so the app won't sign in. Use https://."
   },
   "nav": {
     "openMenu": "Open menu",
@@ -31,6 +32,7 @@
     "signedInAs": "Signed in as {{name}}",
     "noConversations": "No conversations yet. Write to Jarvis to start one.",
     "answering": "answering…",
+    "showMore": "Show more",
     "groups": {
       "today": "Today",
       "yesterday": "Yesterday",

@@ -8,6 +8,7 @@ import type {
   VitalKind,
   VitalReading,
 } from '../../../../Hooks/Health/healthLogTypes';
+import { fixed } from '../Shared/healthFormat';
 
 export type BodySection = 'measurements' | 'photos';
 export type MeasurementField = keyof BodyMeasurementFields;
@@ -42,12 +43,12 @@ export const unitOf = (field: MeasurementField) => MEASUREMENT_FIELDS.find((item
 const decimals = (value: number) => (Number.isInteger(value) ? 0 : 1);
 
 export const formatMeasure = (value: number | null | undefined, unit: string) =>
-  value == null ? '—' : `${value.toFixed(decimals(value))} ${unit}`;
+  value == null ? '—' : `${fixed(value, decimals(value))} ${unit}`;
 
 export const formatMeasureChange = (delta: number | null | undefined, unit: string) => {
   if (delta == null) return '';
   const rounded = Math.round(delta * 10) / 10;
-  return `${rounded > 0 ? '+' : ''}${rounded.toFixed(decimals(rounded))} ${unit}`;
+  return `${rounded > 0 ? '+' : ''}${fixed(rounded, decimals(rounded))} ${unit}`;
 };
 
 export const changeClass = (delta: number | null | undefined) =>
@@ -127,5 +128,5 @@ export const levelTone = (level: VitalLevel) => {
 export const formatVital = (reading: VitalReading) => {
   if (reading.kind === 'BLOOD_PRESSURE') return `${reading.value}/${reading.value2 ?? '—'} mmHg`;
   if (reading.kind === 'GLUCOSE') return `${reading.value} mg/dL`;
-  return `${reading.value.toFixed(1)} °C`;
+  return `${fixed(reading.value, 1)} °C`;
 };

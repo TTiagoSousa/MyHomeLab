@@ -1,6 +1,7 @@
 import {
   IsEnum,
   IsString,
+  IsUrl,
   IsUUID,
   Matches,
   MaxLength,
@@ -35,5 +36,15 @@ export class CreateShortcutDto {
   @Matches(/^https?:\/\/\S+$/i, {
     message: 'O endereço tem de começar por http:// ou https://.',
   })
+  // O Matches só olha para o começo: um endereço como "http://[x" passava e
+  // rebentava o `new URL` na página Hoje.
+  @IsUrl(
+    {
+      protocols: ['http', 'https'],
+      require_protocol: true,
+      require_tld: false,
+    },
+    { message: 'O endereço não é válido.' },
+  )
   url?: string;
 }

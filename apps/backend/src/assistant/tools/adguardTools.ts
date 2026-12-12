@@ -39,6 +39,23 @@ const cleanDomain = (value: string) =>
     .replace(/[/:].*$/, '')
     .replace(/^\*\./, '');
 
+/**
+ * Um domínio a sério (letras, números, "-", "_" e pontos). Um "\n" ou um "$" no meio
+ * metia regras a mais nas regras próprias ("x.com^\n@@||banco.pt^").
+ */
+const DOMAIN =
+  /^(?:[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?\.)*[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?$/;
+
+const validDomain = (domain: string) =>
+  domain.length <= 253 && DOMAIN.test(domain);
+
+/** O que o AdGuard devolve (as regras de antes, para desfazer) com um teto, para o modelo. */
+const ANSWER_MAX = 6000;
+const capped = (text: string) =>
+  text.length > ANSWER_MAX
+    ? `${text.slice(0, ANSWER_MAX)}… (cortado em ${ANSWER_MAX} caracteres)`
+    : text;
+
 const isComment = (rule: string) =>
   !rule.trim() || rule.trim().startsWith('!') || rule.trim().startsWith('#');
 
@@ -151,6 +168,7 @@ export async function checkDomain(
   input: { domain: string },
 ): Promise<string> {
   const domain = cleanDomain(input.domain);
+  if (!validDomain(domain)) return `"${input.domain}" não é um domínio.`;
   const result = await target.client.checkHost(domain);
   const rules = (result.rules ?? []).map((rule) => rule.text).filter(Boolean);
   const verdict = BLOCKED_REASONS.has(result.reason)
@@ -258,6 +276,9 @@ export async function setDomainRule(
 ): Promise<string> {
   const domain = cleanDomain(input.domain);
   if (!domain) return 'Diz o domínio.';
+  if (!validDomain(domain)) {
+    return `"${input.domain}" não é um domínio (só letras, números, "-", "_" e pontos).`;
+  }
   const block = `||${domain}^`;
   const allow = `@@||${domain}^`;
   const before = (await target.client.filteringStatus()).user_rules ?? [];
@@ -283,7 +304,7 @@ export async function setDomainRule(
       : input.action === 'allow'
         ? `${domain} passa a estar sempre permitido (${allow}), mesmo que uma lista o bloqueie.`
         : `Saíram as regras próprias de ${domain}; volta a valer o que as listas disserem.`;
-  return `${done}\nRegras próprias antes: ${JSON.stringify(before)}`;
+  return capped(`${done}\nRegras próprias antes: ${JSON.stringify(before)}`);
 }
 
 /** Substitui as regras próprias todas (sintaxe do AdGuard). Devolve as de antes. */
@@ -291,10 +312,16 @@ export async function setUserRules(
   target: AdguardTarget,
   input: { rules: string[] },
 ): Promise<string> {
+  // Uma regra por linha: um "\n" dentro de uma metia outra às escondidas.
+  if (input.rules.some((rule) => /[\r\n]/.test(rule))) {
+    return 'Uma regra por item da lista, sem quebras de linha lá dentro.';
+  }
   const before = (await target.client.filteringStatus()).user_rules ?? [];
   const rules = input.rules.map((rule) => rule.trimEnd());
   await target.client.setUserRules(rules);
-  return `Regras próprias gravadas (${rules.filter((rule) => !isComment(rule)).length}).\nAntes: ${JSON.stringify(before)}`;
+  return capped(
+    `Regras próprias gravadas (${rules.filter((rule) => !isComment(rule)).length}).\nAntes: ${JSON.stringify(before)}`,
+  );
 }
 
 export async function manageFilter(

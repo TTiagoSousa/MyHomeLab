@@ -54,6 +54,17 @@ describe('buildGmailQuery', () => {
   });
 });
 
+describe('resolveLabelIds e as etiquetas do sistema', () => {
+  it.each(['TRASH', 'spam', ' Trash /x'])(
+    'recusa "%s" (seria apagar sem cartão)',
+    async (path) => {
+      await expect(
+        resolveLabelIds('token', path, 'ALL_LEVELS', new Map()),
+      ).rejects.toThrow(/sistema/);
+    },
+  );
+});
+
 describe('resolveLabelIds e as maiúsculas', () => {
   const realFetch = global.fetch;
   afterEach(() => {
@@ -108,5 +119,50 @@ describe('resolveLabelIds e as maiúsculas', () => {
       cache,
     );
     expect(calls.filter((call) => call.method === 'PATCH')).toHaveLength(1);
+  });
+
+  it('quando a mãe muda de nome, as filhas acompanham-na', async () => {
+    const calls: { url: string; method: string; body?: string }[] = [];
+    global.fetch = jest.fn((url: string, init?: RequestInit) => {
+      calls.push({
+        url,
+        method: init?.method ?? 'GET',
+        body: init?.body as string | undefined,
+      });
+      if (url.endsWith('/labels') && !init?.method) {
+        return Promise.resolve(
+          response({
+            labels: [
+              { id: 'R', name: 'Redes sociais' },
+              { id: 'D', name: 'Redes sociais/DIscord' },
+              { id: 'P', name: 'Redes sociais/DIscord/Publicidade' },
+              { id: 'F', name: 'Redes sociais/Discord/Falha no pagamento' },
+              { id: 'O', name: 'Redes sociais/Discordia' },
+            ],
+          }),
+        );
+      }
+      return Promise.resolve(response({}));
+    });
+
+    const cache = await loadLabelCache('token');
+    const ids = await resolveLabelIds(
+      'token',
+      'Redes sociais/Discord/Publicidade',
+      'ALL_LEVELS',
+      cache,
+    );
+
+    expect(ids).toEqual(['R', 'D', 'P']);
+    const renames = calls
+      .filter((call) => call.method === 'PATCH')
+      .map((call) => [
+        call.url.split('/labels/')[1],
+        (JSON.parse(call.body!) as { name: string }).name,
+      ]);
+    expect(renames).toEqual([
+      ['D', 'Redes sociais/Discord'],
+      ['P', 'Redes sociais/Discord/Publicidade'],
+    ]);
   });
 });

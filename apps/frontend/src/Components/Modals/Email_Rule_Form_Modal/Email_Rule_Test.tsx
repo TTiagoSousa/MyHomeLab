@@ -21,6 +21,7 @@ const Email_Rule_Test = ({ preview, error }: Email_Rule_Test_Props) => {
           ? t('form.test.none')
           : t(preview.capped ? 'form.test.capped' : 'form.test.result', { count: preview.count })}
       </p>
+      {preview.capped && <p className='Email_Rule_Test_warning'>{t('form.test.cappedHint')}</p>}
       {preview.samples.length > 0 && (
         <ul>
           {preview.samples.map((sample, index) => (

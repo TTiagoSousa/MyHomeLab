@@ -1,4 +1,9 @@
-import { RunOutputs, TOKEN_SOURCE, resolveToken } from './templateToken';
+import {
+  RunOutputs,
+  TOKEN_FLAGS,
+  TOKEN_SOURCE,
+  resolveToken,
+} from './templateToken';
 
 export type { RunOutputs } from './templateToken';
 
@@ -23,7 +28,7 @@ export function renderTemplate(
 ): string {
   if (typeof template !== 'string') return '';
   return template.replace(
-    new RegExp(TOKEN_SOURCE, 'g'),
+    new RegExp(TOKEN_SOURCE, TOKEN_FLAGS),
     (_, node: string, path: string, filters: string) => {
       const value = resolveToken(outputs, node, path, filters ?? '');
       const text = valueText(value);

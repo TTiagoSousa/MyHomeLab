@@ -66,6 +66,7 @@ const Email_Rule_Actions = ({ form, set }: Email_Rule_Actions_Props) => {
           <Global_Input
             id='email-rule-inbox-days'
             type='number'
+            min='1'
             value={form.removeAfterDays}
             onChange={(event) => set({ removeAfterDays: event.target.value })}
             placeholder={t('form.inboxDaysPlaceholder')}
@@ -91,6 +92,7 @@ const Email_Rule_Actions = ({ form, set }: Email_Rule_Actions_Props) => {
           <Global_Input
             id='email-rule-star-days'
             type='number'
+            min='1'
             value={form.starredExpiresAfterDays}
             onChange={(event) => set({ starredExpiresAfterDays: event.target.value })}
             placeholder={t('form.neverPlaceholder')}
@@ -101,6 +103,7 @@ const Email_Rule_Actions = ({ form, set }: Email_Rule_Actions_Props) => {
           <Global_Input
             id='email-rule-important-days'
             type='number'
+            min='1'
             value={form.importantExpiresAfterDays}
             onChange={(event) => set({ importantExpiresAfterDays: event.target.value })}
             placeholder={t('form.neverPlaceholder')}

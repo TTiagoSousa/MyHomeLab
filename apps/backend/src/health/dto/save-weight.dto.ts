@@ -5,6 +5,7 @@ import {
   IsUUID,
   Matches,
 } from 'class-validator';
+import { NotInFuture } from './notInFuture';
 
 /**
  * Uma pesagem: o peso e/ou a composição corporal da balança. Os limites de cada
@@ -90,6 +91,7 @@ export class SaveWeightDto {
 
   /** Quando se pesou, como instante ISO (UTC). */
   @IsISO8601()
+  @NotInFuture()
   measuredAt!: string;
 
   /** O fuso do browser no formato da Huawei ("+0100"), para o dia local. */

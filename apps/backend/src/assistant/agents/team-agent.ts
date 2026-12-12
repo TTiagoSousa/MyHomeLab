@@ -118,6 +118,7 @@ async function withDocsToRead(
     context.userId,
     text,
     context.agentKey,
+    context.scheduleIds,
   );
   for (const doc of docs) {
     if (text.includes(`(${doc.id})`)) context.docsUsed?.set(doc.id, doc.title);
@@ -385,6 +386,50 @@ async function runOnce(
       confirm,
     ),
   );
+  // As notas dos MCP ligados diretamente dependem do que está ligado agora (as contas
+  // Google, os MCP próprios…): vão no pedido, depois da conversa, como o índice dos
+  // documentos — as instruções ficam iguais byte a byte e a cache vale.
+  const mcpNotes = (
+    (trek
+      ? `
+
+O TREK: as ferramentas do próprio TREK estão ligadas diretamente (mcp__${TREK_SERVER}__<nome>, ex.: mcp__${TREK_SERVER}__list_trips). Usa-as em vez de trek_tools/trek_read/trek_write.`
+      : agent.tools.some((tool) => TREK_PROXY_TOOLS.has(tool))
+        ? `
+
+O TREK: usa as ferramentas do MyHomeLab — trek_tools para ver o que há, trek_tool_help para os argumentos de uma, trek_read para ler e trek_write para mudar.`
+        : '') +
+    (openGym
+      ? `
+
+O openGym: as ferramentas do próprio openGym estão ligadas diretamente (mcp__${OPENGYM_SERVER}__<nome>, ex.: mcp__${OPENGYM_SERVER}__list_routines). Usa só essas; as opengym_* não estão disponíveis.`
+      : '') +
+    (stirling
+      ? `
+
+O Stirling-PDF: o MCP do próprio Stirling também está ligado (mcp__${STIRLING_SERVER}__<nome>). Para ficheiros do Paperless ou do Nextcloud, e para guardar o resultado lá, usa as stirling_* do MyHomeLab (stirling_run); o MCP serve para o resto que só ele tenha.`
+      : '') +
+    (giteaMirror
+      ? `
+
+O Gitea Mirror: o MCP do próprio Gitea Mirror também está ligado (mcp__${GITEA_MIRROR_SERVER}__<nome>, ex.: mcp__${GITEA_MIRROR_SERVER}__list_failures). Para o resumo, a atividade e importar do GitHub usa as gitea_mirror_*; o MCP serve para o que só ele tenha.`
+      : '') +
+    (coolify
+      ? `
+
+O Coolify: o MCP do próprio Coolify também está ligado (mcp__${COOLIFY_SERVER}__<nome>, ex.: mcp__${COOLIFY_SERVER}__get_infrastructure_overview). Para o resumo, os deploys, os logs e as variáveis usa as coolify_*; o MCP serve para o que só ele tenha (criar apps e bases de dados, backups das bases de dados, tarefas agendadas, proxy, DNS, rollback).`
+      : '') +
+    (google
+      ? `
+
+${googleMcpPrompt(google.accounts)}`
+      : '') +
+    (custom ? custom.prompt : '')
+  ).trim();
+  const mcpSection = mcpNotes
+    ? [{ role: 'system', content: mcpNotes } as unknown as MessageParam]
+    : [];
+
   // No chat ao vivo, as mensagens dele chegam ao Jarvis pelo stdin do Claude Code; os
   // subagentes continuam a lê-las com o resultado da ferramenta seguinte.
   const nativeInput = depth === 0 && Boolean(context.liveInput);
@@ -394,43 +439,7 @@ async function runOnce(
     composeAgentPrompt(
       worker,
       context.team.filter((member) => !absorbed.includes(member)),
-    ) +
-      flatSection(absorbed) +
-      (trek
-        ? `
-
-O TREK: as ferramentas do próprio TREK estão ligadas diretamente (mcp__${TREK_SERVER}__<nome>, ex.: mcp__${TREK_SERVER}__list_trips). Usa-as em vez de trek_tools/trek_read/trek_write.`
-        : agent.tools.some((tool) => TREK_PROXY_TOOLS.has(tool))
-          ? `
-
-O TREK: usa as ferramentas do MyHomeLab — trek_tools para ver o que há, trek_tool_help para os argumentos de uma, trek_read para ler e trek_write para mudar.`
-          : '') +
-      (openGym
-        ? `
-
-O openGym: as ferramentas do próprio openGym estão ligadas diretamente (mcp__${OPENGYM_SERVER}__<nome>, ex.: mcp__${OPENGYM_SERVER}__list_routines). Usa só essas; as opengym_* não estão disponíveis.`
-        : '') +
-      (stirling
-        ? `
-
-O Stirling-PDF: o MCP do próprio Stirling também está ligado (mcp__${STIRLING_SERVER}__<nome>). Para ficheiros do Paperless ou do Nextcloud, e para guardar o resultado lá, usa as stirling_* do MyHomeLab (stirling_run); o MCP serve para o resto que só ele tenha.`
-        : '') +
-      (giteaMirror
-        ? `
-
-O Gitea Mirror: o MCP do próprio Gitea Mirror também está ligado (mcp__${GITEA_MIRROR_SERVER}__<nome>, ex.: mcp__${GITEA_MIRROR_SERVER}__list_failures). Para o resumo, a atividade e importar do GitHub usa as gitea_mirror_*; o MCP serve para o que só ele tenha.`
-        : '') +
-      (coolify
-        ? `
-
-O Coolify: o MCP do próprio Coolify também está ligado (mcp__${COOLIFY_SERVER}__<nome>, ex.: mcp__${COOLIFY_SERVER}__get_infrastructure_overview). Para o resumo, os deploys, os logs e as variáveis usa as coolify_*; o MCP serve para o que só ele tenha (criar apps e bases de dados, backups das bases de dados, tarefas agendadas, proxy, DNS, rollback).`
-        : '') +
-      (google
-        ? `
-
-${googleMcpPrompt(google.accounts)}`
-        : '') +
-      (custom ? custom.prompt : ''),
+    ) + flatSection(absorbed),
     withTurnMessages(
       readFirst(guarded, toRead, read),
       nativeInput ? undefined : context.turnMessages,
@@ -441,12 +450,19 @@ ${googleMcpPrompt(google.accounts)}`
       ? [
           ...(await withDocsToRead(
             messages,
-            { ...context, agentKey: agent.key, docsUsed: read },
+            {
+              ...context,
+              agentKey: agent.key,
+              docsUsed: read,
+              // Os documentos do disparo são do agente que ele chama, não de quem esse delega.
+              scheduleIds: depth ? [] : context.scheduleIds,
+            },
             toRead,
           )),
           ...docsIndex,
+          ...mcpSection,
         ]
-      : messages,
+      : [...messages, ...mcpSection],
     {
       onToolUse: (toolName, input) => {
         const action =

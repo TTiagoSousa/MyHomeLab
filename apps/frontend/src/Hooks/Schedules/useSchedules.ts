@@ -17,6 +17,7 @@ export const useSchedules = (link?: { linkType: DocLinkType; targetId: string })
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [checkedAt, setCheckedAt] = useState(0);
   const { setAlert } = useAlert();
 
   const fetchSchedules = async () => {
@@ -31,6 +32,7 @@ export const useSchedules = (link?: { linkType: DocLinkType; targetId: string })
       setError(errorMessage(error));
     } finally {
       setLoading(false);
+      setCheckedAt(Date.now());
     }
   };
 
@@ -52,7 +54,7 @@ export const useSchedules = (link?: { linkType: DocLinkType; targetId: string })
     if (!schedules.some((schedule) => schedule.runs[0]?.status === 'RUNNING')) return;
     const timer = setTimeout(fetchSchedules, RUNNING_REFRESH_MS);
     return () => clearTimeout(timer);
-  }, [schedules]);
+  }, [schedules, checkedAt]);
 
   const saveSchedule = async (payload: SchedulePayload, id?: string): Promise<string | null> => {
     setSaving(true);

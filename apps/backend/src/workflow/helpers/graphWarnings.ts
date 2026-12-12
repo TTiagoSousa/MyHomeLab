@@ -1,5 +1,5 @@
 import { ITEM_PORT, WorkflowGraph } from '../workflow.types';
-import { TOKEN_SOURCE } from './templateToken';
+import { TOKEN_FLAGS, TOKEN_SOURCE } from './templateToken';
 
 /** Todos os textos da config de um nó (também dentro de listas e objetos). */
 const textsOf = (value: unknown): string[] => {
@@ -41,7 +41,9 @@ export function graphWarnings(graph: WorkflowGraph): string[] {
     }
     const seen = new Set<string>();
     for (const text of textsOf(node.config)) {
-      for (const match of text.matchAll(new RegExp(TOKEN_SOURCE, 'g'))) {
+      for (const match of text.matchAll(
+        new RegExp(TOKEN_SOURCE, TOKEN_FLAGS),
+      )) {
         const ref = match[1];
         if (upstream.has(ref) || seen.has(ref)) continue;
         seen.add(ref);

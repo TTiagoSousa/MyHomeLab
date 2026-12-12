@@ -30,6 +30,7 @@ import { updateDocs } from './helpers/updateDocs';
 import { isAvailable, updateLabel } from './helpers/updateFields';
 import { newerVersion } from './helpers/newerVersion';
 import { now } from './helpers/updateDates';
+import { verifiedOnce } from './helpers/verifiedOnce';
 
 /**
  * As peças dentro do Home Assistant (add-ons, repositórios do HACS, firmware…):
@@ -221,6 +222,7 @@ export class HaComponentsService {
       if (
         open &&
         open.status !== AppUpdateStatus.LATER &&
+        !verifiedOnce(open) &&
         installed &&
         compareVersions(installed, open.toVersion) >= 0
       ) {

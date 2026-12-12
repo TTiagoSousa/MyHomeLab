@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'async_hooks';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { Observable, Subject, filter, map } from 'rxjs';
@@ -61,6 +62,22 @@ const SECRET_ACTIONS = new Set(
   ),
 );
 
+interface UsageSum {
+  tokensIn: number;
+  tokensOut: number;
+  costEur: number;
+}
+
+/** Um trabalho em curso (track): os tokens que gastou, dentro do trabalho que o chamou. */
+interface RunFrame {
+  userId: string;
+  agent: AgentKey;
+  sum: UsageSum;
+  parent?: RunFrame;
+}
+
+const emptySum = (): UsageSum => ({ tokensIn: 0, tokensOut: 0, costEur: 0 });
+
 interface UserAgents {
   state: Map<AgentKey, AgentActivity>;
   // Um agente pode ser chamado duas vezes ao mesmo tempo (uma pergunta no site e um
@@ -93,11 +110,17 @@ export class AgentActivityService {
     { action: string; count: number }
   >();
 
-  /** Os tokens e o custo do trabalho em curso de cada agente ("userId:agente"). */
-  private readonly usage = new Map<
-    string,
-    { tokensIn: number; tokensOut: number; costEur: number }
-  >();
+  /**
+   * Os tokens que chegaram fora de um trabalho seguido ("userId:agente"): vão para o
+   * primeiro trabalho desse agente a acabar.
+   */
+  private readonly usage = new Map<string, UsageSum>();
+
+  /**
+   * O trabalho em curso de cada chamada: duas corridas do mesmo agente ao mesmo tempo
+   * (o chat e um disparo) contam cada uma os seus tokens, sem se misturarem.
+   */
+  private readonly runs = new AsyncLocalStorage<RunFrame>();
 
   private readonly logger = new Logger(AgentActivityService.name);
 
@@ -186,32 +209,46 @@ export class AgentActivityService {
 
   /**
    * Os tokens de uma resposta do modelo para um agente a trabalhar: somam-se e vão na
-   * linha do fim (DONE). Dois trabalhos do mesmo agente ao mesmo tempo juntam-se no
-   * primeiro a acabar (raro; o total por agente fica certo em Uso da IA).
+   * linha do fim (DONE) do trabalho em que foram gastos (o track mais próximo deste
+   * agente na cadeia de chamadas). Fora de um trabalho seguido, ficam à espera do
+   * primeiro deste agente a acabar.
    */
   addUsage(userId: string, agent: AgentKey, usage: RunUsage): void {
+    let frame = this.runs.getStore();
+    while (frame && (frame.userId !== userId || frame.agent !== agent)) {
+      frame = frame.parent;
+    }
     const id = `${userId}:${agent}`;
-    const sum = this.usage.get(id) ?? { tokensIn: 0, tokensOut: 0, costEur: 0 };
-    this.usage.set(id, {
+    const sum = frame?.sum ?? this.usage.get(id) ?? emptySum();
+    const next = {
       tokensIn: sum.tokensIn + usage.input,
       tokensOut: sum.tokensOut + usage.output,
       costEur:
         sum.costEur +
-        estimateCost(usage.model ?? '', {
+        estimateCost(usage.model || 'sonnet', {
           tokensIn: usage.fresh ?? usage.input,
           tokensOut: usage.output,
           cacheRead: usage.cacheRead ?? 0,
           cacheWrite: usage.cacheWrite ?? 0,
         }),
-    });
+    };
+    if (frame) frame.sum = next;
+    else this.usage.set(id, next);
   }
 
-  /** Os tokens somados desde a última vez (e esquece-os). */
-  private takeUsage(userId: string, agent: AgentKey) {
-    const id = `${userId}:${agent}`;
-    const sum = this.usage.get(id);
+  /** Os tokens deste trabalho, mais os que chegaram fora de um (e esquece-os). */
+  private takeUsage(frame: RunFrame) {
+    const id = `${frame.userId}:${frame.agent}`;
+    const loose = this.usage.get(id);
     this.usage.delete(id);
-    return sum && sum.tokensIn + sum.tokensOut > 0
+    const sum = loose
+      ? {
+          tokensIn: frame.sum.tokensIn + loose.tokensIn,
+          tokensOut: frame.sum.tokensOut + loose.tokensOut,
+          costEur: frame.sum.costEur + loose.costEur,
+        }
+      : frame.sum;
+    return sum.tokensIn + sum.tokensOut > 0
       ? sum
       : { tokensIn: null, tokensOut: null, costEur: null };
   }
@@ -264,8 +301,14 @@ export class AgentActivityService {
       requestedBy: request?.from ?? null,
     });
     const started = Date.now();
+    const frame: RunFrame = {
+      userId,
+      agent,
+      sum: emptySum(),
+      parent: this.runs.getStore(),
+    };
     try {
-      const result = await work();
+      const result = await this.runs.run(frame, work);
       this.log({
         userId,
         agent,
@@ -274,7 +317,7 @@ export class AgentActivityService {
           ? '(resumo não guardado: o trabalho leu segredos)'
           : (resultSummary(result) ?? ''),
         durationMs: Date.now() - started,
-        ...this.takeUsage(userId, agent),
+        ...this.takeUsage(frame),
       });
       return result;
     } catch (error) {
@@ -284,7 +327,7 @@ export class AgentActivityService {
         kind: 'FAILED',
         text: error instanceof Error ? error.message : String(error),
         durationMs: Date.now() - started,
-        ...this.takeUsage(userId, agent),
+        ...this.takeUsage(frame),
       });
       throw error;
     } finally {

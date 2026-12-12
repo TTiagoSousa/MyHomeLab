@@ -16,7 +16,8 @@ import type {
   HuaweiStepsImportResult,
 } from '../../../Hooks/Health/healthTypes';
 import { formatDay } from '../../../Pages/Private/Health/Shared/healthFormat';
-import { extractDetailReadings, extractExercise, huaweiFilesOf } from './huaweiExport';
+import { extractDetailReadings, extractExercise, extractSleepRecords, huaweiFilesOf } from './huaweiExport';
+import Modal_Shell from '../Modal_Shell/Modal_Shell';
 
 type Source = 'huawei' | 'openGym';
 type Mode = 'automatic' | 'manual';
@@ -68,7 +69,7 @@ const Health_Import_Modal = ({ onClose, onImported }: Health_Import_Modal_Props)
     try {
       if (files.sleep.length) {
         setProgress(t('import.sendingSleep'));
-        setSleepResult(await importHuaweiSleep(files.sleep));
+        setSleepResult(await importHuaweiSleep(await extractSleepRecords(files.sleep)));
       }
       if (files.detail.length) {
         const readings = await extractDetailReadings(files.detail, (current, total) =>
@@ -112,205 +113,203 @@ const Health_Import_Modal = ({ onClose, onImported }: Health_Import_Modal_Props)
   };
 
   return (
-    <div className='Health_Import_Modal_Overlay' onClick={() => !importing && onClose()}>
-      <div className='Health_Import_Modal' onClick={(e) => e.stopPropagation()}>
-        <div className='Health_Import_Modal_Head'>
-          <span className='Health_Import_Modal_Title'>{t('import.title')}</span>
-          <span className='Health_Import_Modal_Text'>{t('import.description')}</span>
-        </div>
+    <Modal_Shell overlayClassName='Health_Import_Modal_Overlay' className='Health_Import_Modal' onClose={onClose} busy={importing}>
+      <div className='Health_Import_Modal_Head'>
+        <span className='Health_Import_Modal_Title'>{t('import.title')}</span>
+        <span className='Health_Import_Modal_Text'>{t('import.description')}</span>
+      </div>
 
-        <div className='Health_Import_Modal_Modes' role='tablist'>
-          {MODES.map((key) => (
+      <div className='Health_Import_Modal_Modes' role='tablist'>
+        {MODES.map((key) => (
+          <button
+            key={key}
+            type='button'
+            role='tab'
+            aria-selected={mode === key}
+            disabled={importing}
+            className={mode === key ? 'active' : ''}
+            onClick={() => setMode(key)}
+          >
+            {t(`import.modes.${key}`)}
+          </button>
+        ))}
+      </div>
+
+      {mode === 'manual' && (
+        <>
+          <div className='Health_Import_Modal_Body'>
+            <Health_Forms_Panel onSaved={onImported} />
+          </div>
+          <div className='Health_Import_Modal_Footer'>
+            <button type='button' className='Health_Import_Modal_Close' onClick={onClose}>
+              {t('import.close')}
+            </button>
+          </div>
+        </>
+      )}
+
+      {mode === 'automatic' && (
+      <>
+        <div className='Health_Import_Modal_Sources'>
+          {SOURCES.map((key) => (
             <button
               key={key}
               type='button'
-              role='tab'
-              aria-selected={mode === key}
               disabled={importing}
-              className={mode === key ? 'active' : ''}
-              onClick={() => setMode(key)}
+              aria-pressed={source === key}
+              className={`Health_Import_Modal_Source${source === key ? ' active' : ''}`}
+              onClick={() => setSource(key)}
             >
-              {t(`import.modes.${key}`)}
+              <span className='Health_Import_Modal_Source_top'>
+                <span className='Health_Import_Modal_Source_name'>{t(`import.sources.${key}`)}</span>
+                {key === 'openGym' && openGym.connection?.connected && <Health_OpenGym_Status status={openGym.status} />}
+              </span>
+              <span className='Health_Import_Modal_Source_hint'>{t(`import.sourceHints.${key}`)}</span>
             </button>
           ))}
         </div>
 
-        {mode === 'manual' && (
-          <>
-            <div className='Health_Import_Modal_Body'>
-              <Health_Forms_Panel onSaved={onImported} />
-            </div>
-            <div className='Health_Import_Modal_Footer'>
-              <button type='button' className='Health_Import_Modal_Close' onClick={onClose}>
-                {t('import.close')}
-              </button>
-            </div>
-          </>
-        )}
+        <span className='Health_Import_Modal_Soon'>
+          {t('import.soonSources', { sources: SOON_SOURCES.map((key) => t(`import.sources.${key}`)).join(' · ') })}
+        </span>
 
-        {mode === 'automatic' && (
-        <>
-          <div className='Health_Import_Modal_Sources'>
-            {SOURCES.map((key) => (
-              <button
-                key={key}
-                type='button'
+        {source === 'openGym' && <Health_Import_OpenGym openGym={openGym} onSynced={onImported} onClose={onClose} />}
+
+        {source === 'huawei' && (
+          <div className='Health_Import_Modal_Body'>
+            <span className='Health_Import_Modal_Text'>{t('import.huaweiHelp')}</span>
+
+            <label className={`Health_Import_Modal_Pick ${importing ? 'disabled' : ''}`}>
+              <input
+                type='file'
+                multiple
                 disabled={importing}
-                aria-pressed={source === key}
-                className={`Health_Import_Modal_Source${source === key ? ' active' : ''}`}
-                onClick={() => setSource(key)}
-              >
-                <span className='Health_Import_Modal_Source_top'>
-                  <span className='Health_Import_Modal_Source_name'>{t(`import.sources.${key}`)}</span>
-                  {key === 'openGym' && openGym.connection?.connected && <Health_OpenGym_Status status={openGym.status} />}
-                </span>
-                <span className='Health_Import_Modal_Source_hint'>{t(`import.sourceHints.${key}`)}</span>
-              </button>
-            ))}
-          </div>
+                ref={(input) => input?.setAttribute('webkitdirectory', '')}
+                onChange={(e) => {
+                  setFiles(huaweiFilesOf(e.target.files));
+                  setSleepResult(null);
+                  setHeartResult(null);
+                  setSkinResult(null);
+                  setOxygenResult(null);
+                  setStressResult(null);
+                  setStepsResult(null);
+                  setExerciseResult(null);
+                }}
+              />
+              {t('import.chooseFolder')}
+            </label>
 
-          <span className='Health_Import_Modal_Soon'>
-            {t('import.soonSources', { sources: SOON_SOURCES.map((key) => t(`import.sources.${key}`)).join(' · ') })}
-          </span>
+            {files && !nothingFound && (
+              <span className='Health_Import_Modal_Info'>
+                {t('import.filesFound', {
+                  sleep: files.sleep.length,
+                  detail: files.detail.length,
+                  exercise: files.workouts.length + files.activity.length,
+                })}
+              </span>
+            )}
+            {nothingFound && <span className='Health_Import_Modal_Info error'>{t('import.noFiles')}</span>}
+            {progress && <span className='Health_Import_Modal_Info'>{progress}</span>}
 
-          {source === 'openGym' && <Health_Import_OpenGym openGym={openGym} onSynced={onImported} onClose={onClose} />}
-
-          {source === 'huawei' && (
-            <div className='Health_Import_Modal_Body'>
-              <span className='Health_Import_Modal_Text'>{t('import.huaweiHelp')}</span>
-
-              <label className={`Health_Import_Modal_Pick ${importing ? 'disabled' : ''}`}>
-                <input
-                  type='file'
-                  multiple
-                  disabled={importing}
-                  ref={(input) => input?.setAttribute('webkitdirectory', '')}
-                  onChange={(e) => {
-                    setFiles(huaweiFilesOf(e.target.files));
-                    setSleepResult(null);
-                    setHeartResult(null);
-                    setSkinResult(null);
-                    setOxygenResult(null);
-                    setStressResult(null);
-                    setStepsResult(null);
-                    setExerciseResult(null);
-                  }}
-                />
-                {t('import.chooseFolder')}
-              </label>
-
-              {files && !nothingFound && (
-                <span className='Health_Import_Modal_Info'>
-                  {t('import.filesFound', {
-                    sleep: files.sleep.length,
-                    detail: files.detail.length,
-                    exercise: files.workouts.length + files.activity.length,
-                  })}
-                </span>
-              )}
-              {nothingFound && <span className='Health_Import_Modal_Info error'>{t('import.noFiles')}</span>}
-              {progress && <span className='Health_Import_Modal_Info'>{progress}</span>}
-
-              {sleepResult && (
-                <span className='Health_Import_Modal_Info success'>
-                  {t('import.doneSleep', {
-                    nights: sleepResult.nights,
-                    naps: sleepResult.naps,
-                    created: sleepResult.created,
-                    updated: sleepResult.updated,
-                    from: day(sleepResult.from),
-                    to: day(sleepResult.to),
-                  })}
-                </span>
-              )}
-              {heartResult && (
-                <span className='Health_Import_Modal_Info success'>
-                  {t('import.doneHeart', {
-                    days: heartResult.days,
-                    created: heartResult.created,
-                    updated: heartResult.updated,
-                    from: day(heartResult.from),
-                    to: day(heartResult.to),
-                  })}
-                </span>
-              )}
-              {skinResult && (
-                <span className='Health_Import_Modal_Info success'>
-                  {t('import.doneSkinTemperature', {
-                    days: skinResult.days,
-                    created: skinResult.created,
-                    updated: skinResult.updated,
-                    from: day(skinResult.from),
-                    to: day(skinResult.to),
-                  })}
-                </span>
-              )}
-              {oxygenResult && (
-                <span className='Health_Import_Modal_Info success'>
-                  {t('import.doneBloodOxygen', {
-                    days: oxygenResult.days,
-                    created: oxygenResult.created,
-                    updated: oxygenResult.updated,
-                    from: day(oxygenResult.from),
-                    to: day(oxygenResult.to),
-                  })}
-                </span>
-              )}
-              {stressResult && (
-                <span className='Health_Import_Modal_Info success'>
-                  {t('import.doneStress', {
-                    days: stressResult.days,
-                    created: stressResult.created,
-                    updated: stressResult.updated,
-                    from: day(stressResult.from),
-                    to: day(stressResult.to),
-                  })}
-                </span>
-              )}
-              {stepsResult && (
-                <span className='Health_Import_Modal_Info success'>
-                  {t('import.doneSteps', {
-                    days: stepsResult.days,
-                    created: stepsResult.created,
-                    updated: stepsResult.updated,
-                    from: day(stepsResult.from),
-                    to: day(stepsResult.to),
-                  })}
-                </span>
-              )}
-              {exerciseResult && (
-                <span className='Health_Import_Modal_Info success'>
-                  {t('import.doneExercise', {
-                    workouts: exerciseResult.workouts,
-                    from: day(exerciseResult.from),
-                    to: day(exerciseResult.to),
-                  })}
-                </span>
-              )}
-            </div>
-          )}
-
-          {source === 'huawei' && (
-          <div className='Health_Import_Modal_Footer'>
-            <button type='button' className='Health_Import_Modal_Close' onClick={onClose} disabled={importing}>
-              {t(done ? 'import.close' : 'import.cancel')}
-            </button>
-            {!done && (
-              <button
-                type='button'
-                className='Health_Import_Modal_Submit'
-                onClick={submit}
-                disabled={importing || !files || !!nothingFound}
-              >
-                {t(importing ? 'import.importing' : 'import.submit')}
-              </button>
+            {sleepResult && (
+              <span className='Health_Import_Modal_Info success'>
+                {t('import.doneSleep', {
+                  nights: sleepResult.nights,
+                  naps: sleepResult.naps,
+                  created: sleepResult.created,
+                  updated: sleepResult.updated,
+                  from: day(sleepResult.from),
+                  to: day(sleepResult.to),
+                })}
+              </span>
+            )}
+            {heartResult && (
+              <span className='Health_Import_Modal_Info success'>
+                {t('import.doneHeart', {
+                  days: heartResult.days,
+                  created: heartResult.created,
+                  updated: heartResult.updated,
+                  from: day(heartResult.from),
+                  to: day(heartResult.to),
+                })}
+              </span>
+            )}
+            {skinResult && (
+              <span className='Health_Import_Modal_Info success'>
+                {t('import.doneSkinTemperature', {
+                  days: skinResult.days,
+                  created: skinResult.created,
+                  updated: skinResult.updated,
+                  from: day(skinResult.from),
+                  to: day(skinResult.to),
+                })}
+              </span>
+            )}
+            {oxygenResult && (
+              <span className='Health_Import_Modal_Info success'>
+                {t('import.doneBloodOxygen', {
+                  days: oxygenResult.days,
+                  created: oxygenResult.created,
+                  updated: oxygenResult.updated,
+                  from: day(oxygenResult.from),
+                  to: day(oxygenResult.to),
+                })}
+              </span>
+            )}
+            {stressResult && (
+              <span className='Health_Import_Modal_Info success'>
+                {t('import.doneStress', {
+                  days: stressResult.days,
+                  created: stressResult.created,
+                  updated: stressResult.updated,
+                  from: day(stressResult.from),
+                  to: day(stressResult.to),
+                })}
+              </span>
+            )}
+            {stepsResult && (
+              <span className='Health_Import_Modal_Info success'>
+                {t('import.doneSteps', {
+                  days: stepsResult.days,
+                  created: stepsResult.created,
+                  updated: stepsResult.updated,
+                  from: day(stepsResult.from),
+                  to: day(stepsResult.to),
+                })}
+              </span>
+            )}
+            {exerciseResult && (
+              <span className='Health_Import_Modal_Info success'>
+                {t('import.doneExercise', {
+                  workouts: exerciseResult.workouts,
+                  from: day(exerciseResult.from),
+                  to: day(exerciseResult.to),
+                })}
+              </span>
             )}
           </div>
-          )}
-        </>
         )}
-      </div>
-    </div>
+
+        {source === 'huawei' && (
+        <div className='Health_Import_Modal_Footer'>
+          <button type='button' className='Health_Import_Modal_Close' onClick={onClose} disabled={importing}>
+            {t(done ? 'import.close' : 'import.cancel')}
+          </button>
+          {!done && (
+            <button
+              type='button'
+              className='Health_Import_Modal_Submit'
+              onClick={submit}
+              disabled={importing || !files || !!nothingFound}
+            >
+              {t(importing ? 'import.importing' : 'import.submit')}
+            </button>
+          )}
+        </div>
+        )}
+      </>
+      )}
+    </Modal_Shell>
   );
 };
 

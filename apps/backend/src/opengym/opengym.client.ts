@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { Agent } from 'https';
 import { AppIntegrationError } from 'src/integrations/app-integration.error';
+import { createLanAxios } from 'src/integrations/lanAxios';
 
 /** O repositório das releases do openGym (as notas e as issues das atualizações). */
 export const OPENGYM_REPOSITORY = 'DuarteSantos8/openGym';
@@ -185,9 +186,8 @@ export const versionIn = (text: string) =>
 
 /** O cliente de um perfil openGym emparelhado (o token é o da app do telemóvel). */
 export function createOpenGymClient(baseUrl: string, token: string) {
-  const http = axios.create({
+  const http = createLanAxios({
     baseURL: `${normalizeOpenGymUrl(baseUrl)}/api`,
-    httpsAgent,
     timeout: 30_000,
     headers: { Authorization: `Bearer ${token}` },
   });

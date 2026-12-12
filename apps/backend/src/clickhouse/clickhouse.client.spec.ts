@@ -79,6 +79,37 @@ describe('clickhouse client', () => {
     );
   });
 
+  it('never retries a write refused by readonly (code 164) without readonly', async () => {
+    fetchMock.mockImplementationOnce(() =>
+      reply(
+        'Code: 164. DB::Exception: default: Cannot execute query in readonly mode. (READONLY)',
+        500,
+        { 'X-ClickHouse-Exception-Code': '164' },
+      ),
+    );
+    await expect(
+      createClickhouseClient('https://ch.exemplo.com', 'a', 'b').select(
+        'SELECT * FROM x WHERE 1 = 1',
+      ),
+    ).rejects.toThrow(/readonly/);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    'INSERT INTO t VALUES (1)',
+    'DROP TABLE t',
+    'ALTER TABLE t DELETE WHERE 1',
+    'KILL QUERY WHERE 1',
+    'SYSTEM SHUTDOWN',
+    '/* select */ DROP TABLE t',
+    '-- select\nTRUNCATE t',
+  ])('refuses "%s" as a read before sending it', async (sql) => {
+    const client = createClickhouseClient('https://ch.exemplo.com', 'a', 'b');
+    await expect(client.select(sql)).rejects.toThrow(/Só leitura/);
+    await expect(client.raw(sql)).rejects.toThrow(/Só leitura/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('explains a self-signed certificate instead of "fetch failed"', async () => {
     fetchMock.mockImplementationOnce(() =>
       Promise.reject(

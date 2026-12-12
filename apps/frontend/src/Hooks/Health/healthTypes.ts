@@ -944,3 +944,9 @@ export interface DiaryPayload {
   trigger: string | null;
   text: string | null;
 }
+
+export interface OpenGymPendingDelete {
+  id: string;
+  title: string | null;
+  startAt: string;
+}

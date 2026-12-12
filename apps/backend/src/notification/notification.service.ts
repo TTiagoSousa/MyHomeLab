@@ -29,17 +29,25 @@ export class NotificationService {
     title: string;
     message: string;
   }): Promise<void> {
-    const existing = await this.prisma.notification.findFirst({
-      where: { monitorId: input.monitorId, kind: input.kind, resolvedAt: null },
-    });
-    if (existing) {
-      await this.prisma.notification.update({
-        where: { id: existing.id },
-        data: { message: input.message },
+    // Duas verificações ao mesmo tempo não criam dois avisos iguais (ver openUserSubject).
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`monitor|${input.monitorId}|${input.kind}`}))`;
+      const existing = await tx.notification.findFirst({
+        where: {
+          monitorId: input.monitorId,
+          kind: input.kind,
+          resolvedAt: null,
+        },
       });
-      return;
-    }
-    await this.prisma.notification.create({ data: input });
+      if (existing) {
+        await tx.notification.update({
+          where: { id: existing.id },
+          data: { message: input.message },
+        });
+        return;
+      }
+      await tx.notification.create({ data: input });
+    });
   }
 
   async resolve(monitorId: string, kind: NotificationKind): Promise<void> {
@@ -66,22 +74,25 @@ export class NotificationService {
     title: string;
     message: string;
   }): Promise<void> {
-    const existing = await this.prisma.notification.findFirst({
-      where: {
-        serverConnectionId: input.serverConnectionId,
-        subject: input.subject,
-        kind: input.kind,
-        resolvedAt: null,
-      },
-    });
-    if (existing) {
-      await this.prisma.notification.update({
-        where: { id: existing.id },
-        data: { title: input.title, message: input.message },
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`server|${input.serverConnectionId}|${input.subject}|${input.kind}`}))`;
+      const existing = await tx.notification.findFirst({
+        where: {
+          serverConnectionId: input.serverConnectionId,
+          subject: input.subject,
+          kind: input.kind,
+          resolvedAt: null,
+        },
       });
-      return;
-    }
-    await this.prisma.notification.create({ data: input });
+      if (existing) {
+        await tx.notification.update({
+          where: { id: existing.id },
+          data: { title: input.title, message: input.message },
+        });
+        return;
+      }
+      await tx.notification.create({ data: input });
+    });
   }
 
   /**

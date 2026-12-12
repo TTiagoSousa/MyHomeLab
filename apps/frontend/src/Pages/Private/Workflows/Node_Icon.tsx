@@ -47,6 +47,14 @@ const Node_Icon = ({ node, agentColor, agentName }: Node_Icon_Props) => {
         return <Icon.Trek />;
       case 'adguard':
         return <Icon.Adguard />;
+      case 'nextcloud':
+        return <Icon.Nextcloud />;
+      case 'forgejo':
+        return <Icon.Forgejo />;
+      case 'dispatcharr':
+        return <Icon.Dispatcharr />;
+      case 'gametracker':
+        return <Icon.GameTracker />;
       case 'doc':
         return <Icon.Doc />;
       case 'update':
@@ -80,6 +88,8 @@ const Node_Icon = ({ node, agentColor, agentName }: Node_Icon_Props) => {
         return <Icon.Send />;
       case 'notify':
         return <Icon.Bell />;
+      case 'ping':
+        return <Icon.Heart />;
       case 'chat':
         return <Icon.Chat />;
       case 'todo':

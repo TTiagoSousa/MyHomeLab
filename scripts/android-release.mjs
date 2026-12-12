@@ -38,6 +38,17 @@ const version =
 if (!VERSION.test(version)) fail('No release tag found — pass one, e.g. v1.24.0.');
 const plain = version.slice(1);
 
+// The APK is built from the working tree: it has to be the tag's code, or the published
+// app would not match the version.
+const tagCommit = tryGit('rev-parse', '-q', '--verify', `refs/tags/${version}^{commit}`);
+if (!tagCommit) fail(`Tag ${version} does not exist here — git fetch --tags first.`);
+if (tryGit('rev-parse', 'HEAD') !== tagCommit) {
+  fail(`HEAD is not ${version}. Build it from the tag: git switch --detach ${version} (or a git worktree), then run this again.`);
+}
+if (tryGit('status', '--porcelain', '--untracked-files=no', '--', 'apps/mobile', 'packages/shared')) {
+  fail('apps/mobile or packages/shared has uncommitted changes — the APK would not be the tag\'s code.');
+}
+
 // --- build ------------------------------------------------------------------------------
 
 const mobileDir = join('apps', 'mobile');
@@ -108,14 +119,27 @@ if (!release) {
   fail(`No GitHub Release ${version} after 10 minutes — check the Release workflow, then run npm run release:android -- ${version}`);
 }
 
+// Upload under a temporary name first: the APK already on the release only goes away
+// once the new one is there (a failed upload no longer leaves the release without one).
+const uploadName = `${apkName}.uploading`;
+for (const asset of release.assets ?? []) {
+  if (asset.name === uploadName) await call('DELETE', `${api}/releases/assets/${asset.id}`);
+}
+const uploaded = await call(
+  'POST',
+  `https://uploads.github.com/repos/${owner}/${repo}/releases/${release.id}/assets?name=${encodeURIComponent(uploadName)}`,
+  readFileSync(apkPath),
+  { 'Content-Type': 'application/vnd.android.package-archive' },
+);
+if (!uploaded?.id) fail('GitHub did not return the uploaded asset.');
 for (const asset of release.assets ?? []) {
   if (asset.name === apkName) await call('DELETE', `${api}/releases/assets/${asset.id}`);
 }
 await call(
-  'POST',
-  `https://uploads.github.com/repos/${owner}/${repo}/releases/${release.id}/assets?name=${encodeURIComponent(apkName)}`,
-  readFileSync(apkPath),
-  { 'Content-Type': 'application/vnd.android.package-archive' },
+  'PATCH',
+  `${api}/releases/assets/${uploaded.id}`,
+  JSON.stringify({ name: apkName }),
+  { 'Content-Type': 'application/json' },
 );
 
 console.log(`✓ ${apkName} published: https://github.com/${owner}/${repo}/releases/download/${version}/${apkName}`);

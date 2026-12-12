@@ -8,6 +8,7 @@ import {
 import {
   ScheduleInput,
   scheduleLine,
+  triggerColumnLabel,
 } from 'src/agent-schedule/agent-schedule.service';
 import {
   describeWhen,
@@ -39,7 +40,17 @@ const FIELDS = {
     type: 'string' as const,
     enum: Object.values(AgentScheduleRepeat),
     description:
-      'ONCE (uma vez, em run_at), DAILY, WEEKLY (weekday) ou MONTHLY (month_day), à hora time.',
+      'ONCE (uma vez, em run_at), DAILY, WEEKLY (weekday) ou MONTHLY (month_day), à hora time. TASK_ENTERS: sem hora, corre sempre que uma tarefa entra na coluna column (criada lá ou movida para lá), com a tarefa junta ao pedido.',
+  },
+  column: {
+    type: 'object' as const,
+    description:
+      'TASK_ENTERS: a coluna do quadro que o dispara, pelos nomes (ex.: project "Homelab", column "Serviços em baixo").',
+    properties: {
+      project: { type: 'string' as const },
+      column: { type: 'string' as const },
+    },
+    required: ['project', 'column'],
   },
   run_at: {
     type: 'string' as const,
@@ -99,6 +110,7 @@ interface ToolInput {
   enabled?: boolean;
   tags?: string[];
   link?: { type: DocLinkType; targetId: string; label: string };
+  column?: { project: string; column: string };
 }
 
 /** "2026-11-15 09:00" é hora de Lisboa; um ISO com fuso vale como está. */
@@ -132,6 +144,7 @@ const toInput = (input: ToolInput): ScheduleInput | string => {
     toChat: input.to_chat,
     enabled: input.enabled,
     tags: input.tags,
+    ...(input.column ? { triggerColumn: input.column } : {}),
     ...(input.link
       ? {
           linkType: input.link.type,
@@ -181,7 +194,7 @@ export function buildSchedulesTools(context: AgentContext): AgentTool[] {
     {
       name: 'schedule_create',
       description:
-        'Agenda um trabalho para um agente fazer sozinho numa data ou repetido ("revê isto no dia 15", "todos os dias às 5h vê…"). Quando corre, ninguém está a acompanhar: a instrução tem de chegar sozinha. Ele vê e muda tudo em Agendamentos. Cria só quando ele pedir ou quando os documentos o disserem. Se é sobre uma app, um servidor ou um projeto, liga-o (link) para aparecer na página disso.',
+        'Agenda um trabalho para um agente fazer sozinho numa data, repetido ("revê isto no dia 15", "todos os dias às 5h vê…") ou sempre que uma tarefa entra numa coluna do quadro (TASK_ENTERS, "quando entra uma tarefa em Serviços em baixo, vê porque caiu"). Quando corre, ninguém está a acompanhar: a instrução tem de chegar sozinha. Ele vê e muda tudo em Agendamentos. Cria só quando ele pedir ou quando os documentos o disserem. Se é sobre uma app, um servidor ou um projeto, liga-o (link) para aparecer na página disso.',
       inputSchema: {
         type: 'object',
         properties: FIELDS,
@@ -198,7 +211,7 @@ export function buildSchedulesTools(context: AgentContext): AgentTool[] {
             data,
             agentKey,
           );
-          return `Agendado: "${schedule.title}" (${schedule.id}), ${describeWhen(schedule)}${schedule.nextRunAt ? `; a primeira vez a ${lisbonLabel(schedule.nextRunAt)}` : ''}. Ele vê-o em Agendamentos.`;
+          return `Agendado: "${schedule.title}" (${schedule.id}), ${describeWhen(schedule, triggerColumnLabel(schedule.triggerState))}${schedule.nextRunAt ? `; a primeira vez a ${lisbonLabel(schedule.nextRunAt)}` : ''}. Ele vê-o em Agendamentos.`;
         } catch (error) {
           return failure(error);
         }

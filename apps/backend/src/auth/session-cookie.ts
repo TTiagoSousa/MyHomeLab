@@ -2,7 +2,15 @@ import type { CookieOptions, Request } from 'express';
 
 export const SESSION_COOKIE = 'access_token';
 
-const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+
+/** Sem pedidos durante este tempo, a sessão acaba (o cookie e o JWT expiram). */
+export const SESSION_IDLE_MS = 3 * DAY_MS;
+/** Usada sem parar, a sessão renova-se, mas nunca passa disto desde o login. */
+export const SESSION_ABSOLUTE_MS = 30 * DAY_MS;
+/** De quanto em quanto tempo um pedido renova o cookie (não a cada pedido). */
+export const SESSION_RENEW_AFTER_MS = HOUR_MS;
 
 /**
  * Opções do cookie de sessão. O `secure` segue o protocolo de cada pedido: a mesma
@@ -25,4 +33,4 @@ export function sessionCookieOptions(req: Request): CookieOptions {
   };
 }
 
-export const SESSION_MAX_AGE_MS = SEVEN_DAYS_MS;
+export const SESSION_MAX_AGE_MS = SESSION_IDLE_MS;

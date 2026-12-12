@@ -40,7 +40,8 @@ export class SaveTodoSyncGroupDto {
   @IsArray()
   @ArrayMaxSize(100)
   @IsString({ each: true })
-  @MaxLength(60, { each: true })
+  // Uma sub-lista vai pelo nome completo ("Mãe / Filha", até 60 + 3 + 60), e as de lá podem ser mais compridas.
+  @MaxLength(300, { each: true })
   listNames!: string[];
 
   @IsArray()

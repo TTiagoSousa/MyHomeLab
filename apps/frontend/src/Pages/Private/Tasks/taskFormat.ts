@@ -11,8 +11,12 @@ export const toDayInput = (date: string | null) => (date ? date.slice(0, 10) : '
 
 export const fromDayInput = (value: string) => (value ? new Date(`${value}T09:00:00Z`).toISOString() : null);
 
-export const isOverdue = (task: BoardTask) =>
-  Boolean(task.dueDate && !task.completedAt && new Date(task.dueDate).getTime() < Date.now() - 86_400_000);
+const todayKey = () => {
+  const today = new Date();
+  return [today.getFullYear(), today.getMonth() + 1, today.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
+};
+
+export const isOverdue = (task: BoardTask) => Boolean(task.dueDate && !task.completedAt && toDayInput(task.dueDate) < todayKey());
 
 export const PRIORITY_RANK: Record<TaskPriority, number> = { URGENT: 0, HIGH: 1, MEDIUM: 2, LOW: 3, NONE: 4 };
 

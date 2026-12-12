@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   Logger,
   NotFoundException,
@@ -20,10 +21,15 @@ import { ensureFreshAccessToken } from 'src/connected-account/helpers/ensureFres
 import { googleRemote } from './google/googleRemote';
 import { nextcloudTasksRemote } from './nextcloud/nextcloudTasks.client';
 import { hostOf } from 'src/nextcloud/nextcloud.client';
-import { TaskListNotFoundError, TaskRemote } from './remote/taskRemote';
+import {
+  RemoteTask,
+  TaskListNotFoundError,
+  TaskRemote,
+} from './remote/taskRemote';
 import { syncLink } from './helpers/syncLink';
 import { GroupAccount, reconcileGroup } from './helpers/reconcileGroup';
 import { SaveTodoSyncGroupDto } from './dto/todo-sync.dto';
+import { listPath } from 'src/todo/helpers/listPath';
 
 const errorText = (error: unknown) => {
   if (error instanceof TaskListNotFoundError)
@@ -84,7 +90,7 @@ export class TodoSyncService {
       this.prisma.todoList.findMany({
         where: { userId, hidden: false },
         orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
-        select: { id: true, name: true, color: true },
+        select: { id: true, name: true, color: true, parentId: true },
       }),
       this.prisma.todoSyncGroup.findMany({
         where: { userId },
@@ -130,7 +136,11 @@ export class TodoSyncService {
       intervalMinutes: setting?.intervalMinutes ?? 15,
       lastRunAt: setting?.lastRunAt ?? null,
       running: this.running.has(userId),
-      lists,
+      // Uma sub-lista aparece (e sincroniza) pelo nome completo: "Servidores / Serviços em baixo".
+      lists: lists.map(({ parentId, ...list }) => ({
+        ...list,
+        name: listPath({ ...list, parentId }, lists),
+      })),
       accounts: accounts.map((account) => ({
         id: account.id,
         provider: account.provider,
@@ -203,10 +213,22 @@ export class TodoSyncService {
       listNames: input.scope === TodoSyncScope.LISTS ? listNames : [],
       accountIds,
     };
-    const group = id
-      ? await this.prisma.todoSyncGroup.update({ where: { id }, data })
-      : await this.prisma.todoSyncGroup.create({ data: { userId, ...data } });
-    await this.linkGroup(group);
+    // Mudar o grupo a meio de uma volta misturava as ligações das duas (listas a dobrar).
+    if (this.running.has(userId))
+      throw new ConflictException(
+        'A sincronização está a correr: tenta outra vez daqui a pouco.',
+      );
+    this.running.add(userId);
+    try {
+      const group = id
+        ? await this.prisma.todoSyncGroup.update({ where: { id }, data })
+        : await this.prisma.todoSyncGroup.create({
+            data: { userId, ...data },
+          });
+      await this.linkGroup(group);
+    } finally {
+      this.running.delete(userId);
+    }
 
     const setting = await this.prisma.todoSyncSetting.findUnique({
       where: { userId },
@@ -239,6 +261,59 @@ export class TodoSyncService {
     return this.overview(userId);
   }
 
+  /**
+   * Antes de apagar uma lista daqui: apaga-a também nas contas onde está ligada e tira-a
+   * do "Só estas listas". Sem isto, a volta seguinte encontrava a lista lá e voltava a
+   * criá-la cá com as tarefas todas. Se não der para a apagar numa conta, não se apaga
+   * nada (a lista voltava pela conta que falhou).
+   */
+  async forgetList(userId: string, listId: string) {
+    const links = await this.prisma.todoSyncLink.findMany({
+      where: { userId, listId },
+      include: { group: true, account: true },
+    });
+    if (!links.length) return;
+    if (this.running.has(userId))
+      throw new ConflictException(
+        'A sincronização está a correr: tenta apagar daqui a pouco.',
+      );
+    this.running.add(userId);
+    try {
+      const failures: string[] = [];
+      for (const link of links) {
+        try {
+          if (!link.account.isActive || link.account.disconnectedAt)
+            throw new Error('a conta está desligada');
+          const remote = await this.remoteFor(link.account);
+          await remote.deleteList(link.remoteListId);
+        } catch (error) {
+          failures.push(`${accountLabel(link.account)}: ${errorText(error)}`);
+        }
+      }
+      if (failures.length)
+        throw new ConflictException(
+          `Não deu para apagar a lista nas contas ligadas (${failures.join(' · ')}). Tira-a da sincronização ou tenta outra vez.`,
+        );
+      const key = (name: string) => name.trim().toLowerCase();
+      for (const link of links) {
+        const { group } = link;
+        if (group.scope !== TodoSyncScope.LISTS) continue;
+        const listNames = group.listNames.filter(
+          (name) => key(name) !== key(link.remoteListName),
+        );
+        if (listNames.length === group.listNames.length) continue;
+        await this.prisma.todoSyncGroup.update({
+          where: { id: group.id },
+          data: { listNames },
+        });
+        group.listNames = listNames;
+      }
+      await this.prisma.todoSyncLink.deleteMany({ where: { userId, listId } });
+    } finally {
+      this.running.delete(userId);
+    }
+  }
+
   /** "Sincronizar agora": corre os grupos já, com o automático ligado ou não. */
   async runNow(userId: string) {
     await this.runUser(userId);
@@ -254,6 +329,7 @@ export class TodoSyncService {
         where: { userId },
         orderBy: { createdAt: 'asc' },
       });
+      const changedAt = new Map<string, Date>();
       for (const group of groups) {
         await this.linkGroup(group);
         const links = await this.prisma.todoSyncLink.findMany({
@@ -263,7 +339,7 @@ export class TodoSyncService {
           },
           orderBy: { createdAt: 'asc' },
         });
-        for (const link of links) await this.runLink(link);
+        await this.runGroupLinks(links, changedAt);
       }
     } finally {
       // Mesmo que a volta falhe a meio: senão o agendamento tentava outra vez a cada minuto.
@@ -351,24 +427,86 @@ export class TodoSyncService {
     });
   }
 
-  private async runLink(link: TodoSyncLink) {
-    try {
-      const account = await this.prisma.connectedAccount.findUniqueOrThrow({
-        where: { id: link.accountId },
-      });
-      await syncLink(this.prisma, link, await this.remoteFor(account));
-      await this.prisma.todoSyncLink.update({
-        where: { id: link.id },
-        data: { lastSyncAt: new Date(), lastError: null },
-      });
-    } catch (error) {
-      await this.prisma.todoSyncLink
-        .update({
-          where: { id: link.id },
-          data: { lastError: errorText(error).slice(0, 500) },
-        })
-        .catch(() => undefined);
+  /**
+   * Sincroniza as ligações de um grupo. Primeiro lê as tarefas de lá de todas: assim uma
+   * tarefa que mudou de lista lá (sai de uma e aparece noutra da mesma conta) passa de
+   * lista cá também, em vez de ser apagada e criada outra vez.
+   */
+  private async runGroupLinks(
+    links: TodoSyncLink[],
+    changedAt: Map<string, Date>,
+  ) {
+    const remotes = new Map<string, TaskRemote>();
+    const tasks = new Map<string, RemoteTask[]>();
+    const failed = new Map<string, unknown>();
+    for (const link of links) {
+      try {
+        let remote = remotes.get(link.accountId);
+        if (!remote) {
+          const account = await this.prisma.connectedAccount.findUniqueOrThrow({
+            where: { id: link.accountId },
+          });
+          remote = await this.remoteFor(account);
+          remotes.set(link.accountId, remote);
+        }
+        tasks.set(link.id, await remote.listTasks(link.remoteListId));
+      } catch (error) {
+        failed.set(link.id, error);
+      }
     }
+    const sameAccount = (link: TodoSyncLink) =>
+      links.filter(
+        (other) =>
+          other.id !== link.id &&
+          other.accountId === link.accountId &&
+          tasks.has(other.id),
+      );
+    for (const link of links) {
+      const error = failed.get(link.id);
+      if (error !== undefined) {
+        await this.saveLinkError(link, error);
+        continue;
+      }
+      try {
+        await syncLink(this.prisma, link, remotes.get(link.accountId)!, {
+          tasks: tasks.get(link.id),
+          changedAt,
+          elsewhere: (remoteId) =>
+            sameAccount(link).some((other) =>
+              tasks.get(other.id)!.some((task) => task.id === remoteId),
+            ),
+          adopt: (remoteId) => {
+            const from = sameAccount(link).filter(
+              (other) =>
+                !tasks.get(other.id)!.some((task) => task.id === remoteId),
+            );
+            return from.length
+              ? this.prisma.todoSyncItem.findFirst({
+                  where: {
+                    remoteId,
+                    linkId: { in: from.map((other) => other.id) },
+                  },
+                })
+              : Promise.resolve(null);
+          },
+        });
+        await this.prisma.todoSyncLink.update({
+          where: { id: link.id },
+          data: { lastSyncAt: new Date(), lastError: null },
+        });
+      } catch (error) {
+        await this.saveLinkError(link, error);
+      }
+    }
+  }
+
+  private async saveLinkError(link: TodoSyncLink, error: unknown) {
+    await this.prisma.todoSyncLink
+      .update({
+        where: { id: link.id },
+        data: { lastError: errorText(error).slice(0, 500) },
+      })
+      .catch(() => undefined);
   }
 
   private async ownAccount(userId: string, accountId: string) {

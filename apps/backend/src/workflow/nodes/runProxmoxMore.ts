@@ -4,6 +4,7 @@ import {
   ProxmoxGuestRef,
   createProxmoxClient,
 } from 'src/proxmox/proxmox.client';
+import { manualStop } from '../helpers/manualStop';
 import { renderTemplate } from '../helpers/renderTemplate';
 import { NodeResult } from '../workflow.types';
 import { NodeContext, configText } from './nodeContext';
@@ -198,6 +199,41 @@ async function guestStatus(context: NodeContext): Promise<NodeResult> {
     },
     summary: `${label(ref)}: ${status.status}`,
   };
+}
+
+/**
+ * "Desligado manualmente?": segue por "sim" quando alguém desligou o CT ou VM no
+ * Proxmox; por "nao" em tudo o resto (ligado, caiu, parado por um token, sem CT ou
+ * sem conseguir ler o Proxmox), para a queda não passar despercebida.
+ */
+async function guestManualStop(context: NodeContext): Promise<NodeResult> {
+  if (!render(context, 'target')) {
+    return {
+      port: 'nao',
+      output: { manual: false, reason: 'sem CT ou VM associado' },
+      summary: 'sem CT ou VM → não',
+    };
+  }
+  try {
+    const { client } = await serverOf(context);
+    const ref = await guestOf(context, client);
+    const status = await client.getGuestStatus(ref);
+    const tasks =
+      status.status === 'stopped' ? await client.guestTasks(ref) : [];
+    const result = manualStop(status.status, tasks);
+    return {
+      port: result.manual ? 'sim' : 'nao',
+      output: { ...guestView(ref), status: status.status, ...result },
+      summary: `${label(ref)}: ${result.reason} → ${result.manual ? 'sim' : 'não'}`,
+    };
+  } catch (error) {
+    const reason = `não deu para ver: ${(error as Error).message}`;
+    return {
+      port: 'nao',
+      output: { manual: false, reason },
+      summary: `${reason} → não`,
+    };
+  }
 }
 
 async function guestConfig(context: NodeContext): Promise<NodeResult> {
@@ -493,6 +529,8 @@ export function runProxmoxMore(
       return guestStatus(context);
     case 'guest.config':
       return guestConfig(context);
+    case 'guest.manualStop':
+      return guestManualStop(context);
     case 'guest.start':
     case 'guest.shutdown':
     case 'guest.stop':

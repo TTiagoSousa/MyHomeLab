@@ -1,5 +1,6 @@
 import { AppIntegrationError } from 'src/integrations/app-integration.error';
 import { describeFetchError } from 'src/integrations/app-fetch';
+import { fetchSameOrigin } from 'src/integrations/fetchSameOrigin';
 import {
   AppRelease,
   cleanVersion,
@@ -61,6 +62,34 @@ export const quoteText = (text: string) =>
 const AUTH_CODES = new Set([192, 193, 194, 516]);
 const READONLY_CODE = 164;
 
+/**
+ * O 164 só quer dizer "o utilizador já é só de leitura" quando é a definição que não se
+ * pode mudar. Um INSERT/DROP recusado pelo readonly dá o mesmo código ("Cannot execute
+ * query in readonly mode"): repetir sem readonly fazia a escrita.
+ */
+const cannotSetReadonly = (error: unknown) =>
+  (error as { clickhouseCode?: number }).clickhouseCode === READONLY_CODE &&
+  /Cannot modify '[^']+' setting in readonly mode/i.test(
+    error instanceof Error ? error.message : '',
+  );
+
+/** As instruções que só leem. O resto (INSERT, ALTER, DROP, KILL, SYSTEM…) é recusado. */
+const READ_STATEMENT =
+  /^\(*\s*(select|with|show|describe|desc|explain|exists)\b/i;
+
+/** Tira os comentários do início ("-- …", "/* … *\/") antes de ver a primeira palavra. */
+const withoutLeadingComments = (sql: string) =>
+  sql.replace(/^(?:\s+|--[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)*/, '');
+
+/** Lança se a instrução não for de leitura (as leituras nunca escrevem, nem por fallback). */
+export function assertClickhouseRead(sql: string): void {
+  if (!READ_STATEMENT.test(withoutLeadingComments(sql))) {
+    throw new Error(
+      'Só leitura: aqui só correm SELECT, WITH, SHOW, DESCRIBE, EXPLAIN ou EXISTS. Para escrever usa clickhouse_execute.',
+    );
+  }
+}
+
 /** O erro do ClickHouse ("Code: 60. DB::Exception: …") em pt-PT, com o código. */
 function clickhouseError(status: number, text: string, header: string | null) {
   const code = Number(header ?? /Code: (\d+)/.exec(text)?.[1] ?? 0);
@@ -99,7 +128,7 @@ export function createClickhouseClient(
     );
     let response: Response;
     try {
-      response = await fetch(`${root}/?${params.toString()}`, {
+      response = await fetchSameOrigin(`${root}/?${params.toString()}`, {
         method: 'POST',
         headers: {
           'X-ClickHouse-User': user,
@@ -140,6 +169,7 @@ export function createClickhouseClient(
         ? JSON.parse(text)
         : { meta: [], data: [], rows: 0 }) as ClickhouseResult<T>;
     const statement = sql.trim().replace(/;+\s*$/, '');
+    assertClickhouseRead(statement);
     try {
       // readonly=2: não escreve nem muda o esquema, mas deixa pôr as outras definições.
       return parse(
@@ -157,10 +187,7 @@ export function createClickhouseClient(
       );
     } catch (error) {
       // Um utilizador já só de leitura (readonly=1 no perfil) não pode mudar definições.
-      if (
-        (error as { clickhouseCode?: number }).clickhouseCode !== READONLY_CODE
-      )
-        throw error;
+      if (!cannotSetReadonly(error)) throw error;
       // Sem max_result_rows, o ClickHouse mandava a tabela inteira e só se cortava aqui
       // (memória do backend). Um SELECT/WITH vai dentro de um LIMIT, como no Postgres; os
       // SHOW/DESCRIBE não cabem numa subconsulta, mas são pequenos.
@@ -185,23 +212,16 @@ export function createClickhouseClient(
         timeoutMs,
       ),
     /** Uma leitura que devolve só o texto (SHOW CREATE …, SHOW ACCESS). */
-    raw: (sql: string) =>
-      send(
-        `${sql.trim().replace(/;+\s*$/, '')} FORMAT TSVRaw`,
-        { readonly: 2 },
-        60_000,
-      ).catch((error: unknown) => {
-        if (
-          (error as { clickhouseCode?: number }).clickhouseCode !==
-          READONLY_CODE
-        )
-          throw error;
-        return send(
-          `${sql.trim().replace(/;+\s*$/, '')} FORMAT TSVRaw`,
-          {},
-          60_000,
-        );
-      }),
+    raw: async (sql: string) => {
+      const statement = sql.trim().replace(/;+\s*$/, '');
+      assertClickhouseRead(statement);
+      return send(`${statement} FORMAT TSVRaw`, { readonly: 2 }, 60_000).catch(
+        (error: unknown) => {
+          if (!cannotSetReadonly(error)) throw error;
+          return send(`${statement} FORMAT TSVRaw`, {}, 60_000);
+        },
+      );
+    },
     version: async () => {
       const result = await select<{ version: string }>(
         'SELECT version() AS version',

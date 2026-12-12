@@ -1,5 +1,6 @@
 @use '../../../../Styles/Fonts.scss' as Font;
 @use '../../../../Styles/Mixins.scss' as Mixin;
+@use '../../../../Styles/Breakpoints.scss' as Breakpoint;
 
 .Sidebar_Home{
   position: fixed;
@@ -265,7 +266,7 @@
     .Menu_Container .Menu_Item::before{ transition: none; }
   }
 
-  @media (max-width: 900px){
+  @media (max-width: Breakpoint.$tablet){
     top: 0;
     width: min(280px, 85vw);
     height: 100dvh;

@@ -1,5 +1,6 @@
 @use '../../../Styles/Fonts.scss' as Font;
 @use '../../../Styles/Mixins.scss' as Mixin;
+@use '../../../Styles/Breakpoints.scss' as Breakpoint;
 
 .Workout_Modal_Overlay{
   @include Mixin.Modal_Overlay;
@@ -16,7 +17,7 @@
     padding: 20px;
     box-sizing: border-box;
 
-    @media (max-width: 560px){ padding: 16px; }
+    @media (max-width: Breakpoint.$narrow){ padding: 16px; }
 
     .Workout_Modal_Head{
       display: flex;

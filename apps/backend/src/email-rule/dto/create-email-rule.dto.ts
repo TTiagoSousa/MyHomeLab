@@ -6,6 +6,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
   Min,
   MinLength,
@@ -22,6 +23,10 @@ export class EmailRuleLabelPathDto {
   @IsString()
   @MinLength(1)
   @MaxLength(150)
+  // TRASH e SPAM são etiquetas do sistema: pô-las manda o email para o lixo ou o spam.
+  @Matches(/^(?!\s*(trash|spam)\s*(\/|$))/i, {
+    message: 'TRASH e SPAM não podem ser etiquetas de uma regra.',
+  })
   path: string;
 
   @IsOptional()
@@ -72,9 +77,10 @@ export class CreateEmailRuleDto {
   @IsEnum(MailKind)
   mailKind?: MailKind;
 
+  /** true = só com anexo; false = só sem anexo; null = tanto faz (limpa o que lá estava). */
   @IsOptional()
   @IsBoolean()
-  hasAttachment?: boolean;
+  hasAttachment?: boolean | null;
 
   // --- Ações imediatas ---
   @IsOptional()
@@ -101,7 +107,7 @@ export class CreateEmailRuleDto {
 
   @IsOptional()
   @IsInt()
-  @Min(0)
+  @Min(1)
   removeFromInboxAfterDays?: number | null;
 
   @IsOptional()
@@ -115,12 +121,12 @@ export class CreateEmailRuleDto {
   // --- Expiração de Estrela / Importante ---
   @IsOptional()
   @IsInt()
-  @Min(0)
+  @Min(1)
   starredExpiresAfterDays?: number | null;
 
   @IsOptional()
   @IsInt()
-  @Min(0)
+  @Min(1)
   importantExpiresAfterDays?: number | null;
 
   @IsOptional()

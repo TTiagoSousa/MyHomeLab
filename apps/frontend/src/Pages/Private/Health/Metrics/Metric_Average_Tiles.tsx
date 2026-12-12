@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { HealthMetric, MetricAverages } from '../../../../Hooks/Health/healthTypes';
 import Health_Stat from '../Shared/Health_Stat';
-import { formatDay } from '../Shared/healthFormat';
+import { fixed, formatDay } from '../Shared/healthFormat';
 import { FIELD_INFO, formatField, formatFieldChange } from './metricCatalog';
 
 interface Metric_Average_Tiles_Props {
@@ -15,7 +15,7 @@ const Metric_Average_Tiles = ({ metric, averages }: Metric_Average_Tiles_Props) 
   const range =
     averages.min == null
       ? '—'
-      : `${averages.min.toFixed(FIELD_INFO[metric].decimals)} – ${formatField(metric, averages.max)}`;
+      : `${fixed(averages.min, FIELD_INFO[metric].decimals)} – ${formatField(metric, averages.max)}`;
 
   return (
     <div className='Health_Block'>

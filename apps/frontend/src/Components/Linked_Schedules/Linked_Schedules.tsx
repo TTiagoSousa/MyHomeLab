@@ -72,16 +72,18 @@ const Linked_Schedules = ({ type, targetId, label }: Linked_Schedules_Props) => 
                         {last ? `${t(`run.status.${last.status}`)} · ${formatDateTime(last.startedAt)}` : t('addons:apps.schedulesTable.never')}
                       </td>
                       <td className='actions'>
-                        <button
-                          type='button'
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void runSchedule(schedule.id);
-                          }}
-                          disabled={running}
-                        >
-                          {running ? t('actions.running') : t('actions.run')}
-                        </button>
+                        {schedule.repeat !== 'TASK_ENTERS' && (
+                          <button
+                            type='button'
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void runSchedule(schedule.id);
+                            }}
+                            disabled={running}
+                          >
+                            {running ? t('actions.running') : t('actions.run')}
+                          </button>
+                        )}
                       </td>
                     </tr>
                   );

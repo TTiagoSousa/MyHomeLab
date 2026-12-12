@@ -24,7 +24,7 @@ export const logout = () => request<{ message: string }>('POST', '/auth/logout')
 
 export const androidRelease = () => request<AndroidRelease>('GET', '/app/android');
 
-export const conversations = () => request<Conversation[]>('GET', '/assistant/conversations');
+export const conversations = (limit: number) => request<Conversation[]>('GET', `/assistant/conversations?limit=${limit}`);
 
 export const createConversation = (message: string) =>
   request<{ id: string }>('POST', '/assistant/conversations', { message });

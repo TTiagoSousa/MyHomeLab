@@ -203,6 +203,7 @@
       "ERROR": "Falhou",
       "PARTIAL": "Feito com falhas"
     },
-    "missing": "Ficou de fora: {{list}}"
+    "missing": "Ficou de fora: {{list}}",
+    "retentionFailed": "Feito, mas a limpeza dos backups antigos falhou."
   }
 }

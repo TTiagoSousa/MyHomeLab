@@ -1,8 +1,8 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ProgressPhoto } from '../../../../Hooks/Health/healthLogTypes';
 import Body_Photo_Image from './Body_Photo_Image';
 import { formatFullDay, photoDays, sortPhotos } from './bodyFormat';
+import Confirm_Button from '../../../../Components/Buttons/Confirm_Button/Confirm_Button';
 
 interface Body_Photos_Gallery_Props {
   photos: ProgressPhoto[];
@@ -11,17 +11,7 @@ interface Body_Photos_Gallery_Props {
 
 const Body_Photos_Gallery = ({ photos, onRemove }: Body_Photos_Gallery_Props) => {
   const { t } = useTranslation('health');
-  const [confirmId, setConfirmId] = useState<string | null>(null);
   const sorted = sortPhotos(photos);
-
-  const handleRemove = (id: string) => {
-    if (confirmId !== id) {
-      setConfirmId(id);
-      return;
-    }
-    setConfirmId(null);
-    onRemove(id);
-  };
 
   return (
     <section className='Health_card'>
@@ -45,14 +35,7 @@ const Body_Photos_Gallery = ({ photos, onRemove }: Body_Photos_Gallery_Props) =>
                     <figcaption>
                       <span className='Body_Photo_Pose'>{t(`body.poses.${photo.pose}`)}</span>
                       {photo.notes && <span className='Body_Photo_Notes'>{photo.notes}</span>}
-                      <button
-                        type='button'
-                        className={`Health_see_all danger${confirmId === photo.id ? ' confirm' : ''}`}
-                        onClick={() => handleRemove(photo.id)}
-                        onBlur={() => setConfirmId(null)}
-                      >
-                        {confirmId === photo.id ? t('body.confirmRemove') : t('body.remove')}
-                      </button>
+                      <Confirm_Button className='Health_see_all danger' label={t('body.remove')} confirmLabel={t('body.confirmRemove')} onConfirm={() => onRemove(photo.id)} />
                     </figcaption>
                   </figure>
                 ))}

@@ -19,9 +19,9 @@
     background: var(--accent-soft);
 
     &.status-treating{ --condition-color: #fbbf24; }
-    &.status-controlled{ --condition-color: #60a5fa; }
+    &.status-controlled{ --condition-color: var(--health-blue); }
     &.status-resolved{
-      --condition-color: #34d399;
+      --condition-color: var(--health-mint);
       background: transparent;
     }
   }

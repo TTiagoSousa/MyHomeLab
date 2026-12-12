@@ -93,6 +93,11 @@ O que normalmente falta preencher:
 | Variável | Para quê |
 |---|---|
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Gmail e Google Tasks |
+| `TRUSTED_PROXIES` | O IP do Nginx Proxy Manager (ou outro proxy à frente), IPs/CIDRs separados por vírgulas. Sem ele todos os pedidos parecem vir do proxy e o limite de tentativas de login bloqueia toda a gente ao mesmo tempo |
+| `BACKUP_OFFSITE_DIR` | Uma pasta montada de outra máquina (NFS, SMB…) que recebe uma cópia de cada dump diário. Sem ela as cópias ficam só no CT e a app avisa os administradores |
+
+Os valores não podem ter `"`, `$`, `` ` `` nem `\` (o ficheiro é lido como root). Os dois de
+baixo também se podem passar ao instalador (`TRUSTED_PROXIES=… BACKUP_OFFSITE_DIR=…`).
 
 A chave do assistente (Claude) e os servidores Proxmox não vão aqui: cada utilizador
 põe os seus na app, em **Definições → IA** e **Definições → Servidores**. Quem já tinha
@@ -108,7 +113,8 @@ Na consola da Google regista o redirect URI
 
 ## Depois de instalar
 
-**A IA (Claude Code, com a subscrição).** O instalador já instala o `claude`. Falta a sessão,
+**A IA (Claude Code, com a subscrição).** O instalador já instala o `claude`, na versão fixada em
+`deploy/proxmox/claude-code.version` (para subir, muda-se esse ficheiro). Falta a sessão,
 uma de duas:
 
 ```bash
@@ -147,20 +153,39 @@ myhomelab-update develop     # um branch (testes)
 FORCE=1 myhomelab-update     # recompilar mesmo sem nada novo
 ```
 
-Faz fetch, checkout da versão, `npm ci`, build, **guarda a base de dados**, migrações,
-publica o frontend, reescreve as units, o nginx, o cron e a cópia dos scripts do root e reinicia o backend. Antes das migrações,
-`dump_db` grava `/var/backups/myhomelab/myhomelab-<data>-before-update.sql.gz`
-(`pg_dump --clean`, permissões 600; apagado com os do cron ao fim de 14 dias). **Se um passo
-falhar, volta sozinho à versão anterior** e a app continua a funcionar: se as migrações já
-tinham começado, primeiro `restore_db` repõe a base (para o serviço, `dropdb --force`,
-`createdb -O myhomelab` e carrega o dump); depois checkout do código anterior, build, volta a
-pôr as units, o nginx, o cron e `/usr/local/lib/myhomelab` como estavam e restart.
+Os passos, por ordem:
+
+1. **fetch** na cópia do repositório do root (`/var/lib/myhomelab-updates/repo.git`), escolha
+   da versão lá, verificação da assinatura da tag (com `/etc/myhomelab/allowed_signers`) e
+   checkout desse commit no repo da app;
+2. **space**: pelo menos 1,5 GB livres no disco da app e 300 MB no dos backups;
+3. **node**: o Node na versão principal do `.nvmrc` e na última correção dela;
+4. **build**: o build que está a correr (`node_modules`, `dist`, cliente do Prisma) é posto de
+   lado em `/opt/myhomelab/.previous-build` (um `mv`, não uma cópia) e só depois vêm o `npm ci`
+   e o build — o backend continua a correr entretanto; o Claude Code na versão fixada;
+5. **stop**: o backend para (daqui em diante nada escreve na base de dados);
+6. **dump**: `/var/backups/myhomelab/myhomelab-<data>-before-update.sql.gz` (`pg_dump --clean`,
+   permissões 600; apagado com os do cron ao fim de 14 dias);
+7. **migrate**, **configure** (units, nginx, cron, `/usr/local/lib/myhomelab`), **restart**;
+8. **publish**: o frontend novo só entra depois do restart. Os ficheiros de `/assets` da versão
+   anterior ficam (quem tem a página aberta continua a navegar); saem na atualização seguinte.
+
+**Se um passo falhar, volta sozinho à versão anterior** e a app continua a funcionar: se as
+migrações já tinham começado, `restore_db` carrega o dump numa base à parte
+(`myhomelab_restoring`) e só no fim troca as duas pelo nome — se o dump não carregar, a base
+fica como estava e o backend volta a arrancar em vez de ficar parado; depois o checkout do
+commit anterior e o build guardado volta ao lugar (**sem rede nem compilar**; só compila se não
+se souber de que commit era o build em disco), as units, o nginx, o cron e
+`/usr/local/lib/myhomelab` voltam a ser os de antes, restart e o frontend anterior.
 
 Como o botão funciona: o backend corre sem privilégios e só escreve
 `/var/lib/myhomelab-updates/requests/request` com a versão; a unit `myhomelab-updater.path`
 (root) vê o ficheiro e corre `/usr/local/lib/myhomelab/update.sh --from-request`, que lê o
 pedido como o utilizador da app e escreve o progresso em `state/status.json` e o output em
-`state/update.log`. Logs: `journalctl -u myhomelab-updater`.
+`state/update.log`. Logs: `journalctl -u myhomelab-updater`. O script apaga sempre o pedido
+(mesmo com outra atualização ou reposição a correr), e um cron de 10 em 10 minutos volta a ligar
+as units `.path` se o systemd as tiver travado (`trigger-limit-hit`). Um pedido parado há mais
+de 15 minutos aparece na app como "o atualizador ainda não pegou no pedido".
 
 ### Segurança do CT
 
@@ -168,11 +193,23 @@ pedido como o utilizador da app e escreve o progresso em `state/status.json` e o
   é do `myhomelab` (o `npm ci` e o backend correm como ele), por isso o root não corre os
   scripts de lá: o `install.sh` e cada atualização copiam `lib.sh`, `update.sh`, `restore.sh`,
   `backup.sh` e `config.sh` para `/usr/local/lib/myhomelab` (root:root, 755/644), e as units,
-  o cron e `/usr/bin/myhomelab-*` apontam para essa cópia. Na atualização, a fase 1 faz o
-  checkout da versão nova e copia os scripts dela para uma pasta temporária do root; a fase 2
-  corre dessa cópia e instala-a em `/usr/local/lib/myhomelab` no passo *configure*. O
-  `backup-tool.js` (repor um backup) corre como `myhomelab`, e as chaves do backup voltam ao
-  `.env` pelo `restore.sh`, só as conhecidas e sem caracteres que a shell expanda.
+  o cron e `/usr/bin/myhomelab-*` apontam para essa cópia. O `backup-tool.js` (repor um backup)
+  corre como `myhomelab`, e as chaves do backup voltam ao `.env` pelo `restore.sh`, só as
+  conhecidas e sem caracteres que a shell expanda.
+- **A versão vem de uma cópia do repositório só do root.** O `myhomelab` pode mudar o
+  `remote.origin.url` do repo dele, criar uma tag `v99.0.0` ou trocar um script entre o
+  checkout e a cópia; por isso a atualização faz o fetch (só `https`) para
+  `/var/lib/myhomelab-updates/repo.git` (root), escolhe lá a versão e o commit, verifica a
+  assinatura, passa esse commit ao repo da app e tira os scripts do root **dessa cópia**
+  (`git show <commit>:deploy/proxmox/…`). Numa instalação antiga a cópia é criada na primeira
+  atualização a partir do origin de então (ou de `MYHOMELAB_REPO_URL`).
+- **Tags assinadas.** Com o ficheiro `/etc/myhomelab/allowed_signers` (formato do
+  `ssh-keygen`, uma linha `email namespaces="git" ssh-ed25519 AAAA…` por chave), só se instalam
+  tags assinadas por uma dessas chaves; sem ele, a atualização só avisa. O
+  `npm run release -- --push` assina a tag (`git tag -s`) quando o git tem `user.signingkey`.
+- **O ficheiro de ambiente não é executado.** O `load_env` lê `/etc/myhomelab/myhomelab.env`
+  linha a linha (como o `EnvironmentFile` do systemd), sem `source`: um valor com `$(…)` fica
+  texto. O `myhomelab-config` recusa `"`, `$`, `` ` `` e `\`.
 - **Pastas das atualizações separadas.** `/var/lib/myhomelab-updates` é do root;
   `requests/` (myhomelab, 750) só leva os pedidos, `state/` (root:myhomelab, 750) leva o
   estado, os logs e o cadeado, escritos com `mktemp` na própria pasta e `mv`. O root lê os
@@ -199,8 +236,14 @@ recurso, depois a mensagem da tag). Para lançar, no `main` atualizado:
 npm run release -- --dry-run   # vê a versão e as notas
 npm run release -- --prepare   # escreve releases/<versão>/en.md a partir dos commits
 # escrever pt-PT.md e es.md ao lado, commit no main
-npm run release -- --push      # cria a tag (mensagem = en.md) e envia-a
+npm run release -- --push      # cria a tag (mensagem = en.md, assinada com user.signingkey) e envia-a
 ```
+
+Se o envio da tag falhar, a tag local é apagada (pode correr-se o `--push` outra vez). O
+`--version X.Y.Z` só aceita uma versão acima da última release. O APK sai do código da tag:
+`npm run release:android -- vX.Y.Z` recusa compilar se o `HEAD` não for essa tag (faz
+`git switch --detach vX.Y.Z` antes) e só apaga o APK antigo da release depois de o novo estar
+enviado.
 
 A versão sobe pelos commits desde a última release: `feat` → minor, `fix`/`perf`/
 `refactor` → patch, `!` ou `BREAKING CHANGE` → major. As notas agrupam-se em
@@ -214,11 +257,22 @@ A versão sobe pelos commits desde a última release: `feat` → minor, `fix`/`p
 journalctl -u myhomelab -f          # logs do backend
 systemctl status myhomelab nginx postgresql
 /usr/local/lib/myhomelab/backup.sh                 # backup agora
+/usr/local/lib/myhomelab/backup.sh --verify        # backup agora e teste de reposição
 gunzip -c /var/backups/myhomelab/<ficheiro>.sql.gz | runuser -u postgres -- psql -d myhomelab   # repor
 ```
 
 O backup do Proxmox (vzdump) apanha o container inteiro, mas um snapshot com o Postgres
 a correr nem sempre é consistente — o dump diário é o que garante a base de dados.
+
+O dump diário (03:30, cron) espera que acabe uma atualização ou reposição em curso (o mesmo
+cadeado), não deixa `.tmp` para trás se o disco encher e, com `BACKUP_OFFSITE_DIR`, copia o dump
+para essa pasta (tem de ser um ponto de montagem). **Ao domingo é reposto numa base à parte**
+(`myhomelab_verify`), confirma-se que tem utilizadores e a base é apagada. O resultado fica em
+`/var/lib/myhomelab-updates/state/backup-status.json`; o backend lê-o de 30 em 30 minutos e
+avisa os administradores (notificações) quando o último falhou, tem mais de 36 horas ou não
+tem cópia fora do CT. **Admin → Estado** (`GET /api/system/health`) mostra a base de dados, as
+migrações aplicadas, o último backup, o disco e o Claude Code; `GET /api/healthz` (público) só
+diz se o backend e a base de dados respondem, para um monitor externo.
 
 ### Backup completo do MyHomeLab
 
@@ -243,4 +297,10 @@ fechado: as contas novas criam-se no painel de Admin da app.
 ## Reinstalar por cima
 
 `bash /opt/myhomelab/deploy/proxmox/install.sh` dentro do CT pode correr outra vez: a
-configuração, os segredos e a base de dados que já existem ficam como estão.
+configuração, os segredos e a base de dados que já existem ficam como estão. Com dados, antes
+das migrações grava um dump (`…-before-install.sql.gz`) e, se as migrações falharem, a base
+volta a ele. Se o `/etc/myhomelab/myhomelab.env` tiver desaparecido, o ficheiro novo leva uma
+password nova da base de dados, que passa também a ser a do role `myhomelab`.
+
+Depois de repor um backup, as linhas `Database:` e `TOKEN_ENCRYPTION_KEY:` de
+`/root/myhomelab-credentials.txt` passam a ter os valores repostos.

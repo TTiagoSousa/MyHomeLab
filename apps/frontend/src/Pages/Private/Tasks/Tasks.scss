@@ -1,5 +1,6 @@
 @use '../../../Styles/Fonts.scss' as Font;
 @use '../../../Styles/Mixins.scss' as Mixin;
+@use '../../../Styles/Breakpoints.scss' as Breakpoint;
 
 .Tasks {
   @include Mixin.Pages_Configs;
@@ -137,7 +138,6 @@
     }
   }
 
-  // ── Projetos ──
 
   .Tasks_Projects{
     display: flex;
@@ -207,7 +207,6 @@
     border-radius: 50%;
   }
 
-  // ── Filtros ──
 
   .Tasks_Filters{
     display: flex;
@@ -292,7 +291,6 @@
     font-size: 12px;
   }
 
-  // ── Colunas ──
 
   .Tasks_Board{
     display: flex;
@@ -625,7 +623,6 @@
     &.medium{ color: var(--accent-bright); }
   }
 
-  // ── Lista ──
 
   .Tasks_List{
     @include Mixin.Panel_Surface;
@@ -727,7 +724,7 @@
 
     .Task_Avatar{ margin-left: 0; }
 
-    @media (max-width: 700px){
+    @media (max-width: Breakpoint.$compact){
       .Tasks_Chip{ display: none; }
     }
   }
@@ -797,7 +794,6 @@
     color: var(--text-faint);
   }
 
-  // ── Tabela ──
 
   .Tasks_Table_Wrap{
     @include Mixin.Panel_Surface;
@@ -872,7 +868,6 @@
 
   .Tasks_Pager{ justify-content: center; }
 
-  // ── Uma tarefa ──
 
   .Tasks_Back{
     @include Mixin.Ghost_Button;
@@ -1180,7 +1175,7 @@
 
     &:empty{ display: none; }
 
-    @media (max-width: 1100px){ grid-template-columns: minmax(0, 1fr); }
+    @media (max-width: Breakpoint.$laptop){ grid-template-columns: minmax(0, 1fr); }
   }
 
   .Task_Activity{

@@ -2,10 +2,12 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsDateString,
   IsEnum,
   IsIn,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
   MinLength,
   ValidateNested,
@@ -79,6 +81,14 @@ export class CreateDocDto {
 }
 
 export class UpdateDocDto {
+  /**
+   * O `updatedAt` do documento quando a edição começou: se entretanto mudou
+   * (noutro separador ou pelo Jarvis), a gravação é recusada com 409.
+   */
+  @IsOptional()
+  @IsDateString()
+  baseUpdatedAt?: string;
+
   @IsOptional()
   @IsString()
   @MinLength(1)
@@ -166,6 +176,9 @@ export class CreateDocSectionDto {
   @IsString()
   @MinLength(1)
   @MaxLength(80)
+  @Matches(/^(?!\s*\.+\s*$)/, {
+    message: 'O nome da pasta não pode ser só pontos',
+  })
   name!: string;
 
   @IsOptional()
@@ -194,6 +207,9 @@ export class UpdateDocSectionDto {
   @IsString()
   @MinLength(1)
   @MaxLength(80)
+  @Matches(/^(?!\s*\.+\s*$)/, {
+    message: 'O nome da pasta não pode ser só pontos',
+  })
   name?: string;
 
   @IsOptional()

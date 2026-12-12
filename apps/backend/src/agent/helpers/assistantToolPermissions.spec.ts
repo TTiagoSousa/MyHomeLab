@@ -185,7 +185,7 @@ describe('permissões das ferramentas', () => {
     );
     expect(waiting).toEqual(['Jarvis:server_run_command:card-1']);
     expect(options).toMatchObject({
-      rule: { key: 'server_run_command:systemctl' },
+      rule: { key: 'server_run_command:systemctl restart' },
     });
   });
 
@@ -204,5 +204,128 @@ describe('permissões das ferramentas', () => {
       'comment',
     );
     expect(await tool.handler({})).toMatch(/Recusado/);
+  });
+});
+
+describe('permissões que outras ferramentas contornavam', () => {
+  it('o stirling_run pede o Paperless e o Nextcloud que usa', () => {
+    expect(
+      toolRequirements('stirling_run', {
+        operation: 'x',
+        inputs: [{ paperless_id: 1 }],
+        save: { nextcloud: { path: 'a.pdf' } },
+      }),
+    ).toEqual([
+      ['stirling', 'write'],
+      ['paperless', 'read'],
+      ['nextcloud', 'read'],
+    ]);
+    expect(
+      toolRequirements('stirling_run', { save: { paperless: {} } }),
+    ).toContainEqual(['paperless', 'write']);
+  });
+
+  it('o update_run precisa de poder correr comandos', () => {
+    expect(toolRequirements('update_run', {})).toContainEqual([
+      'serverShell',
+      'write',
+    ]);
+  });
+
+  it('os passos de um workflow pedem as permissões deles', () => {
+    const nodes = [
+      { type: 'gmail', config: { operation: 'message.send' } },
+      { type: 'gmail', config: { operation: 'message.trash' } },
+      { type: 'proxmox', config: { operation: 'guest.stop' } },
+      { type: 'homeassistant', config: { operation: 'states.list' } },
+    ];
+    const needed = toolRequirements('workflow_create', { nodes });
+    expect(needed).toContainEqual(['emailSend', 'write']);
+    expect(needed).toContainEqual(['email', 'write']);
+    expect(needed).toContainEqual(['serverControl', 'write']);
+    expect(needed).toContainEqual(['homeAssistant', 'read']);
+  });
+
+  it('a saúde sem tipo (ou com um que não existe) precisa de todas as áreas', () => {
+    const needed = toolRequirements('health_change', { action: 'sync' });
+    expect(needed.length).toBeGreaterThan(1);
+    expect(needed.every(([, access]) => access === 'write')).toBe(true);
+  });
+
+  it('listar dentro de uma ferramenta de escrita conta como leitura', () => {
+    expect(
+      toolRequirements('dispatcharr_recordings', { action: 'list' }),
+    ).toEqual([['dispatcharr', 'read']]);
+    expect(
+      toolRequirements('dispatcharr_recordings', { action: 'delete' }),
+    ).toEqual([['dispatcharr', 'write']]);
+  });
+
+  it('o check_service_monitor conta como escrita (abre e fecha alertas)', () => {
+    expect(isWriteTool('check_service_monitor')).toBe(true);
+  });
+
+  const tool = (name: string) => ({
+    name,
+    description: '',
+    inputSchema: { type: 'object' as const, properties: {} },
+    handler: () => Promise.resolve('correu'),
+  });
+
+  it('no modo Auto, os cartões novos correm sem perguntar', async () => {
+    const [power] = guardTools(
+      [tool('pve_guest_power')],
+      [],
+      undefined,
+      'chat',
+      {
+        userId: 'u1',
+        conversationId: 'c1',
+        turnId: 't1',
+        approvals: {
+          proposeToolRun: () => Promise.resolve('cartão'),
+          runsWithoutAsking: () => Promise.resolve(true),
+          runTrusted: (_u, _a, _t, _s, _c, now) => now(),
+        },
+      },
+    );
+    expect(await power.handler({ guest: '101', action: 'stop' })).toBe(
+      'correu',
+    );
+  });
+
+  it('no modo Perguntar, desligar uma máquina pede o cartão', async () => {
+    const [power] = guardTools(
+      [tool('pve_guest_power')],
+      [],
+      undefined,
+      'chat',
+      {
+        userId: 'u1',
+        conversationId: 'c1',
+        turnId: 't1',
+        approvals: {
+          proposeToolRun: () => Promise.resolve('cartão'),
+          runsWithoutAsking: () => Promise.resolve(false),
+          runTrusted: () => Promise.resolve('não devia'),
+        },
+      },
+    );
+    expect(await power.handler({ guest: '101', action: 'stop' })).toBe(
+      'cartão',
+    );
+    expect(await power.handler({ guest: '101', action: 'start' })).toBe(
+      'correu',
+    );
+  });
+
+  it('um workflow com passos que enviam não salta a permissão de enviar', async () => {
+    const [create] = guardTools([tool('workflow_create')], ['emailSend.write']);
+    expect(
+      await create.handler({
+        name: 'x',
+        nodes: [{ type: 'gmail', config: { operation: 'message.send' } }],
+      }),
+    ).toMatch(/Sem permissão/);
   });
 });

@@ -58,8 +58,9 @@ const App_Backups = ({ accountId, serviceName, defaultFolder, fileExample, textK
         </Apps_Hint>
       );
     }
+    const okHint = t('servers:backups.lastOkHint', { file: last.fileName?.split('/').pop(), size: formatBytes(last.sizeBytes) });
     return (
-      <Apps_Hint hint={t('servers:backups.lastOkHint', { file: last.fileName?.split('/').pop(), size: formatBytes(last.sizeBytes) })}>
+      <Apps_Hint hint={last.error ? `${okHint} ${t('servers:backups.retentionFailed')} ${last.error}` : okHint}>
         <span className='App_Backups_meta ok'>{t('servers:backups.lastOkShort', { date: formatDateTime(last.startedAt) })}</span>
       </Apps_Hint>
     );

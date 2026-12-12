@@ -1,5 +1,6 @@
 @use '../../../Styles/Fonts.scss' as Font;
 @use '../../../Styles/Mixins.scss' as Mixin;
+@use '../../../Styles/Breakpoints.scss' as Breakpoint;
 
 .Doc_Proposals{
   @include Mixin.Frame_Corners;
@@ -194,7 +195,7 @@
     &.split{
       grid-template-columns: repeat(2, minmax(0, 1fr));
 
-      @media (max-width: 900px){ grid-template-columns: minmax(0, 1fr); }
+      @media (max-width: Breakpoint.$tablet){ grid-template-columns: minmax(0, 1fr); }
     }
   }
 

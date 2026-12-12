@@ -14,7 +14,7 @@
 #   ADMIN_PASSWORD  password dele (omissão: uma aleatória, mostrada uma vez no fim)
 #   ADMIN_PASSWORD_FILE  em vez da de cima, um ficheiro com a password, apagado depois
 #                   de lido (o ct-create.sh usa-o para não a pôr na linha de comandos)
-#   NODE_MAJOR      versão do Node (omissão: 22)
+#   NODE_MAJOR      versão do Node (omissão: a do .nvmrc)
 set -euo pipefail
 
 # The Debian template only ships the C locale; a LANG inherited from the host shell
@@ -32,6 +32,7 @@ APP_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 require_root
 
+NODE_MAJOR="${NODE_MAJOR:-$(tr -dc '0-9.' < "$APP_DIR/.nvmrc" 2>/dev/null | cut -d. -f1)}"
 NODE_MAJOR="${NODE_MAJOR:-22}"
 DB_NAME="myhomelab"
 DB_USER="myhomelab"
@@ -43,6 +44,10 @@ APP_URL="${APP_URL:-http://$(ip_address)}"
 APP_URL="${APP_URL%/}"
 ADMIN_USERNAME="${ADMIN_USERNAME:-admin}"
 ADMIN_PASSWORD="${ADMIN_PASSWORD:-}"
+TRUSTED_PROXIES="${TRUSTED_PROXIES:-}"
+BACKUP_OFFSITE_DIR="${BACKUP_OFFSITE_DIR:-}"
+env_value_ok "$TRUSTED_PROXIES" || die "TRUSTED_PROXIES has characters that are not allowed."
+env_value_ok "$BACKUP_OFFSITE_DIR" || die "BACKUP_OFFSITE_DIR has characters that are not allowed."
 if [ -n "${ADMIN_PASSWORD_FILE:-}" ]; then
   [ -f "$ADMIN_PASSWORD_FILE" ] || die "ADMIN_PASSWORD_FILE not found: $ADMIN_PASSWORD_FILE"
   ADMIN_PASSWORD="$(cat "$ADMIN_PASSWORD_FILE")"
@@ -70,28 +75,10 @@ echo "$TZ_NAME" > /etc/timezone
 
 # --- Node ---------------------------------------------------------------------------
 
-install_node() {
-  local arch tarball
-  case "$(uname -m)" in
-    x86_64) arch="x64" ;;
-    aarch64) arch="arm64" ;;
-    *) die "Unsupported architecture: $(uname -m)" ;;
-  esac
-  local base="https://nodejs.org/dist/latest-v${NODE_MAJOR}.x"
-  tarball="$(curl -fsSL "$base/SHASUMS256.txt" | awk -v a="linux-${arch}.tar.xz" '$2 ~ a {print $2; exit}')"
-  [ -n "$tarball" ] || die "Node ${NODE_MAJOR} for linux-${arch} not found."
-  msg "Installing ${tarball%.tar.xz}…"
-  local tmp; tmp="$(mktemp -d)"
-  curl -fsSL "$base/$tarball" -o "$tmp/$tarball"
-  ( cd "$tmp" && curl -fsSL "$base/SHASUMS256.txt" | grep " $tarball\$" | sha256sum -c - >/dev/null ) \
-    || die "Node checksum does not match."
-  tar -xJf "$tmp/$tarball" -C /usr/local --strip-components=1 \
-    --exclude='*/CHANGELOG.md' --exclude='*/LICENSE' --exclude='*/README.md'
-  rm -rf "$tmp"
-}
-
+# A versão principal vem do .nvmrc do repo (o mesmo do CI); o myhomelab-update mantém-na
+# (e às correções dela) a par em cada atualização (ensure_node, no lib.sh).
 if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split(".")[0]')" != "$NODE_MAJOR" ]; then
-  install_node
+  install_node "$NODE_MAJOR" || die "Could not install Node ${NODE_MAJOR}."
 fi
 msg "Node $(node -v), npm $(npm -v)"
 install_claude_code
@@ -124,9 +111,17 @@ fi
 
 if ! runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='$DB_USER'" | grep -q 1; then
   runuser -u postgres -- psql -qc "CREATE ROLE $DB_USER LOGIN PASSWORD '$DB_PASS';"
+elif [ ! -f "$ENV_FILE" ]; then
+  # O role já existe mas o ficheiro de ambiente desapareceu: a password nova (que vai
+  # para o ficheiro novo) tem de passar a ser a do role, senão o backend não entra.
+  msg "Setting a new password for the $DB_USER role (the old one was in the missing $ENV_FILE)…"
+  runuser -u postgres -- psql -qc "ALTER ROLE $DB_USER WITH LOGIN PASSWORD '$DB_PASS';"
 fi
+DB_EXISTED=""
 if ! runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_database WHERE datname='$DB_NAME'" | grep -q 1; then
   runuser -u postgres -- psql -qc "CREATE DATABASE $DB_NAME OWNER $DB_USER;"
+elif [ "$(runuser -u postgres -- psql -d "$DB_NAME" -tAc "SELECT to_regclass('public._prisma_migrations') IS NOT NULL")" = "t" ]; then
+  DB_EXISTED="yes"
 fi
 
 # --- configuração do backend ---------------------------------------------------------
@@ -159,6 +154,14 @@ GOOGLE_CLIENT_ID=""
 GOOGLE_CLIENT_SECRET=""
 GOOGLE_OAUTH_REDIRECT_URI="${APP_URL}/api/connected-account/google/callback"
 
+# O proxy à frente (ex: Nginx Proxy Manager), IPs ou CIDRs separados por vírgulas. Sem
+# ele todos os pedidos parecem vir do proxy e o travão do login apanha toda a gente.
+TRUSTED_PROXIES="${TRUSTED_PROXIES}"
+
+# Pasta montada noutra máquina (NFS, SMB, PBS…) para onde vai uma cópia do dump diário.
+# Sem ela as cópias ficam só neste container (a app avisa).
+BACKUP_OFFSITE_DIR="${BACKUP_OFFSITE_DIR}"
+
 EOF
 fi
 chown root:"$APP_USER" "$ENV_FILE"
@@ -167,7 +170,18 @@ chmod 640 "$ENV_FILE"
 # --- build e base de dados -----------------------------------------------------------
 
 build_app
-migrate_db
+# Por cima de uma instalação que já tem dados: dump antes das migrações e, se falharem,
+# a base volta a ele.
+if [ -n "$DB_EXISTED" ]; then
+  dump_db before-install || die "Could not save the database before migrating it."
+  if ! migrate_db; then
+    restore_db "$DB_DUMP" || warn "Putting the database back failed too — the dump is $DB_DUMP."
+    systemctl start "$SERVICE" 2>/dev/null || true
+    die "The migrations failed; the database is back as it was ($DB_DUMP)."
+  fi
+else
+  migrate_db
+fi
 publish_frontend
 
 # --- serviço systemd e nginx (lib.sh) -----------------------------------------------
@@ -175,6 +189,9 @@ publish_frontend
 # Os scripts que o root corre (units, cron, myhomelab-*) vão para uma pasta só dele: o
 # repo é do utilizador da app.
 refresh_root_scripts "$SCRIPT_DIR"
+# A cópia do repositório do root, de onde o myhomelab-update tira as versões e os scripts.
+ensure_update_dirs
+ensure_mirror || warn "No root copy of the repository yet — myhomelab-update creates it (set MYHOMELAB_REPO_URL if origin is not https)."
 configure_service
 configure_updater
 restart_backend
@@ -226,10 +243,8 @@ if [ -n "$ADMIN_CREATED" ] || [ ! -f "$CREDS_FILE" ]; then
     [ -n "$ADMIN_CREATED" ] && echo "User:                 ${ADMIN_USERNAME}"
     [ -n "$ADMIN_CREATED" ] && echo "Password:             ${ADMIN_PASSWORD}"
     echo
-    echo "Database:             ${DATABASE_URL}"
-    echo "TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY}   (never change it)"
   } > "$CREDS_FILE"
-  chmod 600 "$CREDS_FILE"
+  write_credentials_keys "$CREDS_FILE"
 fi
 
 # --- resumo -------------------------------------------------------------------------
@@ -251,6 +266,8 @@ $( [ -n "$ADMIN_CREATED" ] && [ "${#ADMIN_PASSWORD}" -lt 12 ] && printf '  \033[
   Still to configure (myhomelab-config):
     - GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET for Gmail and Tasks;
       redirect URI to register with Google: ${APP_URL}/api/connected-account/google/callback
+$( [ -n "$TRUSTED_PROXIES" ] || printf '    - TRUSTED_PROXIES: the address of the reverse proxy in front (e.g. Nginx Proxy\n      Manager); without it the login limit is shared by everyone.\n')
+$( [ -n "$BACKUP_OFFSITE_DIR" ] || printf '    - BACKUP_OFFSITE_DIR: a folder mounted from another machine for a copy of the daily\n      database dump; without it the backups only live in this container.\n')
   Each user adds their own AI key (Settings → AI) and Proxmox servers
   (Settings → Servers) in the app.
 

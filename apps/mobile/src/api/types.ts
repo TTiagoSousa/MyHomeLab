@@ -124,6 +124,7 @@ interface ChatApprovalBase {
   status: ChatApprovalStatus;
   proposedBy: string;
   result: string | null;
+  conversationId: string | null;
   createdAt: string;
 }
 

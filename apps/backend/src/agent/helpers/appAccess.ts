@@ -3,6 +3,7 @@ import {
   ConnectionProvider,
 } from 'src/generated/prisma/client/client';
 import { TOOL_CATALOG, ToolSet } from '../tool-catalog';
+import { readOnlyAction } from './readOnlyAction';
 
 export type AccessTargetType = 'APP' | 'SERVER';
 
@@ -71,24 +72,83 @@ const selectorOf = (input: unknown): string | null => {
   return null;
 };
 
+type Provider = ConnectionProvider | 'PROXMOX';
+
+/** Uma app em que a chamada mexe, além da da própria ferramenta. */
+interface OtherAppUse {
+  provider: Provider;
+  access: 'read' | 'write';
+  /** O nome da conta dessa app, quando vem no pedido. */
+  selector: string | null;
+}
+
+const text = (value: unknown) =>
+  typeof value === 'string' && value.trim() ? value.trim().toLowerCase() : null;
+
 /**
- * Se um agente pode fazer esta chamada nesta app. Devolve o porquê quando não pode,
- * ou null. Sem nada guardado para o agente, pode (vale o que as ferramentas dele deixam).
+ * As outras apps em que uma chamada lê ou escreve: o stirling_run lê do Paperless e do
+ * Nextcloud e grava lá; o update_run corre comandos no servidor Proxmox. Sem isto, tirar
+ * o acesso a uma app não travava quem lá chega por outra ferramenta.
  */
-export function appAccessBlock(
-  toolName: string,
-  input: unknown,
+export function otherAppUses(toolName: string, input: unknown): OtherAppUse[] {
+  const fields = (input ?? {}) as Record<string, unknown>;
+  if (toolName === 'update_run') {
+    return [{ provider: 'PROXMOX', access: 'write', selector: null }];
+  }
+  if (toolName !== 'stirling_run') return [];
+  const uses: OtherAppUse[] = [];
+  const inputs = Array.isArray(fields.inputs)
+    ? (fields.inputs as Record<string, unknown>[])
+    : [];
+  for (const item of inputs) {
+    if (item?.paperless_id !== undefined) {
+      uses.push({
+        provider: ConnectionProvider.PAPERLESS,
+        access: 'read',
+        selector: text(item.paperless),
+      });
+    }
+    if (item?.nextcloud_path !== undefined) {
+      uses.push({
+        provider: ConnectionProvider.NEXTCLOUD,
+        access: 'read',
+        selector: text(item.nextcloud),
+      });
+    }
+  }
+  const save = (fields.save ?? {}) as Record<
+    string,
+    Record<string, unknown> | undefined
+  >;
+  if (save.paperless) {
+    uses.push({
+      provider: ConnectionProvider.PAPERLESS,
+      access: 'write',
+      selector: text(save.paperless.account),
+    });
+  }
+  if (save.nextcloud) {
+    uses.push({
+      provider: ConnectionProvider.NEXTCLOUD,
+      access: 'write',
+      selector: text(save.nextcloud.account),
+    });
+  }
+  return uses;
+}
+
+/** Se o agente pode ler ou mudar nesta app; o porquê quando não pode, ou null. */
+function providerBlock(
+  provider: Provider,
+  access: 'read' | 'write',
+  selector: string | null,
   agentKey: string,
   targets: AccessTarget[],
 ): string | null {
-  const tool = TOOL_CATALOG.find((item) => item.name === toolName);
-  const provider = tool ? SET_TARGET[tool.set] : undefined;
-  if (!tool || !provider) return null;
   const mine = targets.filter((target) => target.provider === provider);
   if (!mine.length || !mine.some((target) => target.levels[agentKey]))
     return null;
 
-  const selector = selectorOf(input);
   const chosen = selector
     ? mine.filter((target) =>
         target.names.some(
@@ -99,17 +159,17 @@ export function appAccessBlock(
     : mine.length === 1
       ? mine
       : [];
-  const what = tool.access === 'read' ? 'ler' : 'mudar';
+  const what = access === 'read' ? 'ler' : 'mudar';
   if (chosen.length) {
     const denied = chosen.find(
-      (target) => !allows(target.levels[agentKey], tool.access),
+      (target) => !allows(target.levels[agentKey], access),
     );
     return denied
       ? `Sem permissão: este agente não pode ${what} "${denied.names.find(Boolean) ?? denied.id}". Muda-se na página dessa app → Agentes.`
       : null;
   }
   const allowed = mine.filter((target) =>
-    allows(target.levels[agentKey], tool.access),
+    allows(target.levels[agentKey], access),
   );
   if (!allowed.length) {
     return `Sem permissão: este agente não pode ${what} nenhuma destas apps. Muda-se na página da app → Agentes.`;
@@ -121,6 +181,43 @@ export function appAccessBlock(
       .map((target) => target.names.find(Boolean) ?? target.id)
       .join(', ');
     return `Não sei em que conta: este agente só pode ${what} algumas destas apps (${names}). Diz qual, no campo da conta (accountEmail, account ou server), e volta a tentar.`;
+  }
+  return null;
+}
+
+/**
+ * Se um agente pode fazer esta chamada nesta app (e nas outras em que ela mexe).
+ * Devolve o porquê quando não pode, ou null. Sem nada guardado para o agente, pode
+ * (vale o que as ferramentas dele deixam).
+ */
+export function appAccessBlock(
+  toolName: string,
+  input: unknown,
+  agentKey: string,
+  targets: AccessTarget[],
+): string | null {
+  const tool = TOOL_CATALOG.find((item) => item.name === toolName);
+  const provider = tool ? SET_TARGET[tool.set] : undefined;
+  const own =
+    tool && provider
+      ? providerBlock(
+          provider,
+          readOnlyAction(toolName, input) ? 'read' : tool.access,
+          selectorOf(input),
+          agentKey,
+          targets,
+        )
+      : null;
+  if (own) return own;
+  for (const use of otherAppUses(toolName, input)) {
+    const blocked = providerBlock(
+      use.provider,
+      use.access,
+      use.selector,
+      agentKey,
+      targets,
+    );
+    if (blocked) return blocked;
   }
   return null;
 }

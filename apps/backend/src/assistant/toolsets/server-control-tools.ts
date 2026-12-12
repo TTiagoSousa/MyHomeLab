@@ -19,6 +19,9 @@ import {
   runCommand,
 } from '../tools/serverShellTools';
 
+/** Ligar, reiniciar e retomar: aceitam a máquina por parte do nome. */
+const SAFE_POWER = new Set<GuestPowerAction>(['start', 'reboot', 'resume']);
+
 const SERVER = {
   type: 'string' as const,
   description: 'O servidor (nome). Omite quando só há um.',
@@ -75,8 +78,21 @@ export function buildServerControlTools(context: AgentContext): AgentTool[] {
         },
         required: ['guest', 'action'],
       },
-      handler: run((target, input: { action: GuestPowerAction }) =>
-        guestPower(target, input.action),
+      handler: run(
+        (target, input: { action: GuestPowerAction; guest: string }) => {
+          // Desligar só com o número ou o nome exato: um pedaço do nome podia acertar
+          // noutra máquina (até na do próprio MyHomeLab).
+          const wanted = input.guest.trim().toLowerCase();
+          const exact =
+            String(target.ref.guest.vmid) === wanted ||
+            target.ref.guest.name?.toLowerCase() === wanted;
+          if (!SAFE_POWER.has(input.action) && !exact) {
+            return Promise.resolve(
+              `Para ${input.action} diz o número (vmid) ou o nome exato: "${input.guest}" é só parte de ${target.ref.kind === 'qemu' ? 'VM' : 'CT'} ${target.ref.guest.vmid} "${target.ref.guest.name}".`,
+            );
+          }
+          return guestPower(target, input.action);
+        },
       ),
     },
     {

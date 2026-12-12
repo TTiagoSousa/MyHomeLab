@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { ApiError } from '../api/client';
 import * as api from '../api/endpoints';
 import { chatErrorText, isCutOff } from '../api/errorText';
 import type { ChatEntry, ChatFile, ChatStep } from '../api/types';
@@ -38,9 +39,16 @@ export const useAssistant = (conversationId: string | null, onConversation: (id:
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(false);
   const [watching, setWatching] = useState<string | null>(null);
+  const [unsent, setUnsent] = useState<{ text: string; key: string } | null>(null);
   const { notify } = useNotice();
 
   const busy = loading || (conversationId !== null && watching === conversationId);
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
+
+  const keepUnsent = (text: string) => {
+    if (text.trim()) setUnsent({ text, key: uuid() });
+  };
 
   const setMessages = (update: (previous: ChatMessage[]) => ChatMessage[]) =>
     setChat((current) => (current.conversationId === conversationId ? { conversationId, messages: update(current.messages) } : current));
@@ -77,7 +85,9 @@ export const useAssistant = (conversationId: string | null, onConversation: (id:
     setLoading(false);
     if (ask.error || !ask.reply) {
       showError(ask.error);
+      if (ask.error instanceof ApiError && !isCutOff(ask.error)) keepUnsent(ask.text);
       fetchMessages();
+      fetchRunningTurn();
       return;
     }
     const reply = ask.reply;
@@ -137,6 +147,7 @@ export const useAssistant = (conversationId: string | null, onConversation: (id:
     } catch (error) {
       setMessages((previous) => previous.filter((message) => message !== local));
       showError(error);
+      keepUnsent(text);
     }
   };
 
@@ -159,6 +170,7 @@ export const useAssistant = (conversationId: string | null, onConversation: (id:
         setLoading(false);
         showError(error);
         setMessages(() => []);
+        keepUnsent(text);
         return;
       }
     }
@@ -171,17 +183,25 @@ export const useAssistant = (conversationId: string | null, onConversation: (id:
     if (targetId !== conversationId) onConversation(targetId);
   };
 
-  const continueAfterCard = (approvalId: string) => {
-    if (!conversationId) return;
+  const continueAfterCard = (approvalId: string, cardConversationId: string | null) => {
+    const targetId = cardConversationId ?? conversationId;
+    if (!targetId) return;
+    const shown = targetId === conversationId;
     const requestId = uuid();
-    const request = api.continueAfterCard(conversationId, approvalId, requestId);
-    if (busy) {
+    const request = api.continueAfterCard(targetId, approvalId, requestId);
+    if ((shown && busyRef.current) || isAsking(targetId)) {
       request.catch(showError);
       return;
     }
-    setLoading(true);
-    startPendingAsk(requestId, conversationId, '', request);
+    if (shown) setLoading(true);
+    startPendingAsk(requestId, targetId, '', request);
   };
 
-  return { messages: chat.messages, busy, fetching, sendMessage, continueAfterCard, turnEnded };
+  const refresh = () => {
+    if (!conversationId || isAsking(conversationId)) return;
+    fetchMessages();
+    fetchRunningTurn();
+  };
+
+  return { messages: chat.messages, busy, fetching, unsent, sendMessage, continueAfterCard, turnEnded, refresh };
 };

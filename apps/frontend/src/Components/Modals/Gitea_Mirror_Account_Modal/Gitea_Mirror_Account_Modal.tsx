@@ -4,6 +4,7 @@ import '../Forgejo_Account_Modal/Forgejo_Account_Modal.scss';
 import Global_Input from '../../Inputs/Global_Input/Global_Input';
 import { useConnectedAccount } from '../../../Hooks/ConnectedAccount/useConnectedAccount';
 import App_Location_Fields from '../../App_Location_Fields/App_Location_Fields';
+import Modal_Shell from '../Modal_Shell/Modal_Shell';
 
 interface Gitea_Mirror_Account_Modal_Props {
   onClose: () => void;
@@ -35,51 +36,49 @@ const Gitea_Mirror_Account_Modal = ({ onClose, onSaved, initialUrl = '' }: Gitea
   };
 
   return (
-    <div className='Forgejo_Account_Modal_Overlay' onClick={onClose}>
-      <div className='Forgejo_Account_Modal' onClick={(e) => e.stopPropagation()}>
-        <span className='Forgejo_Account_Modal_Title'>{t('giteaMirrorModal.title')}</span>
+    <Modal_Shell overlayClassName='Forgejo_Account_Modal_Overlay' className='Forgejo_Account_Modal' onClose={onClose}>
+      <span className='Forgejo_Account_Modal_Title'>{t('giteaMirrorModal.title')}</span>
 
-        <div className='Forgejo_Account_Modal_Field'>
-          <label>{t('giteaMirrorModal.name')}</label>
-          <Global_Input id='gitea-mirror-account-name' value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder={t('giteaMirrorModal.namePlaceholder')} />
-        </div>
-
-        <div className='Forgejo_Account_Modal_Field'>
-          <label>{t('giteaMirrorModal.url')}</label>
-          <Global_Input id='gitea-mirror-account-url' value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder={t('giteaMirrorModal.urlPlaceholder')} />
-        </div>
-
-        <div className='Forgejo_Account_Modal_Field'>
-          <label>{t('giteaMirrorModal.apiKey')}</label>
-          <Global_Input id='gitea-mirror-account-key' type='password' value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
-          <span className='Forgejo_Account_Modal_Hint'>{t('giteaMirrorModal.apiKeyHint')}</span>
-        </div>
-
-        <div className='Forgejo_Account_Modal_Location'>
-          <App_Location_Fields
-            serverId={serverId}
-            vmid={vmid}
-            onChange={(nextServerId, nextVmid) => {
-              setServerId(nextServerId);
-              setVmid(nextVmid);
-            }}
-            className='Forgejo_Account_Modal_Location_Fields'
-            fieldClassName='Forgejo_Account_Modal_Field'
-            errorClassName='Forgejo_Account_Modal_Hint error'
-          />
-          <span className='Forgejo_Account_Modal_Hint'>{t('apps.account.location.connectHint')}</span>
-        </div>
-
-        <div className='Forgejo_Account_Modal_Actions'>
-          <button className='Cancel_Button' onClick={onClose} disabled={loading}>
-            {t('common:actions.cancel')}
-          </button>
-          <button className='Save_Button' onClick={handleSave} disabled={loading || !canSave}>
-            {t('giteaMirrorModal.connect')}
-          </button>
-        </div>
+      <div className='Forgejo_Account_Modal_Field'>
+        <label>{t('giteaMirrorModal.name')}</label>
+        <Global_Input id='gitea-mirror-account-name' value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder={t('giteaMirrorModal.namePlaceholder')} />
       </div>
-    </div>
+
+      <div className='Forgejo_Account_Modal_Field'>
+        <label>{t('giteaMirrorModal.url')}</label>
+        <Global_Input id='gitea-mirror-account-url' value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder={t('giteaMirrorModal.urlPlaceholder')} />
+      </div>
+
+      <div className='Forgejo_Account_Modal_Field'>
+        <label>{t('giteaMirrorModal.apiKey')}</label>
+        <Global_Input id='gitea-mirror-account-key' type='password' value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
+        <span className='Forgejo_Account_Modal_Hint'>{t('giteaMirrorModal.apiKeyHint')}</span>
+      </div>
+
+      <div className='Forgejo_Account_Modal_Location'>
+        <App_Location_Fields
+          serverId={serverId}
+          vmid={vmid}
+          onChange={(nextServerId, nextVmid) => {
+            setServerId(nextServerId);
+            setVmid(nextVmid);
+          }}
+          className='Forgejo_Account_Modal_Location_Fields'
+          fieldClassName='Forgejo_Account_Modal_Field'
+          errorClassName='Forgejo_Account_Modal_Hint error'
+        />
+        <span className='Forgejo_Account_Modal_Hint'>{t('apps.account.location.connectHint')}</span>
+      </div>
+
+      <div className='Forgejo_Account_Modal_Actions'>
+        <button className='Cancel_Button' onClick={onClose} disabled={loading}>
+          {t('common:actions.cancel')}
+        </button>
+        <button className='Save_Button' onClick={handleSave} disabled={loading || !canSave}>
+          {t('giteaMirrorModal.connect')}
+        </button>
+      </div>
+    </Modal_Shell>
   );
 };
 

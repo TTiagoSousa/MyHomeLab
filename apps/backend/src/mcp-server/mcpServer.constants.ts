@@ -1,7 +1,9 @@
 /**
- * Os MCP de origem do MyHomeLab (Apps ligadas → MCP do MyHomeLab): públicos, sem conta
- * nem chave, só pesquisam. Criam-se na primeira vez que ele abre a lista, ligados ao
- * agente de viagens (quem tem as trek_*). Não se apagam; desligam-se.
+ * Os MCP de origem do MyHomeLab (Apps ligadas → MCP do MyHomeLab). Os públicos (sem conta
+ * nem chave, só pesquisam) ficam ligados ao agente de viagens (quem tem as trek_*). Os que
+ * correm numa máquina dele (selfHosted) nascem desligados e sem endereço, ligados ao Jarvis:
+ * ele põe o endereço e liga-os. Criam-se na primeira vez que ele abre a lista. Não se
+ * apagam; desligam-se.
  */
 export interface BuiltinMcp {
   builtin: string;
@@ -11,6 +13,8 @@ export interface BuiltinMcp {
   instructions: string;
   /** As ferramentas autorizadas de início (as outras ficam bloqueadas). */
   allowedTools: string[];
+  /** Corre numa máquina dele: o endereço é dele e as autorizadas são as de leitura. */
+  selfHosted?: boolean;
 }
 
 export const BUILTIN_MCPS: BuiltinMcp[] = [
@@ -87,6 +91,27 @@ export const BUILTIN_MCPS: BuiltinMcp[] = [
       'get_city_overview',
       'plan_trip',
     ],
+  },
+  {
+    builtin: 'nextcloud',
+    key: 'nextcloud',
+    name: 'Nextcloud',
+    url: '',
+    selfHosted: true,
+    instructions:
+      'O Nextcloud dele: ficheiros, notas, calendário, contactos, Deck e Tabelas. Antes de mudar ou apagar alguma coisa diz o que vais fazer.',
+    // As de leitura autorizam-se na primeira vez que o servidor responde.
+    allowedTools: [],
+  },
+  {
+    builtin: 'forgejo',
+    key: 'forgejo',
+    name: 'Forgejo',
+    url: '',
+    selfHosted: true,
+    instructions:
+      'O Forgejo dele: repositórios, issues, pull requests, ramos, releases e ficheiros. Antes de criar, mudar, fechar ou apagar alguma coisa diz o que vais fazer.',
+    allowedTools: [],
   },
 ];
 

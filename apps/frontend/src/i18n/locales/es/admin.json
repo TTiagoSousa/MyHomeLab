@@ -16,7 +16,7 @@
     "username": "Usuario",
     "usernamePlaceholder": "Mínimo 3 caracteres",
     "password": "Contraseña",
-    "passwordPlaceholder": "Mínimo 8 caracteres",
+    "passwordPlaceholder": "Mínimo 12 caracteres",
     "role": "Rol",
     "created": "Usuario creado"
   },

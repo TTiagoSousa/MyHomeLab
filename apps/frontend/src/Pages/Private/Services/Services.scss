@@ -1,5 +1,6 @@
 @use '../../../Styles/Fonts.scss' as Font;
 @use '../../../Styles/Mixins.scss' as Mixin;
+@use '../../../Styles/Breakpoints.scss' as Breakpoint;
 
 .Services {
   @include Mixin.Pages_Configs;
@@ -26,6 +27,11 @@
 
         width: 220px;
         height: 42px;
+
+        @media (max-width: Breakpoint.$compact){
+          flex: 1 1 160px;
+          width: auto;
+        }
       }
 
       button{
@@ -209,9 +215,14 @@
         justify-content: center;
         color: var(--navbar-vertical-default-link-color);
 
-        &:hover{
+        &:hover:not(:disabled){
           background-color: var(--danger-color-soft);
           color: var(--danger-color);
+        }
+
+        &:disabled{
+          opacity: 0.35;
+          cursor: not-allowed;
         }
       }
 

@@ -5,6 +5,7 @@
  */
 
 import { GOOGLE_TIMEOUT_MS } from 'src/connected-account/google/google-oauth.client';
+import { googleFetch } from 'src/connected-account/google/googleFetch';
 
 const DRIVE = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
@@ -47,10 +48,9 @@ async function call<T>(
   url: string,
   init: RequestInit = {},
 ): Promise<T> {
-  const response = await fetch(url, {
+  const response = await googleFetch(url, {
     ...init,
     headers: { Authorization: `Bearer ${token}`, ...(init.headers ?? {}) },
-    signal: AbortSignal.timeout(GOOGLE_TIMEOUT_MS),
   });
   if (!response.ok) {
     const text = await response.text().catch(() => '');
@@ -78,11 +78,12 @@ async function bytes(
   token: string,
   url: string,
 ): Promise<{ data: Buffer; type: string }> {
-  const response = await fetch(url, {
-    headers: { Authorization: `Bearer ${token}` },
-    // Até 20 MB: o dobro do tempo dos outros pedidos (o corpo também conta).
-    signal: AbortSignal.timeout(2 * GOOGLE_TIMEOUT_MS),
-  });
+  // Até 20 MB: o dobro do tempo dos outros pedidos (o corpo também conta).
+  const response = await googleFetch(
+    url,
+    { headers: { Authorization: `Bearer ${token}` } },
+    2 * GOOGLE_TIMEOUT_MS,
+  );
   if (!response.ok) {
     throw new Error(`o Google respondeu ${response.status} ao descarregar`);
   }

@@ -110,16 +110,25 @@ if (push) {
     process.exit(0);
   }
   // --cleanup=verbatim: the default "strip" would drop the "### Features" headings as
-  // if they were comments.
+  // if they were comments. Signed (-s) when git has a signing key: the servers with
+  // /etc/myhomelab/allowed_signers only install signed tags (deploy/proxmox/update.sh).
+  const signed = Boolean(tryGit('config', '--get', 'user.signingkey'));
+  if (!signed) console.log('! No user.signingkey in git — the tag is not signed (servers that check signatures will refuse it).');
   const file = join(tmpdir(), `myhomelab-release-${process.pid}.md`);
   writeFileSync(file, `${message}\n`);
   try {
-    git('tag', '-a', version, '-F', file, '--cleanup=verbatim');
+    git('tag', signed ? '-s' : '-a', version, '-F', file, '--cleanup=verbatim');
   } finally {
     unlinkSync(file);
   }
-  console.log(`✓ Tag ${version} created.`);
-  execFileSync('git', ['push', 'origin', version], { stdio: 'inherit' });
+  console.log(`✓ Tag ${version} created${signed ? ' (signed)' : ''}.`);
+  try {
+    execFileSync('git', ['push', 'origin', `refs/tags/${version}`], { stdio: 'inherit' });
+  } catch {
+    // A tag only here would make the next --push say "already exists".
+    tryGit('tag', '-d', version);
+    fail(`Could not push ${version} — the local tag was removed; run --push again.`);
+  }
   console.log(`✓ ${version} pushed — the Release workflow creates the GitHub Release.`);
   // The Android app follows the site version: its APK goes on the GitHub Release.
   // A failure here does not undo the tag; publish again with npm run release:android.
@@ -155,10 +164,17 @@ for (const entry of log.split(SEP)) {
 }
 const count = notes.features.length + notes.fixes.length + notes.improvements.length;
 
+const compare = (a, b) => {
+  const [x, y] = [VERSION.exec(a).slice(1).map(Number), VERSION.exec(b).slice(1).map(Number)];
+  return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+};
 let version = option('version');
 if (version) {
   if (!version.startsWith('v')) version = `v${version}`;
   if (!VERSION.test(version)) fail(`--version must look like 1.2.3 (got ${version}).`);
+  // The servers only update forwards: a lower version would never be installed.
+  const latest = tryGit('tag', '-l', 'v*', '--sort=-v:refname').split('\n').find((tag) => VERSION.test(tag));
+  if (latest && compare(version, latest) <= 0) fail(`--version ${version} is not newer than the latest release (${latest}).`);
 } else if (!previous) {
   version = 'v1.0.0';
 } else {

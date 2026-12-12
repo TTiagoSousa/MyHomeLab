@@ -63,6 +63,22 @@ describe('os MCP diretos', () => {
     expect(isDestructiveMcpTool('create_draft')).toBe(false);
   });
 
+  it('também em camelCase, com hífenes ou pontos', () => {
+    for (const name of [
+      'deleteTrip',
+      'send-email',
+      'Trips.Remove',
+      'HTTPDelete',
+      'cancelBooking',
+      'bookHotel',
+    ]) {
+      expect(isDestructiveMcpTool(name)).toBe(true);
+    }
+    for (const name of ['searchFlights', 'getTrip', 'list-hotels']) {
+      expect(isDestructiveMcpTool(name)).toBe(false);
+    }
+  });
+
   it('o Gmail não deixa enviar nem apagar, e o Drive, o Sheets e o Docs só leem', () => {
     const gmail = GOOGLE_MCP_APPS.GMAIL!.servers[0];
     for (const tool of [...gmail.readTools, ...gmail.writeTools]) {

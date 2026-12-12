@@ -1,4 +1,5 @@
 import type { BloodOxygenRanges } from '../../../../Hooks/Health/healthTypes';
+import { fixed } from '../Shared/healthFormat';
 
 export const RANGE_ORDER: (keyof BloodOxygenRanges)[] = ['low', 'reduced', 'normal', 'high'];
 
@@ -10,7 +11,7 @@ export const OXYGEN_COLORS = {
 };
 
 export const formatSpo2 = (value: number | null | undefined, digits = 0) =>
-  value == null ? '—' : `${value.toFixed(digits)}%`;
+  value == null ? '—' : `${fixed(value, digits)}%`;
 
 export const rangesTotal = (ranges: BloodOxygenRanges) =>
   RANGE_ORDER.reduce((sum, key) => sum + (ranges[key] ?? 0), 0);

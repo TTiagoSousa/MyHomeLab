@@ -1,9 +1,15 @@
 import type { DocLinkType } from '../Docs/docTypes';
 
-export type ScheduleRepeat = 'ONCE' | 'DAILY' | 'WEEKLY' | 'MONTHLY';
+export type ScheduleRepeat = 'ONCE' | 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'TASK_ENTERS';
 export type ScheduleRunStatus = 'RUNNING' | 'DONE' | 'FAILED';
 
-export const SCHEDULE_REPEATS: ScheduleRepeat[] = ['ONCE', 'DAILY', 'WEEKLY', 'MONTHLY'];
+export const SCHEDULE_REPEATS: ScheduleRepeat[] = ['ONCE', 'DAILY', 'WEEKLY', 'MONTHLY', 'TASK_ENTERS'];
+
+export interface ScheduleTriggerState {
+  id: string;
+  name: string;
+  project: { id: string; name: string };
+}
 
 export interface ScheduleRun {
   id: string;
@@ -37,6 +43,9 @@ export interface Schedule {
   targetId: string | null;
   targetLabel: string | null;
   updateId: string | null;
+  triggerStateId: string | null;
+  triggerState: ScheduleTriggerState | null;
+  sourceId: string | null;
   runs: ScheduleRun[];
 }
 
@@ -56,6 +65,7 @@ export interface SchedulePayload {
   linkType?: DocLinkType | null;
   targetId?: string | null;
   targetLabel?: string | null;
+  triggerStateId?: string | null;
 }
 
 export interface ScheduleAgent {

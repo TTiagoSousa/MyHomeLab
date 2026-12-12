@@ -62,7 +62,8 @@
     "AGENT": "Agente",
     "DOC": "Documento",
     "PROJECT": "Proyecto",
-    "TASK": "Tarea"
+    "TASK": "Tarea",
+    "SCHEDULE": "Disparo"
   },
   "linkGroups": {
     "SERVER": "Servidores",
@@ -72,7 +73,8 @@
     "AGENT": "Agentes",
     "DOC": "Documentos",
     "PROJECT": "Proyectos",
-    "TASK": "Tareas"
+    "TASK": "Tareas",
+    "SCHEDULE": "Disparos"
   },
   "linkFilter": {
     "SERVER": "Vinculados a servidores",
@@ -82,7 +84,8 @@
     "AGENT": "Vinculados a agentes",
     "DOC": "Vinculados a documentos",
     "PROJECT": "Vinculados a proyectos",
-    "TASK": "Vinculados a tareas"
+    "TASK": "Vinculados a tareas",
+    "SCHEDULE": "Vinculados a disparos"
   },
   "chips": {
     "agentOwner": "De los agentes"

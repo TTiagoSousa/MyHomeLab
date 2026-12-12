@@ -57,6 +57,12 @@ export class OpenGymController {
     return this.openGym.update(req.user.id, dto);
   }
 
+  /** Os treinos que a sincronização apagaria, para confirmar antes. */
+  @Get('sync/preview')
+  syncPreview(@Req() req: AuthedRequest) {
+    return this.openGym.syncPreview(req.user.id);
+  }
+
   @Post('sync')
   @HttpCode(200)
   sync(@Req() req: AuthedRequest) {

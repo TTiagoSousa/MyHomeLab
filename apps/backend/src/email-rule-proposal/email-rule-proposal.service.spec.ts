@@ -56,6 +56,21 @@ function setup() {
       rows.push(row);
       return Promise.resolve(row);
     }),
+    updateMany: jest.fn(
+      ({
+        where,
+        data,
+      }: {
+        where: { id: string; status: string };
+        data: object;
+      }) => {
+        const row = rows.find(
+          (item) => item.id === where.id && item.status === where.status,
+        );
+        if (row) Object.assign(row, data);
+        return Promise.resolve({ count: row ? 1 : 0 });
+      },
+    ),
     update: jest.fn(
       ({ where, data }: { where: { id: string }; data: object }) => {
         const row = rows.find((item) => item.id === where.id)!;

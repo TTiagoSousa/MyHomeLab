@@ -47,6 +47,11 @@ import { CreateTplinkRouterAccountDto } from './dto/create-tplink-router-account
 import { TplinkRouterActionDto } from './dto/tplink-router-action.dto';
 import { SetAdguardSettingsDto } from './dto/set-adguard-settings.dto';
 import { googleKind } from './google/google-oauth.client';
+import {
+  GOOGLE_OAUTH_NONCE_COOKIE,
+  googleOAuthNonceCookieOptions,
+  newGoogleOAuthNonce,
+} from './google/google-oauth-cookie';
 
 @Controller('connected-account')
 export class ConnectedAccountController {
@@ -70,9 +75,16 @@ export class ConnectedAccountController {
     @Req() req: Request & { user: JwtPayload },
     @Res() res: Response,
   ) {
+    const nonce = newGoogleOAuthNonce();
     const url = this.connectedAccountService.buildGoogleAuthUrl(
       req.user.id,
       googleKind(kind),
+      nonce,
+    );
+    res.cookie(
+      GOOGLE_OAUTH_NONCE_COOKIE,
+      nonce,
+      googleOAuthNonceCookieOptions(req),
     );
     res.redirect(url);
   }
@@ -82,14 +94,27 @@ export class ConnectedAccountController {
     @Query('code') code: string | undefined,
     @Query('state') state: string | undefined,
     @Query('error') providerError: string | undefined,
+    @Req() req: Request,
     @Res() res: Response,
   ) {
+    const browserNonce = (req.cookies as Record<string, string> | undefined)?.[
+      GOOGLE_OAUTH_NONCE_COOKIE
+    ];
     const { kind, error, accountId, provider } =
       await this.connectedAccountService.handleGoogleCallback(
         code,
         state,
         providerError,
+        browserNonce,
       );
+    const { httpOnly, secure, sameSite, path } =
+      googleOAuthNonceCookieOptions(req);
+    res.clearCookie(GOOGLE_OAUTH_NONCE_COOKIE, {
+      httpOnly,
+      secure,
+      sameSite,
+      path,
+    });
     if (kind === 'app-mcp' && accountId) {
       // Cada conta (Gmail, Drive) tem a sua página: volta lá, com o painel da conta aberto.
       const page =
@@ -126,9 +151,18 @@ export class ConnectedAccountController {
     @Req() req: Request & { user: JwtPayload },
     @Res() res: Response,
   ) {
-    res.redirect(
-      await this.connectedAccountService.appMcpConnectUrl(id, req.user.id),
+    const nonce = newGoogleOAuthNonce();
+    const url = await this.connectedAccountService.appMcpConnectUrl(
+      id,
+      req.user.id,
+      nonce,
     );
+    res.cookie(
+      GOOGLE_OAUTH_NONCE_COOKIE,
+      nonce,
+      googleOAuthNonceCookieOptions(req),
+    );
+    res.redirect(url);
   }
 
   @UseGuards(JwtAuthGuard)

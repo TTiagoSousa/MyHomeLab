@@ -1,6 +1,6 @@
 export type DocKind = 'RULES' | 'LOG';
 export type DocOwner = 'USER' | 'AGENT';
-export type DocLinkType = 'SERVER' | 'GUEST' | 'APP' | 'MONITOR' | 'AGENT' | 'PROJECT' | 'TASK' | 'DOC';
+export type DocLinkType = 'SERVER' | 'GUEST' | 'APP' | 'MONITOR' | 'AGENT' | 'PROJECT' | 'TASK' | 'SCHEDULE' | 'DOC';
 export type DocProposalAction = 'EDIT' | 'APPEND' | 'CREATE' | 'ORGANIZE';
 
 export const DOC_KINDS: DocKind[] = ['RULES', 'LOG'];
@@ -8,7 +8,7 @@ export const LIBRARY_KINDS: DocKind[] = ['RULES'];
 export const ATTEMPT_KIND = 'ATTEMPT';
 export type DocListKind = DocKind | typeof ATTEMPT_KIND;
 
-export const DOC_LINK_TYPES: DocLinkType[] = ['SERVER', 'GUEST', 'APP', 'MONITOR', 'AGENT', 'PROJECT', 'TASK', 'DOC'];
+export const DOC_LINK_TYPES: DocLinkType[] = ['SERVER', 'GUEST', 'APP', 'MONITOR', 'AGENT', 'PROJECT', 'TASK', 'SCHEDULE', 'DOC'];
 
 export interface DocLinkInput {
   type: DocLinkType;
@@ -81,6 +81,7 @@ export interface DocPayload {
   links?: DocLinkInput[];
   sectionId?: string | null;
   parentId?: string | null;
+  baseUpdatedAt?: string;
 }
 
 export interface DocSection {

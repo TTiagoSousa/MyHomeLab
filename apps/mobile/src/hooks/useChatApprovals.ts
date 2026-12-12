@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as api from '../api/endpoints';
 import { errorText } from '../api/errorText';
 import type { ChatApproval } from '../api/types';
@@ -8,6 +8,7 @@ import i18n from '../i18n';
 export const useChatApprovals = (conversationId: string | null) => {
   const [approvals, setApprovals] = useState<ChatApproval[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const shownRef = useRef(conversationId);
   const { notify } = useNotice();
 
   const fetchApprovals = async () => {
@@ -16,13 +17,16 @@ export const useChatApprovals = (conversationId: string | null) => {
       return;
     }
     try {
-      setApprovals(await api.chatApprovals(conversationId));
+      const found = await api.chatApprovals(conversationId);
+      if (shownRef.current === conversationId) setApprovals(found);
     } catch {
-      setApprovals([]);
+      if (shownRef.current === conversationId) setApprovals([]);
     }
   };
 
   useEffect(() => {
+    shownRef.current = conversationId;
+    setApprovals([]);
     fetchApprovals();
   }, [conversationId]);
 

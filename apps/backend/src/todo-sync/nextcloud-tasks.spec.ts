@@ -152,3 +152,23 @@ describe('Nextcloud: raiz e apps com versão nova', () => {
     ]);
   });
 });
+
+describe('aspas no título', () => {
+  it('uma aspa ímpar no título não estraga a tarefa nem repete o SUMMARY', () => {
+    const original = [
+      'BEGIN:VCALENDAR',
+      'BEGIN:VTODO',
+      'UID:a',
+      'SUMMARY:Ler o "Livro',
+      'END:VTODO',
+      'END:VCALENDAR',
+    ].join('\r\n');
+    expect(todoFromIcs(original)!.title).toBe('Ler o "Livro');
+    const { ics: written } = todoToIcs(
+      'a',
+      { title: 'Ler o "Livro', notes: null, dueDay: null, completed: false },
+      original,
+    );
+    expect(written.match(/SUMMARY/g)).toHaveLength(1);
+  });
+});

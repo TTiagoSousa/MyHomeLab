@@ -5,6 +5,8 @@ import {
 import { PrismaConnectedAccountRepository } from 'src/connected-account/repositories/prisma/prisma-connected-account-repository';
 import {
   createImmichClient,
+  IMMICH_MANUAL_JOBS,
+  IMMICH_QUEUES,
   ImmichAsset,
   ImmichManualJob,
   ImmichQueue,
@@ -379,6 +381,12 @@ export function runJob(
   },
 ): Promise<string> {
   return safely(async () => {
+    if (input.job && !IMMICH_MANUAL_JOBS.includes(input.job)) {
+      return `Tarefa desconhecida: ${String(input.job).slice(0, 60)}. As que há: ${IMMICH_MANUAL_JOBS.join(', ')}.`;
+    }
+    if (input.queue && !IMMICH_QUEUES.includes(input.queue)) {
+      return `Fila desconhecida: ${String(input.queue).slice(0, 60)}. As que há: ${IMMICH_QUEUES.join(', ')}.`;
+    }
     const client = clientOf(account);
     if (input.job) {
       await client.runJob(input.job);

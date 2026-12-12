@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { End_Points } from "../../Service/endPoints";
 import http from "../../Service/httpService";
 import { useAlert } from "../../Contexts/Alert_Context";
@@ -9,6 +9,7 @@ import type { ChatApproval } from "./chatApprovalTypes";
 export const useChatApprovals = (conversationId?: string | null) => {
   const [approvals, setApprovals] = useState<ChatApproval[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const shownConversation = useRef(conversationId);
   const { setAlert } = useAlert();
 
   const fetchApprovals = async () => {
@@ -18,13 +19,14 @@ export const useChatApprovals = (conversationId?: string | null) => {
     }
     try {
       const response = await http.get(End_Points.Chat_Approvals_Endpoint(conversationId), { withCredentials: true });
-      setApprovals(response.data);
+      if (shownConversation.current === conversationId) setApprovals(response.data);
     } catch {
-      setApprovals([]);
+      if (shownConversation.current === conversationId) setApprovals([]);
     }
   };
 
   useEffect(() => {
+    shownConversation.current = conversationId;
     fetchApprovals();
   }, [conversationId]);
 

@@ -6,6 +6,8 @@ export const GMAIL_API_BASE = 'https://gmail.googleapis.com/gmail/v1/users/me';
 
 const MAX_RETRIES = 4;
 const BASE_RETRY_DELAY_MS = 500;
+/** O máximo que se espera por uma nova tentativa (o Retry-After do Gmail pode pedir muito mais). */
+const MAX_RETRY_DELAY_MS = 30_000;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -39,12 +41,15 @@ export async function gmailFetch(
       (response.status === 403 && (await isRateLimited(response)));
     if (!retryable || attempt >= MAX_RETRIES) return response;
 
+    // Um Retry-After enorme (minutos, horas) prendia as regras esse tempo todo: acima do
+    // teto desiste-se desta vez e a próxima volta tenta outra vez.
     const retryAfter = Number(response.headers.get('retry-after'));
-    await sleep(
+    const delay =
       Number.isFinite(retryAfter) && retryAfter > 0
         ? retryAfter * 1000
-        : BASE_RETRY_DELAY_MS * 2 ** attempt,
-    );
+        : BASE_RETRY_DELAY_MS * 2 ** attempt;
+    if (delay > MAX_RETRY_DELAY_MS) return response;
+    await sleep(delay);
   }
 }
 
@@ -235,6 +240,33 @@ export async function getMessageHeaders(
   };
 }
 
+/** As etiquetas de uma mensagem e quando chegou (para não a mudar se já está como a regra quer). */
+export interface MessageState {
+  labelIds: string[];
+  receivedAt: Date | null;
+}
+
+export async function getMessageState(
+  accessToken: string,
+  id: string,
+): Promise<MessageState> {
+  const response = await gmailFetch(
+    `${GMAIL_API_BASE}/messages/${id}?format=minimal`,
+    { headers: { Authorization: `Bearer ${accessToken}` } },
+  );
+  if (!response.ok) {
+    throw new Error(`Falha ao obter mensagem Gmail: ${response.status}`);
+  }
+  const data = (await response.json()) as {
+    labelIds?: string[];
+    internalDate?: string;
+  };
+  return {
+    labelIds: data.labelIds ?? [],
+    receivedAt: data.internalDate ? new Date(Number(data.internalDate)) : null,
+  };
+}
+
 interface GmailMessageOverviewResponse {
   id: string;
   labelIds?: string[];
@@ -416,6 +448,13 @@ function labelKey(name: string): string {
 /** O nome de cada label tal como está no Gmail, por cache (para acertar as maiúsculas). */
 const labelNames = new WeakMap<LabelCache, Map<string, string>>();
 
+/**
+ * As labels a que já se acertaram as maiúsculas nesta volta (uma cache por volta). Duas
+ * regras com "Bancos" e "bancos" mudavam o nome uma à outra em todas as voltas; assim
+ * fica a da primeira regra (a ordem das regras não muda entre voltas).
+ */
+const caseFixed = new WeakMap<LabelCache, Set<string>>();
+
 export async function loadLabelCache(accessToken: string): Promise<LabelCache> {
   const labels = await listLabels(accessToken);
   const cache: LabelCache = new Map(
@@ -456,6 +495,9 @@ export async function renameLabel(
  * A label existe com outras maiúsculas (ex.: "Bancos/klarna/X" quando a regra diz
  * "Bancos/Klarna/X"): o Gmail trata-as como a mesma, mas mostra-a fora da pasta certa.
  * Fica com o nome da regra. Se o Gmail recusar, a regra continua com a que lá está.
+ * O Gmail não muda as filhas quando a mãe muda de nome pela API: sem as mudar também,
+ * cada filha ficava solta com o nome antigo (ex.: "Discord" → "DIscord" deixava as
+ * "Discord/…" fora da pasta, uma por cada). Por isso as filhas acompanham a mãe.
  */
 async function fixLabelCase(
   accessToken: string,
@@ -464,15 +506,38 @@ async function fixLabelCase(
   cache: LabelCache,
 ): Promise<void> {
   const names = labelNames.get(cache);
-  const current = names?.get(labelKey(name));
-  if (!names || current === undefined || current === name.trim()) return;
+  const target = name.trim();
+  const key = labelKey(name);
+  const current = names?.get(key);
+  const fixed = caseFixed.get(cache) ?? new Set<string>();
+  caseFixed.set(cache, fixed);
+  if (fixed.has(key)) return;
+  fixed.add(key);
+  if (!names || current === undefined || current === target) return;
   try {
-    await renameLabel(accessToken, id, name.trim());
-    names.set(labelKey(name), name.trim());
+    await renameLabel(accessToken, id, target);
   } catch {
-    names.set(labelKey(name), name.trim());
+    names.set(key, target);
+    return;
+  }
+  names.set(key, target);
+  for (const [childKey, childName] of [...names]) {
+    if (!childKey.startsWith(`${key}/`)) continue;
+    const renamed = target + childName.slice(target.length);
+    const childId = cache.get(childKey);
+    fixed.add(childKey);
+    if (renamed === childName || !childId) continue;
+    try {
+      await renameLabel(accessToken, childId, renamed);
+      names.set(childKey, renamed);
+    } catch {
+      continue;
+    }
   }
 }
+
+/** As etiquetas de sistema que tiram o email da caixa como um apagar. */
+const SYSTEM_TRASH_LABELS = new Set(['trash', 'spam']);
 
 export async function resolveLabelIds(
   accessToken: string,
@@ -485,6 +550,14 @@ export async function resolveLabelIds(
     .map((segment) => segment.trim())
     .filter(Boolean);
   if (segments.length === 0) return [];
+
+  // O lixo e o spam são etiquetas do sistema: pô-las era apagar sem passar pelo
+  // trash_email (e pelo cartão dele), numa regra, num workflow ou no Jarvis.
+  if (SYSTEM_TRASH_LABELS.has(labelKey(segments[0]))) {
+    throw new Error(
+      `"${segments[0]}" é uma etiqueta do sistema (lixo ou spam): não se põe por uma regra nem por um workflow.`,
+    );
+  }
 
   const namesToResolve =
     labelMode === 'ALL_LEVELS'

@@ -2,7 +2,12 @@ import { HA_REQUIRED, haOperation } from './homeAssistantCatalog';
 import { OPENGYM_REQUIRED, openGymOperation } from './openGymCatalog';
 import { trekOperation } from './trekCatalog';
 import { adguardOperation } from './adguardCatalog';
+import { nextcloudOperation } from './nextcloudCatalog';
+import { forgejoOperation } from './forgejoCatalog';
+import { dispatcharrOperation } from './dispatcharrCatalog';
+import { gameTrackerOperation } from './gametrackerCatalog';
 import type { WorkflowEdge, WorkflowNode, WorkflowNodeConfig, WorkflowNodeType } from '../../../Hooks/Workflows/workflowTypes';
+import type { Workflow_Options } from '../../../Hooks/Workflows/useWorkflowOptions';
 
 export type NodeKind = 'trigger' | 'app' | 'ai' | 'agent' | 'flow' | 'homelab';
 
@@ -35,6 +40,11 @@ export const NODE_KIND: Record<string, NodeKind> = {
   opengym: 'app',
   trek: 'app',
   adguard: 'app',
+  nextcloud: 'app',
+  forgejo: 'app',
+  dispatcharr: 'app',
+  gametracker: 'app',
+  ping: 'homelab',
   doc: 'homelab',
   update: 'homelab',
 };
@@ -108,6 +118,7 @@ export const PROXMOX_OPERATIONS: Proxmox_Operation[] = [
   { op: 'guests.list', group: 'guests', write: false, fields: ['server', 'search', 'status'], outputs: ['count', 'running', 'guests', 'text'] },
   { op: 'guest.status', group: 'guests', write: false, fields: ['server', 'guest'], outputs: ['vmid', 'name', 'status', 'running', 'cpu', 'memGb'] },
   { op: 'guest.config', group: 'guests', write: false, fields: ['server', 'guest'], outputs: ['config', 'text'] },
+  { op: 'guest.manualStop', group: 'guests', write: false, fields: ['server', 'guest'], outputs: ['manual', 'reason', 'user', 'when', 'status'] },
   { op: 'guest.start', group: 'guests', write: true, fields: ['server', 'guest'], outputs: ['vmid', 'name', 'result'] },
   { op: 'guest.shutdown', group: 'guests', write: true, fields: ['server', 'guest'], outputs: ['vmid', 'name', 'result'] },
   { op: 'guest.reboot', group: 'guests', write: true, fields: ['server', 'guest'], outputs: ['vmid', 'name', 'result'] },
@@ -140,7 +151,7 @@ export const updateOperation = (op: unknown) => UPDATE_OPERATIONS.find((item) =>
 
 export const UPDATE_PARTS = ['app', 'system', 'addons', 'hacs', 'firmware', 'other', 'apps'] as const;
 
-export const UPDATE_PROVIDERS = ['', 'HOME_ASSISTANT', 'NEXTCLOUD'] as const;
+export const UPDATE_PROVIDERS = ['', 'HOME_ASSISTANT', 'NEXTCLOUD', 'FORGEJO', 'DISPATCHARR', 'GAMETRACKER'] as const;
 
 export const proxmoxOperation = (op: unknown) => PROXMOX_OPERATIONS.find((item) => item.op === op) ?? PROXMOX_OPERATIONS.find((item) => item.op === 'disks.list')!;
 
@@ -252,6 +263,8 @@ export const nodePorts = (node: Pick<WorkflowNode, 'type' | 'config'>): string[]
       return node.config.operation === 'message.sendAndWait' ? [REPLIED_PORT, NO_REPLY_PORT] : ['out'];
     case 'update':
       return [...updateOperation(node.config.operation).ports];
+    case 'proxmox':
+      return node.config.operation === 'guest.manualStop' ? ['sim', 'nao'] : ['out'];
     case 'switch':
       return [...routedEntries(node).filter((entry) => entry.port || entry.name.trim()).map(entryPort), OTHER_PORT];
     case 'ai':
@@ -294,6 +307,8 @@ export const nodeOutputs = (node: Pick<WorkflowNode, 'type' | 'config'>): string
       return ['inputs', 'arrived'];
     case 'subworkflow':
       return ['result', 'runId'];
+    case 'ping':
+      return ['total', 'downCount', 'newCount', 'backCount', 'down', 'newDown', 'back', 'ok', 'text'];
     case 'filter':
       return ['items', 'count', 'text'];
     case 'switch':
@@ -312,6 +327,14 @@ export const nodeOutputs = (node: Pick<WorkflowNode, 'type' | 'config'>): string
       return [...trekOperation(node.config.operation).outputs];
     case 'adguard':
       return [...adguardOperation(node.config.operation).outputs];
+    case 'nextcloud':
+      return [...nextcloudOperation(node.config.operation).outputs];
+    case 'forgejo':
+      return [...forgejoOperation(node.config.operation).outputs];
+    case 'dispatcharr':
+      return [...dispatcharrOperation(node.config.operation).outputs];
+    case 'gametracker':
+      return [...gameTrackerOperation(node.config.operation).outputs];
     case 'doc':
       return ['docId', 'title'];
     case 'update':
@@ -328,7 +351,13 @@ export const isWriteNode = (node: Pick<WorkflowNode, 'type' | 'config'>) =>
   (node.type === 'opengym' && openGymOperation(node.config.operation).write) ||
   (node.type === 'trek' && trekOperation(node.config.operation).write) ||
   (node.type === 'adguard' && adguardOperation(node.config.operation).write) ||
-  ['notify', 'chat', 'todo', 'board', 'agent', 'subworkflow', 'doc', 'update'].includes(node.type);
+  (node.type === 'nextcloud' && nextcloudOperation(node.config.operation).write) ||
+  (node.type === 'forgejo' && forgejoOperation(node.config.operation).write) ||
+  (node.type === 'dispatcharr' && dispatcharrOperation(node.config.operation).write) ||
+  (node.type === 'gametracker' && gameTrackerOperation(node.config.operation).write) ||
+  (node.type === 'ping' && (node.config.notify !== false || node.config.todo !== false)) ||
+  (node.type === 'update' && node.config.operation !== 'update.hasMore') ||
+  ['notify', 'chat', 'todo', 'board', 'agent', 'subworkflow', 'doc'].includes(node.type);
 
 export const defaultTimeout = (type: WorkflowNodeType) => (type === 'agent' ? 15 : 5);
 
@@ -356,6 +385,11 @@ const ID_BASE: Record<string, string> = {
   opengym: 'opengym',
   trek: 'trek',
   adguard: 'adguard',
+  nextcloud: 'nextcloud',
+  forgejo: 'forgejo',
+  dispatcharr: 'dispatcharr',
+  gametracker: 'gametracker',
+  ping: 'ping',
 };
 
 export const nextNodeId = (type: WorkflowNodeType, nodes: WorkflowNode[], reserved: string[] = []) => {
@@ -399,7 +433,34 @@ export interface Problems_Context {
   edges: WorkflowEdge[];
   ids: Set<string>;
   inBothBranches: Set<string>;
+  known: Record<string, Set<string>>;
 }
+
+export const knownIds = (options: Workflow_Options, allWorkflowIds: string[]): Record<string, Set<string>> => ({
+  accountIds: new Set([...options.gmailAccounts.map((account) => account.id), ...options.apps.map((app) => app.id)]),
+  serverIds: new Set(options.servers.map((server) => server.id)),
+  serverId: new Set(options.servers.map((server) => server.id)),
+  docIds: new Set(options.docs.map((doc) => doc.id)),
+  listId: new Set(options.todoLists.map((list) => list.id)),
+  projectId: new Set(options.projects.map((project) => project.id)),
+  stateId: new Set(options.projects.flatMap((project) => project.states.map((state) => state.id))),
+  workflowId: new Set(allWorkflowIds),
+});
+
+const linkKeysInUse = (node: WorkflowNode) => {
+  if (node.type === 'trigger') return node.config.mode === 'column' ? ['stateId'] : node.config.mode === 'gmail' ? ['accountIds'] : [];
+  if (node.type === 'todo' && node.config.listMode === 'name') return ['projectId', 'docIds'];
+  return null;
+};
+
+const hasLostLink = (node: WorkflowNode, known: Record<string, Set<string>>) =>
+  Object.entries(known).some(([key, ids]) => {
+    const config = node.config;
+    const inUse = linkKeysInUse(node);
+    if (!ids.size || (inUse && !inUse.includes(key))) return false;
+    const values = Array.isArray(config[key]) ? configList(config, key) : [configString(config, key)];
+    return values.some((value) => value.trim() !== '' && !value.includes('{{') && !ids.has(value));
+  });
 
 export const WARNING_PREFIX = 'warnings.';
 
@@ -446,7 +507,8 @@ const configTexts = (value: unknown): string[] => {
   return [];
 };
 
-export const problemsContext = (nodes: WorkflowNode[], edges: WorkflowEdge[], workflowAgent: string | null): Problems_Context => ({
+export const problemsContext = (nodes: WorkflowNode[], edges: WorkflowEdge[], workflowAgent: string | null, known: Record<string, Set<string>> = {}): Problems_Context => ({
+  known,
   reachable: reachableFrom(nodes.find((node) => node.type === 'trigger')?.id, edges),
   workflowAgent,
   edges,
@@ -465,6 +527,7 @@ export const nodeProblems = (node: WorkflowNode, context: Problems_Context): str
   switch (node.type) {
     case 'trigger':
       if (config.mode === 'schedule' && config.repeat === 'ONCE' && blank('runAt')) problems.push('problems.runAt');
+      if (config.mode === 'schedule' && config.repeat === 'ONCE' && !blank('runAt') && new Date(configString(config, 'runAt')).getTime() < Date.now()) problems.push(`${WARNING_PREFIX}runAtPast`);
       if (config.mode === 'schedule' && config.repeat !== 'ONCE' && blank('time')) problems.push('problems.time');
       if (config.mode === 'column' && blank('stateId')) problems.push('problems.stateId');
       break;
@@ -484,7 +547,7 @@ export const nodeProblems = (node: WorkflowNode, context: Problems_Context): str
       if (blank('workflowId')) problems.push('problems.workflowId');
       break;
     case 'todo':
-      if (blank('listId')) problems.push('problems.listId');
+      if (config.listMode === 'name' ? blank('listName') : blank('listId')) problems.push(config.listMode === 'name' ? 'problems.listName' : 'problems.listId');
       break;
     case 'board':
       if (blank('projectId')) problems.push('problems.projectId');
@@ -543,6 +606,7 @@ export const nodeProblems = (node: WorkflowNode, context: Problems_Context): str
   }
   if (node.type !== 'trigger' && !context.reachable.has(node.id)) problems.push('problems.unreachable');
   if (context.inBothBranches.has(node.id)) problems.push('problems.bothBranches');
+  if (hasLostLink(node, context.known)) problems.push(`${WARNING_PREFIX}lostLink`);
   const upstream = ancestorIds(node.id, context.edges);
   const references = new Set<string>();
   for (const text of configTexts(config)) {

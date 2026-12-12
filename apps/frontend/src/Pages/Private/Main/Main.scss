@@ -1,3 +1,5 @@
+@use '../../../Styles/Breakpoints.scss' as Breakpoint;
+
 .MyHomeLab {
   display: flex;
   width: 100%;
@@ -24,7 +26,7 @@
   display: none;
 }
 
-@media (max-width: 900px){
+@media (max-width: Breakpoint.$tablet){
   .MyHomeLab .Container_Sidebar_Home{
     width: 100%;
     min-width: 0;

@@ -59,7 +59,10 @@
     "delete": "Delete list",
     "confirmDelete": "Yes, delete with its tasks",
     "deleteWarning_one": "Deletes the list, its open task and the done ones.",
-    "deleteWarning_other": "Deletes the list, its {{count}} open tasks and the done ones."
+    "deleteWarning_other": "Deletes the list, its {{count}} open tasks and the done ones.",
+    "deleteSyncedWarning": "It is synced: it is also deleted in the linked accounts (Google Tasks, Nextcloud).",
+    "newSub": "New sub-list",
+    "subPlaceholder": "Sub-list name"
   },
   "detail": {
     "title": "Task",

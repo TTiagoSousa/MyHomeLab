@@ -113,6 +113,20 @@ export class PrismaAgentRepository implements AgentRepository {
       await tx.$executeRaw`
         UPDATE "Project" SET "agentKeys" = array_remove("agentKeys", ${key}), "updatedAt" = NOW()
         WHERE "userId" = ${userId} AND ${key} = ANY("agentKeys")`;
+      // Servidores MCP, tarefas do quadro e avisos de disco também guardam a chave:
+      // sem isto um agente novo com a mesma chave herdava-os.
+      await tx.$executeRaw`
+        UPDATE "McpServer" SET "agentKeys" = array_remove("agentKeys", ${key}), "updatedAt" = NOW()
+        WHERE "userId" = ${userId} AND ${key} = ANY("agentKeys")`;
+      await tx.boardTask.updateMany({
+        where: { userId, assignee: key },
+        data: { assignee: null },
+      });
+      await tx.diskAlert.updateMany({
+        where: { userId, agentKey: key },
+        data: { agentKey: null },
+      });
+      await tx.agentSetting.deleteMany({ where: { userId, agentKey: key } });
       await tx.agent.delete({ where: { id: agent.id } });
       return moved.count;
     });

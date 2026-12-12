@@ -45,7 +45,14 @@
     },
     "allAccounts": "All accounts",
     "accountsLabel": "Account",
-    "pickAccount": "Pick an account to create the rule"
+    "pickAccount": "Pick an account to create the rule",
+    "autoName": {
+      "from": "From",
+      "subject": "Subject",
+      "bulk": "Ads and newsletters",
+      "fallback": "New rule"
+    },
+    "confirmDelete": "Delete the rule?"
   },
   "form": {
     "name": "Rule name (optional)",
@@ -138,6 +145,7 @@
       "result_other": "It would catch {{count}} emails from the last 90 days.",
       "capped_one": "It would catch {{count}} or more emails from the last 90 days.",
       "capped_other": "It would catch {{count}} or more emails from the last 90 days.",
+      "cappedHint": "Only the 100 most recent emails from the search were checked: there may be more. When it runs, each rule handles at most 200 emails at a time (the rest are left for the next runs).",
       "none": "No email from the last 90 days matches these conditions.",
       "everything": "No conditions: this rule catches every email.",
       "inInbox": "in the inbox",

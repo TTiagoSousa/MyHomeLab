@@ -28,6 +28,8 @@ export type { TplinkScheme };
 
 /** De quanto em quanto tempo se volta a tentar ligar quando a sessão caiu. */
 export const RETRY_MS = 5 * 60_000;
+/** Entre duas tentativas forçadas (o "tentar já" da página) com o router em baixo. */
+export const FORCED_RETRY_MIN_MS = 30_000;
 
 /** Sem pedidos durante este tempo, o MyHomeLab sai da página do router. */
 const IDLE_LOGOUT_MS = 90_000;
@@ -68,6 +70,8 @@ interface Link extends TplinkConnection {
   idleTimer: NodeJS.Timeout | null;
   queue: Promise<unknown>;
   statusCache: { at: number; value: TplinkStatus } | null;
+  /** A última tentativa forçada (com o router em baixo, outra só passados 30 s). */
+  lastForcedAt: number | null;
 }
 
 const links = new Map<string, Link>();
@@ -127,6 +131,7 @@ function linkOf(account: TplinkAccount): Link {
     idleTimer: null,
     queue: Promise.resolve(),
     statusCache: null,
+    lastForcedAt: null,
   };
   links.set(account.id, link);
   return link;
@@ -223,9 +228,21 @@ export function withTplinkRouter<T>(
       !options.force &&
       link.nextRetryAt !== null &&
       Date.parse(link.nextRetryAt) > Date.now();
-    if (waiting || (link.state === 'failed' && !options.force)) {
+    // O "tentar já" salta a espera, mas não mais do que uma vez a cada 30 s: a página a
+    // insistir (ou vários separadores) acumulava logins no router.
+    const forcedTooSoon =
+      options.force === true &&
+      link.state !== 'connected' &&
+      link.lastForcedAt !== null &&
+      Date.now() - link.lastForcedAt < FORCED_RETRY_MIN_MS;
+    if (
+      waiting ||
+      forcedTooSoon ||
+      (link.state === 'failed' && !options.force)
+    ) {
       throw new TplinkOfflineError(connectionOf(link));
     }
+    if (options.force) link.lastForcedAt = Date.now();
     // O relógio da saída por inatividade pára enquanto há trabalho: só recomeça no fim
     // (touch), senão uma leitura que começa aos 85 s levava logout a meio.
     if (link.idleTimer) clearTimeout(link.idleTimer);
@@ -951,6 +968,21 @@ export class TplinkRouterApi {
       protocol: rule.protocol,
       enable: 'on',
     };
+    // Se a sessão cair depois de gravar, o withTplinkRouter repete o trabalho: a regra
+    // igual que já lá está é a nossa, não se cria outra.
+    const existing = await this.portForwardRows();
+    if (
+      existing.some(
+        (item) =>
+          text(item.name) === row.name &&
+          text(item.ipaddr) === row.ipaddr &&
+          text(item.external_port) === row.external_port &&
+          text(item.internal_port) === row.internal_port &&
+          text(item.protocol).toUpperCase() === row.protocol,
+      )
+    ) {
+      return;
+    }
     await this.request(
       'admin/nat?form=vs',
       new URLSearchParams({
@@ -997,12 +1029,18 @@ export class TplinkRouterApi {
     mode?: 'blacklist' | 'whitelist';
   }): Promise<void> {
     this.routerOnly('o controlo de acesso e os bloqueios');
-    if (change.enabled === true) {
-      await this.request(
-        'admin/access_control?form=enable',
-        new URLSearchParams({ operation: 'write', enable: 'on' }).toString(),
-      );
+    // Lista branca vazia = ninguém entra, nem o próprio MyHomeLab (e deixava de se poder
+    // desfazer daqui). Na dúvida (não se conseguiu ler a lista), não muda.
+    if (change.mode === 'whitelist') {
+      const allowed = await this.allowedRows().catch(() => null);
+      if (!allowed?.length) {
+        throw new TplinkRequestError(
+          'a lista branca está vazia (ou não se conseguiu ler): ligá-la tirava a rede a todos, incluindo o MyHomeLab. Põe primeiro os aparelhos na lista branca no router',
+        );
+      }
     }
+    // O modo primeiro e só depois ligar: ligar antes, com o modo antigo em lista branca,
+    // bloqueava toda a gente durante a troca.
     if (change.mode) {
       await this.request(
         'admin/access_control?form=mode',
@@ -1012,12 +1050,26 @@ export class TplinkRouterApi {
         }).toString(),
       );
     }
+    if (change.enabled === true) {
+      await this.request(
+        'admin/access_control?form=enable',
+        new URLSearchParams({ operation: 'write', enable: 'on' }).toString(),
+      );
+    }
     if (change.enabled === false) {
       await this.request(
         'admin/access_control?form=enable',
         new URLSearchParams({ operation: 'write', enable: 'off' }).toString(),
       );
     }
+  }
+
+  private async allowedRows() {
+    const data = await this.request(
+      'admin/access_control?form=white_list',
+      'operation=load',
+    );
+    return asList(data, 'list');
   }
 
   private async blockedRows() {

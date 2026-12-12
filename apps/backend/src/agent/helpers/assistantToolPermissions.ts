@@ -5,6 +5,8 @@ import { AccessTarget, appAccessBlock } from './appAccess';
 import type { ChatApprovalService } from 'src/chat-approval/chat-approval.service';
 import { chatCardNeeded, unattendedBlock } from './unattendedTools';
 import { ALWAYS_ASK, toolRuleFor } from './toolRule';
+import { workflowNodeEffects } from './workflowNodeEffects';
+import { readOnlyAction } from './readOnlyAction';
 
 /**
  * Para pôr num cartão do chat o que apaga ou não se desfaz: quem pede, a conversa e a
@@ -69,7 +71,7 @@ const FIXED: Record<string, Requirement> = {
   todo_create_list: write('todos'),
 
   list_service_monitors: read('servers'),
-  check_service_monitor: read('servers'),
+  check_service_monitor: write('servers'),
   list_notifications: read('servers'),
   disk_health: read('servers'),
   structure_get: read('servers'),
@@ -421,13 +423,46 @@ const HEALTH_SUMMARY: Requirement[] = [
   read('healthActivity'),
 ];
 
+/** Todas as áreas da saúde: um registo de um tipo que não se conhece precisa de todas. */
+const HEALTH_AREAS = [...new Set(Object.values(HEALTH_AREA))];
+
+/**
+ * O que a chamada faz noutras áreas além da sua: o stirling_run lê e grava no Paperless
+ * e no Nextcloud, o update_run corre comandos como root no servidor e os passos de um
+ * workflow criado ou mudado pelo Jarvis correm depois com as mesmas permissões.
+ */
+function otherAreas(toolName: string, input: unknown): Requirement[] {
+  const fields = (input ?? {}) as Record<string, unknown>;
+  if (toolName === 'update_run') return [write('serverShell')];
+  if (toolName === 'workflow_create' || toolName === 'workflow_update') {
+    return workflowNodeEffects(fields.nodes).requirements;
+  }
+  if (toolName !== 'stirling_run') return [];
+  const extra: Requirement[] = [];
+  const inputs = Array.isArray(fields.inputs)
+    ? (fields.inputs as Record<string, unknown>[])
+    : [];
+  if (inputs.some((item) => item?.paperless_id !== undefined)) {
+    extra.push(read('paperless'));
+  }
+  if (inputs.some((item) => item?.nextcloud_path !== undefined)) {
+    extra.push(read('nextcloud'));
+  }
+  const save = (fields.save ?? {}) as Record<string, unknown>;
+  if (save.paperless) extra.push(write('paperless'));
+  // O Nextcloud só tem a permissão de ler: gravar lá também a pede.
+  if (save.nextcloud) extra.push(read('nextcloud'));
+  return extra;
+}
+
 /** O que uma chamada precisa. Ferramentas sem área (os subagentes) não precisam de nada. */
 export function toolRequirements(
   toolName: string,
   input: unknown,
 ): Requirement[] {
   const fixed = FIXED[toolName];
-  if (fixed) return [fixed];
+  if (fixed && readOnlyAction(toolName, input)) return [read(fixed[0])];
+  if (fixed) return [fixed, ...otherAreas(toolName, input)];
 
   const fields = (input ?? {}) as { metric?: string; kind?: string };
   if (toolName === 'health_overview' || toolName === 'health_detail') {
@@ -438,8 +473,9 @@ export function toolRequirements(
     return area ? [read(area)] : HEALTH_SUMMARY;
   }
   if (toolName === 'health_log' || toolName === 'health_change') {
+    // Um tipo que não se conhece (ou nenhum) não salta a permissão: precisa de todas.
     const area = HEALTH_AREA[fields.kind ?? ''];
-    return area ? [write(area)] : [];
+    return area ? [write(area)] : HEALTH_AREAS.map(write);
   }
   return [];
 }
@@ -466,10 +502,11 @@ export function guardTools(
         tool.name,
         input,
         source,
-        isWriteTool(tool.name) ||
-          toolRequirements(tool.name, input).some(
-            ([, needed]) => needed === 'write',
-          ),
+        !readOnlyAction(tool.name, input) &&
+          (isWriteTool(tool.name) ||
+            toolRequirements(tool.name, input).some(
+              ([, needed]) => needed === 'write',
+            )),
       );
       if (unattended) return unattended;
       if (access) {

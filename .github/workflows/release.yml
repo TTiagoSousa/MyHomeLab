@@ -52,7 +52,7 @@ jobs:
           message="$(git for-each-ref "refs/tags/$TAG" --format='%(contents)')"
           title="$(printf '%s\n' "$message" | head -n 1)"
           {
-            printf '%s\n' "$message" | tail -n +2 | sed '/^-----BEGIN PGP SIGNATURE-----/,$d'
+            printf '%s\n' "$message" | tail -n +2 | sed '/^-----BEGIN \(PGP\|SSH\) SIGNATURE-----/,$d'
             if [ -f "releases/$TAG/pt-PT.md" ]; then
               printf '\n<details><summary>Português</summary>\n\n'
               tail -n +2 "releases/$TAG/pt-PT.md"

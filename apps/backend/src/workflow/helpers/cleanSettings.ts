@@ -28,6 +28,13 @@ export function cleanSettings(
   if (given(input.maxSendsPerDay) && Number.isFinite(sends)) {
     settings.maxSendsPerDay = Math.min(1000, Math.max(0, Math.round(sends)));
   }
+  const tokens = Number(input.maxTokensPerDay);
+  if (given(input.maxTokensPerDay) && Number.isFinite(tokens)) {
+    settings.maxTokensPerDay = Math.min(
+      100_000_000,
+      Math.max(0, Math.round(tokens)),
+    );
+  }
   const days = Number(input.retentionDays);
   if (given(input.retentionDays) && Number.isFinite(days)) {
     settings.retentionDays = Math.min(365, Math.max(1, Math.round(days)));

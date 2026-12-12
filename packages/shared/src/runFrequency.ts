@@ -1,6 +1,7 @@
 /**
- * Frequências de execução das regras de email, da sincronização de tarefas e da
- * análise que propõe regras novas.
+ * Frequências de execução do que corre sozinho de tempos a tempos: regras de email,
+ * sincronização de tarefas, análise que propõe regras novas, backups e importação
+ * do OpenGym.
  *
  * Os valores têm de bater com o enum RunFrequency do schema Prisma — é ele que manda
  * na base de dados; isto é a cópia que o frontend consegue importar.

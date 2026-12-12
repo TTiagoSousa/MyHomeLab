@@ -1,5 +1,6 @@
 import type { CompositionField, DeviceKind, HealthFormField, HealthMetric, TapeField } from '../../../../Hooks/Health/healthTypes';
 import type { VitalKind } from '../../../../Hooks/Health/healthLogTypes';
+import { fixed } from '../Shared/healthFormat';
 
 export interface FieldInfo {
   unit: string;
@@ -92,12 +93,12 @@ export const METRIC_COLORS = {
 const withUnit = (text: string, unit: string) => (unit ? `${text} ${unit}` : text);
 
 export const formatField = (field: HealthFormField, value: number | null | undefined) =>
-  value == null ? '—' : withUnit(value.toFixed(FIELD_INFO[field].decimals), FIELD_INFO[field].unit);
+  value == null ? '—' : withUnit(fixed(value, FIELD_INFO[field].decimals), FIELD_INFO[field].unit);
 
 export const formatFieldChange = (field: HealthFormField, value: number | null | undefined) => {
   if (value == null) return '—';
   const { decimals, unit } = FIELD_INFO[field];
-  return withUnit(`${value > 0 ? '+' : ''}${value.toFixed(decimals)}`, unit);
+  return withUnit(`${value > 0 ? '+' : ''}${fixed(value, decimals)}`, unit);
 };
 
 export const parseField = (field: HealthFormField, text: string) => {

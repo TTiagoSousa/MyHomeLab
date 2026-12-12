@@ -1,5 +1,7 @@
 import { classifyCommand } from 'src/server-connection/helpers/commandSafety';
 import { userIsSpeaking } from './userIsSpeaking';
+import { workflowNodeEffects } from './workflowNodeEffects';
+import { redactSecrets } from 'src/agent-activity/helpers/redactSecrets';
 
 /**
  * Sem ele a ver (um disparo, um estudo, uma instalação, um workflow), o prompt não chega
@@ -57,6 +59,8 @@ const SCHEDULE = new Set([
   'schedule_create',
   'server_run_command',
   'pve_guest_power',
+  // Testa um serviço: só abre ou fecha o alerta, como o vigia.
+  'check_service_monitor',
 ]);
 
 /** Um estudo de atualização: o de um disparo e gravar o estudo. */
@@ -160,14 +164,99 @@ const OWN_APPROVAL = new Set([
   'discard_agent_prompt',
 ]);
 
-/** Apagam, repõem ou não se desfazem: no chat, só com o sim dele num cartão. */
+/** Apagam, repõem, desligam, expõem ou não se desfazem: no chat, só com o sim dele num cartão. */
 const CHAT_CARD = new Set([
   ...[...NEVER].filter((tool) => !OWN_APPROVAL.has(tool)),
   'pve_rollback_snapshot',
   'tplink_router_reboot',
   'postgres_execute',
   'clickhouse_execute',
+  // Abrir portas para a Internet e a lista branca (tira a rede a quem não está nela).
+  'tplink_router_port_forward',
+  'tplink_router_access_control',
+  // Pode tirar a proteção de acesso ou meter configuração livre no proxy.
+  'nginx_proxy_manager_update_host',
+  // Matar consultas e mutações.
+  'clickhouse_kill',
+  // Corre como root os comandos da especificação.
+  'update_run',
+  // Correr um workflow, ligá-lo ou criá-lo de um modelo: os passos correm sem ele a ver.
+  'workflow_run',
+  'workflow_create_from_template',
 ]);
+
+type Fields = Record<string, unknown>;
+
+const oneOf =
+  (field: string, ...values: unknown[]) =>
+  (fields: Fields) =>
+    values.includes(fields[field]);
+
+/**
+ * Os serviços do Home Assistant que desinstalam, param, apagam o histórico ou abrem a
+ * casa (destrancar, desarmar o alarme). "hassio.*" todos, menos ligar e reiniciar apps e
+ * fazer backups.
+ */
+const HA_CARD_SERVICES = new Set([
+  'homeassistant.stop',
+  'recorder.purge',
+  'recorder.purge_entities',
+  'recorder.disable',
+  'lock.unlock',
+  'lock.open',
+  'alarm_control_panel.alarm_disarm',
+  'system_log.clear',
+]);
+const HA_SAFE_HASSIO = new Set([
+  'addon_start',
+  'addon_restart',
+  'backup_full',
+  'backup_partial',
+]);
+
+function haServiceNeedsCard(fields: Fields): boolean {
+  const text = (value: unknown) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : '';
+  const domain = text(fields.domain);
+  const service = text(fields.service);
+  if (domain === 'hassio') return !HA_SAFE_HASSIO.has(service);
+  return HA_CARD_SERVICES.has(`${domain}.${service}`);
+}
+
+/**
+ * Nas ferramentas com várias ações (ou com um "confirm"), as chamadas que apagam,
+ * desligam, expõem ou não se desfazem. O `confirm: true` vem do modelo: com ele, a
+ * chamada passa a pedir o sim dele num cartão (sem ele, a ferramenta só mostra o que
+ * vai mudar).
+ */
+const ACTION_CARD: Record<string, (fields: Fields) => boolean> = {
+  jellyfin_user_manage: oneOf('action', 'delete', 'disable'),
+  dispatcharr_recordings: oneOf('action', 'delete'),
+  vaultwarden_user_action: oneOf('action', 'remove_2fa', 'disable', 'deauth'),
+  adguard_set_protection: oneOf('enabled', false),
+  adguard_set_domain_rule: oneOf('action', 'remove'),
+  adguard_manage_filter: oneOf('action', 'remove', 'disable'),
+  adguard_manage_rewrite: oneOf('action', 'delete'),
+  tplink_router_reservation: oneOf('action', 'delete'),
+  tplink_router_wifi_set: oneOf('enabled', false),
+  nginx_proxy_manager_toggle_host: oneOf('enabled', false),
+  health_change: oneOf('action', 'delete'),
+  pve_guest_power: oneOf('action', 'stop', 'shutdown', 'suspend'),
+  pve_set_resources: (fields) => Number(fields.disk_grow_gb ?? 0) > 0,
+  postgres_cancel: oneOf('terminate', true),
+  ha_call_service: haServiceNeedsCard,
+  trek_write: oneOf('confirm', true),
+  immich_set_settings: oneOf('confirm', true),
+  paperless_bulk_edit: oneOf('confirm', true),
+  paperless_set_settings: oneOf('confirm', true),
+  stirling_set_settings: oneOf('confirm', true),
+  // Ligar um workflow: passa a correr sozinho no gatilho dele.
+  workflow_update: (fields) =>
+    fields.enabled === true ||
+    workflowNodeEffects(fields.nodes).risky.length > 0,
+  workflow_create: (fields) =>
+    workflowNodeEffects(fields.nodes).risky.length > 0,
+};
 
 /** Os campos que o cartão mostra (sem segredos: um valor novo de um segredo não aparece). */
 const SHOWN_FIELDS = [
@@ -186,6 +275,29 @@ const SHOWN_FIELDS = [
   'path',
   'title',
   'action',
+  'guest',
+  'host',
+  'user',
+  'device',
+  'update',
+  'workflow',
+  'template',
+  'domain_name',
+  'service',
+  'entity_id',
+  'enabled',
+  'pid',
+  'queryId',
+  'mutationId',
+  'disk_grow_gb',
+  'external_port',
+  'internal_port',
+  'ip',
+  'mode',
+  'tool',
+  'changes',
+  'settings',
+  'arguments',
 ];
 
 /** O pedido numa linha, para o cartão. */
@@ -196,8 +308,15 @@ export function toolCallSummary(toolName: string, input: unknown): string {
   ).map((field) => {
     const value = fields[field];
     const text = typeof value === 'string' ? value : JSON.stringify(value);
-    return `${field}: ${text.length > 300 ? `${text.slice(0, 300)}…` : text}`;
+    const safe = redactSecrets(text);
+    return `${field}: ${safe.length > 300 ? `${safe.slice(0, 300)}…` : safe}`;
   });
+  const risky = toolName.startsWith('workflow_')
+    ? workflowNodeEffects(fields.nodes).risky
+    : [];
+  if (risky.length) {
+    shown.push(`passos que mudam: ${risky.join(', ')}`);
+  }
   return shown.length ? `${toolName} (${shown.join('; ')})` : toolName;
 }
 
@@ -219,5 +338,9 @@ export function chatCardNeeded(
     if (oneLine && classifyCommand(command.trim()) === 'read') return null;
     return toolCallSummary(toolName, input);
   }
-  return CHAT_CARD.has(toolName) ? toolCallSummary(toolName, input) : null;
+  if (CHAT_CARD.has(toolName)) return toolCallSummary(toolName, input);
+  const fields = (input ?? {}) as Fields;
+  return ACTION_CARD[toolName]?.(fields)
+    ? toolCallSummary(toolName, input)
+    : null;
 }

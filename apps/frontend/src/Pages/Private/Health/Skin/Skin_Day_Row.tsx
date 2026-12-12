@@ -1,5 +1,5 @@
 import type { SkinTemperatureDay } from '../../../../Hooks/Health/healthTypes';
-import { formatDay } from '../Shared/healthFormat';
+import { fixed, formatDay } from '../Shared/healthFormat';
 import Skin_Range_Bar from './Skin_Range_Bar';
 import { formatTemp } from './skinFormat';
 
@@ -16,7 +16,7 @@ const Skin_Day_Row = ({ temperatureDay, selected, onSelect }: Skin_Day_Row_Props
     <span>{formatTemp(temperatureDay.avgTemp)}</span>
     <span className='Health_Table_Optional'>{formatTemp(temperatureDay.minTemp)}</span>
     <span className='Health_Table_Optional'>{formatTemp(temperatureDay.maxTemp)}</span>
-    <span className='Health_Table_Optional'>{`${(temperatureDay.maxTemp - temperatureDay.minTemp).toFixed(1)} °C`}</span>
+    <span className='Health_Table_Optional'>{`${fixed(temperatureDay.maxTemp - temperatureDay.minTemp, 1)} °C`}</span>
     <span>{temperatureDay.samples}</span>
     <span className='Health_Table_Bar'>
       <Skin_Range_Bar ranges={temperatureDay.ranges} />

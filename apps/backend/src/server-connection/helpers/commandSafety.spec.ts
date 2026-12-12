@@ -136,6 +136,55 @@ describe('classifyCommand', () => {
     expect(classifyCommand(command)).toBe('write');
   });
 
+  it.each([
+    'cat "\\"";rm -rf /tmp/x;cat "\\""',
+    'cat a\\;rm -rf /tmp/x',
+    'sort -o/etc/passwd x',
+    'sort -uo /etc/passwd x',
+    'sort --outp=/etc/passwd x',
+    'date 010100002030',
+    'date -us 2030-01-01',
+    'ip netns exec ns rm -rf /',
+    'ip -batch /tmp/cmds',
+    'ip -b /tmp/cmds',
+    'hostname --file=/x',
+    'hostname novo-nome',
+    'smartctl -a --test=long /dev/sda',
+    'smartctl -a -t long /dev/sda',
+    'smartctl -a --smart=off /dev/sda',
+    "curl -w '%output{/etc/x}' http://192.0.2.1/",
+    'docker exec --workdir /tmp ls rm -rf /',
+    'docker exec -u root c rm -rf /',
+    'docker exec --privileged c ls',
+    'dmesg -Tc',
+    'journalctl --vacuum-s=1M',
+    'tail -fn 20 /var/log/syslog',
+    'ss -tnK',
+    'file -C -m /tmp/x',
+  ])('"%s" escreve (bypasses da auditoria)', (command) => {
+    expect(classifyCommand(command)).toBe('write');
+  });
+
+  it.each([
+    'date',
+    'date -u +%s',
+    "date -d 'yesterday' +%F",
+    'hostname -I',
+    'hostname',
+    'ip -br a',
+    'ip -4 addr show',
+    'smartctl -a /dev/sda',
+    'smartctl -H -d sat /dev/sda',
+    'docker exec -it c ls /app',
+    'docker exec -w /app c cat x.json',
+    'sort -k2 -n /tmp/a',
+    'journalctl -u nginx --since today',
+    'dmesg -T --level=err',
+    'ss -tunlp',
+  ])('"%s" continua a só ler', (command) => {
+    expect(classifyCommand(command)).toBe('read');
+  });
+
   it('2>&1 e 2>/dev/null não contam como redireção', () => {
     expect(classifyCommand('df -h 2>&1')).toBe('read');
     expect(classifyCommand('ls /root 2>/dev/null')).toBe('read');

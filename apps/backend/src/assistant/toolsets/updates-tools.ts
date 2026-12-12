@@ -676,6 +676,8 @@ export function buildUpdatesTools(context: AgentContext): AgentTool[] {
           context.updates.run(update, input, {
             agentKey,
             turnId: context.turnId,
+            // No chat o update_run já passou pelo cartão (ou pelo modo Auto).
+            direct: context.source === 'chat',
           }),
       ),
     },

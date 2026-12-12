@@ -1,4 +1,5 @@
 import type { SkinTemperatureRanges } from '../../../../Hooks/Health/healthTypes';
+import { fixed } from '../Shared/healthFormat';
 
 export const RANGE_ORDER: (keyof SkinTemperatureRanges)[] = ['cold', 'cool', 'normal', 'warm'];
 
@@ -9,7 +10,7 @@ export const SKIN_COLORS = {
   night: '#818cf8',
 };
 
-export const formatTemp = (value: number | null | undefined) => (value == null ? '—' : `${value.toFixed(1)} °C`);
+export const formatTemp = (value: number | null | undefined) => (value == null ? '—' : `${fixed(value, 1)} °C`);
 
 export const rangesTotal = (ranges: SkinTemperatureRanges) =>
   RANGE_ORDER.reduce((sum, key) => sum + (ranges[key] ?? 0), 0);

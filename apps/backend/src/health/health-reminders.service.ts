@@ -103,9 +103,10 @@ export class HealthRemindersService {
             key: `vaccine:${item.id}:${item.date}`,
             text: `💉 O reforço da vacina ${item.title} é a ${shortDate(item.date)}.`,
           });
+        // o aviso do dia tem chave própria: com a da véspera ficava dado como já enviado
         if (item.kind === 'LENS' && days <= 1)
           reminders.push({
-            key: `lens:${item.id}:${item.date}`,
+            key: `lens:${item.id}:${item.date}${days <= 0 ? ':day' : ''}`,
             text:
               days <= 0
                 ? '👁 Hoje é dia de trocar as lentes de contacto.'

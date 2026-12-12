@@ -54,7 +54,7 @@ export class SaveWorkflowDto {
   @IsBoolean()
   enabled?: boolean;
 
-  /** As regras: { maxSendsPerDay, quietFrom, quietTo, retentionDays }. */
+  /** As regras: { maxSendsPerDay, maxTokensPerDay, quietFrom, quietTo, retentionDays }. */
   @IsOptional()
   @IsObject()
   settings?: Record<string, unknown>;

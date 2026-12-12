@@ -13,6 +13,8 @@ import {
 import { dayOf } from './helpers/dayOf';
 import { localDayDate } from './helpers/localDayDate';
 import { roundTo } from './helpers/readings';
+import { localToday } from './helpers/localToday';
+import { addDays } from './helpers/addDays';
 import { intakeDays } from './helpers/intakeDays';
 import {
   INTAKE_PRESET_BY_ID,
@@ -79,9 +81,13 @@ export class IntakesService {
   constructor(private readonly prisma: PrismaService) {}
 
   async intakes(userId: string, days: number) {
+    // O período são os últimos `days` dias de calendário (hoje incluído), pelo dia local.
+    const today = localToday();
     const since =
-      days > 0 ? { at: { gte: new Date(Date.now() - days * DAY_MS) } } : {};
-    const [entries, items, settings] = await Promise.all([
+      days > 0
+        ? { day: { gte: new Date(`${addDays(today, 1 - days)}T00:00:00Z`) } }
+        : {};
+    const [entries, items, settings, first] = await Promise.all([
       this.prisma.intakeEntry.findMany({
         where: { userId, ...since },
         orderBy: { at: 'desc' },
@@ -91,6 +97,11 @@ export class IntakesService {
         orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
       }),
       this.prisma.intakeSettings.findUnique({ where: { userId } }),
+      this.prisma.intakeEntry.findFirst({
+        where: { userId },
+        orderBy: { day: 'asc' },
+        select: { day: true },
+      }),
     ]);
     const perDay = intakeDays(entries);
     const average = (values: number[]) =>
@@ -100,9 +111,20 @@ export class IntakesService {
             1,
           )
         : null;
-    const counted = days > 0 ? days : Math.max(perDay.length, 1);
+    // Os dias contam desde o primeiro registo de sempre: quem começou há 3 dias
+    // não tem a média do mês dividida por 30.
+    const tracked = first
+      ? Math.max(
+          1,
+          Math.round(
+            (Date.parse(`${today}T00:00:00Z`) - first.day.getTime()) / DAY_MS,
+          ) + 1,
+        )
+      : 0;
+    const counted = Math.max(days > 0 ? Math.min(days, tracked) : tracked, 1);
     const sum = (pick: (day: (typeof perDay)[number]) => number) =>
       perDay.reduce((total, day) => total + pick(day), 0);
+    const alcoholDays = perDay.filter((day) => day.alcoholG > 0).length;
 
     return {
       entries: entries.map(toEntryView),
@@ -117,9 +139,8 @@ export class IntakesService {
             .map((day) => day.caffeineMg),
         ),
         alcoholFreeDays:
-          days > 0
-            ? days - perDay.filter((day) => day.alcoholG > 0).length
-            : null,
+          days > 0 && first ? Math.max(counted - alcoholDays, 0) : null,
+        countedDays: first ? counted : 0,
       },
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       presets: INTAKE_PRESETS.map(({ aliases, ...preset }) => preset),

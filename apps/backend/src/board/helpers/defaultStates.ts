@@ -31,6 +31,13 @@ export const UPDATE_STATES: StateSeed[] = [
     phase: 'Entrada',
   },
   {
+    name: 'Serviços em baixo',
+    group: 'UNSTARTED',
+    color: '#f87171',
+    key: 'service_down',
+    phase: 'Entrada',
+  },
+  {
     name: 'Espera por estudo',
     group: 'UNSTARTED',
     color: '#5b8def',

@@ -8,6 +8,7 @@ import * as Icon from '../../../Imports/icons';
 import Todo_Sync_Group from './Todo_Sync_Group';
 import '../../../Components/Modals/Server_Modal/Server_Modal.scss';
 import './Todo_Sync.scss';
+import Modal_Shell from '../../../Components/Modals/Modal_Shell/Modal_Shell';
 
 const NEW_GROUP = '__new';
 
@@ -166,59 +167,57 @@ const Todo_Sync = ({ onClose, onSynced }: Todo_Sync_Props) => {
   };
 
   return (
-    <div className='Server_Modal_Overlay' onClick={() => !busy && onClose()}>
-      <div className='Server_Modal Todo_Sync' onClick={(e) => e.stopPropagation()}>
-        <div className='Server_Modal_Head'>
-          <span className='Server_Modal_Mark'>
-            <Icon.Refresh />
-          </span>
-          <div>
-            <span className='Server_Modal_Title'>{t('sync.title')}</span>
-            <span className='Server_Modal_Kind'>{t('sync.kind')}</span>
-          </div>
-        </div>
-
-        {overview && (
-          <div className='Todo_Sync_Settings'>
-            <label className='Todo_Sync_Switch'>
-              <input type='checkbox' checked={overview.enabled} disabled={busy} onChange={(e) => void saveSetting({ enabled: e.target.checked })} />
-              <span>{overview.enabled ? t('sync.on') : t('sync.off')}</span>
-            </label>
-            <label className='Todo_Sync_Interval'>
-              <span>{t('sync.interval.label')}</span>
-              <Global_Dropdown
-                value={String(overview.intervalMinutes)}
-                options={TODO_SYNC_INTERVALS.map((minutes) => ({ value: String(minutes), label: intervalLabel(minutes) }))}
-                searchable={false}
-                disabled={busy}
-                onChange={(value) => void saveSetting({ intervalMinutes: Number(value) })}
-              />
-            </label>
-            <span className='Todo_Sync_Last'>{overview.lastRunAt ? t('sync.lastRun', { date: formatDateTime(overview.lastRunAt) }) : t('sync.never')}</span>
-            <button
-              type='button'
-              className='Todo_Sync_Run'
-              disabled={busy || !overview.groups.length}
-              onClick={() => void runNow().then(after)}
-            >
-              <Icon.Refresh />
-              {t('sync.runNow')}
-            </button>
-          </div>
-        )}
-
-        <span className='Todo_Sync_Section'>{t('sync.groups')}</span>
-        {renderGroups()}
-
-        <span className='Server_Modal_Hint'>{t('sync.rules')}</span>
-
-        <div className='Server_Modal_Actions'>
-          <button type='button' className='Save_Button' onClick={onClose} disabled={busy}>
-            {t('sync.close')}
-          </button>
+    <Modal_Shell overlayClassName='Server_Modal_Overlay' className='Server_Modal Todo_Sync' onClose={onClose} busy={busy}>
+      <div className='Server_Modal_Head'>
+        <span className='Server_Modal_Mark'>
+          <Icon.Refresh />
+        </span>
+        <div>
+          <span className='Server_Modal_Title'>{t('sync.title')}</span>
+          <span className='Server_Modal_Kind'>{t('sync.kind')}</span>
         </div>
       </div>
-    </div>
+
+      {overview && (
+        <div className='Todo_Sync_Settings'>
+          <label className='Todo_Sync_Switch'>
+            <input type='checkbox' checked={overview.enabled} disabled={busy} onChange={(e) => void saveSetting({ enabled: e.target.checked })} />
+            <span>{overview.enabled ? t('sync.on') : t('sync.off')}</span>
+          </label>
+          <label className='Todo_Sync_Interval'>
+            <span>{t('sync.interval.label')}</span>
+            <Global_Dropdown
+              value={String(overview.intervalMinutes)}
+              options={TODO_SYNC_INTERVALS.map((minutes) => ({ value: String(minutes), label: intervalLabel(minutes) }))}
+              searchable={false}
+              disabled={busy}
+              onChange={(value) => void saveSetting({ intervalMinutes: Number(value) })}
+            />
+          </label>
+          <span className='Todo_Sync_Last'>{overview.lastRunAt ? t('sync.lastRun', { date: formatDateTime(overview.lastRunAt) }) : t('sync.never')}</span>
+          <button
+            type='button'
+            className='Todo_Sync_Run'
+            disabled={busy || !overview.groups.length}
+            onClick={() => void runNow().then(after)}
+          >
+            <Icon.Refresh />
+            {t('sync.runNow')}
+          </button>
+        </div>
+      )}
+
+      <span className='Todo_Sync_Section'>{t('sync.groups')}</span>
+      {renderGroups()}
+
+      <span className='Server_Modal_Hint'>{t('sync.rules')}</span>
+
+      <div className='Server_Modal_Actions'>
+        <button type='button' className='Save_Button' onClick={onClose} disabled={busy}>
+          {t('sync.close')}
+        </button>
+      </div>
+    </Modal_Shell>
   );
 };
 

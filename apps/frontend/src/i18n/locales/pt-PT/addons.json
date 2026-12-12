@@ -2822,6 +2822,10 @@
     },
     "search": "Procurar um MCP",
     "allGroups": "Todos os MCP",
-    "noResults": "Nenhum MCP com estes filtros."
+    "noResults": "Nenhum MCP com estes filtros.",
+    "selfHosted": {
+      "nextcloud": "Corre o nextcloud-mcp-server numa máquina tua (por exemplo um CT), com o endereço do Nextcloud, o teu utilizador e uma palavra-passe de app (Nextcloud → Definições → Segurança). Põe aqui o endereço dele, acabado em /mcp, testa e liga. De início só ficam autorizadas as ferramentas de leitura.",
+      "forgejo": "Corre o forgejo-mcp (codeberg.org/goern/forgejo-mcp) numa máquina tua, em modo HTTP/SSE, com o endereço do teu Forgejo e um token de acesso (Forgejo → Definições → Aplicações). Põe aqui o endereço dele, testa e liga. De início só ficam autorizadas as ferramentas de leitura."
+    }
   }
 }

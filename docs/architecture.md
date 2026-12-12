@@ -142,7 +142,13 @@ and tools.
   **Update the blocklists** and **Update the allowlists** workflows do it every day with the AdGuard step.
   Each Gmail account has two (Gmail account page → Cron jobs). Running the rules and writing
   them to a document are not cron jobs: a workflow decides when (Gmail steps **Run the rules**
-  and **Write the rules to a document**; the rules page says which workflow runs them, and
+  and **Write the rules to a document**; the rules page says which workflow runs them. Runs of
+  one account never overlap (the button, the workflow step and the trigger wait for each other); a
+  rule that fails is logged and the next ones still run; a rule must have at least one action; an
+  email that already looks the way the rule wants is not touched or counted as modified; "stop
+  here" also keeps the later rules' clean-up (archive, star and important expiry) away from those
+  emails; per-email filters (exact, regex, mail kind) look at up to 500 candidates so non-matching
+  emails cannot hide the matching ones; and
   migrations `20261215141500_rules_cron_to_workflow` and `20261215141600_rules_doc_cron_to_workflow`
   turned each enabled `gmail.rules_run` / `gmail.rules_doc` cron job into such a workflow, the
   second one daily at midnight). Writing the rules (`rules.doc`: writes each account's rules, alphabetically and each with its
@@ -170,7 +176,8 @@ and tools.
   cleanup, or growing a CT disk up to a maximum, a step at a time, never leaving the storage below
   a minimum free) or Waiting for reply otherwise (always for VMs) → Verifying (MyHomeLab measures
   again) → Done. A "yes" on the task or moving it to In progress approves; an alert closes by itself
-  when the disk drops below the limit. If the agent stops without `disk_alert_done` (restart, or it
+  when the disk drops 2 points below the limit (so a disk hovering at the limit does not open and
+  close alerts on every measurement). If the agent stops without `disk_alert_done` (restart, or it
   ended without calling it), the next measurement closes the alert (below the limit) or moves it to
   Waiting for reply; an alert of a machine removed from the server closes. Only one agent run per
   alert at a time.
@@ -202,8 +209,8 @@ hourly job renames them). Starter documents and template sets (from
 Agents read these documents instead of having rules hard-coded:
 
 - the agent's instructions carry only the index of the documents (one line each, no
-  content); the documents linked to the agent or its projects, and those the request
-  mentions, are listed at the end of the request as documents to read before acting;
+  content); the documents linked to the trigger that is running (or the one it came from),
+  to the agent or its projects, and those the request mentions, are listed at the end of the request as documents to read before acting;
 - agents search and read documents with `docs_search` / `docs_read`; tools that change
   things refuse to run until every listed document has been read;
 - agents can write their own documents (notes and logs), but for the user's documents they
@@ -260,7 +267,7 @@ validated / not validated / not applicable, with the evidence. See
   (`board_ask_user`) goes to Notifications as an agent notice and closes when answered.
 - Project settings → **Delete Done and Cancelled** deletes the project's closed tasks; a task
   of a finished update goes together with the update (its attempts, logs and notices).
-- **Triggers** (schedules) are agent jobs: run once, daily, weekly or monthly. The reply can go to a notification or to a new Jarvis conversation.
+- **Triggers** (schedules) are agent jobs: run once, daily, weekly or monthly, or every time a task enters a chosen board column (created there or moved there; each task gets its own one-off run linked to it, and a task that comes back while its run is pending does not call the agent again). The reply can go to a notification or to a new Jarvis conversation.
 - **Workflows** (menu Workflows, also from a project's Workflows button) are graphs of steps
   drawn on a canvas: a **When** trigger (manual, schedule or "New email" in Gmail), fixed
   actions without AI (a Gmail node with 15 operations — read, send, reply, label, archive, run
@@ -271,14 +278,22 @@ validated / not validated / not applicable, with the evidence. See
   taken and shows each node's output. The Agenda tab merges workflow schedules, triggers and
   runs paused on a Wait. Jarvis can list, create (always disabled, as a draft), change and run
   them.
-- **Tasks** (personal to-dos) is a separate, simpler module with lists, due dates and
-  sub-tasks, synced both ways with Google Tasks and Nextcloud (CalDAV). No code creates
+- **Tasks** (personal to-dos) is a separate, simpler module with lists (and one level of
+  sub-lists), due dates and sub-tasks, synced both ways with Google Tasks and Nextcloud (CalDAV);
+  those only have flat lists, so a sub-list goes there by its full name ("Servers / Down"). Renaming
+  a synced list (here or there, or renaming the parent of a sub-list) renames it on every side instead
+  of creating a new one; deleting a synced list also deletes it in the linked accounts (otherwise the
+  next sync would bring it back); a task moved to another list there moves here too, and so does a
+  sub-task's parent. When both sides changed a task the newest change wins, but a task completed on one
+  side stays completed. No code creates
   to-dos on its own: an agent adds one only when there is something the user really has to do
   or must not forget, and closes the ones that no longer apply.
 
 ## Notifications
 
-A single notification centre with a badge in the menu: service down, machine missing,
+A single notification centre with a badge in the menu (a network error keeps the last count):
+service down (only after two failed scheduled checks in a row, each one already retried after
+10 s and 30 s), machine missing,
 app update available, disk problems and warnings, certificate expiry, app problems, failed
 backups, and agent notices. Most notifications close by themselves when the condition
 clears (a service comes back, a backup succeeds); agent notices close with "Seen".
@@ -289,22 +304,18 @@ their own in the last 24 hours and what the AI cost that day.
 **Custom apps** (Connected apps → Custom app) cover any self-hosted app without its own
 integration: only a name, the address and the server (and CT/VM) where it runs. MyHomeLab
 stores no credentials and checks no version for them; the app simply gets the same automatic
-service monitor as the other connected apps, so when it goes down the usual task and agent
-follow. Documents linked to the app (its page → Documents) are how the agent learns its rules.
+service monitor as the other connected apps, and the "Services down" workflow pings it like the rest. Documents linked to the app (its page → Documents) are how the agent learns its rules.
 
-A service that goes down also opens a task on its server board ("Service X failed", in Todo) and the
-server agent is asked to study it: it follows the "Serviço em baixo – como se trata" process document
-and the app's and machine's documents, finds out why it fell and fixes what those documents allow it to
-do alone (unattended it may start or restart a service, a container or a CT/VM; anything else, or that
-cannot be undone, it asks about). When it comes back the task moves to Verifying, and once it has been
-stable for 10 minutes MyHomeLab closes it as Done — unless someone moved it (for example to Waiting for
-reply). A failure during an update of that app (or of the server's Proxmox) opens no task: it is noted on
-the update's task instead, and if the service is still down after the update a task opens. Services of the
-same server that go down within 5 minutes share one task and one agent (the task only moves to Verifying
-when all of them are back). A service that goes down again less than 6 hours after its task closed
-reopens it (with how many times it fell in 24 hours) without calling another agent; one that falls again
-while its task is in Verifying goes back to In progress and the agent is called again (at most once every
-6 hours). A service that is no longer monitored closes its open task.
+Service outages are handled by workflows, not by the service monitor (which only notifies). The
+"Services down" workflow pings the server's apps every 5 minutes. For each one that is down it first asks
+Proxmox whether the app's CT/VM was shut down by hand (the Proxmox step "Shut down manually?": stopped, and
+the last stop task was requested by a person, not by an API token); if so it does nothing. Otherwise it
+notifies and creates a task in the "Services down" column of the project. If that column has a trigger of
+type "when a task enters a column", it calls the server agent, which follows the "Serviço em baixo – como se trata" process document and
+the app's and machine's documents: it finds out why it fell, brings it back (unattended it may start or
+restart a service, a container or a CT/VM; anything else, or that cannot be undone, it asks about), checks
+that it answers, writes the cause on the task and moves it to Done. If it does not come back, it asks on
+the task (Waiting for reply). MyHomeLab does not move or close these tasks by itself.
 
 ## Internationalisation
 

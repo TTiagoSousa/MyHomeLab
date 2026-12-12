@@ -2,6 +2,9 @@ import { dateLocale } from '../../../../i18n';
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
+export const fixed = (value: number, digits: number) =>
+  value.toLocaleString(dateLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
 export const dateInput = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 
 export const timeInput = (date: Date) => `${pad(date.getHours())}:${pad(date.getMinutes())}`;
@@ -62,7 +65,7 @@ export const colorDot = (color: string) =>
 
 export const formatDistance = (meters: number | null | undefined) => {
   if (meters == null) return '—';
-  return meters >= 1000 ? `${(meters / 1000).toFixed(1)} km` : `${Math.round(meters)} m`;
+  return meters >= 1000 ? `${fixed(meters / 1000, 1)} km` : `${Math.round(meters)} m`;
 };
 
 export const formatSteps = (steps: number | null | undefined) =>

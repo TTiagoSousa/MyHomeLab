@@ -1,5 +1,6 @@
 @use '../../Styles/Fonts.scss' as Font;
 @use '../../Styles/Mixins.scss' as Mixin;
+@use '../../Styles/Breakpoints.scss' as Breakpoint;
 
 .Health_Forms_Overlay{
   @include Mixin.Modal_Overlay;
@@ -99,7 +100,7 @@
     grid-template-columns: repeat(var(--form-columns, 3), minmax(0, 1fr));
     gap: 10px;
 
-    @media (max-width: 560px){ grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    @media (max-width: Breakpoint.$narrow){ grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 
   .Health_Forms_List_Fields{
@@ -209,7 +210,7 @@
     border: 1px solid var(--hud-line);
     border-radius: var(--ctrl-radius);
 
-    @media (max-width: 560px){ grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    @media (max-width: Breakpoint.$narrow){ grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
     legend{
       @include Mixin.Hud_Label(9px);

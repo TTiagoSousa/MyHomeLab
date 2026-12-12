@@ -765,7 +765,8 @@
       "yesterday": "Ontem",
       "week": "Últimos 7 dias",
       "older": "Mais antigas"
-    }
+    },
+    "showMore": "Mostrar mais"
   },
   "access": {
     "title": "Agentes",
@@ -899,6 +900,8 @@
     "autoHint": "O Jarvis faz sem perguntar. Enviar e apagar emails, segredos, SQL e a equipa continuam a pedir.",
     "rules_one": "{{count}} regra sem perguntar · esquecer",
     "rules_other": "{{count}} regras sem perguntar · esquecer",
-    "rulesHint": "Esquece as respostas \"Sim, e não perguntes mais\" desta conversa."
+    "rulesHint": "Esquece as respostas \"Sim, e não perguntes mais\" desta conversa.",
+    "autoUntil": "Auto ligado até",
+    "autoUntilHint": "O modo Auto desliga-se sozinho a esta hora e volta a Perguntar. Para continuar, volta a escolher Auto."
   }
 }

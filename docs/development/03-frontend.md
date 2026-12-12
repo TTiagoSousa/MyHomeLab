@@ -127,7 +127,20 @@ Keep it that simple: no `useCallback`, no cancellation flags, no composite cache
   `Name_Endpoint`, hooks `useCamelCase`.
 - Small files: split a component when it grows instead of adding sections.
 - Colours come from the theme tokens in `Styles/Colors`; light and dark themes are both
-  supported.
+  supported. Colours that are the same in both themes (the health status palette) live in
+  the `$fixed` map of `Tokens.scss` as `--health-*` variables.
+- Breakpoints: use the names in `Styles/Breakpoints.scss` (`$narrow` 560px, `$compact`
+  700px, `$tablet` 900px, `$laptop` 1100px) with `@use '…/Styles/Breakpoints.scss' as
+  Breakpoint;` instead of writing the width again.
+- **Modals** render inside `Components/Modals/Modal_Shell`: it keeps the component's own
+  overlay and panel classes (so the look is unchanged) and adds `role="dialog"`, closing on
+  Escape and on a click outside (not while `busy`), keeps Tab inside the panel and returns
+  focus to where it was. A dropdown open inside a modal takes the first Escape.
+- A delete that asks "are you sure?" on the same button (click, then click again; leaving
+  the button cancels) uses `Components/Buttons/Confirm_Button`.
+- Clickable elements that are not a `<button>` get a role, `tabIndex` and
+  `onKeyDown={activateOnKey(action)}` (`Service/activateOnKey.ts`, Enter and Space);
+  icon-only buttons get an `aria-label`.
 
 ## Internationalisation
 

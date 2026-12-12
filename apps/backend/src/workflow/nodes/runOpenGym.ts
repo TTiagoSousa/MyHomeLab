@@ -25,6 +25,7 @@ import { renderTemplate } from '../helpers/renderTemplate';
 import { OpenGymOperation, openGymOperation } from '../openGymOperations';
 import { NodeResult } from '../workflow.types';
 import { NodeContext, NodeRunner, configText } from './nodeContext';
+import { lisbonToday } from 'src/utils/lisbonTime';
 
 /**
  * O nó "openGym", sem IA: cada operação é uma rota da API do openGym no perfil
@@ -175,7 +176,8 @@ async function weekGet(account: ConnectedAccount) {
       routines: ids.map((id) => routineName(state, id)),
     };
   });
-  const today = days[new Date().getDay()];
+  // O dia da semana em Portugal (0 = domingo), não no fuso da máquina.
+  const today = days[new Date(`${lisbonToday()}T12:00:00Z`).getUTCDay()];
   const text = days
     .map(
       (day) =>

@@ -10,6 +10,7 @@ import {
   parseLabValue,
   valueInput,
 } from '../../../Pages/Private/Health/Labs/labFormat';
+import Modal_Shell from '../Modal_Shell/Modal_Shell';
 
 export interface Lab_Report_Initial {
   collectedAt: string | null;
@@ -99,86 +100,84 @@ const Lab_Report_Modal = ({ initial, source, file, reportId, onSaved, onClose }:
   };
 
   return (
-    <div className='Lab_Report_Modal_Overlay' onClick={() => !saving && onClose()}>
-      <div className='Lab_Report_Modal' onClick={(e) => e.stopPropagation()}>
-        <div className='Lab_Report_Modal_Head'>
-          <span className='Lab_Report_Modal_Title'>
-            {reportId ? t('labs.modal.editTitle') : source === 'PDF' ? t('labs.modal.reviewTitle') : t('labs.modal.manualTitle')}
-          </span>
-          <span className='Lab_Report_Modal_Subtitle'>
-            {source === 'PDF' && !reportId ? t('labs.modal.reviewHint', { count: initial.results.length }) : t('labs.modal.manualHint')}
-          </span>
-        </div>
+    <Modal_Shell overlayClassName='Lab_Report_Modal_Overlay' className='Lab_Report_Modal' onClose={onClose} busy={saving}>
+      <div className='Lab_Report_Modal_Head'>
+        <span className='Lab_Report_Modal_Title'>
+          {reportId ? t('labs.modal.editTitle') : source === 'PDF' ? t('labs.modal.reviewTitle') : t('labs.modal.manualTitle')}
+        </span>
+        <span className='Lab_Report_Modal_Subtitle'>
+          {source === 'PDF' && !reportId ? t('labs.modal.reviewHint', { count: initial.results.length }) : t('labs.modal.manualHint')}
+        </span>
+      </div>
 
-        <div className='Lab_Report_Modal_Row'>
-          <div className='Lab_Report_Modal_Field'>
-            <label htmlFor='lab-date'>{t('labs.modal.date')}</label>
-            <Global_Input id='lab-date' type='date' value={collectedAt} onChange={(e) => setCollectedAt(e.target.value)} />
-          </div>
-          <div className='Lab_Report_Modal_Field'>
-            <label htmlFor='lab-name'>{t('labs.modal.lab')}</label>
-            <Global_Input id='lab-name' value={lab} placeholder='Unilabs' onChange={(e) => setLab(e.target.value)} />
-          </div>
-        </div>
-
-        <datalist id='lab-analytes'>
-          {analytes.map((analyte) => (
-            <option key={analyte.key} value={analyte.name} />
-          ))}
-        </datalist>
-
-        <div className='Lab_Report_Modal_Results'>
-          <div className='Lab_Report_Modal_Result Lab_Report_Modal_Result_Head'>
-            <span>{t('labs.columns.parameter')}</span>
-            <span>{t('labs.columns.value')}</span>
-            <span>{t('labs.columns.unit')}</span>
-            <span>{t('labs.columns.reference')}</span>
-            <span />
-          </div>
-          <div className='Lab_Report_Modal_Result_Body'>
-            {rows.map((row, index) => (
-              <div className={`Lab_Report_Modal_Result${row.flag ? ' flagged' : ''}`} key={index}>
-                <div className='Lab_Report_Modal_Name'>
-                  <Global_Input value={row.name} list='lab-analytes' onChange={(e) => pickName(index, e.target.value)} />
-                  {(row.section || row.group) && <small>{[row.section, row.group].filter(Boolean).join(' · ')}</small>}
-                </div>
-                <Global_Input value={row.value} onChange={(e) => updateRow(index, { value: e.target.value, flag: null })} />
-                <Global_Input value={row.unit} onChange={(e) => updateRow(index, { unit: e.target.value })} />
-                <Global_Input value={row.reference} placeholder='13.2-16.6' onChange={(e) => updateRow(index, { reference: e.target.value })} />
-                <button
-                  type='button'
-                  className='Lab_Report_Modal_Remove'
-                  aria-label={t('labs.modal.remove')}
-                  title={t('labs.modal.remove')}
-                  onClick={() => setRows(rows.filter((_, position) => position !== index))}
-                >
-                  ×
-                </button>
-              </div>
-            ))}
-          </div>
-          <button type='button' className='Lab_Report_Modal_Add' onClick={() => setRows([...rows, EMPTY_ROW])}>
-            {t('labs.modal.addResult')}
-          </button>
-        </div>
-
+      <div className='Lab_Report_Modal_Row'>
         <div className='Lab_Report_Modal_Field'>
-          <label htmlFor='lab-notes'>{t('labs.modal.notes')}</label>
-          <textarea id='lab-notes' rows={2} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <label htmlFor='lab-date'>{t('labs.modal.date')}</label>
+          <Global_Input id='lab-date' type='date' value={collectedAt} onChange={(e) => setCollectedAt(e.target.value)} />
         </div>
-
-        {error && <p className='Lab_Report_Modal_Error'>{error}</p>}
-
-        <div className='Lab_Report_Modal_Actions'>
-          <button type='button' className='Cancel_Button' onClick={onClose} disabled={saving}>
-            {t('common:actions.cancel')}
-          </button>
-          <button type='button' className='Save_Button' onClick={() => void handleSave()} disabled={!canSave}>
-            {saving ? t('labs.modal.saving') : t('labs.modal.save', { count: filled.length })}
-          </button>
+        <div className='Lab_Report_Modal_Field'>
+          <label htmlFor='lab-name'>{t('labs.modal.lab')}</label>
+          <Global_Input id='lab-name' value={lab} placeholder='Unilabs' onChange={(e) => setLab(e.target.value)} />
         </div>
       </div>
-    </div>
+
+      <datalist id='lab-analytes'>
+        {analytes.map((analyte) => (
+          <option key={analyte.key} value={analyte.name} />
+        ))}
+      </datalist>
+
+      <div className='Lab_Report_Modal_Results'>
+        <div className='Lab_Report_Modal_Result Lab_Report_Modal_Result_Head'>
+          <span>{t('labs.columns.parameter')}</span>
+          <span>{t('labs.columns.value')}</span>
+          <span>{t('labs.columns.unit')}</span>
+          <span>{t('labs.columns.reference')}</span>
+          <span />
+        </div>
+        <div className='Lab_Report_Modal_Result_Body'>
+          {rows.map((row, index) => (
+            <div className={`Lab_Report_Modal_Result${row.flag ? ' flagged' : ''}`} key={index}>
+              <div className='Lab_Report_Modal_Name'>
+                <Global_Input value={row.name} list='lab-analytes' onChange={(e) => pickName(index, e.target.value)} />
+                {(row.section || row.group) && <small>{[row.section, row.group].filter(Boolean).join(' · ')}</small>}
+              </div>
+              <Global_Input value={row.value} onChange={(e) => updateRow(index, { value: e.target.value, flag: null })} />
+              <Global_Input value={row.unit} onChange={(e) => updateRow(index, { unit: e.target.value })} />
+              <Global_Input value={row.reference} placeholder='13.2-16.6' onChange={(e) => updateRow(index, { reference: e.target.value })} />
+              <button
+                type='button'
+                className='Lab_Report_Modal_Remove'
+                aria-label={t('labs.modal.remove')}
+                title={t('labs.modal.remove')}
+                onClick={() => setRows(rows.filter((_, position) => position !== index))}
+              >
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+        <button type='button' className='Lab_Report_Modal_Add' onClick={() => setRows([...rows, EMPTY_ROW])}>
+          {t('labs.modal.addResult')}
+        </button>
+      </div>
+
+      <div className='Lab_Report_Modal_Field'>
+        <label htmlFor='lab-notes'>{t('labs.modal.notes')}</label>
+        <textarea id='lab-notes' rows={2} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} />
+      </div>
+
+      {error && <p className='Lab_Report_Modal_Error'>{error}</p>}
+
+      <div className='Lab_Report_Modal_Actions'>
+        <button type='button' className='Cancel_Button' onClick={onClose} disabled={saving}>
+          {t('common:actions.cancel')}
+        </button>
+        <button type='button' className='Save_Button' onClick={() => void handleSave()} disabled={!canSave}>
+          {saving ? t('labs.modal.saving') : t('labs.modal.save', { count: filled.length })}
+        </button>
+      </div>
+    </Modal_Shell>
   );
 };
 

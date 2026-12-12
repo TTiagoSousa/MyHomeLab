@@ -113,7 +113,9 @@ modules, not injectable providers, so agents and schedulers can reuse them.
   delete closes the gap; reorder checks that the submitted ids are exactly the user's ids
   and applies them in a transaction.
 - **Errors**: Nest exceptions with a message that says what to do. Where the frontend must
-  react, include a `code` (e.g. `AI_KEY_MISSING`, `SERVER_UNREACHABLE`).
+  react, include a `code` (e.g. `AI_KEY_MISSING`, `SERVER_UNREACHABLE`). Prisma errors that
+  escape a service go through the global `PrismaExceptionFilter` (`src/prisma`): a duplicate
+  (`P2002`) and a still-referenced row (`P2003`) become 409, a missing row (`P2025`) 404.
 - **Naming**: files `kebab-case.type.ts`, helpers `camelCase.ts` named after their
   function, classes `PascalCase`, module constants `SCREAMING_SNAKE`.
 - **Comments** explain *why*, not *what* (backend comments are in European Portuguese).
@@ -161,7 +163,9 @@ On boot, `failInterrupted` fails what was running, notifies, and puts one-off tr
 queue once (`interruptRequeues`), except update studies and disk alerts. A one-off trigger that
 fires more than 6 hours late says so in its request and run result. Updates no longer get
 triggers: `reconcileUpdates` removes any pending "Study …" / "Recheck …" left from before; the
-study, the recheck and the install are steps of the update workflows.
+study, the recheck and the install are steps of the update workflows. Every night at 04:40 (`pruneOnce`)
+one-off triggers that already ran and have not changed for 30 days are deleted, so the list does
+not grow forever (one-off triggers disabled by hand before running stay).
 
 **AI budget**: with a monthly budget and "Stop at 100%" on (the default, `AiCredential.budgetHardStop`),
 automatic work is refused once the month's cost reaches it: `assertAutomaticBudget` (in
@@ -176,7 +180,8 @@ resolved until the alert closes.
 **Workflows** are a separate mechanism (the cron jobs above are untouched). `WorkflowRunner`
 (`workflow/engine/workflow.runner.ts`) is an `@Interval('Workflows', 5000)` that launches due
 schedule, interval and Gmail triggers (skipping interval and Gmail ones inside the workflow's
-quiet hours, `helpers/inQuietHours.ts`; the Gmail poll runs outside the tick so a slow account
+quiet hours, `helpers/inQuietHours.ts`, and an interval round while the previous interval run
+is still open — rounds never pile up; the Gmail poll runs outside the tick so a slow account
 does not hold the others), wakes runs whose **Wait** has ended and parents whose child runs
 have all finished (`WorkflowEngine.wakeFinishedParents`), promotes queued runs and hands running
 ones to `WorkflowEngine` — at most 20 advancing at once. Top-level runs (also retries, reruns and
@@ -190,12 +195,18 @@ and saves every step (`WorkflowRunStep`) together with the new queue in one tran
 restart never skips the rest (and a node already done whose queue was not saved continues on its
 saved port). `recoverInterrupted` on boot: a read-only node runs again, a node that writes is
 marked interrupted and the run fails, so an email is never sent twice. A node can retry
-(`config.retries` / `retryMinutes`), has a time limit (`config.timeoutMinutes`, default 15 min for
-agents and 5 for the rest) and an `erro` port whose output keeps the error (`{{node.error}}`); an
+(`config.retries` / `retryMinutes`; each try waits twice as long as the previous one, at most a
+day; a node that failed while resuming a wait — the reply poll of a send-and-wait, an update
+phase — waits again instead of redoing its action), has a time limit (`config.timeoutMinutes`,
+default 15 min for agents and 5 for the rest; on timeout the context's `signal` is aborted and a
+node that writes is not retried, since it may have done its action) and an `erro` port whose output keeps the error (`{{node.error}}`); an
 unhandled failure fails the run and, unless `settings.onError.notify` is `false`, sends a
 `workflow-failed:<id>` notification. With `settings.onError.workflowId` (a workflow of the same
 user, not itself) it also starts that workflow with trigger `error` and
-`data: { failedRun, workflow, error, node }` — never from a run that is itself an error run. A
+`data: { failedRun, workflow, error, node }` and the `callChain` — never from a run that is
+itself an error run, nor towards a workflow already in the chain (no error loops through a
+called workflow). A failure outside a node (database, broken graph) fails the run the same way
+(`WorkflowEngine.failOutside`: notification and error workflow, `node: null`). A
 node with several parents waits until no pending branch can still reach it
 (`helpers/nextRunnable.ts`); graphs with cycles are refused (`helpers/parseGraph.ts`). Step
 outputs are capped at 200 000 characters (`helpers/capOutput.ts`): each field is cut without
@@ -208,14 +219,21 @@ Node types (`workflow.types.ts`): `trigger`, `gmail`, `ai`, `agent`, `if`, `wait
 `chat`, `todo`, `board`, `forEach`, `filter`, `switch`, `stop`, `set`, `merge`, `subworkflow`.
 Text fields take `{{node.field}}` tokens with optional filters (`helpers/renderTemplate.ts`,
 `helpers/templateFilter.ts`): `{{x.emails | count}}`, `| join:", "`, `| default:"…"`, `| json`,
-`| date:"dd/MM HH:mm"` (Lisbon), `| first`, `| upper`, `| lower`.
+`| date:"dd/MM HH:mm"` (Lisbon; also reads `dd/MM/yyyy` dates, `helpers/parseLooseDate.ts`),
+`| first`, `| upper`, `| lower`. Field names may have accents, hyphens and spaces
+(`{{extract.Data de fim}}`); a field is found by its exact name or by the name without accents
+and spaces, so `{{set.Ação}}` reads the `Acao` that **Set values** writes.
 
 - `trigger`: mode `manual`, `interval` (every `everyMinutes`, 5–1440; `workflowNextRun` adds it
-  to the last time), `schedule`, `called` (only runs when another workflow calls it, or by hand),
+  to the last scheduled time, so it never drifts), `schedule` (a weekly one without a weekday
+  runs on Monday, as the editor shows), `called` (only runs when another workflow calls it, or by hand),
   `column` ("When a task enters a column", `stateId`: `BoardService.onTaskEntered` fires when a
   task is created in that column or moved there, and `WorkflowService.startColumnRuns` queues a
   run of each enabled workflow watching it with `taskId`, `projectId` and `stateId` in `data`;
-  never the workflow that moved the task, and not when one of its runs is already queued)
+  never the workflow that moved the task, nor one already in `triggerData.columnChain` — the
+  column workflows that led to this move, at most 5 — so two column workflows cannot bounce a
+  task forever; not when one of its runs is already queued; entries are handled one at a time,
+  so two tasks at once never queue two runs)
   or `gmail` ("New email", `engine/pollGmailTrigger.ts`: checks the search every `pollMinutes`
   through `nextRunAt`; the first look only marks the existing emails, then at most 10 new ones
   per round, one run per email with `triggerData.email`, or one run with all of them when
@@ -263,7 +281,10 @@ Text fields take `{{node.field}}` tokens with optional filters (`helpers/renderT
   server (`serverId`, or the only one): `nodes.list`, `version.get`, `tasks.list`,
   `storage.list`, `physicalDisks.list` (SMART health), `zfs.list`, `guests.list` (`search`,
   `status`; templates left out) and, for one CT or VM (`target`: the number or the name),
-  `guest.status`, `guest.config`, `guest.start` / `shutdown` / `reboot` / `stop`,
+  `guest.status`, `guest.config`, `guest.manualStop` (outputs `sim` / `nao`: `sim` when the CT/VM
+  is stopped and its last start/stop task was a shutdown/stop requested by a person, not an API
+  token; `nao` otherwise, also with no `target` or when Proxmox cannot be read),
+  `guest.start` / `shutdown` / `reboot` / `stop`,
   `snapshots.list`, `snapshot.create` / `snapshot.delete` (`snapshot`, a name Proxmox accepts)
   and `guest.backup` (vzdump, snapshot mode). The ones that change something do not run in a
   simulated test.
@@ -296,7 +317,7 @@ Text fields take `{{node.field}}` tokens with optional filters (`helpers/renderT
   **Atualizações das apps** (`apps-updates`) only detects: every 6 hours, one branch per HA update
   group (system, apps/add-ons, HACS, firmware, other integrations) and two Proxmox branches (the
   Proxmox VE version and the system packages) and one openGym and one TREK branch check and open the new
-  versions in *Waiting for study*, one task per update; nothing is installed. Branches end without a `stop`, which would end the whole run.
+  versions in *Waiting for study*, one task per update (also one AdGuard branch and two Nextcloud branches: Nextcloud itself and its apps, each app in its own task, one Forgejo branch, one Dispatcharr branch and one GamesTracker branch); nothing is installed. Branches end without a `stop`, which would end the whole run.
 - `opengym` (`nodes/runOpenGym.ts`, operations in `openGymOperations.ts`, no AI): the paired openGym
   profile (`accountId`; empty when only one is connected). Server and profile (`health.get`,
   `profile.get`), routines and the weekly plan (`routines.list`, `week.get`, `exercises.search` in the
@@ -317,6 +338,76 @@ Text fields take `{{node.field}}` tokens with optional filters (`helpers/renderT
   `blocklists.refresh` and `allowlists.refresh` (download the enabled lists now; `updated`) and
   updates (`updates.list`, `updates.open`, as in openGym). It has a branch in App updates, and the
   `adguard-blocklists` / `adguard-allowlists` templates run the refreshes every day (4:00 and 4:30).
+- `nextcloud` (`nodes/runNextcloud.ts`, operations in `nextcloudOperations.ts`, no AI): the connected
+  Nextcloud (`accountId`; empty when only one is connected), with the stored app password.
+  `status.get` (`status.php` version, maintenance, pending `occ upgrade`, the account and whether
+  it is an admin), `apps.list` (the enabled apps through the OCS provisioning API with the installed
+  version and the latest one in the App Store for this server version; admin only) and updates:
+  `updates.list` (`groups`: `server` and/or `apps`; Nextcloud itself against the latest
+  `nextcloud/server` release, the same source as the version check, and each app against the App
+  Store, one item each, built by `helpers/nextcloudUpdateItems.ts`; without an admin account the apps
+  are skipped with a `note`) and `updates.open` (runs the `app` and/or `components` check and
+  opens them in *Waiting for study* with parts `app` / `apps`, one task per item). It has two
+  branches in App updates (the server and the apps), and the **Atualizar o Nextcloud**
+  (`nextcloud-install`, every 6 hours, 02:00–06:00 window) and **Atualizar as apps do Nextcloud**
+  (`nextcloud-apps-install`, every hour) templates take them through study, decision, checks and the
+  usual install: the agent runs `occ upgrade` / `occ app:update <id>` on the Nextcloud machine
+  ("Where it runs": the CT or VM of a server connection) with `update_prepare` / `update_run`, with a
+  snapshot before and a rollback to it when the run fails.
+- `forgejo` (`nodes/runForgejo.ts`, operations in `forgejoOperations.ts`, no AI): the connected
+  Forgejo (`accountId`; empty when only one is connected), with the stored token. `status.get` (the
+  version and the token's account, and whether it is an admin) and updates: `updates.list` reads the
+  installed and latest versions through the Forgejo entry of `VERSION_SOURCES` (the Forgejo API and
+  the stable releases of `forgejo/forgejo` on Codeberg), the same source as the version check, so
+  the step and the app's "See updates" agree; `updates.open` runs the `app` check and opens the new
+  version in *Waiting for study*, in its own task. It has a branch in App updates, and the
+  **Atualizar o Forgejo** template (`forgejo-install`, every 6 hours, 02:00–06:00 window: Forgejo
+  restarts and migrates its database) takes it through study, decision, checks and the usual
+  install on the Forgejo machine ("Where it runs") with `update_prepare` / `update_run`, a snapshot
+  before and a rollback to it when the run fails, following the Forgejo rules.
+- `dispatcharr` (`nodes/runDispatcharr.ts`, operations in `dispatcharrOperations.ts`, no AI): the
+  connected Dispatcharr (`accountId`; empty when only one is connected), with the stored API key.
+  `status.get` (the version from `/api/core/version/`, the key's user, whether it is an admin —
+  user level 10 — and the channel count) and updates: `updates.list` reads the installed and latest
+  versions through the Dispatcharr entry of `VERSION_SOURCES` (`/api/core/version/` and the GitHub
+  releases of `Dispatcharr/Dispatcharr`), the same source as the version check; `updates.open` runs
+  the `app` check and opens the new version in *Waiting for study*, in its own task. It has a branch
+  in App updates, and the **Atualizar o Dispatcharr** template (`dispatcharr-install`, every 6 hours,
+  02:00–06:00 window: the container restarts and cuts the streams of anyone watching) takes it
+  through study, decision, checks and the usual install on the Dispatcharr machine ("Where it
+  runs"; `docker compose pull` and `up -d`) with `update_prepare` / `update_run`, a snapshot before
+  and a rollback to it when the run fails, following the Dispatcharr rules.
+- `gametracker` (`nodes/runGameTracker.ts`, operations in `gametrackerOperations.ts`, no AI): the
+  connected GamesTracker (`accountId`; empty when only one is connected), with the stored token.
+  `status.get` (the version from `/api/health`, the token's user, whether it is an admin and the
+  number of games on the shelf) and updates: `updates.list` reads the installed and latest versions
+  through the GamesTracker entry of `VERSION_SOURCES` (`/api/health` and the GitHub releases), the
+  same source as the version check; `updates.open` runs the `app` check and opens the new version in
+  *Waiting for study*, in its own task. It has a branch in App updates, and the **Atualizar o
+  GamesTracker** template (`gametracker-install`, every 6 hours, 02:00–06:00 window: the app
+  restarts) takes it through study, decision, checks and the usual install on the GamesTracker
+  machine ("Where it runs") with `update_prepare` / `update_run`, a snapshot before and a rollback
+  to it when the run fails.
+- `ping` (`nodes/runPing.ts`, `helpers/pingTargets.ts`, `helpers/pingTitle.ts`, no AI): tests one
+  address, a list of addresses (one per line, `https://…` or `host:port`, templates allowed) or the
+  connected apps running on a server (all, or the chosen `accountIds`; the address is the one the
+  service monitor uses), with `attempts` (2) and `retrySeconds` (10) before calling one down. For
+  each one that is down it can open a `SERVICE_DOWN` notification (`notify`) and a task in Tasks
+  (`todo`), in the `todoList` ("Servidores") and in the `todoParent` sub-list ("Serviços em baixo"), both created
+  when missing (`TodoService.ensureList` / `ensureSubList`). The title takes
+  `{serviço}`, `{servidor}`, `{url}`, `{erro}` and `{vmid}` (default "{serviço} em baixo · {servidor}").
+  The notification and the task share the subject `ping:<workflow>:<node>:<app or address>`. A
+  service counts as already down while it has an open notification or task: from this workflow
+  (any step: `ping:<workflow>:…` or `workflow:<workflow>:<node>:<key>` from Notify / Tasks, matched
+  by key, name or address) or the service monitor's `SERVICE_DOWN` for the same app. Only when no
+  step creates them does the previous run count. With `onlyNew` (default) it creates only what is
+  missing; each item says `notificationOpen` and `taskOpen`. The other way round, the service
+  monitor does not open its own `SERVICE_DOWN` notification (and resolves it) while a workflow one is open for the same app (`service-monitor/helpers/workflowNoticeOpen.ts`). It never closes them:
+  whoever fixes the service does. The service monitor creates no board tasks: outages on the board come
+  only from workflows. Outputs `total`, `downCount`, `newCount`, `backCount`, `down`,
+  `newDown`, `back` (up again), `ok` and `text`; each item carries `key`, `name`, `url`, `server`,
+  `vmid`, `accountId`, `error` and `title`. For a more modular flow, turn `notify` and `todo` off
+  and chain If (`{{ping.newCount}}` > 0) → For each (`{{ping.newDown}}`) → Notify and Tasks.
 - `update` (`nodes/runUpdate.ts`, `app-update/update-workflow.service.ts`): the phases of an
   update (`update.next` → ports estudar · decidir · validar · nada; `update.fromColumn` → the first
   update task of a chosen column, ports encontrou · nada; `update.hasMore` → whether
@@ -327,11 +418,21 @@ Text fields take `{{node.field}}` tokens with optional filters (`helpers/renderT
   **Atualizar o Proxmox** (`proxmox-install`: every 6 hours check the host updates → open the
   new ones for study → take the next one through study, decision, checks and install; brings the
   "Proxmox – atualizar pelo workflow" rules linked to the servers), **Atualizar uma app** (`app-install`), **Atualizar o Home Assistant** (`ha-install`: Core,
-  Supervisor and OS) and **Atualizar as apps do Home Assistant** (`ha-apps-install`: add-ons); the
-  two HA ones start with `update.open`, which checks and opens the new versions. See
+  Supervisor and OS), **Atualizar as apps do Home Assistant** (`ha-apps-install`: add-ons),
+  **Atualizar o Nextcloud** (`nextcloud-install`) and **Atualizar as apps do Nextcloud**
+  (`nextcloud-apps-install`) **Atualizar o Forgejo** (`forgejo-install`) and **Atualizar o Dispatcharr** (`dispatcharr-install`) and **Atualizar o GamesTracker** (`gametracker-install`); the HA, Nextcloud, Forgejo, Dispatcharr and GamesTracker ones start with their app step checking and
+  opening the new versions. See
   [App updates](06-app-updates.md#updates-driven-by-a-workflow).
 - `notify` takes an optional `dedupeKey` (e.g. `{{cada.item.serverId}}-{{cada.item.vmid}}`):
-  the same key updates the same notification instead of opening one per run.
+  the same key updates the same notification instead of opening one per run. `kind` is `notice`
+  (default, `AGENT_NOTICE`) or `serviceDown` (`SERVICE_DOWN`).
+- `todo` picks a list (`listId`) or names one (`listMode: name`, `listName`, created when
+  missing), with an optional `parent` sub-list (a real sub-list of that list, created when missing) and an
+  optional `dedupeKey`: the same key updates the same task (`TodoService.openSubject`, subject
+  `workflow:<workflow>:<node>:<key>`) and reopens it if it was done.
+- `notify`, `todo` and `board` (create) take `skipIfExists`: when an open notification, an open
+  task or an open board task of the project (not in a done or cancelled column) already has the same
+  title (case-insensitive), the step creates nothing and outputs `skipped: true` with the existing id.
 - `ai`: a quick model call without tools (`AssistantService.runWorkflowText`) — `text`,
   `classify` (one port per category plus `outro`; each category keeps a fixed `port`, so
   renaming it keeps its edges — `entriesOf`) or `extract` (JSON fields).
@@ -359,33 +460,46 @@ Text fields take `{{node.field}}` tokens with optional filters (`helpers/renderT
   case that matches (`cases` with fixed ports, plus `outro`). `stop`: ends the run, done or
   failed, with a message; `restart` ("Restart the workflow") ends it done and queues an identical
   run from the start (trigger `restart`, `triggerData.restarts` counts them; at `maxRestarts`,
-  default 50, it just stops; skipped when one of its runs is already queued; not inside a For
-  each or a called workflow). With `update.hasMore` it repeats a workflow until a column is empty
+  default 50, it just stops; skipped when one of its runs is already queued or the workflow has
+  been turned off; not inside a For each or a called workflow). With `update.hasMore` it repeats a workflow until a column is empty
   without cycles in the graph. `if` `empty` means empty text, `[]` or `{}` (`0` is a value).
+  `if` / `filter` compare numbers written either way (`1.234,56`, `1,234.56`; a single comma is
+  decimal, `helpers/parseLooseNumber.ts`) and dates (ISO, `dd/MM/yyyy [HH:mm]` in Lisbon time,
+  email dates) by value; `contains` an empty text is false.
 
-Each workflow has `settings` (`maxSendsPerDay`, `quietFrom` / `quietTo` in Lisbon time,
-`retentionDays`, `onError`); a save merges the settings sent with the current ones (`null`
+Each workflow has `settings` (`maxSendsPerDay`, `maxTokensPerDay` — a daily AI token cap: once
+the workflow's runs have spent it today, Lisbon day, AI and agent steps fail without retrying,
+`helpers/tokensToday.ts` —, `quietFrom` / `quietTo` in Lisbon time, `retentionDays`, `onError`); a save merges the settings sent with the current ones (`null`
 clears a field, `helpers/cleanSettings.ts`). A run keeps a snapshot of the workflow's prompt,
 default agent and documents. **Retry** starts a new run from the failed node with the earlier
 outputs (also the error-handled ones) as `seed` and the other branches that were still pending;
-a run stopped by a failed `stop` has no failed step and says so. **Rerun** starts again from the
+a run stopped by a failed `stop` has no failed step and says so (`helpers/retryPlan.ts`). The
+same plan is used when a **Run workflow** node retries after the called run failed: the retry
+continues that run from its failed step (waiting `retryMinutes`), so the steps it already did
+are not repeated. **Rerun** starts again from the
 trigger with the same trigger data. Neither runs on a For each round. **Duplicate** copies a
-workflow, turned off. Every save that changes the nodes, edges or settings keeps a
-`WorkflowVersion` (the last 30; `GET /workflows/:id/versions`,
+workflow, turned off. Every save that changes the nodes, edges, settings, prompt, default agent
+or documents keeps a `WorkflowVersion` (the last 30; the prompt, agent and documents go in the
+version's `settings.definition` and come back on restore, minus documents that no longer exist; `GET /workflows/:id/versions`,
 `POST /workflows/:id/versions/:versionId/restore`). `POST /workflows/import` validates an
 exported JSON with `parseGraph` and creates it turned off (no project, documents or error
 workflow); `GET /workflows/templates` and `POST /workflows/templates/:key` create a workflow,
 turned off, from one of the starter templates (`workflow.templates.ts`). `graphWarnings` lists a
-For each with no `item` edge and `{{node.field}}` tokens of nodes that are not upstream (shown to
-Jarvis after create / update). The Agenda (`GET /workflows/agenda`) also lists the upcoming cron
+For each with no `item` edge and `{{node.field}}` tokens of nodes that are not upstream, and
+`WorkflowService.warnings` adds a scheduled, interval or Gmail trigger that is on but has no
+next run (shown to Jarvis after create / update). In the editor a step that points to an
+account, server, list, project, column, document or workflow that no longer exists shows a
+"lost link" warning. The Agenda (`GET /workflows/agenda`) also lists the upcoming cron
 jobs (`CronJobService.upcoming`).
 
 **Test step** (`workflow-test.controller.ts`): `WorkflowEngine.samples` returns each node's
 latest output (top-level runs, plus the latest For each round for the nodes inside it) and
 `testNode` runs one node against the editor's graph, saving nothing. With `dryRun` (the default) a
 node that writes does not run: it returns its config with the tokens filled in
-(`helpers/dryRunResult.ts`). A For each test returns `item: items[0], index: 0`; a stop returns
-port `stop`. **Simulate all** (`POST /workflows/:id/simulate`, Jarvis `workflow_test`) runs the
+(`helpers/dryRunResult.ts`). Run for real, a Gmail send counts toward the workflow's daily
+limit and a **Run workflow** node really starts the called workflow (trigger `subworkflow`,
+without waiting; its `runId` comes back). A For each test returns `item: items[0], index: 0`; a
+stop returns port `stop`. **Simulate all** (`POST /workflows/:id/simulate`, Jarvis `workflow_test`) runs the
 whole graph the same way, saving nothing: write nodes (including agents and `subworkflow`) dry-run,
 AI nodes really run, a Wait does not wait and a For each runs its round only with the first item.
 

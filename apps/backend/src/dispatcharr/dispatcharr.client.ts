@@ -2,6 +2,7 @@ import { Readable } from 'stream';
 import type { ReadableStream as WebReadableStream } from 'stream/web';
 import { AppIntegrationError } from 'src/integrations/app-integration.error';
 import { describeFetchError } from 'src/integrations/app-fetch';
+import { fetchSameOrigin } from 'src/integrations/fetchSameOrigin';
 
 // O Dispatcharr (gere listas IPTV, canais, EPG e o proxy dos streams): a API REST (Django) em
 // <endereço>/api/…, com a chave de API pessoal (desde a v0.20: o utilizador → API & XC →
@@ -178,7 +179,7 @@ async function send(
 ): Promise<Response> {
   let response: Response;
   try {
-    response = await fetch(url, {
+    response = await fetchSameOrigin(url, {
       ...init,
       signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
     });

@@ -214,6 +214,7 @@
     "roles": {
       "none": "Sem ligação",
       "new": "Entrada",
+      "service_down": "Serviços em baixo",
       "study": "Espera por estudo",
       "studying": "Em estudo",
       "studied": "Estudo feito",

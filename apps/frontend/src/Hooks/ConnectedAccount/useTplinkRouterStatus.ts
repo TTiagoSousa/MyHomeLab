@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { End_Points } from '../../Service/endPoints';
 import http from '../../Service/httpService';
 import i18n from '../../i18n';
@@ -105,25 +105,32 @@ export const useTplinkRouterStatus = (accountId: string | undefined) => {
   const [status, setStatus] = useState<TplinkRouterStatus | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const shownAccountId = useRef(accountId);
 
   const fetchStatus = async (force = false) => {
     if (!accountId) return;
+    const requested = accountId;
     setLoading(true);
     try {
-      const response = await http.get(End_Points.Connected_Account_Tplink_Router_Status_Endpoint(accountId), {
+      const response = await http.get(End_Points.Connected_Account_Tplink_Router_Status_Endpoint(requested), {
         params: force ? { force: 1 } : undefined,
         withCredentials: true,
       });
+      if (shownAccountId.current !== requested) return;
       setStatus(response.data);
       setError('');
     } catch (error: any) {
+      if (shownAccountId.current !== requested) return;
       setError(error.response?.data?.message || error.message || i18n.t('common:errors.generic'));
     } finally {
-      setLoading(false);
+      if (shownAccountId.current === requested) setLoading(false);
     }
   };
 
   useEffect(() => {
+    shownAccountId.current = accountId;
+    setStatus(null);
+    setError('');
     fetchStatus();
   }, [accountId]);
 
@@ -131,8 +138,15 @@ export const useTplinkRouterStatus = (accountId: string | undefined) => {
 
   useEffect(() => {
     if (!disconnected) return;
-    const timer = setInterval(() => fetchStatus(), RETRY_POLL_MS);
-    return () => clearInterval(timer);
+    const refreshIfVisible = () => {
+      if (document.visibilityState === 'visible') fetchStatus();
+    };
+    const timer = setInterval(refreshIfVisible, RETRY_POLL_MS);
+    document.addEventListener('visibilitychange', refreshIfVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshIfVisible);
+    };
   }, [accountId, disconnected]);
 
   return { status, loading, error, fetchStatus };

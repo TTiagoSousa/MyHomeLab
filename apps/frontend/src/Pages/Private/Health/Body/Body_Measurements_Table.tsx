@@ -1,9 +1,9 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BodyMeasurement } from '../../../../Hooks/Health/healthLogTypes';
 import Health_Table_Head from '../Shared/Health_Table_Head';
 import { formatDay } from '../Shared/healthFormat';
 import { MEASUREMENT_FIELDS, changeClass, formatMeasure, formatMeasureChange, measurementChange } from './bodyFormat';
+import Confirm_Button from '../../../../Components/Buttons/Confirm_Button/Confirm_Button';
 
 interface Body_Measurements_Table_Props {
   measurements: BodyMeasurement[];
@@ -12,16 +12,6 @@ interface Body_Measurements_Table_Props {
 
 const Body_Measurements_Table = ({ measurements, onRemove }: Body_Measurements_Table_Props) => {
   const { t } = useTranslation('health');
-  const [confirmId, setConfirmId] = useState<string | null>(null);
-
-  const handleRemove = (id: string) => {
-    if (confirmId !== id) {
-      setConfirmId(id);
-      return;
-    }
-    setConfirmId(null);
-    onRemove(id);
-  };
 
   return (
     <section className='Health_card'>
@@ -57,14 +47,7 @@ const Body_Measurements_Table = ({ measurements, onRemove }: Body_Measurements_T
                   );
                 })}
                 <span className='Health_Table_Actions'>
-                  <button
-                    type='button'
-                    className={`Health_see_all danger${confirmId === row.id ? ' confirm' : ''}`}
-                    onClick={() => handleRemove(row.id)}
-                    onBlur={() => setConfirmId(null)}
-                  >
-                    {confirmId === row.id ? t('body.confirmRemove') : t('body.remove')}
-                  </button>
+                  <Confirm_Button className='Health_see_all danger' label={t('body.remove')} confirmLabel={t('body.confirmRemove')} onConfirm={() => onRemove(row.id)} />
                 </span>
               </div>
             ))}

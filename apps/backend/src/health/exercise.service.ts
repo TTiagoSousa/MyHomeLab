@@ -297,17 +297,33 @@ export class ExerciseService {
   }
 
   private async estimateCalories(workout: Workout, avgBpm: number) {
-    const [profile, weight] = await Promise.all([
+    // O peso desse dia: a última pesagem até ao treino; sem nenhuma antes, a
+    // primeira depois (em vez de usar sempre a mais recente).
+    const [profile, before, after] = await Promise.all([
       this.prisma.healthProfile.findUnique({
         where: { userId: workout.userId },
         select: { birthDate: true, sex: true },
       }),
       this.prisma.weightEntry.findFirst({
-        where: { userId: workout.userId },
+        where: {
+          userId: workout.userId,
+          weightKg: { not: null },
+          measuredAt: { lte: workout.endAt },
+        },
         orderBy: { measuredAt: 'desc' },
         select: { weightKg: true },
       }),
+      this.prisma.weightEntry.findFirst({
+        where: {
+          userId: workout.userId,
+          weightKg: { not: null },
+          measuredAt: { gt: workout.endAt },
+        },
+        orderBy: { measuredAt: 'asc' },
+        select: { weightKg: true },
+      }),
     ]);
+    const weight = before ?? after;
     return estimateWorkoutCalories({
       avgBpm,
       minutes: workout.durationSec / 60,
@@ -320,7 +336,14 @@ export class ExerciseService {
   /** Apaga um treino manual. Os da Huawei não se apagam: voltavam na importação seguinte. */
   async deleteManual(userId: string, id: string) {
     await this.findManual(userId, id);
-    await this.prisma.workout.delete({ where: { id } });
+    // As partes ficam soltas (o parentId vai a null pela chave): o papel também.
+    await this.prisma.$transaction([
+      this.prisma.workout.updateMany({
+        where: { parentId: id },
+        data: { parentId: null, partRole: null },
+      }),
+      this.prisma.workout.delete({ where: { id } }),
+    ]);
     return { deleted: true };
   }
 

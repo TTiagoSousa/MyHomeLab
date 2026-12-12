@@ -37,8 +37,15 @@ export const useInstanceRestore = () => {
 
   useEffect(() => {
     if (!active) return;
-    const timer = setInterval(fetchStatus, POLL_MS);
-    return () => clearInterval(timer);
+    const refreshIfVisible = () => {
+      if (document.visibilityState === 'visible') fetchStatus();
+    };
+    const timer = setInterval(refreshIfVisible, POLL_MS);
+    document.addEventListener('visibilitychange', refreshIfVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshIfVisible);
+    };
   }, [active]);
 
   const restore = async (file: File, password: string): Promise<string | null> => {

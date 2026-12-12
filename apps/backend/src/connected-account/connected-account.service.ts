@@ -134,19 +134,25 @@ export class ConnectedAccountService {
     );
   }
 
-  buildGoogleAuthUrl(userId: string, kind: GoogleConnectionKind) {
-    return buildGoogleAuthUrl(userId, kind, this.jwt);
+  buildGoogleAuthUrl(
+    userId: string,
+    kind: GoogleConnectionKind,
+    nonce: string,
+  ) {
+    return buildGoogleAuthUrl(userId, kind, this.jwt, nonce);
   }
 
   async handleGoogleCallback(
     code: string | undefined,
     state: string | undefined,
     providerError: string | undefined,
+    browserNonce: string | undefined,
   ) {
     return handleGoogleCallback(
       code,
       state,
       providerError,
+      browserNonce,
       this.jwt,
       this.connectedAccountRepository,
     );
@@ -162,13 +168,13 @@ export class ConnectedAccountService {
     return mcpStatus(await this.connectedAccountRepository.findMcp(id), app);
   }
 
-  async appMcpConnectUrl(id: string, userId: string) {
+  async appMcpConnectUrl(id: string, userId: string, nonce: string) {
     const { account, app } = await ownMcpAccount(
       this.connectedAccountRepository,
       id,
       userId,
     );
-    return buildAppMcpAuthUrl(account, app, this.jwt);
+    return buildAppMcpAuthUrl(account, app, this.jwt, nonce);
   }
 
   async appMcpCheck(id: string, userId: string) {

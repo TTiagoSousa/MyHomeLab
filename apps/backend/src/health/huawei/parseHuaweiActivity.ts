@@ -36,12 +36,18 @@ const isMinute = (entry: unknown): entry is ActivityMinute =>
 export function parseHuaweiActivity(
   payload: HuaweiActivityPayload,
 ): ParsedActivityDay[] {
-  const days = new Map<
-    string,
-    ParsedActivityDay & { minutes: Set<number>; calorieTotal: number }
-  >();
+  const days = new Map<string, ParsedActivityDay & { calorieTotal: number }>();
 
+  // O mesmo minuto pode vir repetido (ficheiros sobrepostos ou dois aparelhos):
+  // fica um por minuto, o com mais passos, para não somar a dobrar.
+  const byMinute = new Map<number, ActivityMinute>();
   for (const minute of (payload?.activity ?? []).filter(isMinute)) {
+    const key = Math.floor(minute[0] / 60_000);
+    const kept = byMinute.get(key);
+    if (!kept || minute[1] > kept[1]) byMinute.set(key, minute);
+  }
+
+  for (const minute of byMinute.values()) {
     const [time, steps, distance, calories, timeZone] = minute;
     const day = localDay(time, timeZone);
     let entry = days.get(day);
@@ -54,25 +60,23 @@ export function parseHuaweiActivity(
         calories: 0,
         activeMinutes: 0,
         hourly: new Array<number>(24).fill(0),
-        minutes: new Set(),
         calorieTotal: 0,
       };
       days.set(day, entry);
     }
     entry.steps += steps;
+    entry.activeMinutes += 1;
     entry.distanceM += distance;
     entry.calorieTotal += calories;
     entry.hourly[Math.floor(localMinute(time, timeZone) / 60)] += steps;
-    entry.minutes.add(Math.floor(time / 60_000));
     entry.timeZone = timeZone ?? entry.timeZone;
   }
 
   return [...days.values()]
-    .map(({ minutes, calorieTotal, ...entry }) => ({
+    .map(({ calorieTotal, ...entry }) => ({
       ...entry,
       distanceM: Math.round(entry.distanceM),
       calories: Math.round(calorieTotal / 1000),
-      activeMinutes: minutes.size,
     }))
     .sort((a, b) => a.day.localeCompare(b.day));
 }

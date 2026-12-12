@@ -30,8 +30,15 @@ export const useUpdateAttempt = (attemptId: string | undefined) => {
 
   useEffect(() => {
     if (!attempt || !ATTEMPT_OPEN.includes(attempt.status)) return;
-    const timer = setInterval(fetchAttempt, REFRESH_MS);
-    return () => clearInterval(timer);
+    const refreshIfVisible = () => {
+      if (document.visibilityState === 'visible') fetchAttempt();
+    };
+    const timer = setInterval(refreshIfVisible, REFRESH_MS);
+    document.addEventListener('visibilitychange', refreshIfVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshIfVisible);
+    };
   }, [attempt?.id, attempt?.status]);
 
   return { attempt, loading, error, fetchAttempt };

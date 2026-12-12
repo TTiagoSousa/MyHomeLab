@@ -4,7 +4,7 @@ import EChart from '../../../../Components/Charts/EChart/EChart';
 import { useChartColors } from '../../../../Components/Charts/EChart/useChartColors';
 import type { Workout } from '../../../../Hooks/Health/healthTypes';
 import { colorDot, formatDay, formatDistance, localClock, valueOrDash } from '../Shared/healthFormat';
-import { SPORT_COLORS, formatWorkoutDuration, rankSports, typeName } from './exerciseFormat';
+import { SPORT_COLORS, formatWorkoutDuration, rankSports, toSessions, typeName } from './exerciseFormat';
 
 interface Exercise_Workouts_Chart_Props {
   workouts: Workout[];
@@ -16,11 +16,12 @@ const VISIBLE_WORKOUTS = 40;
 const Exercise_Workouts_Chart = ({ workouts, onOpen }: Exercise_Workouts_Chart_Props) => {
   const { t } = useTranslation('health');
   const colors = useChartColors();
-  const items = workouts.slice().reverse();
+  const sessions = toSessions(workouts);
+  const items = sessions.slice().reverse();
   if (!items.length) return <span className='Health_chart_empty'>{t('exercise.noWorkouts')}</span>;
 
   const counts: Record<string, number> = {};
-  for (const workout of workouts) counts[workout.typeId] = (counts[workout.typeId] ?? 0) + 1;
+  for (const workout of sessions) counts[workout.typeId] = (counts[workout.typeId] ?? 0) + 1;
   const sportOrder = rankSports(counts);
   const colorOf = (typeId: string) => SPORT_COLORS[sportOrder.indexOf(typeId) % SPORT_COLORS.length];
 

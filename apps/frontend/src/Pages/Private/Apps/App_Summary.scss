@@ -1,5 +1,6 @@
 @use '../../../Styles/Fonts.scss' as Font;
 @use '../../../Styles/Mixins.scss' as Mixin;
+@use '../../../Styles/Breakpoints.scss' as Breakpoint;
 
 .Apps{
   .App_Summary{
@@ -108,7 +109,7 @@
       color: var(--accent-bright);
     }
 
-    @media (max-width: 560px){
+    @media (max-width: Breakpoint.$narrow){
       .App_Summary_Head{ flex-wrap: wrap; }
       .App_Summary_Actions{ width: 100%; }
 

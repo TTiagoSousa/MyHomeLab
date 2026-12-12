@@ -84,7 +84,11 @@ POST /assistant/chat
   signal from its lead's and aborts it when it ends, so subagents still running when the lead
   finishes, fails or times out are killed too. The chat's Stop button calls
   `POST /assistant/conversations/:id/stop`; the reply saved is "⏹️ Parei…" with what the team
-  had done.
+  had done. After Stop no tool call starts (the bridge answers "Parado…"), and a
+  `server_run_command` already running gets its SSH command killed (`sshExec` takes the signal).
+  Deleting a conversation also deletes the Claude Code session transcript
+  (`<CLAUDE_CONFIG_DIR or ~/.claude>/projects/<session dir>/<sessionId>.jsonl`). Reloading the
+  page mid-turn follows the running turn (live steps, Stop) until it ends.
 - **Messages during a turn.** A text message sent while the team works joins the running turn
   (`ChatTurn.inbox`) instead of being refused: it is saved at once and each agent of the turn
   reads it once, appended to its next tool result (`agents/turnMessages.ts`). Jarvis takes it
@@ -101,10 +105,14 @@ POST /assistant/chat
   conversation (`assistant/chatSessions.ts`; the conversation's folder under `CHAT_SESSIONS_DIR` is
   the working directory): the first message starts it with the history as text, later ones use
   `--resume` and send only the new request, so Jarvis remembers what it read and ran. A lost
-  session starts again from the history once. The steps (text, each tool call with its input and
+  session starts again from the history once. After 30 turns (`SESSION_MAX_TURNS`,
+  `assistant/helpers/sessionToContinue.ts`; `turns` in `session.json`) the next message starts a
+  new session from the bounded history and the old transcript is deleted, so long conversations
+  do not get slower and more expensive with every turn. The steps (text, each tool call with its input and
   result) stream live (`--include-partial-messages`, `assistant/liveTranscript.ts`), the page polls
   them every second (`GET …/turn?since=<rev>`) and they are saved with the reply
-  (`ChatMessage.steps`). In the chat Jarvis also has the infrastructure and network agents' tools
+  (`ChatMessage.steps`); secret-looking values are redacted from the steps
+  (`redactSecrets`), and a tool called with `reveal: true` shows the value live but is not saved. In the chat Jarvis also has the infrastructure and network agents' tools
   and rules itself instead of delegating to them; each tool keeps its owner's app access.
 - **The engine** is Claude Code (`AiCredentialService.getClient(userId)`): the Claude
   CLI (`claude -p`), run with a clean configuration: no user
@@ -150,12 +158,16 @@ removing tools.
 The document index is not in the system prompt: it changes whenever a document changes, so it
 travels as a `system`-role message after the request, like the per-turn notice (memory,
 pending proposals, cards, waiting updates), which Claude Code renders as "[Nota do sistema]".
+The notes about directly connected MCP servers (TREK, openGym, Stirling-PDF, Gitea Mirror, Coolify,
+Google, custom MCP servers) follow the same rule: they depend on what is connected right now, so
+they go in a `system`-role message after the index instead of the system prompt.
 
 The index (`DocsService.agentContext(userId, agentKey?)`) lists up to 250 documents (no logs):
 first the ones linked to the agent, then the most recently updated, and a last line says how many
 were left out (to be found with `docs_search`). The documents a request forces the agent to read
 before changing anything (`docsFor`) are capped at 8, ranked by how sure the match is: linked to
-the agent, linked to one of its projects, the request names what the document is linked to (an
+the running trigger (`SCHEDULE` link; a trigger spawned by a "when a task enters" one uses its
+source's documents too), linked to the agent, linked to one of its projects, the request names what the document is linked to (an
 app, server or machine), and last a tag match (`docs/helpers/rankDocs.ts`).
 
 ### Chat history and concurrency
@@ -173,7 +185,7 @@ app, server or machine), and last a tag match (`docs/helpers/rankDocs.ts`).
   message as the title) and the message is then sent with the id, so the page always knows which
   conversation to poll if the connection drops.
 - **Fallback**: a message with no conversation id (the Android app) goes to the latest
-  conversation that is not tied to a board task; `GET /assistant/history` uses the same rule.
+  conversation that is not tied to a board task.
 - After the question is saved, everything (task context, files, team, permissions, notices, the
   run) is inside one `try`: any failure stores a "⚠️" reply, so a question is never left
   unanswered.
@@ -249,8 +261,14 @@ servers that do not belong to a connected app. Five come built in, created the f
 opened and given to the agents that have `trek_*` tools: Kiwi.com for flights
 (`https://mcp.kiwi.com`, only `search-flight`; `feedback-to-devs` stays off) Trivago for hotels
 (`https://mcp.trivago.com/mcp`) and Blue Pillow for any kind of stay with the price on each booking site
-(`https://mcp.b2a.bluepillow.com`, the five search tools; `get_anonymous_key` stays off), Direct Hotels for each hotel's own booking site (no prices; `suggest_hotel` stays off) and OKstays for hotels ranked by guest-reported comfort; none needs an account or a key. The user can add any other
-remote MCP by address, with an optional key (sent as Bearer, stored encrypted). Each server has the
+(`https://mcp.b2a.bluepillow.com`, the five search tools; `get_anonymous_key` stays off), Direct Hotels for each hotel's own booking site (no prices; `suggest_hotel` stays off) and OKstays for hotels ranked by guest-reported comfort; none needs an account or a key. Two more are
+self-hosted (`selfHosted`): Nextcloud (the community `nextcloud-mcp-server`, with the Nextcloud address,
+user and app password set there) and Forgejo (the community `forgejo-mcp`, with the Forgejo address and an
+access token set there). The user runs them on their own machine, so they are created turned off, with no
+address, and given to Jarvis (`ceo`). Its address can be changed, it cannot be turned on without one, and the first
+time the server answers only the tools it marks read-only are allowed. The user can add any other
+remote MCP by address, with an optional key (sent as Bearer, stored encrypted; changing the address to another host
+without typing the key again drops the stored key, so it never reaches the new host). Each server has the
 agents that use it, the allowed tools (read from the server with *Test connection*; only those run,
 because Claude Code runs with `--permission-mode dontAsk`) and a note for the agents.
 `customMcpDirect` attaches them to the chosen agents (`mcp__<key>__<tool>`); in a trigger, without
@@ -276,7 +294,7 @@ Connections with a second OAuth client (see [deployment](../deployment.md)). `go
 Claude Code, only for the accounts where the user connected the MCP (the others stay API-only), each
 with its own name built from the MCP key and the part of the email before the @ (e.g. `gmail_maria`,
 `drive_maria`, `sheets_maria`, `docs_maria`; repeated names get `_2`), so the agent never mixes
-accounts: `mcp__<server>__<tool>`, a fresh access token as Bearer. Gmail servers are attached when the
+accounts: `mcp__<server>__<tool>`, an access token as Bearer (cached in memory until 10 minutes before it expires; if it cannot be obtained, the error is recorded on the account so the page shows it, and a revoked grant marks the servers as failed). Gmail servers are attached when the
 agent has any of `search_emails`, `read_email`, `draft_email` or `modify_email`, for every active Gmail
 account the agent can reach (app access not `NONE`) with an MCP connection, leaving out the servers
 that failed the last check; the prompt lists each account with its server.
@@ -385,17 +403,17 @@ repositories or organisations and running mirror, sync and retry jobs (`x-api-ke
 
 **Coolify** (`coolify_*`, Infrastructure Engineer): connected with an API token from Keys & Tokens → API tokens (Bearer), against the v4 REST API at `/api/v1` (the API must be enabled in Settings → Advanced, and the MyHomeLab address must be allowed by Allowed IPs). Read tools give an overview (version, server reachability, projects and environments, unhealthy resources, running deployments), list and describe applications, services and databases, show a server's resources and domains, deployments and their logs, container logs and environment variable names (values only on request). Write tools — used only when asked — deploy by name, uuid or tag (optionally forcing a rebuild), start/stop/restart a resource and set an environment variable. Coolify also serves its own MCP at `/mcp` (Streamable HTTP, same token) when it is enabled for the instance and the token's team; in Claude Code it is attached directly to the agent, limited to the tools Coolify marks read-only (minus `get_env_values`) when the agent only has read access or runs on a schedule.
 
-**Nginx Proxy Manager** (`nginx_proxy_manager_*`, Network Engineer): NPM has no API tokens, so it is connected with the email and password of a panel user (stored as `username` + encrypted `appPassword`, like AdGuard). The client logs in with `POST /api/tokens {identity, secret}`, keeps the JWT in memory, refreshes it with `GET /api/tokens` before it expires and logs in again on a 401; plain-http LAN addresses (e.g. port 81) are accepted. Users with two-factor login cannot be used. Read tools give an overview (version from `GET /api/`, host counts, disabled hosts and nginx errors, certificates expiring within 30 days), list proxy hosts, redirections, 404 hosts and streams, describe a proxy host, and list certificates, access lists (no passwords) and the audit log. Write tools — used only when asked — create and update proxy hosts (only the fields the API accepts; certificates must already exist), enable or disable any host, renew a Let's Encrypt certificate (waiting up to 5 minutes, since the challenge can take about two; on a timeout the tool says it may still be running and not to retry yet, because of Let's Encrypt's rate limits), and delete a proxy host (the agent confirms first). There is no MCP.
+**Nginx Proxy Manager** (`nginx_proxy_manager_*`, Network Engineer): NPM has no API tokens, so it is connected with the email and password of a panel user (stored as `username` + encrypted `appPassword`, like AdGuard). The client logs in with `POST /api/tokens {identity, secret}`, keeps the JWT in memory (keyed by address, user and a hash of the password, so a new password logs in again), refreshes it with `GET /api/tokens` before it expires and logs in again on a 401; plain-http LAN addresses (e.g. port 81) are accepted. Users with two-factor login cannot be used. Read tools give an overview (version from `GET /api/`, host counts, disabled hosts and nginx errors, certificates expiring within 30 days), list proxy hosts, redirections, 404 hosts and streams, describe a proxy host, and list certificates, access lists (no passwords) and the audit log. Write tools — used only when asked — create and update proxy hosts (only the fields the API accepts; certificates must already exist), enable or disable any host, renew a Let's Encrypt certificate (waiting up to 5 minutes, since the challenge can take about two; on a timeout the tool says it may still be running and not to retry yet, because of Let's Encrypt's rate limits), and delete a proxy host (the agent confirms first). There is no MCP.
 
-**TP-Link router** (`tplink_router_*`, Network Engineer): TP-Link Archer routers (e.g. BE400) have no public API, so MyHomeLab talks to the router's own management page, as a port to NestJS of the GPL-3.0 library [tplinkrouterc6u](https://github.com/AlexandrErohin/TP-Link-Archer-C6U) (`src/tplink-router/`). It is connected with the router's local password (stored as `username` + encrypted `appPassword`; logging in with a TP-Link ID does not work). Five login schemes exist across devices and firmwares — `classic` (RSA + AES, MD5 signature), `v1_11` (RSA only, plain JSON requests), `sg` (AES, RSA-OAEP login signature, HMAC-SHA256 request signatures), and for range extenders `re_classic` (the classic encryption with form requests and the login coming from `webpages/login.html`, like the RE235BE) and `re_plain` (RSA key from `login?form=login`, plain form requests, like the RE813XE) — tried in that order when connecting; the one that works is saved in `scopes` (`tplink:<scheme>`). The same app also takes **range extenders** (e.g. RE225BE): after logging in, a device that answers `admin/status?form=ap_status` but has no `admin/status?form=all` is an extender (`tplink-kind:extender` in `scopes`); it shows its Wi-Fi, clients, CPU/memory and its backhaul to the main router (`rootAP`, `repeater`, `easy_mesh?form=mesh_info`), and allows Wi-Fi changes (the main network through `disabled_all`, the guest network through `admin/extend?form=guest_settings`) and reboot; DHCP, port forwards and access control belong to the main router. RSA is done by hand with BigInt (PKCS#1 v1.5, OAEP SHA-1 and no padding) because routers hand out small keys. The management page accepts one session at a time, so a session is opened only when needed, requests for an account run one at a time, and MyHomeLab logs out after 90 s idle (the idle timer stops while a request runs and restarts when it ends). If the session is interrupted (someone opens the management page, the router reboots, the network drops), or logging in fails for any reason other than a refused password, the account becomes **disconnected** — not an error: tools and the page say so with the next retry time, and a scheduler reconnects every 5 minutes (`ConnectedAccountScheduler.reconnectRouters`); a refused password is **failed** and is not retried, to avoid lockouts. Read tools: overview (firmware, WAN, CPU/memory, Wi-Fi networks, device counts, ports, mesh), clients, Wi-Fi networks (no passwords), DHCP leases and reservations, port forwards, access control and blocked devices. Write tools, only when asked: turn a Wi-Fi network on/off or rename/hide it, block/unblock a device, access control mode, IP reservations, port forwards (confirm first), renew the WAN IP and reboot (confirm first). There is no version check: TP-Link publishes firmware on its website only.
+**TP-Link router** (`tplink_router_*`, Network Engineer): TP-Link Archer routers (e.g. BE400) have no public API, so MyHomeLab talks to the router's own management page, as a port to NestJS of the GPL-3.0 library [tplinkrouterc6u](https://github.com/AlexandrErohin/TP-Link-Archer-C6U) (`src/tplink-router/`). It is connected with the router's local password (stored as `username` + encrypted `appPassword`; logging in with a TP-Link ID does not work). Five login schemes exist across devices and firmwares — `classic` (RSA + AES, MD5 signature), `v1_11` (RSA only, plain JSON requests), `sg` (AES, RSA-OAEP login signature, HMAC-SHA256 request signatures), and for range extenders `re_classic` (the classic encryption with form requests and the login coming from `webpages/login.html`, like the RE235BE) and `re_plain` (RSA key from `login?form=login`, plain form requests, like the RE813XE) — tried in that order when connecting; the one that works is saved in `scopes` (`tplink:<scheme>`). The same app also takes **range extenders** (e.g. RE225BE): after logging in, a device that answers `admin/status?form=ap_status` but has no `admin/status?form=all` is an extender (`tplink-kind:extender` in `scopes`); it shows its Wi-Fi, clients, CPU/memory and its backhaul to the main router (`rootAP`, `repeater`, `easy_mesh?form=mesh_info`), and allows Wi-Fi changes (the main network through `disabled_all`, the guest network through `admin/extend?form=guest_settings`) and reboot; DHCP, port forwards and access control belong to the main router. RSA is done by hand with BigInt (PKCS#1 v1.5, OAEP SHA-1 and no padding) because routers hand out small keys. The management page accepts one session at a time, so a session is opened only when needed, requests for an account run one at a time, and MyHomeLab logs out after 90 s idle (the idle timer stops while a request runs and restarts when it ends). If the session is interrupted (someone opens the management page, the router reboots, the network drops), or logging in fails for any reason other than a refused password, the account becomes **disconnected** — not an error: tools and the page say so with the next retry time, and a scheduler reconnects every 5 minutes (`ConnectedAccountScheduler.reconnectRouters`); a refused password is **failed** and is not retried, to avoid lockouts. Read tools: overview (firmware, WAN, CPU/memory, Wi-Fi networks, device counts, ports, mesh), clients, Wi-Fi networks (no passwords), DHCP leases and reservations, port forwards, access control and blocked devices. Write tools, only when asked: turn a Wi-Fi network on/off or rename/hide it, block/unblock a device, access control mode (the mode is written before access control is turned on, and switching to the allowlist is refused while the router's allowlist is empty or cannot be read — it would cut everyone off, MyHomeLab included), IP reservations, port forwards (confirm first; an identical rule already there is not added again, so a retry after a dropped session does not duplicate it), renew the WAN IP and reboot (confirm first). There is no version check: TP-Link publishes firmware on its website only.
 
-**ClickHouse** is reached over its HTTP interface (port 8123/8443, or an HTTPS proxy; a pasted `/play` URL is normalised), with the user and password sent in the `X-ClickHouse-User` / `X-ClickHouse-Key` headers. Reads (`clickhouse_overview`, `clickhouse_tables`, `clickhouse_describe`, `clickhouse_query`, `clickhouse_queries`, `clickhouse_health`) run with `readonly=2`, `max_result_rows` and a 60 s limit (falling back to plain reads for users whose profile is already readonly); `clickhouse_execute` and `clickhouse_kill` are write tools. The official ClickHouse MCP is a separate Python stdio program, so MyHomeLab uses its own tools instead. The version comes from `SELECT version()` and the latest release is the highest `-stable`/`-lts` tag on GitHub.
+**ClickHouse** is reached over its HTTP interface (port 8123/8443, or an HTTPS proxy; a pasted `/play` URL is normalised), with the user and password sent in the `X-ClickHouse-User` / `X-ClickHouse-Key` headers. Reads (`clickhouse_overview`, `clickhouse_tables`, `clickhouse_describe`, `clickhouse_query`, `clickhouse_queries`, `clickhouse_health`) run with `readonly=2`, `max_result_rows` and a 60 s limit; only `SELECT`/`WITH`/`SHOW`/`DESCRIBE`/`EXPLAIN`/`EXISTS` are accepted, and the retry without settings happens only when the error is "Cannot modify '…' setting in readonly mode" (a user whose profile is already readonly), never for a write refused by readonly; `clickhouse_execute` and `clickhouse_kill` are write tools. The official ClickHouse MCP is a separate Python stdio program, so MyHomeLab uses its own tools instead. The version comes from `SELECT version()` and the latest release is the highest `-stable`/`-lts` tag on GitHub.
 
 **PostgreSQL** is connected directly with the `pg` driver (host, port, database, user, password, SSL off/verified/unverified); the stored `baseUrl` is `postgres://host:port/db?sslmode=…` without the password, which is kept encrypted. Every tool call opens a short-lived client with `statement_timeout` and closes it. Reads (`postgres_overview`, `postgres_tables`, `postgres_describe`, `postgres_query`, `postgres_activity`, `postgres_maintenance`) never write: `postgres_query` runs inside `BEGIN READ ONLY` over the extended protocol (a single statement) with a row cap. `postgres_execute` and `postgres_cancel` are write tools. There is no MCP. There is no version check: PostgreSQL publishes no GitHub or Codeberg releases, where update notes come from.
 
 **Vaultwarden** connects through the admin panel with the `ADMIN_TOKEN` (stored encrypted): MyHomeLab posts the token to `/admin`, keeps the `VW_ADMIN` session cookie for a few minutes and calls the panel's JSON routes. Vaults are end-to-end encrypted with each user's master password, so they are never read and no master password is ever asked for. Tools: `vaultwarden_overview`, `vaultwarden_users`, `vaultwarden_organizations`, `vaultwarden_config` (secrets masked) to read; `vaultwarden_invite`, `vaultwarden_user_action` (disable, enable, deauth, remove 2FA, resend invite), `vaultwarden_delete_user`, `vaultwarden_backup_db` (SQLite only) and `vaultwarden_test_smtp` to act. The installed version comes from `/api/version`.
 
-**Infisical** connects with a Machine Identity using Universal Auth: the Client ID is stored in `apiClientId` and the Client Secret encrypted in `apiClientSecret`; MyHomeLab logs in at `/api/v1/auth/universal-auth/login`, caches the short-lived access token and logs in again when it expires. Secrets use `/api/v4/secrets` (falling back to `/api/v3/secrets/raw` on older servers) and folders `/api/v2/folders`. Tools: `infisical_overview`, `infisical_secrets` (names only unless `values: true`), `infisical_secret_get` and `infisical_folders` to read; `infisical_secret_set`, `infisical_secret_delete` and `infisical_folder_create` to write. The official Infisical MCP is a separate stdio program and is not used. Infisical does not expose the installed version, so there is no version tracking; the status shows `latestAvailableVersion` from `/api/v1/admin/config` when an update exists.
+**Infisical** connects with a Machine Identity using Universal Auth: the Client ID is stored in `apiClientId` and the Client Secret encrypted in `apiClientSecret`; MyHomeLab logs in at `/api/v1/auth/universal-auth/login`, caches the short-lived access token (keyed by a hash of the client secret too; concurrent logins share one request) and logs in again when it expires. Secrets use `/api/v4/secrets` (falling back to `/api/v3/secrets/raw` on older servers) and folders `/api/v2/folders`. Tools: `infisical_overview`, `infisical_secrets` (names only unless `values: true`), `infisical_secret_get` and `infisical_folders` to read; `infisical_secret_set`, `infisical_secret_delete` and `infisical_folder_create` to write. The official Infisical MCP is a separate stdio program and is not used. Infisical does not expose the installed version, so there is no version tracking; the status shows `latestAvailableVersion` from `/api/v1/admin/config` when an update exists.
 
 ### Permissions (three layers)
 
@@ -449,9 +467,16 @@ cannot stop a model that read an injected email or page:
   **Ask** (default) or **Auto**, where everything that would ask runs at once (recorded as approved
   cards) except `ALWAYS_ASK` (sending and deleting email, email rules, the team and prompts,
   schedules, secrets, writing SQL). A short "faz tudo" / "sem perguntar" (`trustIntent`) switches
-  to Auto. "Yes, and don't ask again" (`approve { remember: true }`) stores the card's rule for the
-  conversation: a server command by its program (`server_run_command:apt-get`; compound commands,
-  `rm`, `dd`, `mkfs`, `shutdown` and `reboot` never get one), other tools by name.
+  to Auto. Auto has a deadline: it lasts 8 hours (`autoUntil` in `session.json`, returned by the
+  permissions endpoint; picking Auto again renews it) and then the conversation is back on Ask by
+  itself. While it is on, the chat shows "Auto on until HH:MM". "Yes, and don't ask again" (`approve { remember: true }`) stores the card's rule for the
+  conversation. It is an allow-list, never wider than what was approved: a server command gets a
+  rule only for a known program **and** action (`server_run_command:systemctl restart`,
+  `apt-get install`, `docker compose up`, `pct start`…, with only harmless flags), so shells,
+  wrappers (`env`, `xargs`, `timeout`, `nohup`, `sudo -u …`), `mkfs*`, `wipefs`, `poweroff`,
+  `systemctl stop` or a `.target` never get one; a multi-action tool by its action
+  (`vaultwarden_user_action:disable` does not cover `remove_2fa`), `trek_write` by the TREK tool,
+  `ha_call_service` by `domain.service`, the other tools by name.
   Pending cards expire after 6 hours (rejected with "Expirou sem decisão."). A tool-run card
   keeps its request in memory only, so pending ones from before the backend started are
   rejected with the reason (the button disappears instead of failing). Jarvis sees the cards
@@ -461,8 +486,20 @@ cannot stop a model that read an injected email or page:
   `guardTools`): the never-unattended deletions (`trash_email`, `todo_delete`,
   `delete_email_rule`, `pve_delete_snapshot`, `ha_delete_config`, `infisical_secret_delete`,
   `vaultwarden_delete_user`, `nginx_proxy_manager_delete_host`, …), `pve_rollback_snapshot`,
-  `tplink_router_reboot`, `postgres_execute`, `clickhouse_execute` and `server_run_command` with a
-  command that `classifyCommand` does not call read-only do not run when called: they create a
+  `tplink_router_reboot`, `postgres_execute`, `clickhouse_execute`, `clickhouse_kill`,
+  `update_run`, `tplink_router_port_forward`, `tplink_router_access_control`,
+  `nginx_proxy_manager_update_host`, `workflow_run`, `workflow_create_from_template`, the actions
+  that delete, switch off or expose inside multi-action tools (`ACTION_CARD`: Vaultwarden
+  `remove_2fa`/`disable`/`deauth`, Jellyfin and Dispatcharr deletes, AdGuard removals and turning
+  protection off, TP-Link reservation delete and turning a Wi-Fi off, `pve_guest_power`
+  stop/shutdown/suspend, `pve_set_resources` growing a disk, `postgres_cancel` terminate,
+  destructive Home Assistant services such as `hassio.*`, `homeassistant.stop`, `recorder.purge`,
+  `lock.unlock`), every call with `confirm: true` (TREK deletes, Immich/Paperless/Stirling
+  settings, Paperless bulk edit — `confirm` from the model alone is not consent), a
+  `workflow_create`/`workflow_update` whose nodes send, trash, delete, power off, grow a disk, call
+  Home Assistant or install (listed on the card) or that turns a workflow on, and
+  `server_run_command` with a command that `classifyCommand` does not call read-only do not run
+  when called: they create a
   `TOOL_RUN` card with a one-line summary (never secret values), and the exact call runs only when the
   user approves it. The pending call is kept in memory only; after a backend restart the card fails
   and the user asks again. Outside a chat conversation (terminal, a comment on a task) these calls are
@@ -506,8 +543,10 @@ cannot stop a model that read an injected email or page:
 - **Read first**: write tools (derived from the permission table, minus logging and proposing)
   refuse until the documents the request touches have been read.
 - `postgres_query` accepts only SELECT/WITH/VALUES/TABLE/EXPLAIN/SHOW, refuses COPY, EXPLAIN
-  ANALYZE and server-side functions (`pg_terminate_backend`, `dblink`, `pg_read_file`…), and
-  runs as `pg_read_all_data` when the connection allows it.
+  ANALYZE/ANALYSE and server-side functions (`pg_terminate_backend`, `dblink`, `pg_read_file`,
+  `set_config`, `*_to_xml`…, also as quoted identifiers like `"pg_read_file"(…)`; `U&"…"` is
+  refused), and runs as `pg_read_all_data`; when that role cannot be set and the login is a
+  superuser, the query is refused (use a read-only login).
 - `docs_write` has no `kind`: it always creates an agent note (`LOG`), never a RULES document;
   an old agent-owned RULES document shows as an agent note.
 - **Questions and to-dos**: `board_ask_user` puts the question in Notifications (an agent notice,
@@ -551,9 +590,13 @@ folders, nested, then the documents at the root — there are no automatic group
 document can link to, with ids. Apart from the hard brakes above, the code
 measures, executes and records — the agents, following the rules, are the brakes.
 
-For example, in the chat server shell commands run as soon as an agent calls them; the code
-classifies them as read or write for the log and takes a snapshot of a machine before a
-command that changes it. The list of forbidden commands is in the server rules document.
+For example, in the chat read-only server shell commands run as soon as an agent calls them; the
+code classifies them as read or write (`classifyCommand`, a closed allow-list: a backslash,
+redirections, chaining, grouped short flags such as `sort -uo`, abbreviated long flags,
+`date` with a time, `ip netns exec`/`-batch`, `hostname <name>`, `smartctl --test`, `curl -w`
+and `docker exec` flags it does not know all count as write), takes a snapshot of a machine
+before a command that changes it, and the write ones wait for a card (or run at once in Auto).
+The list of forbidden commands is in the server rules document.
 
 ## Memory of the user
 

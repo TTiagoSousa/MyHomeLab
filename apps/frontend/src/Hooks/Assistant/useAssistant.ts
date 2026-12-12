@@ -4,7 +4,7 @@ import http from "../../Service/httpService";
 import i18n from "../../i18n";
 import { useAlert } from "../../Contexts/Alert_Context";
 import { aiErrorMessage } from "../Ai/useAiProviders";
-import { awaitReply, isCutOff } from "./awaitReply";
+import { awaitReply, awaitTurnEnd, isCutOff } from "./awaitReply";
 import { clearPendingAsk, listenPendingAsks, pendingAsk, startPendingAsk, type Ask_Reply, type Memory_Note, type Pending_Ask } from "./pendingAsk";
 import type { Chat_File } from "./chatFiles";
 import type { Chat_Step } from "./chatStepTypes";
@@ -82,6 +82,18 @@ export const useAssistant = (conversationId: string | null, onConversation: (id:
     }
   };
 
+  const followRunningTurn = async () => {
+    if (!conversationId) return;
+    try {
+      const response = await http.get<{ running: boolean }>(End_Points.Assistant_Conversation_Turn_Endpoint(conversationId, 0), { withCredentials: true });
+      if (!response.data.running || pendingAsk(conversationId)) return;
+      setLoading(true);
+      startPendingAsk(crypto.randomUUID(), conversationId, '', awaitTurnEnd(conversationId));
+    } catch {
+      return;
+    }
+  };
+
   const finishAsk = (ask: Pending_Ask) => {
     clearPendingAsk(ask);
     setLoading(false);
@@ -123,6 +135,7 @@ export const useAssistant = (conversationId: string | null, onConversation: (id:
       if (ask.error) showError(ask.error);
     }
     fetchMessages();
+    followRunningTurn();
   }, [conversationId]);
 
   const createConversation = async (firstMessage: string) => {

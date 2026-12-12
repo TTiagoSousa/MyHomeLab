@@ -1,4 +1,5 @@
 @use '../../../Styles/Fonts.scss' as Font;
+@use '../../../Styles/Breakpoints.scss' as Breakpoint;
 
 .Workflow_Canvas{
   position: absolute;
@@ -78,7 +79,7 @@
     border-radius: var(--ctrl-radius);
     overflow: hidden;
 
-    @media (max-width: 700px){ display: none; }
+    @media (max-width: Breakpoint.$compact){ display: none; }
   }
 
   &.readonly .react-flow__handle{ opacity: 0; }

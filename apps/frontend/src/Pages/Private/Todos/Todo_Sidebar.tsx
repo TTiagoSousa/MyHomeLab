@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { TODO_VIEWS, isOpenTodo, type Todo, type TodoList } from '../../../Hooks/Todos/todoTypes';
+import { TODO_VIEWS, isOpenTodo, listsInOrder, type Todo, type TodoList } from '../../../Hooks/Todos/todoTypes';
 import * as Icon from '../../../Imports/icons';
 import { addDays, dueDayKey, todayKey } from './todoDates';
 
@@ -47,8 +47,8 @@ const Todo_Sidebar = ({ lists, todos, selected, saving, onSelect, onCreate }: To
 
       <div className='Todos_sidebar_group'>
         <span className='Todos_sidebar_label'>{t('lists.title')}</span>
-        {lists.map((list) => (
-          <button key={list.id} type='button' className={`Todos_sidebar_item${selected === list.id ? ' active' : ''}`} onClick={() => onSelect(list.id)}>
+        {listsInOrder(lists).map((list) => (
+          <button key={list.id} type='button' className={`Todos_sidebar_item${list.parentId ? ' sub' : ''}${selected === list.id ? ' active' : ''}`} onClick={() => onSelect(list.id)}>
             <span>{list.name}</span>
             <span className='Todos_sidebar_count'>{list.openCount}</span>
           </button>

@@ -1,11 +1,12 @@
 @use '../../../../Styles/Mixins.scss' as Mixin;
 @use '../../../../Styles/Fonts.scss' as Font;
+@use '../../../../Styles/Breakpoints.scss' as Breakpoint;
 
 .Health_Dashboard{
   .Health_Form.nutrition-when{
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr);
 
-    @media (max-width: 700px){
+    @media (max-width: Breakpoint.$compact){
       grid-template-columns: 1fr 1fr;
 
       .Nutrition_Photo_Field{ grid-column: 1 / -1; }
@@ -15,7 +16,7 @@
   .Health_Form.nutrition-macros{
     grid-template-columns: repeat(4, minmax(0, 1fr));
 
-    @media (max-width: 700px){ grid-template-columns: 1fr 1fr; }
+    @media (max-width: Breakpoint.$compact){ grid-template-columns: 1fr 1fr; }
   }
 
   .Nutrition_Photo_Row{
@@ -182,7 +183,7 @@
     gap: 12px;
     padding: 10px 12px;
     border: var(--card-border);
-    border-left: 3px solid #f59e0b;
+    border-left: 3px solid var(--health-amber);
     border-radius: var(--ctrl-radius);
 
     p{

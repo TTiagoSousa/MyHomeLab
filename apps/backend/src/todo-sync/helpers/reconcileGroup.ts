@@ -4,6 +4,9 @@ import {
   TodoSyncScope,
 } from 'src/generated/prisma/client/client';
 import { RemoteTaskList, TaskRemote } from '../remote/taskRemote';
+import { LIST_PATH_SEPARATOR, listPath } from 'src/todo/helpers/listPath';
+import { bridgeName, listKey } from './syncListName';
+import { renameLinkedLists } from './renameLinkedLists';
 
 /** Uma conta do grupo (um email do Google, um Nextcloud), com as listas que tem lá. */
 export interface GroupAccount {
@@ -14,11 +17,9 @@ export interface GroupAccount {
   lists: RemoteTaskList[];
 }
 
-const key = (name: string) => name.trim().toLowerCase();
+const key = listKey;
 
-/** O nome interno da lista escondida que liga as contas de um grupo sem o servidor. */
-export const bridgeName = (groupId: string, name: string) =>
-  `__sync:${groupId}:${key(name)}`.slice(0, 120);
+export { bridgeName };
 
 /** Os nomes das listas que o grupo sincroniza (sem repetir maiúsculas/minúsculas). */
 export function groupListNames(
@@ -37,7 +38,8 @@ export function groupListNames(
       : group.listNames;
   const seen = new Map<string, string>();
   for (const name of all) {
-    const clean = name.trim().slice(0, 60);
+    // Inteiro: cortado, um nome comprido de lá não batia com a lista e criava-se outra.
+    const clean = name.trim();
     if (clean && !seen.has(key(clean))) seen.set(key(clean), clean);
   }
   return [...seen.values()];
@@ -45,7 +47,9 @@ export function groupListNames(
 
 /**
  * Faz as ligações de um grupo a partir das contas e do que sincroniza: cada lista, pelo
- * nome, fica ligada nas Tarefas e em cada conta (criada onde faltar). Sem o servidor no
+ * nome, fica ligada nas Tarefas e em cada conta (criada onde faltar). Uma sub-lista vai
+ * pelo nome completo ("Servidores / Serviços em baixo"): lá fora as listas são soltas, e
+ * uma lista de lá com esse nome volta cá como sub-lista da que tem o nome da frente. Sem o servidor no
  * grupo, as Tarefas não entram: as contas ligam-se por uma lista escondida, só deste
  * grupo, que não aparece em lado nenhum. As ligações que já não fazem parte saem (as
  * tarefas ficam). O que não dá para ligar porque já está noutro grupo com a mesma conta
@@ -62,21 +66,51 @@ export async function reconcileGroup(
   const locals = await prisma.todoList.findMany({
     where: { userId: group.userId },
   });
+  await renameLinkedLists(prisma, group, accounts, locals, problems);
   const visible = locals.filter((list) => !list.hidden);
+  const pathOf = (list: (typeof locals)[number]) => listPath(list, visible);
   const names = groupListNames(
     group,
     group.scope === TodoSyncScope.ALL && group.includeLocal
-      ? visible.map((list) => list.name)
+      ? visible.map(pathOf)
       : [],
     accounts,
   );
   const wanted = new Set<string>();
   const localFor = (name: string) =>
     group.includeLocal
-      ? visible.find((list) => key(list.name) === key(name))
-      : locals.find((list) => list.name === bridgeName(group.id, name));
+      ? visible.find((list) => key(pathOf(list)) === key(name))
+      : locals.find(
+          (list) =>
+            list.name === bridgeName(group.id, name) ||
+            // As pontes de antes, com o nome cortado a 120 caracteres.
+            list.name === bridgeName(group.id, name).slice(0, 120),
+        );
+  // "Servidores / Serviços em baixo" vinda de lá: sub-lista de "Servidores", se existir e o
+  // nome da sub-lista estiver livre; senão, uma lista solta com o nome inteiro.
+  const localData = (name: string) => {
+    const cut = name.indexOf(LIST_PATH_SEPARATOR);
+    if (cut > 0) {
+      const parentName = name.slice(0, cut).trim();
+      const childName = name.slice(cut + LIST_PATH_SEPARATOR.length).trim();
+      const parent = visible.find(
+        (list) => !list.parentId && key(list.name) === key(parentName),
+      );
+      const taken = visible.some((list) => key(list.name) === key(childName));
+      if (parent && childName && !taken) {
+        return { userId: group.userId, name: childName, parentId: parent.id };
+      }
+    }
+    return { userId: group.userId, name };
+  };
 
-  for (const name of names) {
+  // As principais primeiro: uma sub-lista que vem de lá encontra a mãe já criada.
+  const ordered = [...names].sort(
+    (a, b) =>
+      Number(a.includes(LIST_PATH_SEPARATOR)) -
+      Number(b.includes(LIST_PATH_SEPARATOR)),
+  );
+  for (const name of ordered) {
     let local = localFor(name);
     for (const account of accounts) {
       const existing = local
@@ -101,7 +135,7 @@ export async function reconcileGroup(
       if (!local) {
         local = await prisma.todoList.create({
           data: group.includeLocal
-            ? { userId: group.userId, name }
+            ? localData(name)
             : {
                 userId: group.userId,
                 name: bridgeName(group.id, name),

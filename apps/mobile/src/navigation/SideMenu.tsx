@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
-  Linking,
   Modal,
   PanResponder,
   Pressable,
@@ -22,6 +21,7 @@ import UpdateBanner from '../components/UpdateBanner';
 import { useAuth } from '../context/AuthContext';
 import { useConversations } from '../context/ConversationsContext';
 import { useMenu } from '../context/MenuContext';
+import { useOpenLink } from '../hooks/useOpenLink';
 import { useConversationActions } from '../hooks/useConversationActions';
 import { useColors } from '../theme/useColors';
 import { DAY_GROUPS, dayGroupOf, shortDate } from '../utils/dates';
@@ -51,8 +51,9 @@ const SideMenu = () => {
   const { width } = useWindowDimensions();
   const { open, closeMenu } = useMenu();
   const { user, server, signOut } = useAuth();
-  const { conversations, loading, activeId, answeringIds, openConversation, startConversation, fetchConversations } = useConversations();
+  const { conversations, loading, activeId, answeringIds, hasMore, showMore, openConversation, startConversation, fetchConversations } = useConversations();
   const { openActions, dialog } = useConversationActions();
+  const openLink = useOpenLink();
   const [visible, setVisible] = useState(false);
   const panelWidth = Math.min(340, width * 0.86);
   const offset = useRef(new Animated.Value(-panelWidth)).current;
@@ -188,6 +189,11 @@ const SideMenu = () => {
               })}
             </View>
           ))}
+          {hasMore && (
+            <Pressable onPress={showMore} style={styles.more} hitSlop={6}>
+              <Text style={[styles.moreText, { color: colors.accent }]}>{t('nav.showMore')}</Text>
+            </Pressable>
+          )}
         </ScrollView>
 
         <View style={[styles.footer, { borderTopColor: colors.border }]}>
@@ -195,7 +201,7 @@ const SideMenu = () => {
             <UpdateBanner />
           </View>
           {server ? (
-            <MenuRow icon='openInNew' label={t('nav.openSite')} onPress={() => Linking.openURL(server)} />
+            <MenuRow icon='openInNew' label={t('nav.openSite')} onPress={() => openLink(server)} />
           ) : null}
           <MenuRow icon='logout' label={t('nav.logout')} onPress={leave} />
           <View style={styles.info}>
@@ -234,6 +240,8 @@ const styles = StyleSheet.create({
   list: { flex: 1 },
   listContent: { paddingHorizontal: 8, paddingBottom: 12 },
   loading: { marginTop: 24 },
+  more: { paddingHorizontal: 12, paddingVertical: 12 },
+  moreText: { fontSize: 14, fontWeight: '600' },
   empty: { fontSize: 14, lineHeight: 20, paddingHorizontal: 12, paddingTop: 16 },
   group: { marginTop: 12 },
   groupTitle: { fontSize: 12, fontWeight: '600', paddingHorizontal: 12, paddingBottom: 4 },

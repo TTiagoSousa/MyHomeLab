@@ -8,7 +8,8 @@
     "generic": "Algo correu mal. Tenta outra vez.",
     "chatBusy": "O Jarvis ainda está a responder nesta conversa. Espera pela resposta ou carrega em Parar.",
     "keyMissing": "Falta a chave de IA. Configura-a no site, em Assistente → Definições → IA.",
-    "replyTimeout": "A resposta está a demorar demasiado. Abre a conversa outra vez daqui a pouco."
+    "replyTimeout": "A resposta está a demorar demasiado. Abre a conversa outra vez daqui a pouco.",
+    "openLink": "Não foi possível abrir a ligação."
   },
   "login": {
     "title": "Entrar",
@@ -23,7 +24,7 @@
     "errorCredentials": "Utilizador ou palavra-passe errados.",
     "errorMissing": "Preenche o utilizador e a palavra-passe.",
     "errorServer": "Escreve o endereço do servidor.",
-    "insecureServer": "Sem cadeado (http://) e fora da rede de casa: a palavra-passe vai à vista. Usa https://."
+    "insecureServer": "Sem cadeado (http://) e fora da rede de casa: a palavra-passe ia à vista, por isso a app não entra. Usa https://."
   },
   "nav": {
     "openMenu": "Abrir o menu",
@@ -31,6 +32,7 @@
     "signedInAs": "Sessão de {{name}}",
     "noConversations": "Ainda não há conversas. Escreve ao Jarvis para começar uma.",
     "answering": "a responder…",
+    "showMore": "Mostrar mais",
     "groups": {
       "today": "Hoje",
       "yesterday": "Ontem",

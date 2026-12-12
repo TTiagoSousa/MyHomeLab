@@ -13,6 +13,7 @@ export const useBoardTask = (taskId: string | undefined) => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [checkedAt, setCheckedAt] = useState(0);
   const { setAlert } = useAlert();
 
   const fetchTask = async () => {
@@ -25,6 +26,7 @@ export const useBoardTask = (taskId: string | undefined) => {
       setError(boardErrorMessage(error));
     } finally {
       setLoading(false);
+      setCheckedAt(Date.now());
     }
   };
 
@@ -38,7 +40,7 @@ export const useBoardTask = (taskId: string | undefined) => {
     if (!running) return;
     const timer = setTimeout(fetchTask, REFRESH_MS);
     return () => clearTimeout(timer);
-  }, [task]);
+  }, [task, checkedAt]);
 
   const run = async (work: () => Promise<unknown>, success?: string): Promise<boolean> => {
     setSaving(true);

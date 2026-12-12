@@ -1,8 +1,9 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import * as api from '../api/endpoints';
 import { errorText } from '../api/errorText';
 import type { Conversation } from '../api/types';
 import { listenPendingAsks, pendingAsks } from '../hooks/pendingAsk';
+import { useAppActive } from '../hooks/useAppActive';
 import { useNotice } from './NoticeContext';
 
 interface ConversationsValue {
@@ -10,6 +11,8 @@ interface ConversationsValue {
   loading: boolean;
   activeId: string | null;
   answeringIds: string[];
+  hasMore: boolean;
+  showMore: () => void;
   openConversation: (id: string) => void;
   startConversation: () => void;
   fetchConversations: () => Promise<void>;
@@ -19,6 +22,8 @@ interface ConversationsValue {
 
 const ConversationsContext = createContext<ConversationsValue | null>(null);
 
+const PAGE_SIZE = 200;
+
 const runningIds = () => pendingAsks().filter((ask) => !ask.done).map((ask) => ask.conversationId);
 
 export const ConversationsProvider = ({ children }: { children: ReactNode }) => {
@@ -26,11 +31,13 @@ export const ConversationsProvider = ({ children }: { children: ReactNode }) => 
   const [loading, setLoading] = useState(true);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [answeringIds, setAnsweringIds] = useState<string[]>(runningIds());
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  const limitRef = useRef(PAGE_SIZE);
   const { notify } = useNotice();
 
   const fetchConversations = async () => {
     try {
-      setConversations(await api.conversations());
+      setConversations(await api.conversations(limitRef.current));
     } catch (error) {
       notify(errorText(error), 'error');
     } finally {
@@ -45,6 +52,14 @@ export const ConversationsProvider = ({ children }: { children: ReactNode }) => 
       setAnsweringIds(runningIds());
     });
   }, []);
+
+  useAppActive(fetchConversations);
+
+  const showMore = () => {
+    limitRef.current += PAGE_SIZE;
+    setLimit(limitRef.current);
+    fetchConversations();
+  };
 
   const renameConversation = async (id: string, title: string) => {
     try {
@@ -76,6 +91,8 @@ export const ConversationsProvider = ({ children }: { children: ReactNode }) => 
         loading,
         activeId,
         answeringIds,
+        hasMore: conversations.length >= limit,
+        showMore,
         openConversation: setActiveId,
         startConversation: () => setActiveId(null),
         fetchConversations,

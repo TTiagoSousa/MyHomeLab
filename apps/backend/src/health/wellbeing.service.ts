@@ -16,7 +16,7 @@ import { habitStreaks } from './helpers/habitStreaks';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Quantos dias de hábitos cumpridos vão para o browser (a grelha e as sequências). */
+/** Quantos dias de hábitos cumpridos vão para o browser (a grelha); as sequências contam com todos. */
 const HABIT_DAYS = 400;
 
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -71,32 +71,43 @@ export class WellbeingService {
           { createdAt: 'asc' },
         ],
         include: {
-          checks: {
-            where: {
-              day: { gte: new Date(day.getTime() - HABIT_DAYS * DAY_MS) },
-            },
-            select: { day: true },
-          },
+          checks: { select: { day: true } },
         },
       }),
+      // Os jejuns do período pedido (com um dia de folga para o fuso do browser)
+      // e o que estiver a decorrer, em vez de só os últimos 60.
       this.prisma.fast.findMany({
-        where: { userId },
+        where: {
+          userId,
+          ...(days > 0
+            ? {
+                OR: [
+                  {
+                    startAt: {
+                      gte: new Date(day.getTime() - days * DAY_MS),
+                    },
+                  },
+                  { endAt: null },
+                ],
+              }
+            : {}),
+        },
         orderBy: { startAt: 'desc' },
-        take: 60,
       }),
     ]);
 
     return {
       moods: moods.map(toMoodView),
       habits: habits.map((habit) => {
-        const checks = habit.checks.map((check) => dayOf(check.day)!).sort();
+        const all = habit.checks.map((check) => dayOf(check.day)!).sort();
+        const gridStart = dayOf(new Date(day.getTime() - HABIT_DAYS * DAY_MS))!;
         return {
           id: habit.id,
           name: habit.name,
           position: habit.position,
           archived: habit.archived,
-          checks,
-          ...habitStreaks(checks, today),
+          checks: all.filter((check) => check >= gridStart),
+          ...habitStreaks(all, today),
         };
       }),
       fasts: fasts.map(toFastView),
@@ -171,33 +182,49 @@ export class WellbeingService {
     return { done };
   }
 
-  /** Só pode haver um jejum a decorrer de cada vez. */
+  /** Só pode haver um jejum a decorrer de cada vez, e os jejuns não se sobrepõem. */
   async createFast(userId: string, dto: SaveFastDto) {
-    if (!dto.endAt) {
-      const open = await this.prisma.fast.findFirst({
-        where: { userId, endAt: null },
-        select: { id: true },
-      });
-      if (open) {
-        throw new BadRequestException({
-          code: 'HEALTH_FAST_OPEN',
-          message: 'Já tens um jejum a decorrer. Termina-o primeiro.',
-        });
-      }
-    }
-    const fast = await this.prisma.fast.create({
-      data: { userId, ...this.fastData(dto) },
-    });
+    const data = this.fastData(dto);
+    await this.checkFastOverlap(userId, data.startAt, data.endAt);
+    const fast = await this.prisma.fast.create({ data: { userId, ...data } });
     return toFastView(fast);
   }
 
   async updateFast(userId: string, id: string, dto: SaveFastDto) {
     await this.findFast(userId, id);
-    const fast = await this.prisma.fast.update({
-      where: { id },
-      data: this.fastData(dto),
-    });
+    const data = this.fastData(dto);
+    await this.checkFastOverlap(userId, data.startAt, data.endAt, id);
+    const fast = await this.prisma.fast.update({ where: { id }, data });
     return toFastView(fast);
+  }
+
+  /** Recusa um jejum que se sobreponha a outro (um a decorrer não tem fim). */
+  private async checkFastOverlap(
+    userId: string,
+    startAt: Date,
+    endAt: Date | null,
+    exceptId?: string,
+  ) {
+    const clash = await this.prisma.fast.findFirst({
+      where: {
+        userId,
+        ...(exceptId ? { id: { not: exceptId } } : {}),
+        ...(endAt ? { startAt: { lt: endAt } } : {}),
+        OR: [{ endAt: null }, { endAt: { gt: startAt } }],
+      },
+      select: { endAt: true },
+    });
+    if (!clash) return;
+    if (!endAt && !clash.endAt) {
+      throw new BadRequestException({
+        code: 'HEALTH_FAST_OPEN',
+        message: 'Já tens um jejum a decorrer. Termina-o primeiro.',
+      });
+    }
+    throw new BadRequestException({
+      code: 'HEALTH_FAST_OVERLAP',
+      message: 'Este jejum sobrepõe-se a outro já registado.',
+    });
   }
 
   async removeFast(userId: string, id: string) {
@@ -223,14 +250,16 @@ export class WellbeingService {
     };
   }
 
+  /** Um dia AAAA-MM-DD que exista mesmo (31 de fevereiro ou o mês 13 são recusados). */
   private checkDay(day: string) {
-    if (!DAY_PATTERN.test(day)) {
+    const date = DAY_PATTERN.test(day) ? dateOnly(day)! : null;
+    if (!date || Number.isNaN(date.getTime()) || dayOf(date) !== day) {
       throw new BadRequestException({
         code: 'HEALTH_DAY',
-        message: 'O dia tem de vir como AAAA-MM-DD.',
+        message: 'O dia tem de vir como AAAA-MM-DD e existir no calendário.',
       });
     }
-    return dateOnly(day)!;
+    return date;
   }
 
   private async findHabit(userId: string, id: string) {

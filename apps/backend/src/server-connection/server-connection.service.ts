@@ -271,16 +271,40 @@ export class ServerConnectionService implements OnApplicationBootstrap {
       });
     }
 
-    await this.prisma.serviceMonitor.updateMany({
-      where: { serverConnectionId: id },
-      data: {
-        serverConnectionId: null,
-        guestVmid: null,
-        guestName: null,
-        guestMissing: false,
-      },
-    });
-    await this.prisma.serverConnection.delete({ where: { id } });
+    // O que aponta para o servidor pelo id (sem chave estrangeira) não pode ficar solto:
+    // os disparos dele deixavam de ter máquina e um servidor novo não herda acessos.
+    const linkedToServer = [
+      { linkType: 'SERVER' as const, targetId: id },
+      { linkType: 'GUEST' as const, targetId: { startsWith: `${id}:` } },
+    ];
+    await this.prisma.$transaction([
+      this.prisma.serviceMonitor.updateMany({
+        where: { serverConnectionId: id },
+        data: {
+          serverConnectionId: null,
+          guestVmid: null,
+          guestName: null,
+          guestMissing: false,
+        },
+      }),
+      this.prisma.agentSchedule.updateMany({
+        where: { userId, OR: linkedToServer },
+        data: { enabled: false, linkType: null, targetId: null },
+      }),
+      this.prisma.docLink.deleteMany({
+        where: {
+          doc: { userId },
+          OR: linkedToServer.map(({ linkType, targetId }) => ({
+            type: linkType,
+            targetId,
+          })),
+        },
+      }),
+      this.prisma.agentAppAccess.deleteMany({
+        where: { userId, targetType: 'SERVER', targetId: id },
+      }),
+      this.prisma.serverConnection.delete({ where: { id } }),
+    ]);
   }
 
   /** Para o agendador dos serviços: a ligação de um servidor pelo id. */

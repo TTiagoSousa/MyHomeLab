@@ -20,6 +20,7 @@ export interface AgentLog {
 }
 
 const PAGE_SIZE = 100;
+const RECONNECT_MS = 5_000;
 const MAX_LINES = 2000;
 
 const withNewLine = <T extends { logs: AgentLog[]; hasOlder: boolean }>(current: T, entry: AgentLog): T => {
@@ -30,6 +31,7 @@ const withNewLine = <T extends { logs: AgentLog[]; hasOlder: boolean }>(current:
 export const useAgentLogs = (agent: string | null) => {
   const [view, setView] = useState<{ agent: string | null; logs: AgentLog[]; hasOlder: boolean; error: string }>({ agent, logs: [], hasOlder: false, error: '' });
   const [loading, setLoading] = useState(false);
+  const [connection, setConnection] = useState(0);
 
   const fetchLogs = async (before?: string) => {
     setLoading(true);
@@ -61,6 +63,15 @@ export const useAgentLogs = (agent: string | null) => {
 
   useEffect(() => {
     const source = new EventSource(`${BASE_URL}${End_Points.Agent_Logs_Stream_Endpoint()}`, { withCredentials: true });
+    let retry: ReturnType<typeof setTimeout> | undefined;
+
+    source.onopen = () => {
+      if (connection > 0) fetchLogs();
+    };
+
+    source.onerror = () => {
+      if (source.readyState === EventSource.CLOSED) retry = setTimeout(() => setConnection((count) => count + 1), RECONNECT_MS);
+    };
 
     source.onmessage = (event) => {
       try {
@@ -76,8 +87,11 @@ export const useAgentLogs = (agent: string | null) => {
       }
     };
 
-    return () => source.close();
-  }, [agent]);
+    return () => {
+      clearTimeout(retry);
+      source.close();
+    };
+  }, [agent, connection]);
 
   return { logs: view.logs, loading, hasOlder: view.hasOlder, error: view.error, fetchOlder };
 };

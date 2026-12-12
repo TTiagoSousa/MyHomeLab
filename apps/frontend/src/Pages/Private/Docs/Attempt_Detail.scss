@@ -1,5 +1,6 @@
 @use '../../../Styles/Fonts.scss' as Font;
 @use '../../../Styles/Mixins.scss' as Mixin;
+@use '../../../Styles/Breakpoints.scss' as Breakpoint;
 
 .Attempt_Detail{
   display: flex;
@@ -168,7 +169,7 @@
       font-size: .95em;
     }
 
-    @media (max-width: 560px){
+    @media (max-width: Breakpoint.$narrow){
       flex-direction: column;
     }
   }

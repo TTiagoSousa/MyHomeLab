@@ -1,8 +1,8 @@
-import { Agent } from 'https';
 import axios from 'axios';
 import { AppIntegrationError } from 'src/integrations/app-integration.error';
 import { cleanVersion, compareVersions } from 'src/integrations/releases';
 import { ConnectedAccount } from 'src/generated/prisma/client/client';
+import { createLanAxios } from 'src/integrations/lanAxios';
 
 export const NEXTCLOUD_REPOSITORY = 'nextcloud/server';
 
@@ -84,10 +84,9 @@ export function createNextcloudClient(
   username: string,
   password: string,
 ) {
-  const http = axios.create({
+  const http = createLanAxios({
     baseURL: nextcloudRoot(baseUrl),
     auth: { username, password },
-    httpsAgent: new Agent({ rejectUnauthorized: false }),
     timeout: 20_000,
     headers: { 'OCS-APIRequest': 'true', Accept: 'application/json' },
   });

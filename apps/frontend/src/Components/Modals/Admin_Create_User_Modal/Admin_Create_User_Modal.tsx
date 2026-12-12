@@ -5,6 +5,7 @@ import Global_Input from '../../Inputs/Global_Input/Global_Input';
 import Global_Dropdown from '../../Inputs/Global_Dropdown/Global_Dropdown';
 import { useUser } from '../../../Hooks/Admin/useUser';
 import type { UserRole } from '../../../Contexts/Auth_Context';
+import Modal_Shell from '../Modal_Shell/Modal_Shell';
 
 const ROLES: UserRole[] = ['USER', 'ADMIN'];
 
@@ -31,51 +32,49 @@ const Admin_Create_User_Modal = ({ onClose, onSaved }: Admin_Create_User_Modal_P
   };
 
   return (
-    <div className="Admin_Create_User_Modal_Overlay" onClick={onClose}>
-      <div className="Admin_Create_User_Modal" onClick={(e) => e.stopPropagation()}>
-        <span className="Admin_Create_User_Modal_Title">{t('createUser.title')}</span>
+    <Modal_Shell overlayClassName='Admin_Create_User_Modal_Overlay' className='Admin_Create_User_Modal' onClose={onClose}>
+      <span className="Admin_Create_User_Modal_Title">{t('createUser.title')}</span>
 
-        <div className="Admin_Create_User_Modal_Field">
-          <label>{t('createUser.username')}</label>
-          <Global_Input
-            id="admin-create-user-username"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            placeholder={t('createUser.usernamePlaceholder')}
-          />
-        </div>
-
-        <div className="Admin_Create_User_Modal_Field">
-          <label>{t('createUser.password')}</label>
-          <Global_Input
-            id="admin-create-user-password"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder={t('createUser.passwordPlaceholder')}
-          />
-        </div>
-
-        <div className="Admin_Create_User_Modal_Field">
-          <label>{t('createUser.role')}</label>
-          <Global_Dropdown
-            value={role}
-            options={roleOptions}
-            onChange={(value) => setRole(value as UserRole)}
-            searchable={false}
-          />
-        </div>
-
-        <div className="Admin_Create_User_Modal_Actions">
-          <button className="Cancel_Button" onClick={onClose} disabled={loading}>
-            {t('common:actions.cancel')}
-          </button>
-          <button className="Save_Button" onClick={handleSave} disabled={loading || !canSave}>
-            {t('common:actions.save')}
-          </button>
-        </div>
+      <div className="Admin_Create_User_Modal_Field">
+        <label>{t('createUser.username')}</label>
+        <Global_Input
+          id="admin-create-user-username"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          placeholder={t('createUser.usernamePlaceholder')}
+        />
       </div>
-    </div>
+
+      <div className="Admin_Create_User_Modal_Field">
+        <label>{t('createUser.password')}</label>
+        <Global_Input
+          id="admin-create-user-password"
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder={t('createUser.passwordPlaceholder')}
+        />
+      </div>
+
+      <div className="Admin_Create_User_Modal_Field">
+        <label>{t('createUser.role')}</label>
+        <Global_Dropdown
+          value={role}
+          options={roleOptions}
+          onChange={(value) => setRole(value as UserRole)}
+          searchable={false}
+        />
+      </div>
+
+      <div className="Admin_Create_User_Modal_Actions">
+        <button className="Cancel_Button" onClick={onClose} disabled={loading}>
+          {t('common:actions.cancel')}
+        </button>
+        <button className="Save_Button" onClick={handleSave} disabled={loading || !canSave}>
+          {t('common:actions.save')}
+        </button>
+      </div>
+    </Modal_Shell>
   );
 };
 

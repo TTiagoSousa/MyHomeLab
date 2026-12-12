@@ -17,7 +17,7 @@
       font-weight: 700;
       color: var(--accent-bright);
 
-      &.found{ color: #34d399; }
+      &.found{ color: var(--health-mint); }
 
       &.missing{ color: var(--text-main); }
     }
@@ -39,7 +39,7 @@
     font-size: 10.5px;
     font-style: normal;
     font-weight: 700;
-    color: #f59e0b;
+    color: var(--health-amber);
   }
 
   .Exercise_Log{

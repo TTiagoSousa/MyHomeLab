@@ -1,5 +1,6 @@
 @use '../../Styles/Fonts.scss' as Font;
 @use '../../Styles/Mixins.scss' as Mixin;
+@use '../../Styles/Breakpoints.scss' as Breakpoint;
 
 .Linked_Schedules{
   display: flex;
@@ -89,7 +90,7 @@
       }
     }
 
-    @media (max-width: 700px){
+    @media (max-width: Breakpoint.$compact){
       .agent{ display: none; }
     }
   }

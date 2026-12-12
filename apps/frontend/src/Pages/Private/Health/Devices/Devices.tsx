@@ -5,23 +5,14 @@ import { useMeasurementDevices } from '../../../../Hooks/Health/useMeasurementDe
 import Health_Dashboard_Header from '../Shared/Health_Dashboard_Header';
 import { DEVICE_KINDS } from '../Metrics/metricCatalog';
 import Devices_Add_Card from './Devices_Add_Card';
+import Confirm_Button from '../../../../Components/Buttons/Confirm_Button/Confirm_Button';
 
 const Devices = () => {
   const { t } = useTranslation('health');
   const { devices, loading, saving, devicesOf, addDevice, makeDefault, removeDevice } = useMeasurementDevices();
-  const [confirmId, setConfirmId] = useState<string | null>(null);
   const [error, setError] = useState('');
 
   const run = async (action: Promise<string | null>) => setError((await action) ?? '');
-
-  const handleRemove = (id: string) => {
-    if (confirmId !== id) {
-      setConfirmId(id);
-      return;
-    }
-    setConfirmId(null);
-    void run(removeDevice(id));
-  };
 
   return (
     <div className='Health_Dashboard'>
@@ -63,15 +54,7 @@ const Devices = () => {
                     {t('devices.makeDefault')}
                   </button>
                 )}
-                <button
-                  type='button'
-                  className={`Health_see_all danger${confirmId === device.id ? ' confirm' : ''}`}
-                  disabled={saving}
-                  onClick={() => handleRemove(device.id)}
-                  onBlur={() => setConfirmId(null)}
-                >
-                  {confirmId === device.id ? t('devices.confirmRemove') : t('devices.remove')}
-                </button>
+                <Confirm_Button className='Health_see_all danger' disabled={saving} label={t('devices.remove')} confirmLabel={t('devices.confirmRemove')} onConfirm={() => void run(removeDevice(device.id))} />
               </li>
             ))}
           </ul>
