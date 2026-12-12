@@ -356,7 +356,14 @@
     "onErrorNotify": "Avisar en Notificaciones",
     "onErrorWorkflow": "Ejecutar un workflow de error",
     "onErrorWorkflowHint": "Recibe en su \"Cuando\" la ejecución que falló, el workflow, el paso y el error.",
-    "onErrorNone": "Ninguno"
+    "onErrorNone": "Ninguno",
+    "sections": {
+      "identity": "Identificación",
+      "ai": "IA",
+      "timing": "Cuándo se ejecuta",
+      "limits": "Límites e historial",
+      "onError": "Si falla"
+    }
   },
   "panel": {
     "name": "Nombre del paso",
@@ -1725,5 +1732,38 @@
   "gametrackerGroups": {
     "server": "Servidor",
     "updates": "Actualizaciones"
+  },
+  "filterBar": {
+    "search": "Buscar workflow…",
+    "allProjects": "Todos los proyectos",
+    "allTags": "Todas las etiquetas",
+    "allStates": "Activados y desactivados",
+    "allTriggers": "Cualquier disparador",
+    "allApps": "Todas las apps",
+    "clear": "Limpiar filtros",
+    "how": {
+      "interval": "Cada X",
+      "schedule": "A una hora",
+      "column": "Disparo (tarea entra en una columna)",
+      "gmail": "Email nuevo",
+      "called": "Llamado por otro",
+      "manual": "Solo a mano"
+    }
+  },
+  "tags": {
+    "title": "Etiquetas",
+    "kind": "Para ordenar y filtrar los workflows",
+    "new": "Nueva",
+    "name": "Nombre",
+    "namePlaceholder": "p. ej.: Copias",
+    "icon": "Icono",
+    "iconSearch": "Buscar icono (en inglés: shield, server…)",
+    "noIcons": "Ningún icono con ese nombre.",
+    "delete": "Borrar",
+    "confirmDelete": "Sí, borrar",
+    "create": "Crear etiqueta",
+    "manage": "Gestionar etiquetas",
+    "field": "Etiquetas",
+    "hint": "Sirven para filtrar la lista. Borrar una etiqueta la quita de todos los workflows."
   }
 }

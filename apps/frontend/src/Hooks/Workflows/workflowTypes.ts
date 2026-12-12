@@ -69,6 +69,7 @@ export interface Workflow {
   projectId: string | null;
   project: WorkflowProjectRef | null;
   docIds: string[];
+  tagIds: string[];
   nodes: WorkflowNode[];
   edges: WorkflowEdge[];
   enabled: boolean;
@@ -78,6 +79,17 @@ export interface Workflow {
   createdBy: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface WorkflowTag {
+  id: string;
+  name: string;
+  icon: string;
+}
+
+export interface WorkflowTagPayload {
+  name?: string;
+  icon?: string;
 }
 
 export interface WorkflowSummary extends Workflow {
@@ -92,6 +104,7 @@ export interface WorkflowPayload {
   agentKey?: string | null;
   projectId?: string | null;
   docIds?: string[];
+  tagIds?: string[];
   nodes?: WorkflowNode[];
   edges?: WorkflowEdge[];
   enabled?: boolean;

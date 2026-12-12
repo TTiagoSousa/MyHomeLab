@@ -40,6 +40,7 @@ export interface WorkflowInput {
   agentKey?: string | null;
   projectId?: string | null;
   docIds?: string[];
+  tagIds?: string[];
   nodes?: unknown;
   edges?: unknown;
   enabled?: boolean;
@@ -243,6 +244,7 @@ export class WorkflowService {
         agentKey: input.agentKey?.trim() || null,
         projectId: await this.ownedProject(userId, input.projectId),
         docIds: await this.ownedDocs(userId, input.docIds ?? []),
+        tagIds: await this.ownedTags(userId, input.tagIds ?? []),
         nodes: graph.nodes as unknown as Prisma.InputJsonValue,
         edges: graph.edges as unknown as Prisma.InputJsonValue,
         enabled,
@@ -317,6 +319,9 @@ export class WorkflowService {
         ...(input.docIds !== undefined
           ? { docIds: await this.ownedDocs(userId, input.docIds) }
           : {}),
+        ...(input.tagIds !== undefined
+          ? { tagIds: await this.ownedTags(userId, input.tagIds) }
+          : {}),
         ...(input.maxParallel !== undefined
           ? { maxParallel: parallel(input.maxParallel) }
           : {}),
@@ -368,6 +373,7 @@ export class WorkflowService {
         agentKey: source.agentKey,
         projectId: source.projectId,
         docIds: source.docIds,
+        tagIds: source.tagIds,
         nodes: source.nodes,
         edges: source.edges,
         maxParallel: source.maxParallel,
@@ -1183,6 +1189,15 @@ export class WorkflowService {
     });
   }
 
+  /** As etiquetas dos workflows (para os agentes porem tag_ids). */
+  tagTargets(userId: string) {
+    return this.prisma.workflowTag.findMany({
+      where: { userId },
+      orderBy: { name: 'asc' },
+      select: { id: true, name: true },
+    });
+  }
+
   /** O workflow de erro tem de ser deste utilizador e não o próprio workflow. */
   private async ownedSettings(
     userId: string,
@@ -1215,6 +1230,18 @@ export class WorkflowService {
     });
     if (!project) throw new BadRequestException('Esse projeto não existe.');
     return project.id;
+  }
+
+  private async ownedTags(userId: string, tagIds: string[]) {
+    const ids = [
+      ...new Set(tagIds.filter((id) => typeof id === 'string')),
+    ].slice(0, 20);
+    if (!ids.length) return [];
+    const tags = await this.prisma.workflowTag.findMany({
+      where: { userId, id: { in: ids } },
+      select: { id: true },
+    });
+    return ids.filter((id) => tags.some((tag) => tag.id === id));
   }
 
   private async ownedDocs(userId: string, docIds: string[]) {

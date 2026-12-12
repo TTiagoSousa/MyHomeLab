@@ -1,0 +1,92 @@
+@use '../../../Styles/Fonts.scss' as Font;
+
+.Server_Modal_Overlay .Workflow_Tags_Modal{
+  width: 520px;
+  height: min(640px, calc(100vh - 32px));
+  overflow: hidden;
+
+  .Server_Modal_Mark svg{
+    color: currentColor;
+  }
+
+  .Workflow_Tags_List{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-height: 96px;
+    overflow-y: auto;
+    flex-shrink: 0;
+
+    button{
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border: 1px solid var(--hud-line-strong);
+      border-radius: 999px;
+      background: transparent;
+      cursor: pointer;
+      font-family: Font.$font_family_sans;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-soft);
+
+      svg{
+        width: 14px;
+        height: 14px;
+      }
+
+      &.active{
+        border-color: var(--accent);
+        background: var(--accent-soft);
+        color: var(--accent-bright);
+      }
+    }
+  }
+
+  .Workflow_Tags_Icons_Field{
+    flex: 1;
+    min-height: 0;
+  }
+
+  .Workflow_Tags_Icons{
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+    align-content: start;
+    gap: 6px;
+    padding: 2px;
+
+    button{
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--hud-line);
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-soft);
+      cursor: pointer;
+
+      &:hover{
+        color: var(--text);
+        border-color: var(--hud-line-strong);
+      }
+
+      &.active{
+        border-color: var(--accent);
+        background: var(--accent-soft);
+        color: var(--accent-bright);
+      }
+    }
+  }
+
+  .Server_Modal_Actions{
+    flex-shrink: 0;
+  }
+
+  .Workflow_Tags_Delete{
+    margin-right: auto;
+  }
+}

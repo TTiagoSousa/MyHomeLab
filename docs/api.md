@@ -319,15 +319,24 @@ through nginx (`X-Forwarded-For` present).
 
 SSH uses trust on first use: the first connection stores the server's host key fingerprint (`sshHostKey`, OpenSSH `SHA256:` format, and `sshHostKeyAt`, both in the server view); later connections with a different key are refused with a message saying so, until the key is trusted again. Changing the server's `host` also forgets the stored key.
 
+## MyHomeLab MCP servers · `/mcp-servers`
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/mcp-servers` | `{ servers, apps }`: the MyHomeLab MCP servers (built-in ones created on first read) and, read-only, the connected apps' MCPs |
+| POST | `/mcp-servers/probe` | Tools of an address, without saving |
+| POST · PATCH · DELETE | `/mcp-servers` · `/mcp-servers/:id` | Add, change, delete (built-in ones cannot be deleted) |
+| POST | `/mcp-servers/:id/test` | Read and save the tools |
+
 ## Service monitors · `/service-monitors`
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/service-monitors` | List HTTP/TCP monitors |
+| GET | `/service-monitors` | List HTTP/TCP monitors (status from the workflows' Ping step or Check now; no scheduler) |
 | POST | `/service-monitors` | Create a monitor (tested immediately) |
 | PUT | `/service-monitors/:id` | Update a monitor |
 | DELETE | `/service-monitors/:id` | Delete a monitor and its notifications |
-| POST | `/service-monitors/:id/check` | Check now |
+| POST | `/service-monitors/:id/check` | Check now (saves the status, no notification) |
 
 ## Backups · `/backups`
 
@@ -410,6 +419,8 @@ The update lifecycle itself is driven by the board and the agents' tools; see
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/workflows` | List workflows (`?projectId=`, `none` = without a project) with the last run |
+| GET/POST | `/workflows/tags` | List or create workflow tags (`{ name, icon }`, the icon is a Lucide icon name) |
+| PATCH/DELETE | `/workflows/tags/:tagId` | Rename or change the icon of a tag; deleting removes it from every workflow |
 | GET | `/workflows/agenda` | What is coming: workflow schedule triggers, agent triggers and runs waiting on a Wait |
 | GET | `/workflows/runs` | Runs (`?workflowId=`, `projectId`, `status` comma-separated, `q`) |
 | GET | `/workflows/runs/:runId` | One run with its graph snapshot and steps; agent steps include the agent's log lines from that step (the live log) |

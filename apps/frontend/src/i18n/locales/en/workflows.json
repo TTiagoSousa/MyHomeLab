@@ -356,7 +356,14 @@
     "onErrorNotify": "Notify in Notifications",
     "onErrorWorkflow": "Run an error workflow",
     "onErrorWorkflowHint": "Its \"When\" gets the failed run, the workflow, the step and the error.",
-    "onErrorNone": "None"
+    "onErrorNone": "None",
+    "sections": {
+      "identity": "Identity",
+      "ai": "AI",
+      "timing": "When it runs",
+      "limits": "Limits and history",
+      "onError": "If it fails"
+    }
   },
   "panel": {
     "name": "Step name",
@@ -1725,5 +1732,38 @@
   "gametrackerGroups": {
     "server": "Server",
     "updates": "Updates"
+  },
+  "filterBar": {
+    "search": "Search workflows…",
+    "allProjects": "All projects",
+    "allTags": "All tags",
+    "allStates": "On and off",
+    "allTriggers": "Any trigger",
+    "allApps": "All apps",
+    "clear": "Clear filters",
+    "how": {
+      "interval": "Every X",
+      "schedule": "At a time",
+      "column": "Trigger (task enters a column)",
+      "gmail": "New email",
+      "called": "Called by another",
+      "manual": "Manual only"
+    }
+  },
+  "tags": {
+    "title": "Tags",
+    "kind": "To organise and filter workflows",
+    "new": "New",
+    "name": "Name",
+    "namePlaceholder": "e.g. Backups",
+    "icon": "Icon",
+    "iconSearch": "Search icons (shield, server…)",
+    "noIcons": "No icon with that name.",
+    "delete": "Delete",
+    "confirmDelete": "Yes, delete",
+    "create": "Create tag",
+    "manage": "Manage tags",
+    "field": "Tags",
+    "hint": "Used to filter the list. Deleting a tag removes it from every workflow."
   }
 }

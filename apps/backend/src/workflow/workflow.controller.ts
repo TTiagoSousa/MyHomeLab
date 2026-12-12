@@ -21,8 +21,10 @@ import {
   ListWorkflowsQueryDto,
   RunWorkflowDto,
   SaveWorkflowDto,
+  SaveWorkflowTagDto,
   TemplateWorkflowDto,
 } from './dto/workflow.dto';
+import { WorkflowTagService } from './workflow-tag.service';
 
 type AuthedRequest = Request & { user: JwtPayload };
 
@@ -30,7 +32,10 @@ type AuthedRequest = Request & { user: JwtPayload };
 @Controller('workflows')
 @UseGuards(JwtAuthGuard)
 export class WorkflowController {
-  constructor(private readonly workflows: WorkflowService) {}
+  constructor(
+    private readonly workflows: WorkflowService,
+    private readonly tags: WorkflowTagService,
+  ) {}
 
   @Get()
   list(@Query() query: ListWorkflowsQueryDto, @Req() req: AuthedRequest) {
@@ -40,6 +45,33 @@ export class WorkflowController {
   @Get('agenda')
   agenda(@Req() req: AuthedRequest) {
     return this.workflows.agenda(req.user.id);
+  }
+
+  /** As etiquetas de quem tem a sessão aberta (para pôr nos workflows e filtrar). */
+  @Get('tags')
+  listTags(@Req() req: AuthedRequest) {
+    return this.tags.list(req.user.id);
+  }
+
+  @Post('tags')
+  createTag(@Body() dto: SaveWorkflowTagDto, @Req() req: AuthedRequest) {
+    return this.tags.create(req.user.id, dto);
+  }
+
+  @Patch('tags/:tagId')
+  updateTag(
+    @Param('tagId') tagId: string,
+    @Body() dto: SaveWorkflowTagDto,
+    @Req() req: AuthedRequest,
+  ) {
+    return this.tags.update(req.user.id, tagId, dto);
+  }
+
+  /** Apaga a etiqueta e tira-a dos workflows que a tinham. */
+  @Delete('tags/:tagId')
+  @HttpCode(204)
+  removeTag(@Param('tagId') tagId: string, @Req() req: AuthedRequest) {
+    return this.tags.remove(req.user.id, tagId);
   }
 
   /** Os modelos de "Começar de um modelo". */

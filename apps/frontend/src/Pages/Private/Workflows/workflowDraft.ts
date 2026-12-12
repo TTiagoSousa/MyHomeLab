@@ -7,6 +7,7 @@ export interface Workflow_Draft {
   agentKey: string;
   projectId: string;
   docIds: string[];
+  tagIds: string[];
   maxParallel: string;
   maxSendsPerDay: string;
   maxTokensPerDay: string;
@@ -24,6 +25,7 @@ export const emptyDraft: Workflow_Draft = {
   agentKey: '',
   projectId: '',
   docIds: [],
+  tagIds: [],
   maxParallel: '1',
   maxSendsPerDay: '',
   maxTokensPerDay: '',
@@ -45,6 +47,7 @@ export const draftFrom = (workflow: Workflow): Workflow_Draft => {
     agentKey: workflow.agentKey ?? '',
     projectId: workflow.projectId ?? '',
     docIds: workflow.docIds,
+    tagIds: workflow.tagIds ?? [],
     maxParallel: String(workflow.maxParallel),
     maxSendsPerDay: numberText(settings.maxSendsPerDay),
     maxTokensPerDay: numberText(settings.maxTokensPerDay),
@@ -77,6 +80,7 @@ export const draftPayload = (draft: Workflow_Draft): WorkflowPayload => ({
   agentKey: draft.agentKey || null,
   projectId: draft.projectId || null,
   docIds: draft.docIds,
+  tagIds: draft.tagIds,
   maxParallel: Number(draft.maxParallel) || 1,
   settings: draftSettings(draft),
 });

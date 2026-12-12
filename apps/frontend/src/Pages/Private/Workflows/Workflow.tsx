@@ -729,7 +729,7 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
             />
           )}
           {drawer === 'settings' && (
-            <div className='Workflow_Drawer' role='dialog' aria-label={t('settings.title')}>
+            <div className='Workflow_Drawer wide' role='dialog' aria-label={t('settings.title')}>
               <header>
                 <span className='Workflow_Drawer_title'>{t('settings.title')}</span>
                 <button type='button' className='Workflow_Drawer_close' onClick={() => setDrawer(null)} aria-label={t('actions.close')}>

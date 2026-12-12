@@ -467,22 +467,57 @@
     }
   }
 
-  .Workflows_Projects{
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
+  .Workflows_Filters{
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) repeat(5, minmax(0, 1fr)) auto;
+    gap: 8px;
+    align-items: center;
 
-    button{
-      @include Mixin.Ghost_Button;
-      height: 30px;
-      padding: 0 12px;
+    @media (max-width: Breakpoint.$tablet){
+      grid-template-columns: repeat(2, minmax(0, 1fr));
 
-      &.on{
-        color: var(--accent);
-        border-color: var(--accent);
-        background: var(--accent-soft);
-      }
+      .Workflows_Search, .Workflows_Filters_Actions{ grid-column: 1 / -1; }
     }
+
+    @media (max-width: Breakpoint.$narrow){ grid-template-columns: minmax(0, 1fr); }
+
+    .Dropdown_Field{ height: 38px; }
+  }
+
+  .Workflows_Search{
+    @include Mixin.Control_Surface;
+    height: 38px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 12px;
+    box-sizing: border-box;
+    min-width: 0;
+
+    svg{
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      color: var(--text-faint);
+    }
+
+    input{
+      flex: 1;
+      min-width: 0;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: var(--text);
+      font: inherit;
+    }
+  }
+
+  .Workflows_Filters_Actions{
+    display: flex;
+    gap: 6px;
+    justify-content: flex-end;
+
+    button{ height: 38px; white-space: nowrap; }
   }
 
   .Workflows_Panel{
@@ -671,6 +706,27 @@
       height: 30px;
       padding: 6px;
     }
+  }
+
+  .Workflows_Row_Meta{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    min-width: 0;
+  }
+
+  .Workflows_Tag_Chip{
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 8px;
+    border: 1px solid var(--hud-line-strong);
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-soft);
+    white-space: nowrap;
   }
 
   .Workflows_Row_Main{
@@ -981,7 +1037,80 @@
     }
   }
 
+  .Workflow_Drawer.wide{ width: min(560px, 100%); }
+
   .Workflow_Drawer_title{ @include Mixin.Hud_Title(14px); }
+
+  .Workflow_Settings{ gap: 10px; }
+
+  .Workflow_Section{
+    display: flex;
+    flex-direction: column;
+    border-top: 1px solid var(--hud-line);
+    padding-top: 10px;
+  }
+
+  .Workflow_Section_Head{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    color: var(--text-main);
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+
+    svg{
+      width: 11px;
+      height: 11px;
+      color: var(--text-soft);
+      transition: transform .15s ease;
+    }
+
+    &:focus-visible{ outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  }
+
+  .Workflow_Section.closed .Workflow_Section_Head svg{ transform: rotate(-90deg); }
+
+  .Workflow_Section_Body{
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 10px 0 6px;
+
+    .Workflow_Row{
+      align-items: start;
+
+      @media (max-width: 520px){ grid-template-columns: minmax(0, 1fr); }
+    }
+  }
+
+  .Workflow_Text.grow{
+    field-sizing: content;
+    min-height: 58px;
+    max-height: 320px;
+  }
+
+  .Workflow_Quiet{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 6px;
+    color: var(--text-faint);
+  }
+
+  .Workflow_Settings_Footer{
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 14px;
+    border-top: 1px solid var(--hud-line);
+
+    .Workflow_Confirm{ flex: 1; }
+  }
 
   .Workflow_Drawer_back{
     @include Mixin.Ghost_Button;
@@ -1509,3 +1638,35 @@
 }
 
 .Workflow_File_Input{ display: none; }
+
+.Workflow_Tag_Picker{
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  button{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--hud-line-strong);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-soft);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+
+    &.on{
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent-bright);
+    }
+  }
+
+  .Workflow_Tag_Manage{
+    border-style: dashed;
+  }
+}

@@ -5,9 +5,9 @@ import { RUN_FILTERS, formatDateTime, formatDuration } from './workflowFormat';
 
 interface Runs_Filter_Bar_Props {
   filter: string;
-  search: string;
+  search?: string;
   onFilter: (key: string) => void;
-  onSearch: (value: string) => void;
+  onSearch?: (value: string) => void;
 }
 
 export const Runs_Filter_Bar = ({ filter, search, onFilter, onSearch }: Runs_Filter_Bar_Props) => {
@@ -21,7 +21,7 @@ export const Runs_Filter_Bar = ({ filter, search, onFilter, onSearch }: Runs_Fil
           </button>
         ))}
       </div>
-      <Global_Input id='workflow-runs-search' value={search} onChange={(event) => onSearch(event.target.value)} placeholder={t('runs.search')} ariaLabel={t('runs.search')} />
+      {onSearch && <Global_Input id='workflow-runs-search' value={search ?? ''} onChange={(event) => onSearch(event.target.value)} placeholder={t('runs.search')} ariaLabel={t('runs.search')} />}
     </div>
   );
 };

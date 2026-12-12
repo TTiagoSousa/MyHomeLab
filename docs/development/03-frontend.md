@@ -58,7 +58,10 @@ the menu:
 - `Node_Icon` draws the app and agent icons (`Assets/Icons/Spark`, `Branch`); `useAgentNames`
   also returns each agent's `color`.
 
-`@xyflow/react` (MIT) is only imported by the Workflows pages.
+`@xyflow/react` (MIT) is only imported by the Workflows pages. `lucide-react` (ISC) gives the
+workflow tag icons (`Components/Tag_Icon/tagIcons.ts`, a curated list); the rest of the app keeps
+its own icons in `Assets/Icons`. The Workflows list filters by project, tag, state, trigger and app
+(all in the URL).
 
 Below 900 px wide the sidebar becomes a drawer: a top bar with a menu button opens it over
 the page, and it closes when you navigate or tap outside. Wide tables scroll inside their

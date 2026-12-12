@@ -180,6 +180,7 @@ model User {
   updateSetting       UpdateWorkflowSetting?
   agentSchedules      AgentSchedule[]
   workflows           Workflow[]
+  workflowTags        WorkflowTag[]
   workflowRuns        WorkflowRun[]
   updateAttempts      UpdateAttempt[]
   projects            Project[]
@@ -3040,6 +3041,19 @@ enum WorkflowStepStatus {
 /// Um workflow: um desenho de nós e ligações (o gatilho "Quando", as ações fixas, os
 /// passos de agente, as condições). Solto ou de um projeto. Os nós e as ligações ficam
 /// em JSON (o editor guarda o desenho todo de uma vez); cada execução leva uma cópia.
+/// Uma etiqueta dos workflows: nome e ícone (o nome de um ícone da biblioteca Lucide).
+/// Partilhada por todos os workflows de quem a criou.
+model WorkflowTag {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  icon      String   @default("tag")
+  createdAt DateTime @default(now())
+
+  @@unique([userId, name])
+}
+
 model Workflow {
   id             String              @id @default(uuid())
   userId         String
@@ -3054,6 +3068,8 @@ model Workflow {
   agentKey       String?
   /// Os documentos gerais, que todos os passos de agente leem.
   docIds         String[]            @default([])
+  /// As etiquetas (WorkflowTag.id), para filtrar a lista.
+  tagIds         String[]            @default([])
   /// [{ id, type, name, note, config, x, y }]
   nodes          Json                @default("[]")
   /// [{ id, from, port, to }] — port: "out", "sim", "nao", "erro"

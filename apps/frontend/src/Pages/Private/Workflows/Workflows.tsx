@@ -7,7 +7,12 @@ import { useWorkflowAgenda } from '../../../Hooks/Workflows/useWorkflowAgenda';
 import { useWorkflowTemplates } from '../../../Hooks/Workflows/useWorkflowTemplates';
 import { useBoardProjects } from '../../../Hooks/Board/useBoardProjects';
 import { useAlert } from '../../../Contexts/Alert_Context';
+import { useWorkflowTags } from '../../../Hooks/Workflows/useWorkflowTags';
 import type { WorkflowAgendaItem, WorkflowProjectRef } from '../../../Hooks/Workflows/workflowTypes';
+import Workflow_Tags_Modal from '../../../Components/Modals/Workflow_Tags_Modal/Workflow_Tags_Modal';
+import Tag_Icon from '../../../Components/Tag_Icon/Tag_Icon';
+import Workflows_Filters from './Workflows_Filters';
+import { FILTER_KEYS, matchesFilters, onlyProjectFilter, workflowApps, type Filter_Key, type Workflow_Filters } from './workflowFilters';
 import Runs_List, { Runs_Filter_Bar } from './Runs_List';
 import { RUN_FILTERS, formatDateTime, triggerLabel } from './workflowFormat';
 import * as Icon from '../../../Imports/icons';
@@ -33,9 +38,12 @@ const Workflows = () => {
   const importInput = useRef<HTMLInputElement>(null);
   const { items: agenda, loading: loadingAgenda, error: agendaError } = useWorkflowAgenda();
   const { projects } = useBoardProjects();
+  const { tags, saving: savingTag, saveTag, deleteTag } = useWorkflowTags();
+  const [managingTags, setManagingTags] = useState(false);
   const requestedTab = searchParams.get('tab') as Workflows_Tab | null;
   const tab: Workflows_Tab = requestedTab && TABS.includes(requestedTab) ? requestedTab : 'workflows';
-  const project = searchParams.get('project') ?? '';
+  const filters = Object.fromEntries(FILTER_KEYS.map((key) => [key, searchParams.get(key) ?? ''])) as Workflow_Filters;
+  const project = filters.project;
   const runFilter = searchParams.get('runs') ?? 'all';
   const [searchText, setSearchText] = useState('');
   const [search, setSearch] = useState('');
@@ -56,6 +64,13 @@ const Workflows = () => {
     if (value) next.set(name, value);
     else next.delete(name);
     setSearchParams(next, { replace: true });
+  };
+
+  const clearFilters = () => {
+    const next = new URLSearchParams(searchParams);
+    FILTER_KEYS.forEach((key) => next.delete(key));
+    setSearchParams(next, { replace: true });
+    setSearchText('');
   };
 
   const create = async () => {
@@ -123,8 +138,14 @@ const Workflows = () => {
     }
   };
 
-  const visibleWorkflows = workflows.filter((workflow) => inProject(project, workflow.project));
-  const visibleAgenda = agenda.filter((item) => inProject(project, item.project));
+  const visibleWorkflows = workflows.filter((workflow) => matchesFilters(workflow, filters, search));
+  const visibleIds = new Set(workflows.filter((workflow) => matchesFilters(workflow, filters)).map((workflow) => workflow.id));
+  const visibleAgenda = agenda.filter((item) =>
+    onlyProjectFilter(filters) ? inProject(project, item.project) : item.kind !== 'schedule' && item.kind !== 'cron' && visibleIds.has(item.workflowId ?? item.id),
+  );
+  const visibleRuns = onlyProjectFilter(filters) ? runs : runs.filter((run) => visibleIds.has(run.workflowId));
+  const usedApps = [...new Set(workflows.flatMap(workflowApps))].sort();
+  const tagsById = new Map(tags.map((tag) => [tag.id, tag]));
 
   return (
     <div className='Workflows_Page'>
@@ -195,15 +216,18 @@ const Workflows = () => {
         ))}
       </div>
 
-      <div className='Workflows_Projects'>
-        <button type='button' aria-pressed={!project} className={!project ? 'on' : ''} onClick={() => setParam('project', '')}>{t('filters.all')}</button>
-        <button type='button' aria-pressed={project === 'none'} className={project === 'none' ? 'on' : ''} onClick={() => setParam('project', 'none')}>{t('filters.none')}</button>
-        {projects.map((item) => (
-          <button key={item.id} type='button' aria-pressed={project === item.id} className={project === item.id ? 'on' : ''} onClick={() => setParam('project', item.id)}>
-            {item.name}
-          </button>
-        ))}
-      </div>
+      <Workflows_Filters
+        filters={filters}
+        search={searchText}
+        projects={projects}
+        tags={tags}
+        apps={usedApps}
+        onFilter={(key: Filter_Key, value) => setParam(key, value)}
+        onSearch={setSearchText}
+        onClear={clearFilters}
+        onManageTags={() => setManagingTags(true)}
+      />
+      {managingTags && <Workflow_Tags_Modal tags={tags} saving={savingTag} onSave={saveTag} onDelete={deleteTag} onClose={() => setManagingTags(false)} />}
 
       <section className='Workflows_Panel'>
         {tab === 'workflows' && (
@@ -237,7 +261,18 @@ const Workflows = () => {
                       <span className={`Workflow_Status Workflows_State${workflow.enabled ? ' on' : ''}`}>{t(workflow.enabled ? 'state.on' : 'state.off')}</span>
                       <span className='Workflows_Row_Main'>
                         <b>{workflow.name}</b>
-                        <span className='Workflow_Muted'>{workflow.project?.name ?? t('filters.none')}</span>
+                        <span className='Workflows_Row_Meta'>
+                          <span className='Workflow_Muted'>{workflow.project?.name ?? t('filters.none')}</span>
+                          {(workflow.tagIds ?? [])
+                            .map((id) => tagsById.get(id))
+                            .filter((tag) => tag !== undefined)
+                            .map((tag) => (
+                              <span key={tag.id} className='Workflows_Tag_Chip'>
+                                <Tag_Icon name={tag.icon} size={12} />
+                                {tag.name}
+                              </span>
+                            ))}
+                        </span>
                       </span>
                       <span className='Workflows_Trigger'>
                         {trigger && <Node_Icon node={trigger} />}
@@ -282,11 +317,11 @@ const Workflows = () => {
 
         {tab === 'runs' && (
           <>
-            <Runs_Filter_Bar filter={runFilter} search={searchText} onFilter={(key) => setParam('runs', key === 'all' ? '' : key)} onSearch={setSearchText} />
+            <Runs_Filter_Bar filter={runFilter} onFilter={(key) => setParam('runs', key === 'all' ? '' : key)} />
             {loadingRuns ? (
               <p className='Workflow_Note'>{t('loading')}</p>
             ) : (
-              <Runs_List runs={runs} showWorkflow onOpen={(run) => navigate(`/MyHomeLab/Workflows/${run.workflowId}?mode=runs&run=${run.id}`)} />
+              <Runs_List runs={visibleRuns} showWorkflow onOpen={(run) => navigate(`/MyHomeLab/Workflows/${run.workflowId}?mode=runs&run=${run.id}`)} />
             )}
           </>
         )}

@@ -44,6 +44,11 @@ export class SaveWorkflowDto {
 
   @IsOptional()
   @IsArray()
+  @IsString({ each: true })
+  tagIds?: string[];
+
+  @IsOptional()
+  @IsArray()
   nodes?: unknown[];
 
   @IsOptional()
@@ -64,6 +69,19 @@ export class SaveWorkflowDto {
   @Min(1)
   @Max(10)
   maxParallel?: number;
+}
+
+/** Criar ou mudar uma etiqueta: o nome e o ícone (um nome de ícone Lucide). */
+export class SaveWorkflowTagDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  name?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  icon?: string;
 }
 
 export class ListWorkflowsQueryDto {

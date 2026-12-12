@@ -356,7 +356,14 @@
     "onErrorNotify": "Avisar nas Notificações",
     "onErrorWorkflow": "Correr um workflow de erro",
     "onErrorWorkflowHint": "Recebe no \"Quando\" a execução que falhou, o workflow, o passo e o erro.",
-    "onErrorNone": "Nenhum"
+    "onErrorNone": "Nenhum",
+    "sections": {
+      "identity": "Identificação",
+      "ai": "IA",
+      "timing": "Quando corre",
+      "limits": "Limites e histórico",
+      "onError": "Se falhar"
+    }
   },
   "panel": {
     "name": "Nome do passo",
@@ -1725,5 +1732,38 @@
   "gametrackerGroups": {
     "server": "Servidor",
     "updates": "Atualizações"
+  },
+  "filterBar": {
+    "search": "Procurar workflow…",
+    "allProjects": "Todos os projetos",
+    "allTags": "Todas as etiquetas",
+    "allStates": "Ligados e desligados",
+    "allTriggers": "Qualquer gatilho",
+    "allApps": "Todas as apps",
+    "clear": "Limpar filtros",
+    "how": {
+      "interval": "De X em X",
+      "schedule": "A uma hora",
+      "column": "Disparo (tarefa entra numa coluna)",
+      "gmail": "Email novo",
+      "called": "Chamado por outro",
+      "manual": "Só à mão"
+    }
+  },
+  "tags": {
+    "title": "Etiquetas",
+    "kind": "Para arrumar e filtrar os workflows",
+    "new": "Nova",
+    "name": "Nome",
+    "namePlaceholder": "ex.: Backups",
+    "icon": "Ícone",
+    "iconSearch": "Procurar ícone (em inglês: shield, server…)",
+    "noIcons": "Nenhum ícone com esse nome.",
+    "delete": "Apagar",
+    "confirmDelete": "Sim, apagar",
+    "create": "Criar etiqueta",
+    "manage": "Gerir etiquetas",
+    "field": "Etiquetas",
+    "hint": "Servem para filtrar a lista. Apagar uma etiqueta tira-a de todos os workflows."
   }
 }
