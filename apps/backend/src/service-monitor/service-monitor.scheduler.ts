@@ -3,41 +3,31 @@ import { Interval } from '@nestjs/schedule';
 import { ServiceMonitorService } from './service-monitor.service';
 
 /**
- * De 30 em 30 s acerta os serviços das apps ligadas (servidor/CT) e vê que
- * serviços já passaram o seu intervalo e testa-os; de
- * 5 em 5 min confirma que as máquinas associadas ainda existem no Proxmox.
- * Uma volta não arranca enquanto a anterior não acabar.
+ * De 30 em 30 s acerta os serviços das apps ligadas (servidor/CT); de 5 em 5 min confirma
+ * que as máquinas associadas ainda existem no Proxmox. Não testa os serviços: isso (e os
+ * avisos das quedas) é dos workflows. Uma volta não arranca enquanto a anterior não acabar.
  */
 @Injectable()
 export class ServiceMonitorScheduler {
   private readonly logger = new Logger(ServiceMonitorScheduler.name);
-  private checkingServices = false;
+  private syncingApps = false;
   private checkingMachines = false;
 
   constructor(private readonly monitors: ServiceMonitorService) {}
 
   @Interval(30_000)
-  async checkServices(): Promise<void> {
-    if (this.checkingServices) return;
-    this.checkingServices = true;
+  async syncApps(): Promise<void> {
+    if (this.syncingApps) return;
+    this.syncingApps = true;
     try {
-      // Um erro a acertar as apps não pode saltar a verificação dos serviços.
-      await this.monitors
-        .syncApps()
-        .catch((error: unknown) =>
-          this.logger.error(
-            'Falha a acertar os serviços das apps',
-            error instanceof Error ? error.stack : undefined,
-          ),
-        );
-      await this.monitors.checkDue();
+      await this.monitors.syncApps();
     } catch (error) {
       this.logger.error(
-        'Falha a verificar serviços',
+        'Falha a acertar os serviços das apps',
         error instanceof Error ? error.stack : undefined,
       );
     } finally {
-      this.checkingServices = false;
+      this.syncingApps = false;
     }
   }
 

@@ -399,12 +399,12 @@ and spaces, so `{{set.Ação}}` reads the `Acao` that **Set values** writes.
   The notification and the task share the subject `ping:<workflow>:<node>:<app or address>`. A
   service counts as already down while it has an open notification or task: from this workflow
   (any step: `ping:<workflow>:…` or `workflow:<workflow>:<node>:<key>` from Notify / Tasks, matched
-  by key, name or address) or the service monitor's `SERVICE_DOWN` for the same app. Only when no
+  by key, name or address) or another workflow's `SERVICE_DOWN` for the same app. Only when no
   step creates them does the previous run count. With `onlyNew` (default) it creates only what is
-  missing; each item says `notificationOpen` and `taskOpen`. The other way round, the service
-  monitor does not open its own `SERVICE_DOWN` notification (and resolves it) while a workflow one is open for the same app (`service-monitor/helpers/workflowNoticeOpen.ts`). It never closes them:
-  whoever fixes the service does. The service monitor creates no board tasks: outages on the board come
-  only from workflows. Outputs `total`, `downCount`, `newCount`, `backCount`, `down`,
+  missing; each item says `notificationOpen` and `taskOpen`. Each tested app's result is also saved
+  on its service monitor (`status`, `lastCheckedAt`, latency, error), which has no scheduler of its own
+  and never notifies: outage notifications and tasks come only from workflows. It never closes them:
+  whoever fixes the service does. Outputs `total`, `downCount`, `newCount`, `backCount`, `down`,
   `newDown`, `back` (up again), `ok` and `text`; each item carries `key`, `name`, `url`, `server`,
   `vmid`, `accountId`, `error` and `title`. For a more modular flow, turn `notify` and `todo` off
   and chain If (`{{ping.newCount}}` > 0) → For each (`{{ping.newDown}}`) → Notify and Tasks.

@@ -22,7 +22,7 @@ const skipIfExists = (context: NodeContext) =>
 
 /** "Notificar": um aviso nas Notificações (um por execução e por nó). */
 export const runNotify: NodeRunner = async (context) => {
-  // "Serviço em baixo" aparece como as quedas do vigia (na app Android e nas Notificações).
+  // "Serviço em baixo" aparece como queda de serviço (na app Android e nas Notificações).
   const kind =
     configText(context, 'kind') === 'serviceDown'
       ? NotificationKind.SERVICE_DOWN

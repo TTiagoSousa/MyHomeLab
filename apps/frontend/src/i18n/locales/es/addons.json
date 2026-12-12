@@ -2360,7 +2360,7 @@
         "pending": "El monitor aún no se ha creado; aparece en la próxima ronda.",
         "latency": "Respuesta",
         "latencyValue": "{{ms}} ms",
-        "intervalHint": "Comprobado cada {{minutes}} minutos."
+        "statusHint": "El estado viene del último ping de un workflow o del botón Comprobar."
       }
     },
     "connections": {

@@ -3,9 +3,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
-  Max,
   MaxLength,
-  Min,
   MinLength,
   ValidateIf,
 } from 'class-validator';
@@ -25,11 +23,6 @@ export class SaveServiceMonitorDto {
   @MinLength(3)
   @MaxLength(500)
   target!: string;
-
-  @IsInt()
-  @Min(1)
-  @Max(1440)
-  intervalMinutes!: number;
 
   @IsOptional()
   @ValidateIf((_, value) => value !== null)

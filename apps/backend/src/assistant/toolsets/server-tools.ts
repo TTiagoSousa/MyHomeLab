@@ -33,22 +33,22 @@ export function buildServerTools(
     {
       name: 'list_service_monitors',
       description:
-        'Lista os serviços vigiados pelo utilizador: estado (online/em baixo), endereço, ' +
-        'intervalo, última verificação, latência, erro, servidor e máquina associados.',
+        'Lista os serviços do utilizador: estado (online/em baixo, do último ping de um workflow ' +
+        'ou teste), endereço, última verificação, latência, erro, servidor e máquina associados.',
       inputSchema: { type: 'object', properties: {} },
       handler: () => listServiceMonitors(context.serviceMonitors, userId),
     },
     {
       name: 'check_service_monitor',
       description:
-        'Testa agora um serviço vigiado, pelo nome, e devolve o resultado. Não é só ler: se ' +
-        'mudar de estado, abre ou fecha o alerta (e avisa) como o botão Testar da app.',
+        'Testa agora um serviço, pelo nome, e devolve o resultado. Guarda o estado novo (como o ' +
+        'botão Testar da app), sem abrir nem fechar avisos: esses são dos workflows.',
       inputSchema: {
         type: 'object',
         properties: {
           name: {
             type: 'string',
-            description: 'O nome do serviço vigiado, ex: "Forgejo".',
+            description: 'O nome do serviço, ex: "Forgejo".',
           },
         },
         required: ['name'],

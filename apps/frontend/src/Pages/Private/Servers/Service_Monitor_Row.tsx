@@ -51,7 +51,7 @@ const Service_Monitor_Row = ({
         </span>
         <span className='Servers_monitor_target'>{monitor.target}</span>
         <span className='Servers_monitor_meta'>
-          {link} · {t('monitors.every', { count: monitor.intervalMinutes })}
+          {link}
         </span>
         {monitor.guestMissing && <span className='Servers_monitor_error'>{t('monitors.machineMissing')}</span>}
         {monitor.status === 'DOWN' && monitor.lastError && <span className='Servers_monitor_error'>{monitor.lastError}</span>}

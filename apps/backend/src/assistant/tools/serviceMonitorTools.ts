@@ -23,7 +23,7 @@ function describeMonitor(monitor: MonitorView): string {
   const parts = [
     `${monitor.name} (${monitor.kind}) — ${STATUS_TEXT[monitor.status] ?? monitor.status}`,
     `endereço ${monitor.target}`,
-    `verificado de ${monitor.intervalMinutes} em ${monitor.intervalMinutes} min, última vez ${formatDate(monitor.lastCheckedAt)}`,
+    `última verificação (ping de um workflow ou teste) ${formatDate(monitor.lastCheckedAt)}`,
   ];
   if (monitor.lastLatencyMs != null) parts.push(`${monitor.lastLatencyMs} ms`);
   if (monitor.server) {
@@ -54,7 +54,7 @@ function findMonitor(monitors: MonitorView[], name: string) {
 const notFound = (monitors: MonitorView[], name: string) =>
   monitors.length
     ? `Não há nenhum serviço chamado "${name}". Os que existem: ${monitors.map((monitor) => monitor.name).join(', ')}.`
-    : 'Este utilizador ainda não vigia nenhum serviço. Adicionam-se em Servidores → Serviços.';
+    : 'Este utilizador ainda não tem serviços. Os das apps ligadas com servidor aparecem sozinhos; outros adicionam-se em Servidores → Serviços.';
 
 export async function listServiceMonitors(
   monitors: ServiceMonitorService,

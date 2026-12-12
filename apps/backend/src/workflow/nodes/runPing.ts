@@ -1,4 +1,5 @@
 import {
+  MonitorStatus,
   NotificationKind,
   TodoStatus,
   WorkflowStepStatus,
@@ -15,12 +16,13 @@ import { NodeContext, NodeRunner, configText } from './nodeContext';
 
 /**
  * O passo "Ping", sem IA: testa um endereço, uma lista ou as apps ligadas de um servidor,
- * uma a uma (com nova tentativa antes de dar como em baixo, como o vigia dos serviços).
+ * uma a uma (com nova tentativa antes de dar como em baixo). O resultado de cada app fica
+ * também no estado do serviço dela (página dos Serviços), que não tem vigia próprio.
  * Por cada uma em baixo pode abrir uma notificação e uma tarefa nas Tarefas, na lista e
  * na sub-lista escolhidas (criadas se não existirem) — ou deixar isso para os passos
  * seguintes (Para cada → Notificar / Tarefas). "Já em baixo" = o serviço ainda tem uma
- * notificação ou uma tarefa aberta (deste workflow, de qualquer passo, ou a notificação do
- * vigia para essa app); só sem passos que as criem conta a execução anterior. Quem resolve
+ * notificação ou uma tarefa aberta (deste workflow, de qualquer passo, ou uma notificação de
+ * outro workflow para essa app); só sem passos que as criem conta a execução anterior. Quem resolve
  * fecha-as.
  */
 
@@ -113,7 +115,8 @@ function keyOf(context: NodeContext, subject: string | null) {
 
 /**
  * As notificações e as tarefas ainda abertas de cada serviço: as deste workflow (de
- * qualquer passo, pela chave, pelo nome ou pelo endereço) e as do vigia para a mesma app.
+ * qualquer passo, pela chave, pelo nome ou pelo endereço) e as de outros workflows para a
+ * mesma app.
  */
 async function openFor(context: NodeContext, targets: PingTarget[]) {
   const accountIds = targets
@@ -168,6 +171,28 @@ async function openFor(context: NodeContext, targets: PingTarget[]) {
   }));
 }
 
+/** O estado de cada app testada fica no serviço dela, para a página dos Serviços. */
+async function saveMonitorStatus(
+  context: NodeContext,
+  targets: PingTarget[],
+  results: CheckResult[],
+) {
+  const checkedAt = new Date();
+  for (const [index, target] of targets.entries()) {
+    if (!target.accountId) continue;
+    const result = results[index];
+    await context.deps.prisma.serviceMonitor.updateMany({
+      where: { userId: context.userId, accountId: target.accountId },
+      data: {
+        status: result.up ? MonitorStatus.UP : MonitorStatus.DOWN,
+        lastCheckedAt: checkedAt,
+        lastLatencyMs: result.latencyMs,
+        lastError: result.error,
+      },
+    });
+  }
+}
+
 /** Há no workflow quem crie a notificação ou a tarefa (este passo ou um Notificar / Tarefas). */
 const tracksOpen = (context: NodeContext, notify: boolean, todo: boolean) =>
   notify ||
@@ -197,6 +222,7 @@ export const runPing: NodeRunner = async (context) => {
   ).trim();
 
   const results = await checkAll(targets, attempts, pauseMs);
+  await saveMonitorStatus(context, targets, results);
   const subjects = targets.map((target) => subjectOf(context, target));
   const [open, before] = await Promise.all([
     openFor(context, targets),

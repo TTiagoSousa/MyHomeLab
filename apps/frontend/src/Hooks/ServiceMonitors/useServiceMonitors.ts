@@ -15,7 +15,6 @@ export interface ServiceMonitor {
   name: string;
   kind: MonitorKind;
   target: string;
-  intervalMinutes: number;
   server: { id: string; name: string } | null;
   guestVmid: number | null;
   guestName: string | null;
@@ -32,7 +31,6 @@ export interface ServiceMonitorPayload {
   name: string;
   kind: MonitorKind;
   target: string;
-  intervalMinutes: number;
   serverConnectionId: string | null;
   guestVmid: number | null;
   guestName: string | null;

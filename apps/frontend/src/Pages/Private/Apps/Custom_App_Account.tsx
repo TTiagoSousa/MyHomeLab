@@ -105,7 +105,7 @@ const Custom_App_Account = () => {
               {
                 label: t('apps.customApp.monitor.latency'),
                 value: monitor?.lastLatencyMs != null ? t('apps.customApp.monitor.latencyValue', { ms: monitor.lastLatencyMs }) : '—',
-                hint: t('apps.customApp.monitor.intervalHint', { minutes: monitor?.intervalMinutes ?? 5 }),
+                hint: t('apps.customApp.monitor.statusHint'),
               },
             ]}
           >

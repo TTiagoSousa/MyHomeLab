@@ -27,7 +27,6 @@ interface Service_Monitor_Modal_Props {
 }
 
 const KINDS: MonitorKind[] = ['HTTP', 'TCP'];
-const INTERVALS = [1, 5, 10, 15, 30, 60, 180, 360, 720, 1440];
 const NONE = '';
 
 const Service_Monitor_Modal = ({ existing, saving, onSave, onClose }: Service_Monitor_Modal_Props) => {
@@ -38,7 +37,6 @@ const Service_Monitor_Modal = ({ existing, saving, onSave, onClose }: Service_Mo
   const [name, setName] = useState(existing?.name ?? '');
   const [kind, setKind] = useState<MonitorKind>(existing?.kind ?? 'HTTP');
   const [target, setTarget] = useState(existing?.target ?? '');
-  const [intervalMinutes, setIntervalMinutes] = useState(String(existing?.intervalMinutes ?? 5));
   const [serverId, setServerId] = useState(existing?.server?.id ?? NONE);
   const [guestVmid, setGuestVmid] = useState(existing?.guestVmid != null ? String(existing.guestVmid) : NONE);
   const [guests, setGuests] = useState<Guest[]>([]);
@@ -77,7 +75,6 @@ const Service_Monitor_Modal = ({ existing, saving, onSave, onClose }: Service_Mo
       name: name.trim(),
       kind,
       target: target.trim(),
-      intervalMinutes: Number(intervalMinutes),
       serverConnectionId: serverId || null,
       guestVmid: serverId && guestVmid ? Number(guestVmid) : null,
       guestName: serverId && guestVmid ? (guest?.name ?? existing?.guestName ?? null) : null,
@@ -85,11 +82,6 @@ const Service_Monitor_Modal = ({ existing, saving, onSave, onClose }: Service_Mo
     if (failure) setError(failure);
     else onClose();
   };
-
-  const intervalOptions = INTERVALS.map((minutes) => ({
-    value: String(minutes),
-    label: t('monitors.every', { count: minutes }),
-  }));
 
   const serverOptions = [
     { value: NONE, label: t('monitors.modal.noServer') },
@@ -154,11 +146,6 @@ const Service_Monitor_Modal = ({ existing, saving, onSave, onClose }: Service_Mo
           <span className='Service_Monitor_Modal_Hint'>{t(`monitors.modal.hint${kind}`)}</span>
         </div>
       )}
-
-      <div className='Service_Monitor_Modal_Field'>
-        <label>{t('monitors.modal.interval')}</label>
-        <Global_Dropdown value={intervalMinutes} options={intervalOptions} onChange={setIntervalMinutes} searchable={false} />
-      </div>
 
       {!existing?.app && (
         <div className='Service_Monitor_Modal_Field'>

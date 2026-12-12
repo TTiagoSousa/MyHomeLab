@@ -52,6 +52,7 @@ let graphNodes: { type: string }[] = [];
 let previous: { output: unknown } | null = null;
 const openUserSubject = jest.fn(() => Promise.resolve());
 const openSubject = jest.fn(() => Promise.resolve({ id: 't1' }));
+const saveMonitor = jest.fn(() => Promise.resolve({ count: 1 }));
 
 const context = (config: Record<string, unknown>) =>
   ({
@@ -69,6 +70,7 @@ const context = (config: Record<string, unknown>) =>
         notification: { findMany: () => Promise.resolve(openNotices) },
         todo: { findMany: () => Promise.resolve(openTodos) },
         workflowRunStep: { findFirst: () => Promise.resolve(previous) },
+        serviceMonitor: { updateMany: saveMonitor },
       },
       accounts: { findAllByUser: () => Promise.resolve(accounts) },
       notifications: { openUserSubject },
@@ -110,6 +112,22 @@ describe('Ping', () => {
         parent: 'Serviços em baixo',
         title: 'Nextcloud em baixo · Homelab',
       }),
+    );
+  });
+
+  it('guarda o estado de cada app no serviço dela', async () => {
+    down.add('https://cloud.example.com');
+    await runPing(context({ mode: 'server', serverId: 's1' }));
+    const saved = (
+      saveMonitor.mock.calls as unknown as [
+        { where: { accountId: string }; data: { status: string } },
+      ][]
+    ).map(([call]) => [call.where.accountId, call.data.status]);
+    expect(saved).toEqual(
+      expect.arrayContaining([
+        ['nc', 'DOWN'],
+        ['ag', 'UP'],
+      ]),
     );
   });
 
@@ -187,7 +205,7 @@ describe('Ping', () => {
     expect(openSubject).not.toHaveBeenCalled();
   });
 
-  it('com os passos Notificar/Tarefas: uma tarefa aberta de outro passo ou o aviso do vigia contam como já em baixo', async () => {
+  it('com os passos Notificar/Tarefas: uma tarefa aberta de outro passo ou o aviso de outro workflow contam como já em baixo', async () => {
     down.add('https://cloud.example.com');
     down.add('http://192.168.1.10');
     graphNodes = [{ type: 'ping' }, { type: 'notify' }, { type: 'todo' }];

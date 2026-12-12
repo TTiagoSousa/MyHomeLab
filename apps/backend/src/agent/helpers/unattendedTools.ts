@@ -59,7 +59,7 @@ const SCHEDULE = new Set([
   'schedule_create',
   'server_run_command',
   'pve_guest_power',
-  // Testa um serviço: só abre ou fecha o alerta, como o vigia.
+  // Testa um serviço: só atualiza o estado dele, sem avisar.
   'check_service_monitor',
 ]);
 

@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   Injectable,
-  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
@@ -15,27 +14,12 @@ import {
 import { NotificationService } from 'src/notification/notification.service';
 import { ServerConnectionService } from 'src/server-connection/server-connection.service';
 import { createProxmoxClient } from 'src/proxmox/proxmox.client';
-import { mapWithLimit } from 'src/utils/concurrency/mapWithLimit';
 import { appLabel } from 'src/docs/docs.service';
 import { checkTarget } from './helpers/checkTarget';
 import { appMonitorTarget } from './helpers/appMonitorTarget';
-import { workflowNoticeOpen } from './helpers/workflowNoticeOpen';
 import { SaveServiceMonitorDto } from './dto/save-service-monitor.dto';
 
 const RETRY_AFTER_MS = 10_000;
-/**
- * No agendador, uma falha só conta depois de mais duas tentativas (10 s e 30 s depois):
- * com uma só, uma falha de rede de segundos dava o serviço como em baixo e abria avisos.
- */
-const SCHEDULED_RETRIES_MS = [RETRY_AFTER_MS, 30_000];
-const CONCURRENCY = 5;
-/**
- * No agendador, um serviço que estava bem só passa a "em baixo" (e avisa) à segunda
- * verificação falhada seguida. A contagem fica em memória: depois de reiniciar o
- * servidor, recomeça.
- */
-const DOWN_AFTER_FAILURES = 2;
-const APP_INTERVAL_MINUTES = 5;
 
 const withServer = {
   serverConnection: { select: { id: true, name: true } },
@@ -51,7 +35,6 @@ const toView = (monitor: MonitorWithServer) => ({
   name: monitor.name,
   kind: monitor.kind,
   target: monitor.target,
-  intervalMinutes: monitor.intervalMinutes,
   server: monitor.serverConnection,
   guestVmid: monitor.guestVmid,
   guestName: monitor.guestName,
@@ -69,15 +52,12 @@ const toView = (monitor: MonitorWithServer) => ({
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * Os serviços que cada utilizador quer vigiar. Uma falha volta a ser testada ao
- * fim de 10 s antes de contar — um soluço da rede não deve gerar notificação.
+ * Os serviços de cada utilizador (os das apps ligadas e os acrescentados à mão). Não há
+ * vigia: o estado vem do passo Ping dos workflows (pela app) e do "Testar agora"; os
+ * avisos das quedas são só dos workflows.
  */
 @Injectable()
 export class ServiceMonitorService {
-  private readonly logger = new Logger(ServiceMonitorService.name);
-  /** As verificações do agendador falhadas seguidas, por serviço. */
-  private readonly failures = new Map<string, number>();
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationService,
@@ -184,7 +164,6 @@ export class ServiceMonitorService {
             name: appLabel(account).slice(0, 60),
             kind: MonitorKind.HTTP,
             target,
-            intervalMinutes: APP_INTERVAL_MINUTES,
             serverConnectionId: account.serverConnectionId,
             guestVmid: account.guestVmid,
           },
@@ -222,28 +201,6 @@ export class ServiceMonitorService {
       accountId: { not: null, notIn: kept },
     };
     await this.prisma.serviceMonitor.deleteMany({ where: removed });
-  }
-
-  /** Para o agendador: os serviços cujo intervalo já passou. */
-  async checkDue(): Promise<void> {
-    const now = Date.now();
-    const monitors = await this.prisma.serviceMonitor.findMany();
-    const due = monitors.filter(
-      (monitor) =>
-        !monitor.lastCheckedAt ||
-        now - monitor.lastCheckedAt.getTime() >=
-          monitor.intervalMinutes * 60_000,
-    );
-    // Um erro inesperado num serviço não pode deixar os outros desta volta por verificar.
-    await mapWithLimit(due, CONCURRENCY, async (monitor) => {
-      try {
-        await this.check(monitor, SCHEDULED_RETRIES_MS, true);
-      } catch (error) {
-        this.logger.warn(
-          `Verificação de ${monitor.name}: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
-    });
   }
 
   /**
@@ -319,41 +276,16 @@ export class ServiceMonitorService {
     }
   }
 
-  private async check(
-    monitor: ServiceMonitor,
-    retriesMs: number[] = [RETRY_AFTER_MS],
-    confirmDown = false,
-  ) {
+  /**
+   * "Testar agora" na página dos Serviços: só atualiza o estado, sem avisar. Os avisos das
+   * quedas são só dos workflows (o passo Ping).
+   */
+  private async check(monitor: ServiceMonitor) {
     let result = await checkTarget(monitor.kind, monitor.target);
-    for (const waitMs of retriesMs) {
-      if (result.up) break;
-      await sleep(waitMs);
+    if (!result.up) {
+      await sleep(RETRY_AFTER_MS);
       result = await checkTarget(monitor.kind, monitor.target);
     }
-
-    if (result.up) {
-      this.failures.delete(monitor.id);
-    } else if (confirmDown) {
-      const failures = (this.failures.get(monitor.id) ?? 0) + 1;
-      this.failures.set(monitor.id, failures);
-      if (
-        failures < DOWN_AFTER_FAILURES &&
-        monitor.status !== MonitorStatus.DOWN
-      ) {
-        // Ainda não conta como em baixo: fica o erro, sem mudar o estado nem avisar.
-        const pending = await this.prisma.serviceMonitor.update({
-          where: { id: monitor.id },
-          data: {
-            lastCheckedAt: new Date(),
-            lastLatencyMs: result.latencyMs,
-            lastError: result.error,
-          },
-          include: withServer,
-        });
-        return toView(pending);
-      }
-    }
-
     const updated = await this.prisma.serviceMonitor.update({
       where: { id: monitor.id },
       data: {
@@ -364,35 +296,6 @@ export class ServiceMonitorService {
       },
       include: withServer,
     });
-
-    // Um workflow já avisou desta queda: fica só a notificação dele. As tarefas das quedas
-    // são do workflow (coluna Serviços em baixo); o monitor só avisa.
-    const byWorkflow =
-      !result.up &&
-      (await workflowNoticeOpen(
-        this.prisma,
-        monitor.userId,
-        monitor.accountId,
-      ));
-    if (result.up) {
-      await this.notifications.resolve(
-        monitor.id,
-        NotificationKind.SERVICE_DOWN,
-      );
-    } else if (byWorkflow) {
-      await this.notifications.resolve(
-        monitor.id,
-        NotificationKind.SERVICE_DOWN,
-      );
-    } else {
-      await this.notifications.open({
-        userId: monitor.userId,
-        monitorId: monitor.id,
-        kind: NotificationKind.SERVICE_DOWN,
-        title: `${monitor.name} está em baixo`,
-        message: `${monitor.target} — ${result.error ?? 'sem resposta'}`,
-      });
-    }
     return toView(updated);
   }
 
@@ -425,7 +328,6 @@ export class ServiceMonitorService {
       name: dto.name.trim(),
       kind,
       target,
-      intervalMinutes: dto.intervalMinutes,
       serverConnectionId,
       guestVmid: serverConnectionId ? (dto.guestVmid ?? null) : null,
       guestName:

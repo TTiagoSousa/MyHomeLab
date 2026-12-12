@@ -2360,7 +2360,7 @@
         "pending": "The monitor has not been created yet; it appears in the next round.",
         "latency": "Response",
         "latencyValue": "{{ms}} ms",
-        "intervalHint": "Checked every {{minutes}} minutes."
+        "statusHint": "The status comes from the last workflow ping or the Check button."
       }
     },
     "connections": {
