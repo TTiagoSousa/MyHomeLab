@@ -1,7 +1,20 @@
-import { COMPONENT_LABELS } from '../app-update.constants';
+import { COMPONENT_LABELS, FRESH_RELEASE_DAYS } from '../app-update.constants';
 import { UpdateWithAccount } from '../app-update.types';
 import { lisbon } from './updateDates';
 import { updateLabel } from './updateFields';
+
+/**
+ * A primeira coisa do estudo: a data de lançamento. Uma versão com menos de
+ * FRESH_RELEASE_DAYS dias não se estuda — fica em Rever mais tarde até ao lançamento + esses
+ * dias, e o timer da coluna devolve-a ao estudo nessa data.
+ */
+function freshReleaseCheck(update: UpdateWithAccount): string {
+  return (
+    `. PRIMEIRO, antes de estudar: vê a data de lançamento da ${update.toVersion} (o update_release_notes mostra a data ao lado de cada versão). ` +
+    `Se foi lançada há menos de ${FRESH_RELEASE_DAYS} dias, não estudes: update_set_status com status later, recheckOn = a data de lançamento + ${FRESH_RELEASE_DAYS} dias (à mesma hora, ou às 09:00) e o comentário "Lançada a DD/MM: espera ${FRESH_RELEASE_DAYS} dias antes do estudo", e acabas aí (a tarefa fica na coluna de Rever mais tarde e volta sozinha ao estudo nessa data). ` +
+    `Sem data de lançamento (ex.: os pacotes do Proxmox), estuda já. Com ${FRESH_RELEASE_DAYS} dias ou mais, estuda normalmente`
+  );
+}
 
 /** O pedido que o agente recebe para estudar uma atualização. */
 export function studyRequest(update: UpdateWithAccount): string {
@@ -12,6 +25,7 @@ export function studyRequest(update: UpdateWithAccount): string {
   return (
     `Estuda a atualização ${update.id}: ${updateLabel(update)} da ${update.fromVersion} para a ${update.toVersion}` +
     (update.boardTaskKey ? ` (tarefa ${update.boardTaskKey})` : '') +
+    freshReleaseCheck(update) +
     (update.account
       ? '. Segue "Atualizações das apps e do Proxmox – como funcionam" e as regras da app (os documentos dela vêm no fim deste pedido e mandam nos pormenores): update_release_notes, ' +
         'update_known_issues, as regras do estudo, e no fim update_save_study. ' +
@@ -44,6 +58,6 @@ export function studyRequest(update: UpdateWithAccount): string {
       ? ` Esta app está instalada pelo Coolify (${update.account.hostResourceName ?? update.account.hostResourceUuid ?? 'recurso por indicar'}${update.account.hostResourceUuid ? `, uuid ${update.account.hostResourceUuid}` : ''}): gere-se e atualiza-se pelo Coolify (as ferramentas coolify_*: a imagem ou a versão, as variáveis e o deploy do recurso), não com docker compose ou comandos diretos na máquina.`
       : '') +
     before +
-    ' Durante o estudo não mudas nada: só lês e medes. O estudo acaba sempre em Estudo feito: não a mudas de coluna nem a instalas, mesmo que proponhas install.'
+    ` Durante o estudo não mudas nada: só lês e medes. O estudo acaba sempre em Estudo feito (a única exceção é a versão com menos de ${FRESH_RELEASE_DAYS} dias, lá em cima): não a mudas de coluna nem a instalas, mesmo que proponhas install.`
   );
 }

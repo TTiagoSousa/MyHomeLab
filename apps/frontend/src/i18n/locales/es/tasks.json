@@ -226,6 +226,14 @@
       "done": "Hecha",
       "failed": "Falló",
       "cancelled": "Cancelar"
+    },
+    "timer": {
+      "label": "Temporizador",
+      "none": "Sin temporizador",
+      "to": "Pasa a {{column}}",
+      "dueDate": "en la fecha de fin",
+      "afterDays": "después de N días",
+      "days": "Días"
     }
   },
   "alerts": {
@@ -236,7 +244,9 @@
     "taskDeleted": "Tarea borrada.",
     "bulkDone_one": "{{count}} tarea actualizada",
     "bulkDone_other": "{{count}} tareas actualizadas",
-    "closedCleared": "Tareas cerradas borradas."
+    "closedCleared": "Tareas cerradas borradas.",
+    "timerSet": "Temporizador puesto.",
+    "timerRemoved": "Temporizador quitado."
   },
   "bulk": {
     "select": "Seleccionar {{key}}",
@@ -366,5 +376,20 @@
     "hintWithProposal": "Aprobar las reglas solo aprueba el documento: la actualización sigue esperando tu respuesta.",
     "answered": "Respondiste {{key}} · {{label}}. El agente se está ocupando.",
     "changeAnswer": "Cambiar la respuesta"
+  },
+  "timer": {
+    "title": "Temporizador",
+    "goesTo": "Pasa a {{column}} el {{date}}",
+    "fromColumn": "Regla de la columna (fecha de fin)",
+    "by": "Puesto por {{who}}",
+    "change": "Cambiar",
+    "override": "Poner otro",
+    "remove": "Quitar",
+    "none": "Sin temporizador.",
+    "add": "Poner temporizador",
+    "column": "A qué columna",
+    "when": "Cuándo",
+    "cancel": "Cancelar",
+    "apply": "Aplicar"
   }
 }

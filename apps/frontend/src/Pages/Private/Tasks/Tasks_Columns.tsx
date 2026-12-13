@@ -146,6 +146,7 @@ const Tasks_Columns = ({ boardRef, hideEmpty, projectId, states, tasks, assignee
                 onDragStart={() => setDragging(task)}
                 onDragEnd={finishDrag}
                 onDragOverCard={(after) => setTarget({ stateId: state.id, beforeId: after ? (items[index + 1]?.id ?? null) : task.id })}
+                columnName={(id) => states.find((item) => item.id === id)?.name}
               />
             </div>
           ))}

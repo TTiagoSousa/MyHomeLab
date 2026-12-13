@@ -251,6 +251,7 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
         if (configString(config, 'listMode') === 'name') return configString(config, 'listName') || t('panel.todo.listName');
         return options.todoLists.find((list) => list.id === configString(config, 'listId'))?.name ?? t('panel.todo.chooseList');
       case 'board':
+        if (configString(config, 'operation') === 'task.timer') return columnName(config) ? t('subtitle.timerTo', { column: columnName(config) }) : t('problems.stateId');
         if (configString(config, 'operation') === 'task.move') return columnName(config) ? t('subtitle.moveTo', { column: columnName(config) }) : t('problems.stateId');
         return options.projects.find((project) => project.id === configString(config, 'projectId'))?.name ?? t('panel.board.chooseProject');
       case 'wait':
@@ -280,6 +281,16 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
         return t(`dispatcharrOps.${configString(config, 'operation') || 'status.get'}`);
       case 'gametracker':
         return t(`gametrackerOps.${configString(config, 'operation') || 'status.get'}`);
+      case 'immich':
+        return t(`immichOps.${configString(config, 'operation') || 'status.get'}`);
+      case 'clickhouse':
+        return t(`clickhouseOps.${configString(config, 'operation') || 'status.get'}`);
+      case 'nginx':
+        return t(`nginxOps.${configString(config, 'operation') || 'status.get'}`);
+      case 'coolify':
+        return t(`coolifyOps.${configString(config, 'operation') || 'status.get'}`);
+      case 'pbs':
+        return t(`pbsOps.${configString(config, 'operation') || 'status.get'}`);
       case 'proxmox':
         return configString(config, 'operation') === 'disk.grow' ? t('subtitle.grow', { count: Number(config.growGb) || 20 }) : t(`proxmoxOps.${configString(config, 'operation') || 'disks.list'}`);
       case 'doc':

@@ -1,4 +1,8 @@
 import {
+  DATABASE_KEY_PREFIX,
+  parseDatabaseKey,
+} from 'src/workflow/helpers/databaseKey';
+import {
   ConflictException,
   Injectable,
   Logger,
@@ -117,7 +121,7 @@ export class StructureService {
     options: { devices?: boolean } = {},
   ): Promise<StructureInventory> {
     const house = await this.house(userId, houseId);
-    const [rooms, servers, accounts] = await Promise.all([
+    const [rooms, servers, accounts, databaseResults] = await Promise.all([
       this.prisma.houseRoom.findMany({
         where: { houseId: house.id },
         select: { id: true, name: true },
@@ -131,7 +135,21 @@ export class StructureService {
         where: { userId, disconnectedAt: null },
         orderBy: { createdAt: 'asc' },
       }),
+      this.prisma.pingResult.findMany({
+        where: { userId, key: { startsWith: DATABASE_KEY_PREFIX } },
+        select: { key: true },
+        orderBy: { name: 'asc' },
+      }),
     ]);
+    const databases = new Map<string, Set<string>>();
+    for (const result of databaseResults) {
+      const parsed = parseDatabaseKey(result.key);
+      if (!parsed) continue;
+      databases.set(
+        parsed.accountId,
+        (databases.get(parsed.accountId) ?? new Set()).add(parsed.name),
+      );
+    }
     const serverIds = new Set(servers.map((server) => server.id));
     const routers = accounts.filter(
       (account) =>
@@ -219,6 +237,10 @@ export class StructureService {
           host: account.baseUrl,
           serverId: account.serverConnectionId,
           vmid: account.guestVmid,
+          hostAppId: account.hostAccountId,
+          ...(databases.has(account.id)
+            ? { databases: [...databases.get(account.id)!].sort() }
+            : {}),
         })),
     };
   }

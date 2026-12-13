@@ -13,6 +13,7 @@ import * as Icon from '../../../Imports/icons';
 import '../../../Components/Modals/Server_Modal/Server_Modal.scss';
 import '../../../Components/Schedule_Card/Schedule_Tags.scss';
 import Modal_Shell from '../../../Components/Modals/Modal_Shell/Modal_Shell';
+import Column_Timer from './Column_Timer';
 
 interface Project_Settings_Props {
   project: BoardProject;
@@ -79,7 +80,8 @@ const Project_Settings = ({ project, actions, onEdit, onClose, onCleared }: Proj
         <label>{t('settings.states')}</label>
         <div className='Project_Settings_List'>
           {project.states.map((state, index) => (
-            <div key={state.id} className='Project_Settings_Row'>
+            <div key={state.id} className='Project_Settings_State'>
+            <div className='Project_Settings_Row'>
               <input
                 type='color'
                 value={state.color}
@@ -125,6 +127,8 @@ const Project_Settings = ({ project, actions, onEdit, onClose, onCleared }: Proj
               <button type='button' className='danger' onClick={() => void actions.deleteState(state.id).then(report)} aria-label={t('settings.remove')}>
                 <Icon.Close />
               </button>
+            </div>
+            <Column_Timer key={`${state.timerStateId}-${state.timerDays}`} state={state} states={project.states} onSave={(payload) => void actions.saveState(state.id, payload).then(report)} />
             </div>
           ))}
         </div>

@@ -101,7 +101,11 @@
       "loadingMachines": "Loading machines…",
       "testing": "Saving and checking…",
       "save": "Save and check"
-    }
+    },
+    "runsIn": "in {{name}}",
+    "customApp": "custom app",
+    "customGroup_one": "{{count}} custom app",
+    "customGroup_other": "{{count}} custom apps"
   },
   "disks": {
     "title_one": "Disks ({{count}})",
@@ -135,7 +139,7 @@
     "title": "Backups",
     "add": "Create automatic backup",
     "noDestination": "To make backups, first say where to store them.",
-    "createDestination": "Create a destination in Connected apps",
+    "createDestination": "Create a destination in Admin",
     "paused": "automatic off",
     "never": "Hasn't run yet.",
     "lastOk": "Last: {{date}} · {{file}} · {{size}}",

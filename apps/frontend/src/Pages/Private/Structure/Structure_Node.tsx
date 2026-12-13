@@ -28,6 +28,7 @@ const KIND_ICONS: Record<Diagram_Node_Kind, ComponentType<{ color?: string }>> =
   server: Icon.Proxmox,
   guest: Icon.Server,
   app: Icon.Grid,
+  database: Icon.Database,
   device: Icon.HomeLab,
   custom: Icon.Spark,
 };

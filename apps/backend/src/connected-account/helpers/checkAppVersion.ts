@@ -73,6 +73,11 @@ import {
 } from 'src/solidtime/solidtime.client';
 import { postgresVersion } from 'src/postgres/postgres.client';
 import {
+  latestPbsRelease,
+  PBS_RELEASE_NOTES_URL,
+  pbsVersion,
+} from 'src/pbs/pbs.client';
+import {
   latestPostgresRelease,
   POSTGRES_ISSUES_NOTE,
   postgresReleaseHistory,
@@ -204,6 +209,19 @@ export const VERSION_SOURCES: Partial<
     // A API não diz a versão: lê-se nos contentores, no CT onde corre (ver solidtimeVersion).
     installed: (account) => solidtimeVersion(account),
     latest: () => latestGithubRelease(SOLIDTIME_REPOSITORY),
+  },
+  [ConnectionProvider.PBS]: {
+    appName: 'Proxmox Backup Server',
+    // Sem releases num repositório: a versão nova vem do apt público da Proxmox.
+    installed: (account) =>
+      pbsVersion({
+        baseUrl: account.baseUrl ?? '',
+        tokenId: account.username ?? '',
+        tokenSecret: account.accessToken ?? '',
+        fingerprint: account.tlsFingerprint,
+      }),
+    latest: (installed) => latestPbsRelease(installed),
+    issuesNote: `O PBS não tem issues públicas num repositório: as notas de cada versão estão em ${PBS_RELEASE_NOTES_URL} e os problemas conhecidos no fórum da Proxmox (forum.proxmox.com).`,
   },
   [ConnectionProvider.POSTGRES]: {
     appName: 'PostgreSQL',

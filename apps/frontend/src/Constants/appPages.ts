@@ -20,6 +20,7 @@ export const APP_PAGES: Record<string, string> = {
   CLICKHOUSE: '/MyHomeLab/Apps/ClickHouse',
   NGINX_PROXY_MANAGER: '/MyHomeLab/Apps/NginxProxyManager',
   COOLIFY: '/MyHomeLab/Apps/Coolify',
+  PBS: '/MyHomeLab/Apps/PBS',
   DISPATCHARR: '/MyHomeLab/Apps/Dispatcharr',
   JELLYFIN: '/MyHomeLab/Apps/Jellyfin',
   TPLINK_ROUTER: '/MyHomeLab/Apps/TplinkRouter',

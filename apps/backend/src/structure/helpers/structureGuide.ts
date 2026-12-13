@@ -18,6 +18,7 @@ A IA segue estas regras sempre que desenha ou muda o diagrama de uma casa (Casa 
 ## O que entra
 - A Internet, os routers e os extensores da casa, os servidores e os CT/VM de cada servidor.
 - As apps ligadas, por baixo do CT/VM (ou do servidor) onde correm.
+- As bases de dados de cada app de bases de dados (o ClickHouse, por exemplo), por baixo da app: uma caixa por base. Vêm do ping às bases de dados (o passo "Ping às bases de dados" da app nos workflows), que é também quem diz se cada uma está em cima ou em baixo. Quando aparece uma base nova no ping, entra no diagrama; quando sai do ping, sai do diagrama.
 - Os dispositivos ligados ao router (telemóveis, TVs…) só quando eu pedir.
 
 ## Como se liga
@@ -26,6 +27,8 @@ A IA segue estas regras sempre que desenha ou muda o diagrama de uma casa (Casa 
 - Router → servidores (ligação "lan").
 - Servidor → cada CT/VM (ligação "runs"): um ramo por CT/VM.
 - CT/VM → cada app ligada que corre lá (ligação "runs"), com o endereço da app no detalhe.
+- App de bases de dados → cada base dela (ligação "runs"); a caixa tem o nome da base e a cor vem do ping dela.
+- Coolify → cada projeto/app que ele publica e que o ping conhece (as apps com "Instalada em" o Coolify, incluindo as apps personalizadas, que entram no workflow de ping pelo servidor) fica por baixo da caixa do Coolify (ligação "runs"), não do CT; segue o caminho CT → Coolify → app, cada uma com a cor do seu ping (o Coolify em baixo não pinta as apps dele).
 - Dispositivos ao router ou ao extensor onde estão (ligação "wifi" ou "lan").
 
 ## Casa e divisões
@@ -39,6 +42,7 @@ A IA segue estas regras sempre que desenha ou muda o diagrama de uma casa (Casa 
 - Cada servidor fica à direita dessa coluna, à altura do que está por baixo do router onde liga.
 - Os CT/VM de um servidor ficam todos numa só fila por baixo dele, centrada nele.
 - As apps de cada CT/VM ficam empilhadas logo por baixo dele.
+- As bases de dados de uma app ficam empilhadas logo por baixo dela, pela ordem do nome.
 - Nomes curtos: o nome da coisa; o IP ou o número do CT/VM vai no detalhe.
 - CT/VM desligados entram na mesma, com "desligado" no detalhe.
 `,

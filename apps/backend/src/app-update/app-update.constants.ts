@@ -94,6 +94,9 @@ export const HISTORY_TEXT_MAX = 8000;
 /** "Rever mais tarde": entre 1 dia e 3 meses. */
 export const RECHECK_MAX_DAYS = 90;
 
+/** Uma versão lançada há menos dias do que isto não se estuda: espera (as primeiras correções saem nestes dias). */
+export const FRESH_RELEASE_DAYS = 7;
+
 /** Um ponto da tentativa que ainda ninguém validou. */
 export const PENDING_EVIDENCE = 'por validar';
 

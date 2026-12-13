@@ -30,6 +30,7 @@ const account: ConnectedAccount = {
   username: 'admin',
   isAdmin: true,
   apiClientId: 'client-id',
+  tlsFingerprint: 'AA:BB',
   appVersion: '1.0',
   appLatestVersion: null,
   appLatestUrl: null,

@@ -11,7 +11,7 @@ import {
   WorkflowNode,
 } from '../workflow.types';
 
-const MAX_NODES = 60;
+const MAX_NODES = 100;
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown, max: number) =>

@@ -32,6 +32,7 @@ import {
   SaveModuleDto,
   SaveProjectDto,
   SaveStateDto,
+  TaskTimerDto,
   SaveTaskDto,
 } from './dto/board.dto';
 
@@ -59,6 +60,12 @@ export class BoardController {
   @Get('attention')
   attention(@Req() req: AuthedRequest) {
     return this.work.attention(req.user.id);
+  }
+
+  /** Os timers das tarefas, do mais próximo (os Disparos mostram-nos com os disparos). */
+  @Get('timers')
+  timers(@Req() req: AuthedRequest) {
+    return this.board.timers(req.user.id);
   }
 
   // ── Projetos, colunas e módulos ──
@@ -182,6 +189,26 @@ export class BoardController {
     @Req() req: AuthedRequest,
   ) {
     return this.board.updateTask(req.user.id, id, toTask(dto), 'user');
+  }
+
+  /** Põe o timer da tarefa: na data e hora passa sozinha para a coluna escolhida. */
+  @Post('tasks/:id/timer')
+  setTimer(
+    @Param('id') id: string,
+    @Body() dto: TaskTimerDto,
+    @Req() req: AuthedRequest,
+  ) {
+    return this.board.setTimer(
+      req.user.id,
+      id,
+      { at: new Date(dto.at), stateId: dto.stateId },
+      'user',
+    );
+  }
+
+  @Delete('tasks/:id/timer')
+  removeTimer(@Param('id') id: string, @Req() req: AuthedRequest) {
+    return this.board.setTimer(req.user.id, id, null, 'user');
   }
 
   @Delete('tasks/:id')

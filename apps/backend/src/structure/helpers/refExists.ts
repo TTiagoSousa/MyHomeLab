@@ -24,6 +24,17 @@ export function refExists(
       return inventory.routers.some((router) => router.id === ref.id);
     case 'app':
       return inventory.apps.some((app) => app.id === ref.id);
+    case 'database': {
+      const colon = ref.id.indexOf(':');
+      const appId = ref.id.slice(0, colon);
+      const name = ref.id.slice(colon + 1);
+      return (
+        colon > 0 &&
+        inventory.apps.some(
+          (app) => app.id === appId && (app.databases ?? []).includes(name),
+        )
+      );
+    }
     case 'device':
       // Sem a lista de aparelhos de algum router (não foi pedida ao gravar, ou o router
       // não respondeu) não se sabe: um MAC válido fica. Antes, gravar o diagrama pela

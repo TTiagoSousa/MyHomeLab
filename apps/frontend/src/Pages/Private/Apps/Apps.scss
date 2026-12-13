@@ -906,13 +906,24 @@
     font-size: 12.5px;
   }
 
+  .Apps_custom_add{
+    @include Mixin.Ghost_Button;
+    flex-shrink: 0;
+    height: 34px;
+    padding: 0 14px 0 11px;
+    color: var(--accent-bright);
+    border-color: var(--accent);
+
+    svg{ width: 14px; height: 14px; }
+  }
+
   .Apps_filters{
     display: grid;
-    grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
     gap: 8px;
 
     @media (max-width: Breakpoint.$tablet){
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
 
       .Apps_search{ grid-column: 1 / -1; }
     }

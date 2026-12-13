@@ -101,7 +101,11 @@
       "loadingMachines": "A carregar máquinas…",
       "testing": "A guardar e testar…",
       "save": "Guardar e testar"
-    }
+    },
+    "runsIn": "no {{name}}",
+    "customApp": "app personalizada",
+    "customGroup_one": "{{count}} app personalizada",
+    "customGroup_other": "{{count}} apps personalizadas"
   },
   "disks": {
     "title_one": "Discos ({{count}})",
@@ -135,7 +139,7 @@
     "title": "Backups",
     "add": "Criar backup automático",
     "noDestination": "Para fazer backups, primeiro diz onde os guardar.",
-    "createDestination": "Criar destino em Apps ligadas",
+    "createDestination": "Criar destino no Admin",
     "paused": "automático desligado",
     "never": "Ainda não correu.",
     "lastOk": "Último: {{date}} · {{file}} · {{size}}",

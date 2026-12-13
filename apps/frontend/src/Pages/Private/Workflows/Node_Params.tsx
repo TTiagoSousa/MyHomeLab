@@ -38,6 +38,12 @@ import { NEXTCLOUD_GROUPS, NEXTCLOUD_OPERATIONS, NEXTCLOUD_UPDATE_GROUPS, nextcl
 import { FORGEJO_GROUPS, FORGEJO_OPERATIONS, forgejoOperation } from './forgejoCatalog';
 import { DISPATCHARR_GROUPS, DISPATCHARR_OPERATIONS, dispatcharrOperation } from './dispatcharrCatalog';
 import { GAMETRACKER_GROUPS, GAMETRACKER_OPERATIONS, gameTrackerOperation } from './gametrackerCatalog';
+import { IMMICH_GROUPS, IMMICH_OPERATIONS, immichOperation } from './immichCatalog';
+import { CLICKHOUSE_GROUPS, CLICKHOUSE_OPERATIONS, clickhouseOperation } from './clickhouseCatalog';
+import { NGINX_GROUPS, NGINX_OPERATIONS, nginxOperation } from './nginxCatalog';
+import { PBS_GROUPS, PBS_OPERATIONS, pbsOperation } from './pbsCatalog';
+import { COOLIFY_GROUPS, COOLIFY_OPERATIONS, coolifyOperation } from './coolifyCatalog';
+import Clickhouse_Databases from './Clickhouse_Databases';
 import { HA_CONFIG_KINDS, HA_GROUPS, HA_OPERATIONS, HA_PERIODS, HA_REGISTRIES, HA_UPDATE_GROUPS, haOperation } from './homeAssistantCatalog';
 import { Account_Picker, Check_Field, Docs_Picker, Field, Segmented, Template_Field, type Data_Source } from './Workflow_Fields';
 
@@ -54,6 +60,7 @@ const REPEATS = ['DAILY', 'WEEKLY', 'MONTHLY', 'ONCE'];
 const WEEKDAYS = ['1', '2', '3', '4', '5', '6', '7'];
 const SCOPES = ['today', 'unread', 'inbox', 'query'];
 const UNITS = ['minutes', 'hours', 'days'];
+const BOARD_OPS = ['task.create', 'task.move', 'task.timer'];
 const EVERY = [5, 10, 15, 30, 60, 120, 360, 720, 1440];
 
 const toLocalInput = (iso: string) => {
@@ -671,6 +678,7 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
           </>
         )}
         <Check_Field id={field('onlyNew')} label={t('panel.ping.onlyNew')} hint={t('panel.ping.onlyNewHint')} checked={config.onlyNew !== false} onChange={(onlyNew) => set({ onlyNew })} />
+        <Check_Field id={field('closeBack')} label={t('panel.ping.closeBack')} hint={t('panel.ping.closeBackHint')} checked={config.closeBack !== false} onChange={(closeBack) => set({ closeBack })} />
       </>
     );
   };
@@ -693,6 +701,122 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
           <Global_Dropdown value={text('accountId')} onChange={(accountId) => set({ accountId })} options={[{ value: '', label: t('panel.gametracker.onlyOne') }, ...accounts.map((app) => ({ value: app.id, label: app.label }))]} />
         </Field>
         {operation.write && <p className='Workflow_Warning'>{t('panel.gametracker.writeWarning')}</p>}
+      </>
+    );
+  };
+
+  const renderImmich = () => {
+    const operation = immichOperation(config.operation);
+    const accounts = options.apps.filter((app) => app.provider === 'IMMICH');
+    return (
+      <>
+        <Field label={t('panel.gmail.operation')}>
+          <Global_Dropdown
+            value={operation.op}
+            onChange={(value) => set({ operation: value })}
+            options={IMMICH_GROUPS.flatMap((group) => IMMICH_OPERATIONS.filter((item) => item.group === group).map((item) => ({ value: item.op, label: `${t(`immichGroups.${group}`)} · ${t(`immichOps.${item.op}`)}` })))}
+            maxVisibleOptions={8}
+          />
+        </Field>
+        <p className='Workflow_Panel_Hint'>{t(`panel.immich.hints.${operation.op}`)}</p>
+        <Field label={t('panel.immich.account')} hint={t('panel.immich.accountHint')}>
+          <Global_Dropdown value={text('accountId')} onChange={(accountId) => set({ accountId })} options={[{ value: '', label: t('panel.immich.onlyOne') }, ...accounts.map((app) => ({ value: app.id, label: app.label }))]} />
+        </Field>
+        {operation.write && <p className='Workflow_Warning'>{t('panel.immich.writeWarning')}</p>}
+      </>
+    );
+  };
+
+  const renderClickhouse = () => {
+    const operation = clickhouseOperation(config.operation);
+    const accounts = options.apps.filter((app) => app.provider === 'CLICKHOUSE');
+    return (
+      <>
+        <Field label={t('panel.gmail.operation')}>
+          <Global_Dropdown
+            value={operation.op}
+            onChange={(value) => set({ operation: value })}
+            options={CLICKHOUSE_GROUPS.flatMap((group) => CLICKHOUSE_OPERATIONS.filter((item) => item.group === group).map((item) => ({ value: item.op, label: `${t(`clickhouseGroups.${group}`)} · ${t(`clickhouseOps.${item.op}`)}` })))}
+            maxVisibleOptions={8}
+          />
+        </Field>
+        <p className='Workflow_Panel_Hint'>{t(`panel.clickhouse.hints.${operation.op}`)}</p>
+        <Field label={t('panel.clickhouse.account')} hint={t('panel.clickhouse.accountHint')}>
+          <Global_Dropdown value={text('accountId')} onChange={(accountId) => set({ accountId })} options={[{ value: '', label: t('panel.clickhouse.onlyOne') }, ...accounts.map((app) => ({ value: app.id, label: app.label }))]} />
+        </Field>
+        {operation.op === 'databases.ping' && <Clickhouse_Databases accountId={text('accountId') || (accounts.length === 1 ? accounts[0].id : undefined)} selected={configList(config, 'databases')} onChange={(databases) => set({ databases })} />}
+        {operation.write && <p className='Workflow_Warning'>{t('panel.clickhouse.writeWarning')}</p>}
+      </>
+    );
+  };
+
+  const renderNginx = () => {
+    const operation = nginxOperation(config.operation);
+    const accounts = options.apps.filter((app) => app.provider === 'NGINX_PROXY_MANAGER');
+    return (
+      <>
+        <Field label={t('panel.gmail.operation')}>
+          <Global_Dropdown
+            value={operation.op}
+            onChange={(value) => set({ operation: value })}
+            options={NGINX_GROUPS.flatMap((group) => NGINX_OPERATIONS.filter((item) => item.group === group).map((item) => ({ value: item.op, label: `${t(`nginxGroups.${group}`)} · ${t(`nginxOps.${item.op}`)}` })))}
+            maxVisibleOptions={8}
+          />
+        </Field>
+        <p className='Workflow_Panel_Hint'>{t(`panel.nginx.hints.${operation.op}`)}</p>
+        <Field label={t('panel.nginx.account')} hint={t('panel.nginx.accountHint')}>
+          <Global_Dropdown value={text('accountId')} onChange={(accountId) => set({ accountId })} options={[{ value: '', label: t('panel.nginx.onlyOne') }, ...accounts.map((app) => ({ value: app.id, label: app.label }))]} />
+        </Field>
+        {operation.write && <p className='Workflow_Warning'>{t('panel.nginx.writeWarning')}</p>}
+      </>
+    );
+  };
+
+  const renderCoolify = () => {
+    const operation = coolifyOperation(config.operation);
+    const accounts = options.apps.filter((app) => app.provider === 'COOLIFY');
+    return (
+      <>
+        <Field label={t('panel.gmail.operation')}>
+          <Global_Dropdown
+            value={operation.op}
+            onChange={(value) => set({ operation: value })}
+            options={COOLIFY_GROUPS.flatMap((group) => COOLIFY_OPERATIONS.filter((item) => item.group === group).map((item) => ({ value: item.op, label: `${t(`coolifyGroups.${group}`)} · ${t(`coolifyOps.${item.op}`)}` })))}
+            maxVisibleOptions={8}
+          />
+        </Field>
+        <p className='Workflow_Panel_Hint'>{t(`panel.coolify.hints.${operation.op}`)}</p>
+        <Field label={t('panel.coolify.account')} hint={t('panel.coolify.accountHint')}>
+          <Global_Dropdown value={text('accountId')} onChange={(accountId) => set({ accountId })} options={[{ value: '', label: t('panel.coolify.onlyOne') }, ...accounts.map((app) => ({ value: app.id, label: app.label }))]} />
+        </Field>
+        {operation.write && <p className='Workflow_Warning'>{t('panel.coolify.writeWarning')}</p>}
+      </>
+    );
+  };
+
+  const renderPbs = () => {
+    const operation = pbsOperation(config.operation);
+    const accounts = options.apps.filter((app) => app.provider === 'PBS');
+    return (
+      <>
+        <Field label={t('panel.gmail.operation')}>
+          <Global_Dropdown
+            value={operation.op}
+            onChange={(value) => set({ operation: value })}
+            options={PBS_GROUPS.flatMap((group) => PBS_OPERATIONS.filter((item) => item.group === group).map((item) => ({ value: item.op, label: `${t(`pbsGroups.${group}`)} · ${t(`pbsOps.${item.op}`)}` })))}
+            maxVisibleOptions={8}
+          />
+        </Field>
+        <p className='Workflow_Panel_Hint'>{t(`panel.pbs.hints.${operation.op}`)}</p>
+        <Field label={t('panel.pbs.account')} hint={t('panel.pbs.accountHint')}>
+          <Global_Dropdown value={text('accountId')} onChange={(accountId) => set({ accountId })} options={[{ value: '', label: t('panel.pbs.onlyOne') }, ...accounts.map((app) => ({ value: app.id, label: app.label }))]} />
+        </Field>
+        {operation.group === 'server' && (
+          <Field label={t('panel.pbs.fullPercent')} hint={t('panel.pbs.fullPercentHint')}>
+            {numberInput('fullPercent', 85, 1, 100)}
+          </Field>
+        )}
+        {operation.write && <p className='Workflow_Warning'>{t('panel.pbs.writeWarning')}</p>}
       </>
     );
   };
@@ -917,6 +1041,16 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
         return renderDispatcharr();
       case 'gametracker':
         return renderGameTracker();
+      case 'immich':
+        return renderImmich();
+      case 'clickhouse':
+        return renderClickhouse();
+      case 'nginx':
+        return renderNginx();
+      case 'coolify':
+        return renderCoolify();
+      case 'pbs':
+        return renderPbs();
       case 'ping':
         return renderPing();
       case 'doc':
@@ -1066,9 +1200,30 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
         return (
           <>
             <Field label={t('panel.board.operation')}>
-              <Segmented options={['task.create', 'task.move'].map((value) => ({ value, label: t(`panel.board.ops.${value === 'task.move' ? 'move' : 'create'}`) }))} value={text('operation') === 'task.move' ? 'task.move' : 'task.create'} onChange={(value) => set({ operation: value })} />
+              <Segmented options={BOARD_OPS.map((value) => ({ value, label: t(`panel.board.ops.${value.slice(5)}`) }))} value={BOARD_OPS.includes(text('operation')) ? text('operation') : 'task.create'} onChange={(value) => set({ operation: value })} />
             </Field>
-            {text('operation') === 'task.move' ? (
+            {text('operation') === 'task.timer' ? (
+              <>
+                {renderColumnPicker(t('panel.board.timerTo'))}
+                {template('taskId', t('panel.board.taskId'), 1, t('panel.board.taskIdHint'), '{{pegar.taskId}}')}
+                <Field label={t('panel.board.timerWhen')}>
+                  <Segmented options={['in', 'at'].map((value) => ({ value, label: t(`panel.board.timerModes.${value}`) }))} value={text('timerMode') === 'at' ? 'at' : 'in'} onChange={(timerMode) => set({ timerMode })} />
+                </Field>
+                {text('timerMode') === 'at' ? (
+                  template('at', t('panel.board.timerAt'), 1, t('panel.board.timerAtHint'), '2026-12-20 09:00')
+                ) : (
+                  <div className='Workflow_Row'>
+                    <Field label={t('panel.wait.amount')} id={field('amount')}>
+                      {numberInput('amount', 7, 1)}
+                    </Field>
+                    <Field label={t('panel.wait.unit')}>
+                      <Global_Dropdown value={text('unit') || 'days'} onChange={(unit) => set({ unit })} options={UNITS.map((value) => ({ value, label: t(`panel.wait.units.${value}`) }))} />
+                    </Field>
+                  </div>
+                )}
+                <p className='Workflow_Note'>{t('panel.board.timerNote')}</p>
+              </>
+            ) : text('operation') === 'task.move' ? (
               <>
                 {renderColumnPicker(t('panel.board.moveTo'))}
                 {template('taskId', t('panel.board.taskId'), 1, t('panel.board.taskIdHint'), '{{pegar.taskId}}')}

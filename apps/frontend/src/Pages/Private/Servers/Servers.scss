@@ -375,6 +375,13 @@
     .Servers_collapse_inner{ padding-top: 14px; }
   }
 
+  .Servers_monitors_group{
+    display: block;
+    margin: 16px 0 8px;
+    @include Mixin.Hud_Label(9px);
+    color: var(--text-soft);
+  }
+
   .Servers_monitors_head{
     display: flex;
     align-items: center;

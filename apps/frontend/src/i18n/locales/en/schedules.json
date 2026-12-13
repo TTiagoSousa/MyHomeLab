@@ -143,5 +143,17 @@
     "history": "History",
     "historyHint": "The last times it ran, with what the agent answered."
   },
-  "notifies": "Alerts you"
+  "notifies": "Alerts you",
+  "timers": {
+    "count_one": "{{count}} task timer",
+    "count_other": "{{count}} task timers",
+    "intro": "Cards that move to another column by themselves on a date, with no agent. Moving the card before then clears the timer.",
+    "task": "Card",
+    "move": "Move",
+    "when": "When",
+    "by": "Set by",
+    "fromTo": "{{from}} → {{to}}",
+    "byColumn": "Column rule",
+    "byYou": "You"
+  }
 }

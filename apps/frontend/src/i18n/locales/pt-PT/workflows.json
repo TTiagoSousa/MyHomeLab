@@ -315,7 +315,8 @@
     "anyTime": "a qualquer hora",
     "waitUpTo_one": "espera até {{count}} h",
     "waitUpTo_other": "espera até {{count}} h",
-    "moveTo": "para {{column}}"
+    "moveTo": "para {{column}}",
+    "timerTo": "timer → {{column}}"
   },
   "agenda": {
     "intro": "Tudo o que corre a uma hora: os workflows, os disparos dos agentes e as execuções paradas num Esperar.",
@@ -539,13 +540,23 @@
       "operation": "O que faz",
       "ops": {
         "create": "Criar tarefa",
-        "move": "Mover tarefa para coluna"
+        "move": "Mover tarefa para coluna",
+        "timer": "Pôr timer"
       },
       "moveTo": "Para a coluna",
       "chooseState": "Escolhe a coluna",
       "taskId": "Tarefa",
       "taskIdHint": "A tarefa de um passo de trás (a ficha taskId do \"Pegar a próxima da coluna\").",
-      "moveNote": "Move como MyHomeLab: a ligação da coluna às atualizações (ex.: aprovar a instalação) só corre quando és tu a arrastar."
+      "moveNote": "Move como MyHomeLab: a ligação da coluna às atualizações (ex.: aprovar a instalação) só corre quando és tu a arrastar.",
+      "timerTo": "Vai para a coluna",
+      "timerWhen": "Quando",
+      "timerModes": {
+        "in": "Daqui a",
+        "at": "Numa data"
+      },
+      "timerAt": "Data e hora",
+      "timerAtHint": "Aceita templates de passos anteriores; \"AAAA-MM-DD HH:MM\" na hora de Portugal, ou só o dia (às 09:00).",
+      "timerNote": "Na data a tarefa passa sozinha para essa coluna, como se alguém a mudasse: os workflows dessa coluna começam. Mudar a tarefa de coluna antes apaga o timer."
     },
     "wait": {
       "amount": "Quanto",
@@ -798,7 +809,12 @@
         "NEXTCLOUD": "Nextcloud",
         "FORGEJO": "Forgejo",
         "DISPATCHARR": "Dispatcharr",
-        "GAMETRACKER": "GamesTracker"
+        "GAMETRACKER": "GamesTracker",
+        "IMMICH": "Immich",
+        "CLICKHOUSE": "ClickHouse",
+        "NGINX_PROXY_MANAGER": "Nginx Proxy Manager",
+        "COOLIFY": "Coolify",
+        "PBS": "PBS"
       },
       "partsLabel": "Partes",
       "partsHint": "Nenhuma marcada é a própria app.",
@@ -1095,6 +1111,62 @@
       "onlyOne": "O único ligado",
       "writeWarning": "Este passo abre atualizações em Espera por estudo. Num \"Testar passo\" simulado não corre a sério."
     },
+    "immich": {
+      "hints": {
+        "status.get": "A versão do Immich, a conta da chave de API (e se é administradora) e quantas fotos e vídeos tem.",
+        "updates.list": "A versão instalada e a mais recente (as releases no GitHub), lidas agora, tal como no \"Ver atualizações\" da app. Não grava nada.",
+        "updates.open": "Vê se há versão nova e abre-a em Espera por estudo, na sua tarefa. Instalar é dos workflows das atualizações (na máquina do Immich, com snapshot)."
+      },
+      "account": "Immich",
+      "accountHint": "O Immich ligado em Apps ligadas.",
+      "onlyOne": "O único ligado",
+      "writeWarning": "Este passo abre atualizações em Espera por estudo. Num \"Testar passo\" simulado não corre a sério."
+    },
+    "clickhouse": {
+      "hints": {
+        "status.get": "A versão do ClickHouse, o utilizador ligado e quantas bases de dados criadas tem.",
+        "databases.list": "As bases de dados criadas (sem as do sistema), com as tabelas, as linhas e o espaço.",
+        "databases.ping": "Testa as bases escolhidas, ou todas: o servidor tem de responder e cada base tem de existir. As que falham vão em «down», para os passos seguintes avisarem.",
+        "updates.list": "A versão instalada e a correção mais recente da mesma linha, lidas agora, tal como no \"Ver atualizações\" da app. Não grava nada.",
+        "updates.open": "Vê se há correção nova e abre-a em Espera por estudo, na sua tarefa. Instalar é dos workflows das atualizações (na máquina do ClickHouse, com snapshot)."
+      },
+      "account": "ClickHouse",
+      "accountHint": "O ClickHouse ligado em Apps ligadas.",
+      "onlyOne": "O único ligado",
+      "writeWarning": "Este passo abre atualizações em Espera por estudo. Num \"Testar passo\" simulado não corre a sério.",
+      "databases": "Bases de dados",
+      "databasesHint": "Todas = as que existirem em cada volta, incluindo as que criares depois.",
+      "loadingDatabases": "A ler as bases de dados…",
+      "databasesPicker": {
+        "allAccounts": "Todas ({{count}})",
+        "onlyThese": "Só estas",
+        "chosenCount": "{{count}} de {{total}}",
+        "noneChosen": "Escolhe pelo menos uma"
+      }
+    },
+    "nginx": {
+      "hints": {
+        "status.get": "A versão do Nginx Proxy Manager, a conta ligada, quantos proxy hosts e certificados tem e os certificados que acabam nos próximos 14 dias.",
+        "updates.list": "A versão instalada e a mais recente (as releases no GitHub), lidas agora, tal como no \"Ver atualizações\" da app. Não grava nada.",
+        "updates.open": "Vê se há versão nova e abre-a em Espera por estudo, na sua tarefa. Instalar é dos workflows das atualizações (na máquina do Nginx Proxy Manager, com snapshot)."
+      },
+      "account": "Nginx Proxy Manager",
+      "accountHint": "O Nginx Proxy Manager ligado em Apps ligadas.",
+      "onlyOne": "O único ligado",
+      "writeWarning": "Este passo abre atualizações em Espera por estudo. Num \"Testar passo\" simulado não corre a sério."
+    },
+    "coolify": {
+      "hints": {
+        "status.get": "A versão do Coolify, quantos servidores e recursos tem e os recursos em baixo.",
+        "resources.list": "As aplicações, os serviços e as bases de dados do Coolify, cada um com o estado. Os parados ou doentes vão em down, para o Se → Para cada → Notificar / Tarefas.",
+        "updates.list": "A versão instalada e a mais recente (as releases no GitHub), lidas agora, tal como no \"Ver atualizações\" da app. Não grava nada.",
+        "updates.open": "Vê se há versão nova e abre-a em Espera por estudo, na sua tarefa. Instalar é dos workflows das atualizações (na máquina do Coolify, com snapshot)."
+      },
+      "account": "Coolify",
+      "accountHint": "O Coolify ligado em Apps ligadas.",
+      "onlyOne": "O único ligado",
+      "writeWarning": "Este passo abre atualizações em Espera por estudo. Num \"Testar passo\" simulado não corre a sério."
+    },
     "ping": {
       "mode": "O que testar",
       "modes": {
@@ -1128,13 +1200,29 @@
       "todoParent": "Sub-lista",
       "todoParentHint": "Uma sub-lista da lista, com este nome, criada se não existir; as tarefas ficam nela. Vazio: direto na lista.",
       "onlyNew": "Só quedas novas",
-      "onlyNewHint": "Um serviço com a notificação ou a tarefa ainda abertas já está em baixo: não se repete. Quem resolve fecha-as."
+      "onlyNewHint": "Um serviço com a notificação ou a tarefa ainda abertas já está em baixo: não se repete. Quem resolve fecha-as.",
+      "closeBack": "Fechar quando volta",
+      "closeBackHint": "Quando um serviço volta a responder, fecha as notificações e as tarefas dele e passa para feita a tarefa do quadro que ainda está na coluna."
     },
     "skipIfExists": {
       "label": "Só se não existir",
       "notify": "Não cria o aviso se já houver um aberto com o mesmo título.",
       "todo": "Não cria a tarefa se já houver uma por fazer com o mesmo título.",
       "board": "Não cria a tarefa se já houver uma aberta com o mesmo título neste projeto."
+    },
+    "pbs": {
+      "hints": {
+        "status.get": "A versão do PBS, o tempo ligado e os datastores quase cheios (ou com erro).",
+        "datastores.list": "Os datastores do PBS com o espaço usado. Os que passam do limite ou dão erro vão em full, para o Se → Para cada → Notificar / Tarefas.",
+        "updates.list": "A versão instalada e a mais recente no repositório da Proxmox (na mesma major), como no «Ver atualizações» da app.",
+        "updates.open": "Abre a versão nova do PBS em Espera por estudo, na sua tarefa. Não instala nada."
+      },
+      "account": "PBS",
+      "accountHint": "O PBS ligado em Apps ligadas → PBS.",
+      "onlyOne": "O único ligado",
+      "fullPercent": "Quase cheio a partir de (%)",
+      "fullPercentHint": "Um datastore com este uso ou mais vai em full.",
+      "writeWarning": "Este passo abre uma atualização para estudo (muda o quadro)."
     }
   },
   "picker": {
@@ -1202,7 +1290,17 @@
       "dispatcharrRead": "Lê do Dispatcharr, sem mudar nada",
       "dispatcharrWrite": "Abre a atualização do Dispatcharr para estudo",
       "gametrackerRead": "Lê do GamesTracker, sem mudar nada",
-      "gametrackerWrite": "Abre a atualização do GamesTracker para estudo"
+      "immichRead": "Lê do Immich, sem mudar nada",
+      "gametrackerWrite": "Abre a atualização do GamesTracker para estudo",
+      "immichWrite": "Abre a atualização do Immich para estudo",
+      "clickhouseRead": "Lê do ClickHouse, sem mudar nada",
+      "clickhouseWrite": "Abre a atualização do ClickHouse para estudo",
+      "nginxRead": "Lê do Nginx Proxy Manager, sem mudar nada",
+      "nginxWrite": "Abre a atualização do Nginx Proxy Manager para estudo",
+      "coolifyRead": "Lê do Coolify, sem mudar nada",
+      "coolifyWrite": "Abre a atualização do Coolify para estudo",
+      "pbsRead": "Lê do PBS, sem mudar nada",
+      "pbsWrite": "Abre a atualização do PBS para estudo"
     },
     "proxmoxHint": "{{count}} ações: CTs e VMs, snapshots, storage, discos e atualizações",
     "homeassistantHint": "{{count}} ações: estados, serviços, automações, atualizações, backups…",
@@ -1213,7 +1311,12 @@
     "nextcloudHint": "{{count}} ações: apps, atualizações…",
     "forgejoHint": "{{count}} ações: versão, atualizações…",
     "dispatcharrHint": "{{count}} ações: versão, atualizações…",
-    "gametrackerHint": "{{count}} ações: versão, atualizações…"
+    "gametrackerHint": "{{count}} ações: versão, atualizações…",
+    "immichHint": "{{count}} ações: versão, atualizações…",
+    "clickhouseHint": "{{count}} ações: bases de dados, ping, atualizações…",
+    "nginxHint": "{{count}} ações: versão, certificados, atualizações…",
+    "coolifyHint": "{{count}} ações: versão, recursos, atualizações…",
+    "pbsHint": "{{count}} ações: versão, datastores, atualizações…"
   },
   "gmailGroups": {
     "messages": "Mensagens",
@@ -1297,7 +1400,12 @@
     "nextcloud": "Nextcloud",
     "forgejo": "Forgejo",
     "dispatcharr": "Dispatcharr",
-    "gametracker": "GamesTracker"
+    "gametracker": "GamesTracker",
+    "immich": "Immich",
+    "clickhouse": "ClickHouse",
+    "nginx": "Nginx Proxy Manager",
+    "coolify": "Coolify",
+    "pbs": "PBS"
   },
   "ndv": {
     "input": "Entrada",
@@ -1725,11 +1833,51 @@
     "updates.list": "Ver atualizações",
     "updates.open": "Abrir para estudo"
   },
+  "immichOps": {
+    "status.get": "Estado e versão",
+    "updates.list": "Ver atualizações",
+    "updates.open": "Abrir para estudo"
+  },
+  "clickhouseOps": {
+    "status.get": "Estado e versão",
+    "databases.list": "Bases de dados",
+    "databases.ping": "Ping às bases de dados",
+    "updates.list": "Ver atualizações",
+    "updates.open": "Abrir para estudo"
+  },
+  "nginxOps": {
+    "status.get": "Estado e versão",
+    "updates.list": "Ver atualizações",
+    "updates.open": "Abrir para estudo"
+  },
+  "coolifyOps": {
+    "status.get": "Estado e versão",
+    "resources.list": "Estado dos recursos",
+    "updates.list": "Ver atualizações",
+    "updates.open": "Abrir para estudo"
+  },
   "dispatcharrGroups": {
     "server": "Servidor",
     "updates": "Atualizações"
   },
   "gametrackerGroups": {
+    "server": "Servidor",
+    "updates": "Atualizações"
+  },
+  "immichGroups": {
+    "server": "Servidor",
+    "updates": "Atualizações"
+  },
+  "clickhouseGroups": {
+    "server": "Servidor",
+    "databases": "Bases de dados",
+    "updates": "Atualizações"
+  },
+  "nginxGroups": {
+    "server": "Servidor",
+    "updates": "Atualizações"
+  },
+  "coolifyGroups": {
     "server": "Servidor",
     "updates": "Atualizações"
   },
@@ -1765,5 +1913,15 @@
     "manage": "Gerir etiquetas",
     "field": "Etiquetas",
     "hint": "Servem para filtrar a lista. Apagar uma etiqueta tira-a de todos os workflows."
+  },
+  "pbsOps": {
+    "status.get": "Estado e versão",
+    "datastores.list": "Espaço dos datastores",
+    "updates.list": "Ver atualizações",
+    "updates.open": "Abrir para estudo"
+  },
+  "pbsGroups": {
+    "server": "Servidor",
+    "updates": "Atualizações"
   }
 }

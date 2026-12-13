@@ -60,6 +60,12 @@ export const useBoardTask = (taskId: string | undefined) => {
   const saveTask = (payload: TaskPayload) =>
     run(() => http.patch(End_Points.Board_Task_Endpoint(taskId!), payload, { withCredentials: true }));
 
+  const setTimer = (at: string, stateId: string) =>
+    run(() => http.post(End_Points.Board_Task_Timer_Endpoint(taskId!), { at, stateId }, { withCredentials: true }), 'tasks:alerts.timerSet');
+
+  const removeTimer = () =>
+    run(() => http.delete(End_Points.Board_Task_Timer_Endpoint(taskId!), { withCredentials: true }), 'tasks:alerts.timerRemoved');
+
   const deleteTask = () =>
     run(() => http.delete(End_Points.Board_Task_Endpoint(taskId!), { withCredentials: true }), 'tasks:alerts.taskDeleted');
 
@@ -100,6 +106,8 @@ export const useBoardTask = (taskId: string | undefined) => {
     error,
     fetchTask,
     saveTask,
+    setTimer,
+    removeTimer,
     deleteTask,
     addComment,
     addLink,

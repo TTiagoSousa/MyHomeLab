@@ -23,7 +23,14 @@ const RETRY_AFTER_MS = 10_000;
 
 const withServer = {
   serverConnection: { select: { id: true, name: true } },
-  account: { select: { id: true, provider: true, displayName: true } },
+  account: {
+    select: {
+      id: true,
+      provider: true,
+      displayName: true,
+      hostAccount: { select: { provider: true, displayName: true } },
+    },
+  },
 };
 
 type MonitorWithServer = Prisma.ServiceMonitorGetPayload<{
@@ -40,7 +47,15 @@ const toView = (monitor: MonitorWithServer) => ({
   guestName: monitor.guestName,
   guestMissing: monitor.guestMissing,
   app: monitor.account
-    ? { id: monitor.account.id, name: appLabel(monitor.account) }
+    ? {
+        id: monitor.account.id,
+        name: appLabel(monitor.account),
+        provider: monitor.account.provider,
+        // A app onde corre (o Coolify de uma app personalizada), para a lista dizer "no Coolify".
+        hostName: monitor.account.hostAccount
+          ? appLabel(monitor.account.hostAccount)
+          : null,
+      }
     : null,
   downTaskId: monitor.downTaskId,
   status: monitor.status,

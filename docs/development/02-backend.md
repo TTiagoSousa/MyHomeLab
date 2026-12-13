@@ -132,6 +132,13 @@ for (const account of dueAccounts) {
 }
 ```
 
+Board timers: `BoardTimerScheduler` ("Timers das tarefas", every minute) calls
+`BoardService.runTimers`, which moves each task whose timer is due (`timerAt`) and each task due
+(`dueDate`) in a column whose rule says "on the due date". A column rule (`BoardState.timerStateId`
++ `timerDays`) gives every task that enters it a timer (N days, or the due date). The workflow
+board step has a "Set timer" operation (`task.timer`) and the agent sets one through
+`board_update` (`timer_state`, `timer_at`, `timer_off`).
+
 The `finally` matters: a failing account must not retry in a tight loop. Filter by provider
 before the loop. Schedulers assume a single backend instance (no distributed lock).
 
@@ -317,7 +324,7 @@ and spaces, so `{{set.Ação}}` reads the `Acao` that **Set values** writes.
   **Atualizações das apps** (`apps-updates`) only detects: every 6 hours, one branch per HA update
   group (system, apps/add-ons, HACS, firmware, other integrations) and two Proxmox branches (the
   Proxmox VE version and the system packages) and one openGym and one TREK branch check and open the new
-  versions in *Waiting for study*, one task per update (also one AdGuard branch and two Nextcloud branches: Nextcloud itself and its apps, each app in its own task, one Forgejo branch, one Dispatcharr branch and one GamesTracker branch); nothing is installed. Branches end without a `stop`, which would end the whole run.
+  versions in *Waiting for study*, one task per update (also one AdGuard branch and two Nextcloud branches: Nextcloud itself and its apps, each app in its own task, one Forgejo branch, one Dispatcharr branch, one GamesTracker branch, one Immich branch and one ClickHouse branch); nothing is installed. Branches end without a `stop`, which would end the whole run.
 - `opengym` (`nodes/runOpenGym.ts`, operations in `openGymOperations.ts`, no AI): the paired openGym
   profile (`accountId`; empty when only one is connected). Server and profile (`health.get`,
   `profile.get`), routines and the weekly plan (`routines.list`, `week.get`, `exercises.search` in the
@@ -388,10 +395,58 @@ and spaces, so `{{set.Ação}}` reads the `Acao` that **Set values** writes.
   restarts) takes it through study, decision, checks and the usual install on the GamesTracker
   machine ("Where it runs") with `update_prepare` / `update_run`, a snapshot before and a rollback
   to it when the run fails.
+- `immich` (`nodes/runImmich.ts`, operations in `immichOperations.ts`, no AI): the connected Immich
+  (`accountId`; empty when only one is connected), with the stored API key. `status.get` (the version
+  from `/api/server/version`, the key's user, whether it is an admin and the number of photos and
+  videos) and updates: `updates.list` reads the installed and latest versions through the Immich
+  entry of `VERSION_SOURCES` (`/api/server/version` and the GitHub releases); `updates.open` runs the
+  `app` check and opens the new version in *Waiting for study*, in its own task. It has a branch in
+  App updates, and the **Atualizar o Immich** template (`immich-install`, every 6 hours, 02:00–06:00
+  window: the containers restart and the database migrates) takes it through study, decision,
+  checks and the usual install on the Immich machine with `docker compose`, a snapshot before and a
+  rollback to it when the run fails, following the Immich rules.
+- `clickhouse` (`nodes/runClickhouse.ts`, operations in `clickhouseOperations.ts`, no AI): the
+  connected ClickHouse (`accountId`; empty when only one is connected), with the stored user and
+  password. `status.get` (version, user, number of databases), `databases.list` (the databases you
+  created, without the system ones, with tables, rows and bytes) and `databases.ping` (`databases`:
+  the chosen ones, or every database that exists on each run when empty; the server has to answer
+  and each database has to exist, the name always quoted; `down` and `downCount` feed the usual
+  If → For each → Notify / Tasks steps, like the Ping step; each database's result is saved in
+  `PingResult` under the key `db:<app id>:<database>`, with no app id so it never paints the app's
+  own box, and with the app's server and guest; when the server does not answer, the known
+  databases are marked down). Updates: `updates.list` reads the
+  latest fix of the installed line through the ClickHouse entry of `VERSION_SOURCES` (moving to a
+  new line is left to the study); `updates.open` opens it in *Waiting for study*. It has a branch
+  in App updates and the **Atualizar o ClickHouse** template (`clickhouse-install`, every 6 hours,
+  02:00–06:00 window).
+- `nginx` (`nodes/runNginx.ts`, operations in `nginxOperations.ts`, no AI): the connected Nginx
+  Proxy Manager (`accountId`, empty when there is only one). `status.get` gives the version, the
+  account, the proxy host and certificate counts and the certificates that expire within 14 days
+  (`expiring`); `updates.list` and `updates.open` work like Immich's, through the Nginx Proxy Manager
+  entry of `VERSION_SOURCES`. It has a branch in App updates and the **Atualizar o Nginx Proxy
+  Manager** template (`nginx-install`, every 6 hours, 02:00–06:00 window).
+- `coolify` (`nodes/runCoolify.ts`, operations in `coolifyOperations.ts`, no AI): the connected
+  Coolify (`accountId`, empty when there is only one). `status.get` gives the version, the server
+  and resource counts and the resources that are down; `resources.list` lists the applications,
+  services and databases with their state (`running` and not `unhealthy` counts as up), with
+  `down`, `downCount`, `ok`, `items` and `text` for If → For each → Notify / Tasks; `updates.list`
+  and `updates.open` work like the other apps, through the Coolify entry of `VERSION_SOURCES`. It
+  has a branch in App updates and the **Atualizar o Coolify** template (`coolify-install`, every 6
+  hours, 02:00–06:00 window).
+- `pbs` (`nodes/runPbs.ts`, operations in `pbsOperations.ts`, no AI): the connected Proxmox Backup
+  Server (`accountId`, empty when there is only one; API token, certificate pinned by fingerprint in
+  `pbs/pbs.client.ts`). `status.get` gives the version, uptime and the datastores that are almost
+  full; `datastores.list` lists the datastores with their space, with `full` (at or above
+  `fullPercent`, default 85, or failing), `fullCount`, `ok`, `items` and `text` for If → For each →
+  Notify / Tasks; `updates.list` and `updates.open` go through the PBS entry of `VERSION_SOURCES`,
+  whose latest version is read from the public Proxmox apt repository (`pbs-no-subscription`) of the
+  same major. Whether the PBS is up comes from the `ping` step (server mode). It has a branch in App
+  updates and the **Atualizar o PBS** template (`pbs-install`, every 6 hours, 02:00–06:00 window).
 - `ping` (`nodes/runPing.ts`, `helpers/pingTargets.ts`, `helpers/pingTitle.ts`, no AI): tests one
   address, a list of addresses (one per line, `https://…` or `host:port`, templates allowed) or the
-  connected apps running on a server (all, or the chosen `accountIds`; the address is the one the
-  service monitor uses), with `attempts` (2) and `retrySeconds` (10) before calling one down. For
+  connected apps running on a server (all, or the chosen `accountIds`; over HTTP at the address the
+  service monitor uses, or over TCP at the host and port of apps that do not speak HTTP, such as a
+  database connected as `postgres://host:port/db`, `helpers/tcpTarget.ts`), with `attempts` (2) and `retrySeconds` (10) before calling one down. For
   each one that is down it can open a `SERVICE_DOWN` notification (`notify`) and a task in Tasks
   (`todo`), in the `todoList` ("Servidores") and in the `todoParent` sub-list ("Serviços em baixo"), both created
   when missing (`TodoService.ensureList` / `ensureSubList`). The title takes
@@ -405,8 +460,12 @@ and spaces, so `{{set.Ação}}` reads the `Acao` that **Set values** writes.
   step creates them does the previous run count. With `onlyNew` (default) it creates only what is
   missing; each item says `notificationOpen` and `taskOpen`. Each tested app's result is also saved
   on its service monitor (`status`, `lastCheckedAt`, latency, error), which has no scheduler of its own
-  and never notifies: outage notifications and tasks come only from workflows. It never closes them:
-  whoever fixes the service does. Outputs `total`, `downCount`, `newCount`, `backCount`, `down`,
+  and never notifies: outage notifications and tasks come only from workflows. With *Close when it is
+  back* (`closeBack`, on by default, `helpers/closeBack.ts`), a service that answers again gets its
+  open outage notifications resolved (this workflow's, by key, and `SERVICE_DOWN` ones for the same
+  app), this workflow's Tasks items marked done with the time it came back, and the board tasks this
+  workflow's Board steps created with the outage title moved to the project's done column, only while
+  they are still in the column they were put in. Outputs `total`, `downCount`, `newCount`, `backCount`, `down`,
   `newDown`, `back` (up again), `ok` and `text`; each item carries `key`, `name`, `url`, `server`,
   `vmid`, `accountId`, `error` and `title`. For a more modular flow, turn `notify` and `todo` off
   and chain If (`{{ping.newCount}}` > 0) → For each (`{{ping.newDown}}`) → Notify and Tasks.
@@ -422,7 +481,7 @@ and spaces, so `{{set.Ação}}` reads the `Acao` that **Set values** writes.
   "Proxmox – atualizar pelo workflow" rules linked to the servers), **Atualizar uma app** (`app-install`), **Atualizar o Home Assistant** (`ha-install`: Core,
   Supervisor and OS), **Atualizar as apps do Home Assistant** (`ha-apps-install`: add-ons),
   **Atualizar o Nextcloud** (`nextcloud-install`) and **Atualizar as apps do Nextcloud**
-  (`nextcloud-apps-install`) **Atualizar o Forgejo** (`forgejo-install`) and **Atualizar o Dispatcharr** (`dispatcharr-install`) and **Atualizar o GamesTracker** (`gametracker-install`); the HA, Nextcloud, Forgejo, Dispatcharr and GamesTracker ones start with their app step checking and
+  (`nextcloud-apps-install`) **Atualizar o Forgejo** (`forgejo-install`) and **Atualizar o Dispatcharr** (`dispatcharr-install`) and **Atualizar o GamesTracker** (`gametracker-install`) and **Atualizar o Immich** (`immich-install`) and **Atualizar o ClickHouse** (`clickhouse-install`) **Atualizar o Nginx Proxy Manager** (`nginx-install`) **Atualizar o Coolify** (`coolify-install`) **Atualizar o PBS** (`pbs-install`); the HA, Nextcloud, Forgejo, Dispatcharr, GamesTracker, Immich and ClickHouse ones start with their app step checking and
   opening the new versions. See
   [App updates](06-app-updates.md#updates-driven-by-a-workflow).
 - `notify` takes an optional `dedupeKey` (e.g. `{{cada.item.serverId}}-{{cada.item.vmid}}`):

@@ -12,7 +12,7 @@ const BRANCH_DROP = 240;
 const NEW_NODES_OFFSET = 160;
 
 const SPINE_KINDS = new Set(['internet', 'router', 'extender', 'switch']);
-const STACKED_KINDS = new Set(['app', 'device']);
+const STACKED_KINDS = new Set(['app', 'database', 'device']);
 
 interface Tree_Node {
   id: string;

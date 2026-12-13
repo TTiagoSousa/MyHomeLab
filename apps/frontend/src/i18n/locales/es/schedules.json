@@ -143,5 +143,17 @@
     "history": "Historial",
     "historyHint": "Las últimas veces que se ejecutó, con lo que respondió el agente."
   },
-  "notifies": "Te avisa"
+  "notifies": "Te avisa",
+  "timers": {
+    "count_one": "{{count}} temporizador de tarea",
+    "count_other": "{{count}} temporizadores de tareas",
+    "intro": "Tarjetas que cambian solas de columna en una fecha, sin agente. Mover la tarjeta antes borra el temporizador.",
+    "task": "Tarjeta",
+    "move": "Cambio",
+    "when": "Cuándo",
+    "by": "Puesto por",
+    "fromTo": "{{from}} → {{to}}",
+    "byColumn": "Regla de la columna",
+    "byYou": "Tú"
+  }
 }

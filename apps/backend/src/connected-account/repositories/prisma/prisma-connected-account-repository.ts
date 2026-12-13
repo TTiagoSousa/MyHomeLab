@@ -103,6 +103,26 @@ export class PrismaConnectedAccountRepository implements ConnectedAccountReposit
     return accounts.map(decryptAccount);
   }
 
+  /**
+   * Quando um Coolify muda de sítio, as apps personalizadas que correm nele e estavam no
+   * mesmo servidor e CT/VM vão com ele (as que foram postas noutro sítio à mão ficam).
+   */
+  async moveHostedCustomApps(
+    hostAccountId: string,
+    from: { serverConnectionId: string | null; guestVmid: number | null },
+    to: { serverConnectionId: string | null; guestVmid: number | null },
+  ) {
+    await this.prisma.connectedAccount.updateMany({
+      where: {
+        hostAccountId,
+        provider: ConnectionProvider.CUSTOM_APP,
+        serverConnectionId: from.serverConnectionId,
+        guestVmid: from.guestVmid,
+      },
+      data: to,
+    });
+  }
+
   /** As contas ativas de uma pessoa — é o que o assistente pode ver. */
   async findAllActiveByUser(userId: string): Promise<ConnectedAccount[]> {
     const accounts = await this.prisma.connectedAccount.findMany({
@@ -146,6 +166,7 @@ export class PrismaConnectedAccountRepository implements ConnectedAccountReposit
     isAdmin?: boolean;
     apiClientId?: string;
     apiClientSecret?: string;
+    tlsFingerprint?: string;
   }): Promise<ConnectedAccount> {
     const encrypted = {
       ...data,
@@ -350,6 +371,7 @@ export class PrismaConnectedAccountRepository implements ConnectedAccountReposit
       apiClientSecret: string | null;
       username: string;
       appPassword: string;
+      tlsFingerprint: string | null;
     }>,
   ): Promise<ConnectedAccount> {
     const account = await this.prisma.connectedAccount.update({

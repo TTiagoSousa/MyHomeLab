@@ -21,7 +21,13 @@
         "connected": "Connected",
         "notConnected": "Not connected"
       },
-      "noResults": "No app matches these filters."
+      "noResults": "No app matches these filters.",
+      "allKinds": "Integrated and custom",
+      "kind": {
+        "integrated": "Integrated",
+        "custom": "Custom",
+        "customOne": "Custom app"
+      }
     },
     "catalog": {
       "title": "Connect an app",
@@ -77,10 +83,11 @@
     "vaultwardenConnected": "Vaultwarden connected",
     "infisicalConnected": "Infisical connected",
     "customAppConnected": "Custom app saved",
-    "customAppSaved": "Custom app saved."
+    "customAppSaved": "Custom app saved.",
+    "pbsConnected": "PBS connected"
   },
   "backups": {
-    "title": "Backups",
+    "title": "Backup destinations",
     "description": "Where MyHomeLab's own backups are stored. Connected apps have no backups here: the full one is the app's own or the CT backup in Proxmox.",
     "add": "Add destination",
     "menuLabel": "Where to store",
@@ -2361,7 +2368,11 @@
         "latency": "Response",
         "latencyValue": "{{ms}} ms",
         "statusHint": "The status comes from the last workflow ping or the Check button."
-      }
+      },
+      "runsIn": "in {{name}}",
+      "active": "Watched",
+      "paused": "Paused",
+      "add": "Add app"
     },
     "connections": {
       "title": "Connections",
@@ -2399,6 +2410,27 @@
         "missing": "not connected"
       },
       "missingHint": "{{names}} still need access: press \"Connect again\" and accept the new permissions."
+    },
+    "pbs": {
+      "title": "PBS",
+      "description": "Proxmox Backup Server: where the VM and CT backups live. See the version, datastore space and updates.",
+      "connect": "Connect PBS",
+      "notFound": "This PBS does not exist or was disconnected.",
+      "accountDescription": "The connection to Proxmox Backup Server, with an API token. What you see is what the token can see: the Audit role on / is enough to read everything.",
+      "credentialsHint": "The address, the API token and the certificate fingerprint. To change the token, connect again with a new one.",
+      "token": "Token",
+      "datastores": "Datastores",
+      "datastoresHint": "{{used}} used of {{total}}",
+      "uptime": "Up for",
+      "nodeHidden": "The token cannot read the server status (it needs the Audit role on /).",
+      "memory": "Memory",
+      "memoryHint": "{{used}} of {{total}}",
+      "datastoreItem": "{{name}}: {{used}} of {{total}} ({{percent}})",
+      "datastoreError": "{{name}}: error — {{error}}",
+      "fingerprintPinned": "Trusts only the certificate with fingerprint {{fingerprint}}.",
+      "fingerprintNone": "No fingerprint: the certificate must be valid.",
+      "replaceToken": "Change the token",
+      "updateChip": "New {{version}}"
     }
   },
   "forgejoModal": {
@@ -2769,7 +2801,9 @@
     "urlInvalid": "The address must start with http:// or https://.",
     "locationHint": "The server is required: it is how the agent reaches the app when it goes down.",
     "save": "Save",
-    "saveChanges": "Save the name and address"
+    "saveChanges": "Save the name and address",
+    "hostLocation": "Runs on {{location}}, where Coolify is. If Coolify moves, this app moves with it.",
+    "hostWithoutLocation": "That Coolify does not say where it runs yet: pick its server in Connected apps → Coolify → Where it runs."
   },
   "mcp": {
     "title": "MyHomeLab MCP",
@@ -2827,5 +2861,22 @@
       "nextcloud": "Run nextcloud-mcp-server on one of your machines (a CT, for example) with your Nextcloud address, your user and an app password (Nextcloud → Settings → Security). Put its address here, ending in /mcp, test it and turn it on. Only the read tools are allowed at first.",
       "forgejo": "Run forgejo-mcp (codeberg.org/goern/forgejo-mcp) on one of your machines in HTTP/SSE mode, with your Forgejo address and an access token (Forgejo → Settings → Applications). Put its address here, test it and turn it on. Only the read tools are allowed at first."
     }
+  },
+  "pbsModal": {
+    "title": "Connect Proxmox Backup Server",
+    "name": "Name (optional)",
+    "namePlaceholder": "E.g. PBS",
+    "url": "Address",
+    "urlPlaceholder": "https://192.168.1.20:8007",
+    "tokenId": "Token ID",
+    "tokenIdPlaceholder": "root@pam!myhomelab",
+    "tokenIdHint": "In PBS: Configuration → Access Control → API Token → Add. The ID is user@realm!name.",
+    "tokenIdInvalid": "The ID is user@realm!name (e.g. root@pam!myhomelab).",
+    "tokenSecret": "Token secret",
+    "tokenSecretHint": "PBS shows it only once, when the token is created. Give the token the Audit role on / (Permissions → Add → API Token Permission). It is stored encrypted in MyHomeLab.",
+    "fingerprint": "Certificate fingerprint (optional)",
+    "fingerprintPlaceholder": "AA:BB:CC:…",
+    "fingerprintHint": "For the PBS self-signed certificate: Dashboard → Show Fingerprint. MyHomeLab trusts only that certificate. Leave empty if the certificate is valid.",
+    "connect": "Connect"
   }
 }

@@ -88,6 +88,7 @@ export const PROVIDER_NAMES: Record<ConnectionProvider, string> = {
   DISPATCHARR: 'Dispatcharr',
   JELLYFIN: 'Jellyfin',
   CUSTOM_APP: 'App personalizada',
+  PBS: 'Proxmox Backup Server',
 };
 
 /** O nome de uma app ligada como aparece nas ligações: "Home Assistant · Casa" (sem repetir "Forgejo · Forgejo"). */

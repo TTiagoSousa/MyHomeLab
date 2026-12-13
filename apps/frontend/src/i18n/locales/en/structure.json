@@ -82,6 +82,7 @@
     "server": "Server",
     "guest": "CT / VM",
     "app": "App",
+    "database": "Database",
     "device": "Device",
     "custom": "Box"
   },

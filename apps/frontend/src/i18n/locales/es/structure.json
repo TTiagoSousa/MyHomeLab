@@ -82,6 +82,7 @@
     "server": "Servidor",
     "guest": "CT / VM",
     "app": "App",
+    "database": "Base de datos",
     "device": "Dispositivo",
     "custom": "Caja"
   },

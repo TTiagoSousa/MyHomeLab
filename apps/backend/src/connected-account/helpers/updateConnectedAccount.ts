@@ -48,8 +48,23 @@ export async function updateConnectedAccount(
     ...(host ?? {}),
     ...(roomId !== undefined ? { roomId } : {}),
   };
-  if (displayName === undefined && baseUrl === undefined)
-    return repository.update(id, rest);
+  if (displayName === undefined && baseUrl === undefined) {
+    const updated = await repository.update(id, rest);
+    // Um Coolify que muda de sítio leva consigo as apps personalizadas que correm nele.
+    if (account.provider === ConnectionProvider.COOLIFY)
+      await repository.moveHostedCustomApps(
+        id,
+        {
+          serverConnectionId: account.serverConnectionId,
+          guestVmid: account.guestVmid,
+        },
+        {
+          serverConnectionId: updated.serverConnectionId,
+          guestVmid: updated.guestVmid,
+        },
+      );
+    return updated;
+  }
   // O nome e o endereço só mudam numa app personalizada (as outras vêm da ligação).
   if (account.provider !== ConnectionProvider.CUSTOM_APP)
     throw new BadRequestException(

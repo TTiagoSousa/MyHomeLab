@@ -3,7 +3,7 @@ import { End_Points } from "../../Service/endPoints";
 import http from "../../Service/httpService";
 import i18n from "../../i18n";
 
-export type Diagram_Node_Kind = 'internet' | 'router' | 'extender' | 'switch' | 'server' | 'guest' | 'app' | 'device' | 'custom';
+export type Diagram_Node_Kind = 'internet' | 'router' | 'extender' | 'switch' | 'server' | 'guest' | 'app' | 'database' | 'device' | 'custom';
 export type Diagram_Edge_Kind = 'wan' | 'lan' | 'wifi' | 'mesh' | 'runs';
 
 export interface Diagram_Status_From {
@@ -18,7 +18,7 @@ export interface Diagram_Node {
   label: string;
   detail?: string;
   roomId?: string | null;
-  ref?: { type: 'server' | 'guest' | 'router' | 'app' | 'device'; id: string };
+  ref?: { type: 'server' | 'guest' | 'router' | 'app' | 'database' | 'device'; id: string };
   x?: number;
   y?: number;
   manual?: boolean;

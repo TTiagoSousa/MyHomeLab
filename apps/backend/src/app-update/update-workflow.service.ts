@@ -295,6 +295,9 @@ export class UpdateWorkflowService {
           : null;
       case AppUpdateStatus.CANCELLED:
         return 'cancelada';
+      // A versão é recente demais (ou ficou para mais tarde): volta sozinha ao estudo na data.
+      case AppUpdateStatus.LATER:
+        return 'maisTarde';
       // Estudo feito, ou alguém já a mudou de coluna entretanto: este passo acabou.
       default:
         return 'feito';

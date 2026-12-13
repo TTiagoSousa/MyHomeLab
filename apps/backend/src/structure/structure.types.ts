@@ -6,6 +6,7 @@ export const NODE_KINDS = [
   'server',
   'guest',
   'app',
+  'database',
   'device',
   'custom',
 ] as const;
@@ -16,6 +17,7 @@ export const REF_TYPES = [
   'guest',
   'router',
   'app',
+  'database',
   'device',
 ] as const;
 export type DiagramRefType = (typeof REF_TYPES)[number];
@@ -32,7 +34,7 @@ export interface DiagramStatusFrom {
 
 /**
  * Uma caixa do diagrama. As que vêm do MyHomeLab têm `ref` (o servidor, o CT/VM, o router,
- * a app ou o dispositivo) e um id fixo tirado dele, para as posições sobreviverem a cada
+ * a app, uma base de dados de uma app — "<app>:<base>" — ou o dispositivo) e um id fixo tirado dele, para as posições sobreviverem a cada
  * vez que a IA refaz o diagrama. `manual` = posta por ele: a IA nunca a apaga.
  */
 export interface DiagramNode {
@@ -102,5 +104,9 @@ export interface StructureInventory {
     host: string | null;
     serverId: string | null;
     vmid: number | null;
+    /** A app onde esta corre (o Coolify que a publicou), ou null. */
+    hostAppId?: string | null;
+    /** As bases de dados da app que os pings às bases conhecem (o nome de cada uma). */
+    databases?: string[];
   }[];
 }

@@ -5,6 +5,7 @@ import {
   TodoStatus,
 } from 'src/generated/prisma/client/client';
 import { renderTemplate } from '../helpers/renderTemplate';
+import { lisbonInstant, parseLisbonDate } from 'src/utils/lisbonTime';
 import { NodeResult } from '../workflow.types';
 import { NodeContext, NodeRunner, configText } from './nodeContext';
 
@@ -181,7 +182,7 @@ export const runTodo: NodeRunner = async (context) => {
  * Quem mexe no quadro: este workflow e a cadeia de workflows de coluna que o trouxeram
  * até aqui (um workflow de coluna que dispara outro não volta a disparar o primeiro).
  */
-const boardSource = (context: NodeContext) => {
+export const boardSource = (context: NodeContext) => {
   const chain = context.triggerData?.columnChain;
   return {
     workflowId: context.workflow.id,
@@ -220,10 +221,70 @@ async function moveTask(context: NodeContext): Promise<NodeResult> {
   };
 }
 
-/** "Quadro": criar uma tarefa num projeto (na coluna escolhida ou na primeira), ou mover uma. */
+/** Quando dispara o timer: daqui a N minutos/horas/dias, ou numa data (com templates). */
+function timerMoment(context: NodeContext): Date {
+  if (configText(context, 'timerMode') === 'at') {
+    const text = render(context, 'at').trim();
+    if (!text)
+      throw new Error('Diz quando (ex.: {{ver.date}} ou 2026-12-17 09:00).');
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(text)
+      ? lisbonInstant(text, '09:00')
+      : parseLisbonDate(text);
+    if (!date) throw new Error(`"${text}" não é uma data.`);
+    return date;
+  }
+  const unit = TIMER_UNIT_MS[configText(context, 'unit')]
+    ? configText(context, 'unit')
+    : 'days';
+  const amount = Math.min(
+    10_000,
+    Math.max(1, Number(context.node.config.amount) || 7),
+  );
+  return new Date(Date.now() + amount * TIMER_UNIT_MS[unit]);
+}
+
+const TIMER_UNIT_MS: Record<string, number> = {
+  minutes: 60_000,
+  hours: 60 * 60_000,
+  days: 24 * 60 * 60_000,
+};
+
+/** "Pôr timer": a tarefa passa sozinha para a coluna escolhida na data (como se alguém a mudasse). */
+async function timerTask(context: NodeContext): Promise<NodeResult> {
+  const stateId = configText(context, 'stateId');
+  if (!stateId) throw new Error('Escolhe a coluna para onde vai a tarefa.');
+  const taskId = render(context, 'taskId').trim();
+  if (!taskId) {
+    throw new Error('Diz qual é a tarefa (ex.: {{pegar.taskId}}).');
+  }
+  const at = timerMoment(context);
+  const task = await context.deps.board.setTimer(
+    context.userId,
+    taskId,
+    { at, stateId },
+    'MyHomeLab',
+  );
+  const to = await context.deps.prisma.boardState.findUnique({
+    where: { id: stateId },
+    select: { name: true },
+  });
+  const when = at.toLocaleString('pt-PT', {
+    timeZone: 'Europe/Lisbon',
+    dateStyle: 'short',
+    timeStyle: 'short',
+  });
+  return {
+    output: { taskId: task.id, at: at.toISOString(), to: to?.name ?? '' },
+    summary: `⏱ vai para ${to?.name ?? 'a coluna escolhida'} a ${when}`,
+  };
+}
+
+/** "Quadro": criar uma tarefa num projeto (na coluna escolhida ou na primeira), mover uma ou pôr-lhe um timer. */
 export const runBoard: NodeRunner = async (context) => {
   if (configText(context, 'operation') === 'task.move')
     return moveTask(context);
+  if (configText(context, 'operation') === 'task.timer')
+    return timerTask(context);
   const projectId = configText(context, 'projectId');
   if (!projectId) throw new Error('Escolhe o projeto.');
   const stateId = configText(context, 'stateId');

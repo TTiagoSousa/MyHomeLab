@@ -1,7 +1,11 @@
 import { AgentTool } from '../claude-agent.client';
 import { AgentContext } from '../agents/agent-context';
 import { TaskPriority } from 'src/generated/prisma/client/client';
-import { lisbonStamp } from 'src/utils/lisbonTime';
+import {
+  lisbonInstant,
+  lisbonStamp,
+  parseLisbonDate,
+} from 'src/utils/lisbonTime';
 
 const TASK = {
   type: 'string' as const,
@@ -20,6 +24,14 @@ const parseDay = (value: string | null | undefined) => {
     /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T09:00:00Z` : value,
   );
   return Number.isNaN(date.getTime()) ? undefined : date;
+};
+
+/** "2026-12-17T09:00" (hora de Portugal), um ISO com fuso, ou "2026-12-17" (às 09:00). */
+const lisbonMoment = (value: string) => {
+  const text = value.trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(text)
+    ? lisbonInstant(text, '09:00')
+    : parseLisbonDate(text);
 };
 
 const failure = (error: unknown) =>
@@ -331,21 +343,71 @@ export function buildBoardTools(context: AgentContext): AgentTool[] {
     {
       name: 'board_update',
       description:
-        'Muda uma tarefa (coluna, prioridade, responsável, datas, módulos…). Só o que mandares muda.',
+        'Muda uma tarefa (coluna, prioridade, responsável, datas, módulos…). Só o que mandares muda. Com timer_state põe-lhe um timer: em timer_at passa sozinha para essa coluna (e os workflows dela começam); timer_off tira-o. Mudar a tarefa de coluna apaga o timer que havia, por isso manda a coluna e o timer na mesma chamada.',
       inputSchema: {
         type: 'object',
-        properties: { task: TASK, ...FIELDS },
+        properties: {
+          task: TASK,
+          ...FIELDS,
+          timer_state: {
+            type: 'string',
+            description: 'Timer: a coluna para onde vai, pelo nome.',
+          },
+          timer_at: {
+            type: 'string',
+            description:
+              'Timer: quando, "AAAA-MM-DDTHH:MM" na hora de Portugal ou "AAAA-MM-DD" (às 09:00).',
+          },
+          timer_off: {
+            type: 'boolean',
+            description: 'Tira o timer da tarefa.',
+          },
+        },
         required: ['task'],
       },
-      handler: async (input: TaskFields & { task: string }) => {
+      handler: async (
+        input: TaskFields & {
+          task: string;
+          timer_state?: string;
+          timer_at?: string;
+          timer_off?: boolean;
+        },
+      ) => {
         const found = await findTask(input.task);
         if (typeof found === 'string') return found;
         const project = await board.project(userId, found.projectId);
         const data = await toInput(input, project);
         if (typeof data === 'string') return data;
+        const timerState = input.timer_state
+          ? project.states.find(
+              (item) =>
+                item.name.toLowerCase() ===
+                input.timer_state!.trim().toLowerCase(),
+            )
+          : undefined;
+        if (input.timer_state && !timerState) {
+          return `Não há a coluna "${input.timer_state}" em ${project.name}: ${project.states.map((item) => item.name).join(', ')}.`;
+        }
+        const timerAt = input.timer_at ? lisbonMoment(input.timer_at) : null;
+        if (timerState && !timerAt) {
+          return 'Diz quando (timer_at, "AAAA-MM-DDTHH:MM" ou "AAAA-MM-DD").';
+        }
         try {
-          const task = await board.updateTask(userId, found.id, data, agentKey);
-          return `Mudada ${task.key}: ${task.state.name} · ${task.title}.`;
+          let task = await board.updateTask(userId, found.id, data, agentKey);
+          if (input.timer_off) {
+            task = await board.setTimer(userId, found.id, null, agentKey);
+          } else if (timerState && timerAt) {
+            task = await board.setTimer(
+              userId,
+              found.id,
+              { at: timerAt, stateId: timerState.id },
+              agentKey,
+            );
+          }
+          const timer = task.timer
+            ? ` ⏱ vai para ${project.states.find((item) => item.id === task.timer!.stateId)?.name ?? '?'} a ${lisbonStamp(task.timer.at)}.`
+            : '';
+          return `Mudada ${task.key}: ${task.state.name} · ${task.title}.${timer}`;
         } catch (error) {
           return failure(error);
         }

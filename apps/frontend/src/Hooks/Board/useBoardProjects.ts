@@ -68,7 +68,7 @@ export const useBoardProjects = () => {
   const addState = (projectId: string, name: string, group: StateGroup) =>
     run(() => http.post(End_Points.Board_Project_States_Endpoint(projectId), { name, group }, { withCredentials: true }));
 
-  const saveState = (stateId: string, payload: { name?: string; group?: StateGroup; color?: string; position?: number; phase?: string; key?: string }) =>
+  const saveState = (stateId: string, payload: { name?: string; group?: StateGroup; color?: string; position?: number; phase?: string; key?: string; timerStateId?: string | null; timerDays?: number | null }) =>
     run(() => http.patch(End_Points.Board_State_Endpoint(stateId), payload, { withCredentials: true }));
 
   const deleteState = (stateId: string) =>

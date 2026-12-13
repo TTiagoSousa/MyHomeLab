@@ -12,6 +12,7 @@ import { lisbonTime } from 'src/service-monitor/helpers/lisbonTime';
 import { PingTarget, pingTargets } from '../helpers/pingTargets';
 import { pingTitle } from '../helpers/pingTitle';
 import { savePingResults } from '../helpers/savePingResults';
+import { BackService, closeBack } from '../helpers/closeBack';
 import { renderTemplate } from '../helpers/renderTemplate';
 import { NodeContext, NodeRunner, configText } from './nodeContext';
 
@@ -24,8 +25,9 @@ import { NodeContext, NodeRunner, configText } from './nodeContext';
  * na sub-lista escolhidas (criadas se não existirem) — ou deixar isso para os passos
  * seguintes (Para cada → Notificar / Tarefas). "Já em baixo" = o serviço ainda tem uma
  * notificação ou uma tarefa aberta (deste workflow, de qualquer passo, ou uma notificação de
- * outro workflow para essa app); só sem passos que as criem conta a execução anterior. Quem resolve
- * fecha-as.
+ * outro workflow para essa app); só sem passos que as criem conta a execução anterior.
+ * Quando um serviço volta a responder ("Fechar quando volta", ligado por omissão), fecha
+ * o que ficou aberto dele: as notificações, as tarefas e as do quadro (ver closeBack).
  */
 
 const DEFAULT_LIST = 'Servidores';
@@ -211,6 +213,7 @@ export const runPing: NodeRunner = async (context) => {
   const notify = context.node.config.notify !== false;
   const todo = context.node.config.todo !== false;
   const onlyNew = context.node.config.onlyNew !== false;
+  const closeWhenBack = context.node.config.closeBack !== false;
   const titleTemplate = renderTemplate(
     configText(context, 'title'),
     context.outputs,
@@ -244,6 +247,7 @@ export const runPing: NodeRunner = async (context) => {
   const down: Record<string, unknown>[] = [];
   const newDown: Record<string, unknown>[] = [];
   const back: Record<string, unknown>[] = [];
+  const backServices: BackService[] = [];
 
   for (const [index, target] of targets.entries()) {
     const result = results[index];
@@ -256,11 +260,6 @@ export const runPing: NodeRunner = async (context) => {
       vmid: target.vmid,
       accountId: target.accountId,
     };
-    if (result.up) {
-      ok.push({ ...base, ms: result.latencyMs });
-      if (wasDown(index)) back.push({ ...base, ms: result.latencyMs });
-      continue;
-    }
     const error = result.error ?? 'Não respondeu';
     const title = pingTitle(titleTemplate, {
       service: target.name,
@@ -269,6 +268,14 @@ export const runPing: NodeRunner = async (context) => {
       error,
       vmid: target.vmid,
     }).slice(0, 200);
+    if (result.up) {
+      ok.push({ ...base, ms: result.latencyMs });
+      if (wasDown(index)) {
+        back.push({ ...base, title, ms: result.latencyMs });
+        backServices.push({ target, title, ms: result.latencyMs });
+      }
+      continue;
+    }
     const isNew = !wasDown(index);
     const item = {
       ...base,
@@ -323,6 +330,13 @@ export const runPing: NodeRunner = async (context) => {
       );
       Object.assign(item, { todoId: created.id });
     }
+  }
+
+  if (closeWhenBack) {
+    const closed = await closeBack(context, backServices, at);
+    closed.forEach((item, index) =>
+      Object.assign(back[index], { closed: item }),
+    );
   }
 
   const text = down

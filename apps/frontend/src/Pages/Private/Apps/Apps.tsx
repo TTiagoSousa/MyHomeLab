@@ -5,8 +5,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useConnectedAccounts } from '../../../Hooks/ConnectedAccount/useConnectedAccounts';
 import { useServers } from '../../../Hooks/Servers/useServers';
 import App_Row from './App_Row';
-import Apps_Filters, { type Hosting_Filter, type Connection_Filter } from './Apps_Filters';
-import Apps_Backups from './Apps_Backups';
+import Apps_Filters, { type Hosting_Filter, type Connection_Filter, type Kind_Filter } from './Apps_Filters';
+import Custom_App_Account_Modal from '../../../Components/Modals/Custom_App_Account_Modal/Custom_App_Account_Modal';
 import Apps_Mcp from './Apps_Mcp';
 import { APP_KINDS, type App_Kind } from './appsCatalog';
 import * as Icon from '../../../Imports/icons';
@@ -36,22 +36,24 @@ const CATALOG: { kind: App_Kind; descriptionKey: string }[] = [
   { kind: 'NGINX_PROXY_MANAGER', descriptionKey: 'apps.nginxProxyManager.description' },
   { kind: 'TPLINK_ROUTER', descriptionKey: 'apps.tplinkRouter.description' },
   { kind: 'COOLIFY', descriptionKey: 'apps.coolify.description' },
+  { kind: 'PBS', descriptionKey: 'apps.pbs.description' },
   { kind: 'DISPATCHARR', descriptionKey: 'apps.dispatcharr.description' },
   { kind: 'JELLYFIN', descriptionKey: 'apps.jellyfin.description' },
   { kind: 'PROXMOX', descriptionKey: 'apps.proxmox.description' },
-  { kind: 'CUSTOM_APP', descriptionKey: 'apps.customApp.description' },
 ];
 
 const Apps = () => {
   const { t } = useTranslation('addons');
   const navigate = useNavigate();
-  const { connectedAccounts } = useConnectedAccounts();
+  const { connectedAccounts, fetchConnectedAccounts } = useConnectedAccounts();
   const { servers } = useServers();
   const [params, setParams] = useSearchParams();
   const view = params.get('view') === 'mcp' ? 'mcp' : 'apps';
   const [search, setSearch] = useState('');
   const [hosting, setHosting] = useState<Hosting_Filter>('');
   const [connection, setConnection] = useState<Connection_Filter>('');
+  const [kind, setKind] = useState<Kind_Filter>('');
+  const [addingCustom, setAddingCustom] = useState(false);
 
   const countOf = (appKind: App_Kind) =>
     appKind === 'PROXMOX' ? servers.length : connectedAccounts.filter((account) => account.provider === appKind).length;
@@ -64,6 +66,7 @@ const Apps = () => {
 
   const words = search.trim().toLowerCase();
   const visible = CATALOG.filter((item) => {
+    if (kind === 'custom') return false;
     const appHosting = APP_KINDS[item.kind].hosting;
     if (hosting && appHosting !== hosting && !(appHosting === 'both' && hosting !== 'both')) return false;
     if (connection === 'connected' && !countOf(item.kind)) return false;
@@ -71,6 +74,56 @@ const Apps = () => {
     if (!words) return true;
     return `${t(APP_KINDS[item.kind].titleKey)} ${t(item.descriptionKey)}`.toLowerCase().includes(words);
   });
+
+  const hostNameOf = (hostAccountId: string | null | undefined) => connectedAccounts.find((account) => account.id === hostAccountId)?.displayName ?? null;
+  const customApps = connectedAccounts
+    .filter((account) => account.provider === 'CUSTOM_APP')
+    .filter((account) => {
+      if (kind === 'integrated' || hosting === 'cloud' || connection === 'notConnected') return false;
+      if (!words) return true;
+      return `${account.displayName ?? ''} ${account.appBaseUrl ?? ''}`.toLowerCase().includes(words);
+    });
+
+  const customDescription = (account: (typeof customApps)[number]) => {
+    const hostName = hostNameOf(account.hostAccountId);
+    const address = account.appHost ?? account.appBaseUrl ?? '';
+    return hostName ? `${address} · ${t('apps.customApp.runsIn', { name: hostName })}` : address;
+  };
+
+  const rows = [
+    ...visible.map((item) => {
+      const KindIcon = APP_KINDS[item.kind].icon;
+      return {
+        key: item.kind,
+        name: t(APP_KINDS[item.kind].titleKey),
+        props: {
+          icon: <KindIcon />,
+          name: t(APP_KINDS[item.kind].titleKey),
+          description: t(item.descriptionKey),
+          hosting: t(`page.filters.hosting.${APP_KINDS[item.kind].hosting}`),
+          status: statusOf(item.kind),
+          connected: countOf(item.kind) > 0,
+          onOpen: () => navigate(APP_KINDS[item.kind].listPath ?? '/MyHomeLab/Apps'),
+        },
+      };
+    }),
+    ...customApps.map((account) => {
+      const name = account.displayName || t('apps.customApp.title');
+      return {
+        key: account.id,
+        name,
+        props: {
+          icon: <Icon.World />,
+          name,
+          description: customDescription(account),
+          hosting: t('page.filters.kind.customOne'),
+          status: account.isActive ? t('apps.customApp.active') : t('apps.customApp.paused'),
+          connected: account.isActive,
+          onOpen: () => navigate(`/MyHomeLab/Apps/Custom/${account.id}`),
+        },
+      };
+    }),
+  ].sort((left, right) => left.name.localeCompare(right.name, undefined, { sensitivity: 'base' }));
 
   return (
     <div className='Apps'>
@@ -94,7 +147,7 @@ const Apps = () => {
 
         {view === 'mcp' && <Apps_Mcp search={search} onSearch={setSearch} />}
 
-        {view === 'apps' && <Apps_Filters search={search} hosting={hosting} connection={connection} onSearch={setSearch} onHosting={setHosting} onConnection={setConnection} />}
+        {view === 'apps' && <Apps_Filters search={search} hosting={hosting} connection={connection} kind={kind} onSearch={setSearch} onHosting={setHosting} onConnection={setConnection} onKind={setKind} />}
 
         {view === 'apps' && (
           <section className='Apps_section Apps_apps'>
@@ -107,27 +160,41 @@ const Apps = () => {
                 </div>
               </div>
             </header>
-            {visible.map((item) => {
-              const KindIcon = APP_KINDS[item.kind].icon;
-              return (
-                <App_Row
-                  key={item.kind}
-                  icon={<KindIcon />}
-                  name={t(APP_KINDS[item.kind].titleKey)}
-                  description={t(item.descriptionKey)}
-                  hosting={t(`page.filters.hosting.${APP_KINDS[item.kind].hosting}`)}
-                  status={statusOf(item.kind)}
-                  connected={countOf(item.kind) > 0}
-                  onOpen={() => navigate(APP_KINDS[item.kind].listPath ?? '/MyHomeLab/Apps')}
-                />
-              );
-            })}
-            {visible.length === 0 && <p className='Apps_section_note'>{t('page.filters.noResults')}</p>}
+            {rows.map((row) => (
+              <App_Row key={row.key} {...row.props} />
+            ))}
+            {visible.length === 0 && customApps.length === 0 && <p className='Apps_section_note'>{t('page.filters.noResults')}</p>}
           </section>
         )}
 
-        <Apps_Backups />
+        {view === 'apps' && (
+          <section className='Apps_section'>
+            <header>
+              <div className='Apps_section_title'>
+                <Icon.World />
+                <div>
+                  <span>{t('apps.customApp.title')}</span>
+                  <p>{t('apps.customApp.description')}</p>
+                </div>
+              </div>
+              <button type='button' className='Apps_custom_add' onClick={() => setAddingCustom(true)}>
+                <Icon.Plus />
+                <span>{t('apps.customApp.add')}</span>
+              </button>
+            </header>
+          </section>
+        )}
       </div>
+
+      {addingCustom && (
+        <Custom_App_Account_Modal
+          onClose={() => setAddingCustom(false)}
+          onSaved={() => {
+            setAddingCustom(false);
+            fetchConnectedAccounts();
+          }}
+        />
+      )}
     </div>
   );
 };

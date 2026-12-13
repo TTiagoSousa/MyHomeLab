@@ -6,6 +6,11 @@ import { nextcloudOperation } from './nextcloudCatalog';
 import { forgejoOperation } from './forgejoCatalog';
 import { dispatcharrOperation } from './dispatcharrCatalog';
 import { gameTrackerOperation } from './gametrackerCatalog';
+import { immichOperation } from './immichCatalog';
+import { clickhouseOperation } from './clickhouseCatalog';
+import { nginxOperation } from './nginxCatalog';
+import { pbsOperation } from './pbsCatalog';
+import { coolifyOperation } from './coolifyCatalog';
 import type { WorkflowEdge, WorkflowNode, WorkflowNodeConfig, WorkflowNodeType } from '../../../Hooks/Workflows/workflowTypes';
 import type { Workflow_Options } from '../../../Hooks/Workflows/useWorkflowOptions';
 
@@ -44,6 +49,11 @@ export const NODE_KIND: Record<string, NodeKind> = {
   forgejo: 'app',
   dispatcharr: 'app',
   gametracker: 'app',
+  immich: 'app',
+  clickhouse: 'app',
+  nginx: 'app',
+  coolify: 'app',
+  pbs: 'app',
   ping: 'homelab',
   doc: 'homelab',
   update: 'homelab',
@@ -141,7 +151,7 @@ export const UPDATE_OPERATIONS = [
   { op: 'update.next', ports: ['estudar', 'decidir', 'validar', 'nada'], outputs: ['updateId', 'taskId', 'label', 'task', 'status', 'phase', 'approved', 'question', 'recommendation'] },
   { op: 'update.fromColumn', ports: ['encontrou', 'nada'], outputs: ['updateId', 'taskId', 'label', 'task', 'status'] },
   { op: 'update.hasMore', ports: ['sim', 'nao'], outputs: ['count', 'more'] },
-  { op: 'update.study', ports: ['feito', 'cancelada', 'falhou'], outputs: ['status', 'risk', 'recommendation'] },
+  { op: 'update.study', ports: ['feito', 'maisTarde', 'cancelada', 'falhou'], outputs: ['status', 'risk', 'recommendation'] },
   { op: 'update.ask', ports: ['aprovou', 'recusou', 'maisTarde', 'semResposta', 'outro'], outputs: ['status', 'approved'] },
   { op: 'update.checks', ports: ['passou', 'falhou'], outputs: ['checks', 'failed', 'text'] },
   { op: 'update.install', ports: ['feito', 'falhou', 'precisaDeTi'], outputs: ['status'] },
@@ -316,6 +326,7 @@ export const nodeOutputs = (node: Pick<WorkflowNode, 'type' | 'config'>): string
     case 'stop':
       return [];
     case 'board':
+      if (node.config.operation === 'task.timer') return ['taskId', 'at', 'to'];
       return node.config.operation === 'task.move' ? ['taskId', 'from', 'to'] : ['taskId', 'title', 'number'];
     case 'proxmox':
       return [...proxmoxOperation(node.config.operation).outputs];
@@ -335,6 +346,16 @@ export const nodeOutputs = (node: Pick<WorkflowNode, 'type' | 'config'>): string
       return [...dispatcharrOperation(node.config.operation).outputs];
     case 'gametracker':
       return [...gameTrackerOperation(node.config.operation).outputs];
+    case 'immich':
+      return [...immichOperation(node.config.operation).outputs];
+    case 'clickhouse':
+      return [...clickhouseOperation(node.config.operation).outputs];
+    case 'nginx':
+      return [...nginxOperation(node.config.operation).outputs];
+    case 'coolify':
+      return [...coolifyOperation(node.config.operation).outputs];
+    case 'pbs':
+      return [...pbsOperation(node.config.operation).outputs];
     case 'doc':
       return ['docId', 'title'];
     case 'update':
@@ -355,6 +376,11 @@ export const isWriteNode = (node: Pick<WorkflowNode, 'type' | 'config'>) =>
   (node.type === 'forgejo' && forgejoOperation(node.config.operation).write) ||
   (node.type === 'dispatcharr' && dispatcharrOperation(node.config.operation).write) ||
   (node.type === 'gametracker' && gameTrackerOperation(node.config.operation).write) ||
+  (node.type === 'immich' && immichOperation(node.config.operation).write) ||
+  (node.type === 'clickhouse' && clickhouseOperation(node.config.operation).write) ||
+  (node.type === 'nginx' && nginxOperation(node.config.operation).write) ||
+  (node.type === 'coolify' && coolifyOperation(node.config.operation).write) ||
+  (node.type === 'pbs' && pbsOperation(node.config.operation).write) ||
   (node.type === 'ping' && (node.config.notify !== false || node.config.todo !== false)) ||
   (node.type === 'update' && node.config.operation !== 'update.hasMore') ||
   ['notify', 'chat', 'todo', 'board', 'agent', 'subworkflow', 'doc'].includes(node.type);
@@ -389,6 +415,11 @@ const ID_BASE: Record<string, string> = {
   forgejo: 'forgejo',
   dispatcharr: 'dispatcharr',
   gametracker: 'gametracker',
+  immich: 'immich',
+  clickhouse: 'clickhouse',
+  nginx: 'nginx',
+  coolify: 'coolify',
+  pbs: 'pbs',
   ping: 'ping',
 };
 
@@ -551,8 +582,8 @@ export const nodeProblems = (node: WorkflowNode, context: Problems_Context): str
       break;
     case 'board':
       if (blank('projectId')) problems.push('problems.projectId');
-      if (config.operation === 'task.move' && blank('stateId')) problems.push('problems.stateId');
-      if (config.operation === 'task.move' && blank('taskId')) problems.push('problems.taskId');
+      if ((config.operation === 'task.move' || config.operation === 'task.timer') && blank('stateId')) problems.push('problems.stateId');
+      if ((config.operation === 'task.move' || config.operation === 'task.timer') && blank('taskId')) problems.push('problems.taskId');
       break;
     case 'homeassistant':
       haOperation(config.operation).fields.forEach((item) => {

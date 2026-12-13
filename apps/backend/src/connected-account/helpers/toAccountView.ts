@@ -28,6 +28,8 @@ export function toAccountView(account: ConnectedAccount) {
       ? account.baseUrl.replace(/\/\/[^/@]*@/, '//')
       : null,
     isAdmin: account.isAdmin,
+    // PBS: a impressão digital do certificado em que se confia (não é segredo).
+    tlsFingerprint: account.tlsFingerprint,
     appVersion: account.appVersion,
     appLatestVersion: account.appLatestVersion,
     appLatestUrl: account.appLatestUrl,

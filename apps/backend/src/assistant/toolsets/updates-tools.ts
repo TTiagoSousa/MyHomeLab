@@ -3,6 +3,15 @@ import { AgentContext } from '../agents/agent-context';
 import { targetLabel, updateLabel } from 'src/app-update/helpers/updateFields';
 import { lisbon } from 'src/app-update/helpers/updateDates';
 import type { StudyInput } from 'src/app-update/app-update.service';
+import { lisbonInstant, parseLisbonDate } from 'src/utils/lisbonTime';
+
+/** "AAAA-MM-DDTHH:MM" (hora de Portugal), um ISO com fuso, ou "AAAA-MM-DD" (às 09:00). */
+const recheckDate = (value: string) => {
+  const text = value.trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(text)
+    ? lisbonInstant(text, '09:00')
+    : parseLisbonDate(text);
+};
 
 const UPDATE = {
   type: 'string' as const,
@@ -447,6 +456,11 @@ export function buildUpdatesTools(context: AgentContext): AgentTool[] {
             type: 'number',
             description: 'later: daqui a quantos dias (1–90).',
           },
+          recheckOn: {
+            type: 'string',
+            description:
+              'later: em vez dos dias, a data e hora exatas em que volta ao estudo ("AAAA-MM-DDTHH:MM" na hora de Portugal, ou "AAAA-MM-DD" às 09:00) — ex.: o lançamento da versão + 7 dias.',
+          },
           options: {
             type: 'array',
             description:
@@ -472,6 +486,7 @@ export function buildUpdatesTools(context: AgentContext): AgentTool[] {
             status: 'install' | 'todo' | 'waiting' | 'later' | 'cancelled';
             comment: string;
             recheckInDays?: number;
+            recheckOn?: string;
             options?: unknown;
           },
         ) =>
@@ -483,6 +498,7 @@ export function buildUpdatesTools(context: AgentContext): AgentTool[] {
                 input.comment,
                 input.recheckInDays,
                 input.options,
+                input.recheckOn ? recheckDate(input.recheckOn) : null,
               ),
       ),
     },

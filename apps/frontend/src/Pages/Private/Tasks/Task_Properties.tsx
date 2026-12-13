@@ -6,16 +6,19 @@ import Doc_Tags_Input from '../Docs/Doc_Tags_Input';
 import { TASK_PRIORITIES, type BoardProject, type TaskDetail, type TaskPayload, type TaskPriority } from '../../../Hooks/Board/boardTypes';
 import type { ScheduleAgent } from '../../../Hooks/Schedules/scheduleTypes';
 import { formatDateTime, fromDayInput, toDayInput } from './taskFormat';
+import Task_Timer from './Task_Timer';
 
 interface Task_Properties_Props {
   task: TaskDetail;
   project: BoardProject | undefined;
   agents: ScheduleAgent[];
   onSave: (payload: TaskPayload) => void;
+  onSetTimer: (at: string, stateId: string) => void;
+  onRemoveTimer: () => void;
   footer?: ReactNode;
 }
 
-const Task_Properties = ({ task, project, agents, onSave, footer }: Task_Properties_Props) => {
+const Task_Properties = ({ task, project, agents, onSave, onSetTimer, onRemoveTimer, footer }: Task_Properties_Props) => {
   const { t } = useTranslation('tasks');
   const modules = project?.modules ?? [];
   const selected = task.modules.map((module) => module.id);
@@ -63,6 +66,7 @@ const Task_Properties = ({ task, project, agents, onSave, footer }: Task_Propert
         <span>{t('properties.dueDate')}</span>
         <Global_Input type='date' value={toDayInput(task.dueDate)} onChange={(e) => onSave({ dueDate: fromDayInput(e.target.value) })} />
       </div>
+      <Task_Timer key={`${task.stateId}-${task.timer?.at ?? ''}`} task={task} states={project?.states ?? [task.state]} onSet={onSetTimer} onRemove={onRemoveTimer} />
       {project && project.cycles.length > 0 && (
         <div className='Task_Property'>
           <span>{t('properties.cycle')}</span>

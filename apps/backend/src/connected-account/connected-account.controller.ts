@@ -36,6 +36,7 @@ import { CreatePostgresAccountDto } from './dto/create-postgres-account.dto';
 import { CreateClickHouseAccountDto } from './dto/create-clickhouse-account.dto';
 import { CreateNginxProxyManagerAccountDto } from './dto/create-nginx-proxy-manager-account.dto';
 import { CreateCoolifyAccountDto } from './dto/create-coolify-account.dto';
+import { CreatePbsAccountDto } from './dto/create-pbs-account.dto';
 import { CreateDispatcharrAccountDto } from './dto/create-dispatcharr-account.dto';
 import { CreateJellyfinAccountDto } from './dto/create-jellyfin-account.dto';
 import { CreateTrekAccountDto } from './dto/create-trek-account.dto';
@@ -430,6 +431,25 @@ export class ConnectedAccountController {
     @Req() req: Request & { user: JwtPayload },
   ) {
     return this.connectedAccountService.coolifyResources(id, req.user.id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('pbs')
+  connectPbs(
+    @Body() dto: CreatePbsAccountDto,
+    @Req() req: Request & { user: JwtPayload },
+  ) {
+    return this.connectedAccountService.createPbs(dto, req.user.id);
+  }
+
+  /** O estado do Proxmox Backup Server agora (só lê). */
+  @UseGuards(JwtAuthGuard)
+  @Get(':id/pbs-status')
+  pbsStatus(
+    @Param('id') id: string,
+    @Req() req: Request & { user: JwtPayload },
+  ) {
+    return this.connectedAccountService.pbsStatus(id, req.user.id);
   }
 
   @UseGuards(JwtAuthGuard)

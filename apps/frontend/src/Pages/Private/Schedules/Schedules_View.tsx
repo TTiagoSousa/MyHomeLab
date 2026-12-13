@@ -6,6 +6,8 @@ import { scheduleState } from '../../../Components/Schedule_Card/scheduleFormat'
 import Schedule_Modal from '../../../Components/Modals/Schedule_Modal/Schedule_Modal';
 import Schedules_Filters from './Schedules_Filters';
 import Schedules_Table from './Schedules_Table';
+import Schedules_Timers from './Schedules_Timers';
+import { useBoardTimers } from '../../../Hooks/Board/useBoardTimers';
 import * as Icon from '../../../Imports/icons';
 import '../../../Components/Linked_Docs/Linked_Docs.scss';
 import './Schedules_View.scss';
@@ -24,6 +26,7 @@ const Schedules_View = ({ creating, onCreate, onCloseCreate }: Schedules_View_Pr
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { schedules, agents, loading, saving, error, saveSchedule, runSchedule } = useSchedules();
+  const { timers } = useBoardTimers();
 
   const search = searchParams.get('sq') ?? '';
   const state = searchParams.get('sstate') ?? '';
@@ -59,6 +62,8 @@ const Schedules_View = ({ creating, onCreate, onCloseCreate }: Schedules_View_Pr
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const current = Math.min(page, pages - 1);
   const visible = filtered.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE);
+  const visibleTimers = timers.filter((timer) => !state && !agent && !tag && (!words || `${timer.title} ${timer.key} ${timer.to}`.toLowerCase().includes(words)));
+  const agentName = (key: string) => agents.find((item) => item.key === key)?.name ?? key;
   const goToPage = (value: number) => setFilter('spage', value > 0 ? String(value + 1) : '');
 
   return (
@@ -117,6 +122,14 @@ const Schedules_View = ({ creating, onCreate, onCloseCreate }: Schedules_View_Pr
               </button>
             </div>
           )}
+        </section>
+      )}
+
+      {!loading && visibleTimers.length > 0 && (
+        <section className='Schedules_panel'>
+          <span className='Schedules_label'>{t('timers.count', { count: visibleTimers.length })}</span>
+          <p className='Schedules_note'>{t('timers.intro')}</p>
+          <Schedules_Timers timers={visibleTimers} agentName={agentName} onOpen={(timer) => navigate(`/MyHomeLab/Projects/${timer.taskId}`)} />
         </section>
       )}
 

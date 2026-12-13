@@ -583,6 +583,12 @@
     &.late{ color: var(--danger-color); }
   }
 
+  .Task_Card_Timer{
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent-bright);
+  }
+
   .Task_Card_Meta{
     display: inline-flex;
     align-items: center;
@@ -1241,6 +1247,38 @@
     small{ font-size: 11.5px; color: var(--text-faint); }
   }
 
+  .Task_Timer_Current,
+  .Task_Timer_Form{
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+
+    b{ font-size: 12.5px; font-weight: 700; color: var(--text-main); }
+  }
+
+  .Task_Timer_Actions{
+    display: flex;
+    gap: 6px;
+
+    button{
+      flex: 1;
+      height: 30px;
+      padding: 0 10px;
+      border: 1px solid var(--hud-line-strong);
+      border-radius: var(--ctrl-radius);
+      background: transparent;
+      cursor: pointer;
+      font-family: Font.$font_family_sans;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-soft);
+
+      &.primary{ border-color: var(--accent-bright); color: var(--accent-bright); }
+      &.danger:hover{ border-color: var(--danger-color); color: var(--danger-color); }
+      &:disabled{ opacity: .4; cursor: default; }
+    }
+  }
+
   .Task_Modules{
     display: flex;
     flex-wrap: wrap;
@@ -1294,6 +1332,28 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
+  }
+
+  .Project_Settings_State{
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .Project_Settings_Timer{
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-left: 36px;
+
+    .Global_Input{ width: 80px; height: 30px; }
+  }
+
+  .Project_Settings_Timer_Label{
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--text-faint);
+    white-space: nowrap;
   }
 
   .Project_Settings_Row,

@@ -77,7 +77,7 @@ const App_Backups = ({ accountId, serviceName, defaultFolder, fileExample, textK
       {!loadingDestinations && destinations.length === 0 && (
         <div className='App_Backups_empty'>
           <span>{t('servers:backups.noDestination')}</span>
-          <button type='button' onClick={() => navigate('/MyHomeLab/Apps')}>
+          <button type='button' onClick={() => navigate('/MyHomeLab/Admin')}>
             {t('servers:backups.createDestination')}
           </button>
         </div>

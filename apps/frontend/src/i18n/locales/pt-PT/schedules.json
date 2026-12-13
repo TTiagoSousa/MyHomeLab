@@ -143,5 +143,17 @@
     "history": "Histórico",
     "historyHint": "As últimas vezes que correu, com o que o agente respondeu."
   },
-  "notifies": "Avisa-te"
+  "notifies": "Avisa-te",
+  "timers": {
+    "count_one": "{{count}} timer de tarefa",
+    "count_other": "{{count}} timers de tarefas",
+    "intro": "Cartões que mudam sozinhos de coluna numa data, sem agente. Mudar o cartão de coluna antes apaga o timer.",
+    "task": "Cartão",
+    "move": "Mudança",
+    "when": "Quando",
+    "by": "Posto por",
+    "fromTo": "{{from}} → {{to}}",
+    "byColumn": "Regra da coluna",
+    "byYou": "Tu"
+  }
 }

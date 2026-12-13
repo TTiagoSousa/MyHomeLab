@@ -117,6 +117,8 @@ const Private_Routes = () => {
       <Route path='MyHomeLab/Apps/TplinkRouter/:accountId' element={ <Private_Page.TplinkRouterAccount /> } />
       <Route path='MyHomeLab/Apps/Coolify' element={ <Private_Page.CoolifyAccounts /> } />
       <Route path='MyHomeLab/Apps/Coolify/:accountId' element={ <Private_Page.CoolifyAccount /> } />
+      <Route path='MyHomeLab/Apps/PBS' element={ <Private_Page.PbsAccounts /> } />
+      <Route path='MyHomeLab/Apps/PBS/:accountId' element={ <Private_Page.PbsAccount /> } />
       <Route path='MyHomeLab/Apps/Dispatcharr' element={ <Private_Page.DispatcharrAccounts /> } />
       <Route path='MyHomeLab/Apps/Dispatcharr/:accountId' element={ <Private_Page.DispatcharrAccount /> } />
       <Route path='MyHomeLab/Apps/Jellyfin' element={ <Private_Page.JellyfinAccounts /> } />

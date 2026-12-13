@@ -46,15 +46,24 @@ const accounts = [
   },
 ];
 
-let openNotices: { subject: string | null; connectedAccountId?: string }[] = [];
+let openNotices: {
+  id?: string;
+  subject: string | null;
+  connectedAccountId?: string;
+}[] = [];
 let openTodos: { subject: string }[] = [];
-let graphNodes: { type: string }[] = [];
+let graphNodes: { type: string; config?: Record<string, unknown> }[] = [];
+let boardTasks: { id: string }[] = [];
 let previous: { output: unknown } | null = null;
 const openUserSubject = jest.fn(() => Promise.resolve());
 const openSubject = jest.fn(() => Promise.resolve({ id: 't1' }));
 const saveMonitor = jest.fn(() => Promise.resolve({ count: 1 }));
 const savePing = jest.fn(() => Promise.resolve({}));
 const prunePing = jest.fn(() => Promise.resolve({ count: 0 }));
+const resolveNotices = jest.fn(() => Promise.resolve({ count: 1 }));
+const closeSubject = jest.fn(() => Promise.resolve({ id: 't1' }));
+const updateTask = jest.fn(() => Promise.resolve({}));
+const findBoardTasks = jest.fn(() => Promise.resolve(boardTasks));
 
 const context = (config: Record<string, unknown>) =>
   ({
@@ -69,7 +78,12 @@ const context = (config: Record<string, unknown>) =>
         serverConnection: {
           findFirst: () => Promise.resolve({ id: 's1', name: 'Homelab' }),
         },
-        notification: { findMany: () => Promise.resolve(openNotices) },
+        notification: {
+          findMany: () => Promise.resolve(openNotices),
+          updateMany: resolveNotices,
+        },
+        boardState: { findFirst: () => Promise.resolve({ id: 'done' }) },
+        boardTask: { findMany: findBoardTasks },
         todo: { findMany: () => Promise.resolve(openTodos) },
         workflowRunStep: { findFirst: () => Promise.resolve(previous) },
         serviceMonitor: { updateMany: saveMonitor },
@@ -77,7 +91,8 @@ const context = (config: Record<string, unknown>) =>
       },
       accounts: { findAllByUser: () => Promise.resolve(accounts) },
       notifications: { openUserSubject },
-      todos: { openSubject },
+      todos: { openSubject, closeSubject },
+      board: { updateTask },
     },
   }) as unknown as NodeContext;
 
@@ -88,7 +103,72 @@ describe('Ping', () => {
     openNotices = [];
     openTodos = [];
     graphNodes = [];
+    boardTasks = [];
     previous = null;
+  });
+
+  it('quando volta, fecha a notificação, a tarefa e a do quadro que ainda está na coluna', async () => {
+    openNotices = [
+      { id: 'n1', subject: 'workflow:w1:avisar:nc' },
+      { id: 'n2', subject: null, connectedAccountId: 'nc' },
+      { id: 'n3', subject: 'workflow:w1:avisar:ag-outro' },
+    ];
+    openTodos = [{ subject: 'workflow:w1:tarefa:nc' }];
+    graphNodes = [
+      { type: 'notify' },
+      {
+        type: 'board',
+        config: { operation: 'task.create', projectId: 'p1', stateId: 'down' },
+      },
+    ];
+    boardTasks = [{ id: 'b1' }];
+    const result = await runPing(context({ mode: 'server', serverId: 's1' }));
+    expect(result.output).toMatchObject({
+      backCount: 1,
+      back: [
+        {
+          key: 'nc',
+          title: 'Nextcloud em baixo · Homelab',
+          closed: { notifications: 2, tasks: 1, boardTasks: 1 },
+        },
+      ],
+    });
+    expect(resolveNotices).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: { in: ['n1', 'n2'] }, resolvedAt: null },
+      }),
+    );
+    expect(closeSubject).toHaveBeenCalledWith(
+      'u1',
+      'workflow:w1:tarefa:nc',
+      expect.stringContaining('Voltou a responder'),
+    );
+    const boardQuery = (
+      findBoardTasks.mock.calls as unknown as [
+        { where: Record<string, unknown> },
+      ][]
+    )[0][0].where;
+    expect(boardQuery).toMatchObject({
+      projectId: 'p1',
+      stateId: 'down',
+      title: { equals: 'Nextcloud em baixo · Homelab', mode: 'insensitive' },
+    });
+    expect(updateTask).toHaveBeenCalledWith(
+      'u1',
+      'b1',
+      { stateId: 'done' },
+      'MyHomeLab',
+      expect.objectContaining({ workflowId: 'w1' }),
+    );
+  });
+
+  it('com "Fechar quando volta" desligado não fecha nada', async () => {
+    openNotices = [{ id: 'n1', subject: 'ping:w1:ping:nc' }];
+    const result = await runPing(
+      context({ mode: 'server', serverId: 's1', closeBack: false }),
+    );
+    expect(result.output).toMatchObject({ backCount: 1 });
+    expect(resolveNotices).not.toHaveBeenCalled();
   });
 
   it('pinga as apps do servidor e, por cada uma em baixo, abre a notificação e a tarefa na sub-lista', async () => {

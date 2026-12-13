@@ -101,7 +101,11 @@
       "loadingMachines": "Cargando máquinas…",
       "testing": "Guardando y comprobando…",
       "save": "Guardar y comprobar"
-    }
+    },
+    "runsIn": "en {{name}}",
+    "customApp": "app personalizada",
+    "customGroup_one": "{{count}} app personalizada",
+    "customGroup_other": "{{count}} apps personalizadas"
   },
   "disks": {
     "title_one": "Discos ({{count}})",
@@ -135,7 +139,7 @@
     "title": "Copias de seguridad",
     "add": "Crear copia automática",
     "noDestination": "Para hacer copias, primero di dónde guardarlas.",
-    "createDestination": "Crear destino en Complementos",
+    "createDestination": "Crear destino en Admin",
     "paused": "automático desactivado",
     "never": "Aún no se ha ejecutado.",
     "lastOk": "Última: {{date}} · {{file}} · {{size}}",

@@ -1014,7 +1014,7 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
 
 /**
  * Um "Atualizar uma app" só para uma app ou umas partes dela (Home Assistant, Nextcloud,
- * Forgejo, Dispatcharr, GamesTracker): começa como o "Atualizar o Proxmox", com o nó da app a ver as atualizações e
+ * Forgejo, Dispatcharr, GamesTracker, Immich, ClickHouse, Nginx Proxy Manager, Coolify, PBS): começa como o "Atualizar o Proxmox", com o nó da app a ver as atualizações e
  * a abrir as novas para estudo.
  */
 function appInstallFor(
@@ -1032,7 +1032,16 @@ function appInstallFor(
     groups: string[];
     /** O nó da app que vê e abre as atualizações (por omissão o do HA). */
     node?:
-      'homeassistant' | 'nextcloud' | 'forgejo' | 'dispatcharr' | 'gametracker';
+      | 'homeassistant'
+      | 'nextcloud'
+      | 'forgejo'
+      | 'dispatcharr'
+      | 'gametracker'
+      | 'immich'
+      | 'clickhouse'
+      | 'nginx'
+      | 'coolify'
+      | 'pbs';
   },
 ): WorkflowTemplate {
   const appNode = options.node ?? 'homeassistant';
@@ -1180,6 +1189,31 @@ function gameTrackerOpenBranch(id: string, name: string, y: number) {
   return openBranch(id, name, y, 'gametracker', { accountId: '' });
 }
 
+/** O mesmo ramo no Immich: a versão nova do Immich. */
+function immichOpenBranch(id: string, name: string, y: number) {
+  return openBranch(id, name, y, 'immich', { accountId: '' });
+}
+
+/** O mesmo ramo no ClickHouse: a correção nova da linha instalada. */
+function clickhouseOpenBranch(id: string, name: string, y: number) {
+  return openBranch(id, name, y, 'clickhouse', { accountId: '' });
+}
+
+/** O mesmo ramo no Nginx Proxy Manager: a versão nova do NPM. */
+function nginxOpenBranch(id: string, name: string, y: number) {
+  return openBranch(id, name, y, 'nginx', { accountId: '' });
+}
+
+/** O mesmo ramo no Coolify: a versão nova do Coolify. */
+function coolifyOpenBranch(id: string, name: string, y: number) {
+  return openBranch(id, name, y, 'coolify', { accountId: '' });
+}
+
+/** O mesmo ramo no PBS: a versão nova do Proxmox Backup Server. */
+function pbsOpenBranch(id: string, name: string, y: number) {
+  return openBranch(id, name, y, 'pbs', { accountId: '' });
+}
+
 /** Um ramo "Ver atualizações → Há novas? → Abrir para estudo" de uma app. */
 function openBranch(
   id: string,
@@ -1194,7 +1228,12 @@ function openBranch(
     | 'nextcloud'
     | 'forgejo'
     | 'dispatcharr'
-    | 'gametracker',
+    | 'gametracker'
+    | 'immich'
+    | 'clickhouse'
+    | 'nginx'
+    | 'coolify'
+    | 'pbs',
   filter: Record<string, unknown>,
 ) {
   return {
@@ -1249,6 +1288,11 @@ const haBranches = [
   forgejoOpenBranch('Forgejo', 'Forgejo', 2200),
   dispatcharrOpenBranch('Dispatcharr', 'Dispatcharr', 2420),
   gameTrackerOpenBranch('GameTracker', 'GamesTracker', 2640),
+  immichOpenBranch('Immich', 'Immich', 2860),
+  clickhouseOpenBranch('Clickhouse', 'ClickHouse', 3080),
+  nginxOpenBranch('Nginx', 'Nginx Proxy Manager', 3300),
+  coolifyOpenBranch('Coolify', 'Coolify', 3520),
+  pbsOpenBranch('Pbs', 'PBS', 3740),
 ];
 
 WORKFLOW_TEMPLATES.splice(
@@ -1259,7 +1303,7 @@ WORKFLOW_TEMPLATES.splice(
     serverProject: true,
     name: 'Atualizações das apps',
     description:
-      'De 6 em 6 horas vê se há versão nova nas apps do homelab e abre as novas em Espera por estudo, no projeto do servidor, cada uma na sua tarefa, com um ramo por grupo. No Home Assistant: o sistema (Core, Supervisor e OS), as apps (add-ons), o HACS, o firmware dos dispositivos e as outras integrações. No Proxmox: a versão nova do Proxmox VE e os pacotes do sistema (o kernel e o resto do Debian), cada um à parte. No openGym, no TREK e no AdGuard: a versão nova da app. No Nextcloud: a versão nova do próprio Nextcloud e, à parte, cada app dele (Calendar, Tasks…) com versão nova na App Store, cada uma na sua tarefa. No Forgejo: a versão nova do Forgejo. No Dispatcharr: a versão nova do Dispatcharr. No GamesTracker: a versão nova do GamesTracker. Não instala nada: o estudo é do workflow "Estudar as atualizações".',
+      'De 6 em 6 horas vê se há versão nova nas apps do homelab e abre as novas em Espera por estudo, no projeto do servidor, cada uma na sua tarefa, com um ramo por grupo. No Home Assistant: o sistema (Core, Supervisor e OS), as apps (add-ons), o HACS, o firmware dos dispositivos e as outras integrações. No Proxmox: a versão nova do Proxmox VE e os pacotes do sistema (o kernel e o resto do Debian), cada um à parte. No openGym, no TREK e no AdGuard: a versão nova da app. No Nextcloud: a versão nova do próprio Nextcloud e, à parte, cada app dele (Calendar, Tasks…) com versão nova na App Store, cada uma na sua tarefa. No Forgejo: a versão nova do Forgejo. No Dispatcharr: a versão nova do Dispatcharr. No GamesTracker: a versão nova do GamesTracker. No Immich: a versão nova do Immich. No ClickHouse: a correção nova da linha instalada (mudar de linha fica para o estudo). No Nginx Proxy Manager: a versão nova do NPM. No Coolify: a versão nova do Coolify. No PBS: a versão nova do Proxmox Backup Server. Não instala nada: o estudo é do workflow "Estudar as atualizações".',
     nodes: [
       {
         id: 'quando',
@@ -1341,6 +1385,18 @@ WORKFLOW_TEMPLATES.splice(
         },
       },
       {
+        id: 'paraMaisTarde',
+        x: 1380,
+        y: -110,
+        type: 'board',
+        name: 'Mover para Estudar mais tarde',
+        config: {
+          operation: 'task.move',
+          taskId: '{{pegar.taskId}}',
+          stateKey: 'later',
+        },
+      },
+      {
         id: 'falhou',
         x: 1380,
         y: 60,
@@ -1384,6 +1440,9 @@ WORKFLOW_TEMPLATES.splice(
       { from: 'emEstudo', to: 'estudo' },
       { from: 'estudo', port: 'feito', to: 'paraEstudoFeito' },
       { from: 'paraEstudoFeito', to: 'temMais' },
+      // Lançada há menos de 7 dias: espera na coluna de "mais tarde", que a devolve na data.
+      { from: 'estudo', port: 'maisTarde', to: 'paraMaisTarde' },
+      { from: 'paraMaisTarde', to: 'temMais' },
       { from: 'estudo', port: 'cancelada', to: 'temMais' },
       { from: 'estudo', port: 'falhou', to: 'falhou' },
       { from: 'falhou', to: 'temMais' },
@@ -1480,6 +1539,71 @@ WORKFLOW_TEMPLATES.splice(
     groups: [],
     node: 'gametracker',
   }),
+  appInstallFor(appInstall, {
+    key: 'immich-install',
+    name: 'Atualizar o Immich',
+    description:
+      'De 6 em 6 horas o nó do Immich vê se há versão nova do Immich e abre-a em Espera por estudo. Depois: o agente estuda (as notas das versões pelo meio, as breaking changes e as mudanças ao docker-compose.yml e ao .env), pergunta-te quando é preciso, as validações passam (janela 02:00–06:00, porque os contentores reiniciam e a base de dados migra; salto major só com a tua aprovação) e instala-a na máquina do Immich (Apps ligadas → Immich → Onde corre) com docker compose pull e up -d, com snapshot antes e volta ao snapshot se falhar, seguindo as regras do Immich (backup da base de dados antes, sem uploads nem tarefas pesadas a correr; no fim a versão, as fotos e as filas batem certo).',
+    providers: ['IMMICH'],
+    parts: ['app'],
+    everyMinutes: 360,
+    trigger: 'De 6 em 6 horas',
+    window: '02:00-06:00',
+    groups: [],
+    node: 'immich',
+  }),
+  appInstallFor(appInstall, {
+    key: 'clickhouse-install',
+    name: 'Atualizar o ClickHouse',
+    description:
+      'De 6 em 6 horas o nó do ClickHouse vê se há correção nova da linha instalada e abre-a em Espera por estudo (mudar de linha, com mudanças incompatíveis, fica para a recomendação do estudo). Depois: o agente estuda (as notas das versões pelo meio), pergunta-te quando é preciso, as validações passam (janela 02:00–06:00, porque o servidor reinicia e as consultas param; salto major só com a tua aprovação) e instala-a na máquina do ClickHouse (Apps ligadas → ClickHouse → Onde corre), com snapshot antes e volta ao snapshot se falhar, seguindo as regras do ClickHouse (no fim a versão e as bases de dados respondem).',
+    providers: ['CLICKHOUSE'],
+    parts: ['app'],
+    everyMinutes: 360,
+    trigger: 'De 6 em 6 horas',
+    window: '02:00-06:00',
+    groups: [],
+    node: 'clickhouse',
+  }),
+  appInstallFor(appInstall, {
+    key: 'nginx-install',
+    name: 'Atualizar o Nginx Proxy Manager',
+    description:
+      'De 6 em 6 horas o nó do Nginx Proxy Manager vê se há versão nova do NPM e abre-a em Espera por estudo. Depois: o agente estuda (as notas das versões pelo meio), pergunta-te quando é preciso, as validações passam (janela 02:00–06:00, porque o proxy reinicia e todos os sites atrás dele caem uns segundos; salto major só com a tua aprovação) e instala-a na máquina do NPM (Apps ligadas → Nginx Proxy Manager → Onde corre), com snapshot antes e volta ao snapshot se falhar, seguindo as regras do Nginx Proxy Manager (no fim a versão, os proxy hosts e os certificados respondem).',
+    providers: ['NGINX_PROXY_MANAGER'],
+    parts: ['app'],
+    everyMinutes: 360,
+    trigger: 'De 6 em 6 horas',
+    window: '02:00-06:00',
+    groups: [],
+    node: 'nginx',
+  }),
+  appInstallFor(appInstall, {
+    key: 'coolify-install',
+    name: 'Atualizar o Coolify',
+    description:
+      'De 6 em 6 horas o nó do Coolify vê se há versão nova do Coolify e abre-a em Espera por estudo. Depois: o agente estuda (as notas das versões pelo meio), pergunta-te quando é preciso, as validações passam (janela 02:00–06:00, porque o Coolify reinicia o painel e o proxy dele, e as apps que publica podem cair uns segundos; salto major só com a tua aprovação) e instala-a na máquina do Coolify (Apps ligadas → Coolify → Onde corre), com snapshot antes e volta ao snapshot se falhar, seguindo as regras do Coolify (no fim a versão, os servidores e os recursos respondem).',
+    providers: ['COOLIFY'],
+    parts: ['app'],
+    everyMinutes: 360,
+    trigger: 'De 6 em 6 horas',
+    window: '02:00-06:00',
+    groups: [],
+    node: 'coolify',
+  }),
+  appInstallFor(appInstall, {
+    key: 'pbs-install',
+    name: 'Atualizar o PBS',
+    description:
+      'De 6 em 6 horas o nó do PBS vê se há versão nova do Proxmox Backup Server (no repositório apt da Proxmox, na mesma major) e abre-a em Espera por estudo. Depois: o agente estuda (as notas das versões pelo meio), pergunta-te quando é preciso, as validações passam (janela 02:00–06:00, longe dos backups da noite que estejam a correr; salto major só com a tua aprovação, porque é uma migração de Debian) e instala-a na máquina do PBS (Apps ligadas → PBS → Onde corre), com snapshot antes e volta ao snapshot se falhar (no fim a versão e os datastores respondem).',
+    providers: ['PBS'],
+    parts: ['app'],
+    everyMinutes: 360,
+    trigger: 'De 6 em 6 horas',
+    window: '02:00-06:00',
+    groups: [],
+    node: 'pbs',
+  }),
 );
 
 /**
@@ -1565,6 +1689,11 @@ for (const key of [
   'forgejo-install',
   'dispatcharr-install',
   'gametracker-install',
+  'immich-install',
+  'clickhouse-install',
+  'nginx-install',
+  'coolify-install',
+  'pbs-install',
 ]) {
   const index = WORKFLOW_TEMPLATES.findIndex((item) => item.key === key);
   if (index >= 0) {

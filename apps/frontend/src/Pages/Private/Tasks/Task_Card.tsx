@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import type { BoardTask } from '../../../Hooks/Board/boardTypes';
-import { formatDay, initials, isOverdue } from './taskFormat';
+import { formatDateTime, formatDay, initials, isOverdue } from './taskFormat';
 import * as Icon from '../../../Imports/icons';
 
 interface Task_Card_Props {
@@ -11,9 +11,10 @@ interface Task_Card_Props {
   onDragStart?: () => void;
   onDragEnd?: () => void;
   onDragOverCard?: (after: boolean) => void;
+  columnName?: (stateId: string) => string | undefined;
 }
 
-const Task_Card = ({ task, assigneeName, onOpen, dragging, onDragStart, onDragEnd, onDragOverCard }: Task_Card_Props) => {
+const Task_Card = ({ task, assigneeName, onOpen, dragging, onDragStart, onDragEnd, onDragOverCard, columnName }: Task_Card_Props) => {
   const { t } = useTranslation('tasks');
 
   return (
@@ -62,6 +63,11 @@ const Task_Card = ({ task, assigneeName, onOpen, dragging, onDragStart, onDragEn
       </div>
       <div className='Task_Card_Bottom'>
         {task.dueDate && <span className={`Task_Card_Due${isOverdue(task) ? ' late' : ''}`}>{formatDay(task.dueDate)}</span>}
+        {task.timer && (
+          <span className='Task_Card_Timer' title={t('timer.goesTo', { column: columnName?.(task.timer.stateId) ?? '', date: formatDateTime(task.timer.at) })}>
+            ⏱ {formatDay(task.timer.at)}
+          </span>
+        )}
         {task.childCount > 0 && <span className='Task_Card_Meta'>{t('card.children', { count: task.childCount })}</span>}
         {task.commentCount > 0 && (
           <span className='Task_Card_Meta'>

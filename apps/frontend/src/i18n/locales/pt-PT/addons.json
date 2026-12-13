@@ -21,7 +21,13 @@
         "connected": "Ligadas",
         "notConnected": "Por ligar"
       },
-      "noResults": "Nenhuma app com estes filtros."
+      "noResults": "Nenhuma app com estes filtros.",
+      "allKinds": "Integradas e personalizadas",
+      "kind": {
+        "integrated": "Integradas",
+        "custom": "Personalizadas",
+        "customOne": "App personalizada"
+      }
     },
     "catalog": {
       "title": "Ligar uma app",
@@ -77,10 +83,11 @@
     "vaultwardenConnected": "Vaultwarden ligado",
     "infisicalConnected": "Infisical ligado",
     "customAppConnected": "App personalizada guardada",
-    "customAppSaved": "App personalizada guardada."
+    "customAppSaved": "App personalizada guardada.",
+    "pbsConnected": "PBS ligado"
   },
   "backups": {
-    "title": "Backups",
+    "title": "Destinos dos backups",
     "description": "Onde ficam guardados os backups do próprio MyHomeLab. As apps ligadas não têm backups aqui: o completo é o da própria app ou o do CT no Proxmox.",
     "add": "Adicionar destino",
     "menuLabel": "Onde guardar",
@@ -2361,7 +2368,11 @@
         "latency": "Resposta",
         "latencyValue": "{{ms}} ms",
         "statusHint": "O estado vem do último ping de um workflow ou do botão Testar."
-      }
+      },
+      "runsIn": "no {{name}}",
+      "active": "Vigiada",
+      "paused": "Em pausa",
+      "add": "Adicionar app"
     },
     "connections": {
       "title": "Ligações",
@@ -2399,6 +2410,27 @@
         "missing": "por ligar"
       },
       "missingHint": "Falta dar acesso a {{names}}: carrega em «Ligar outra vez» e aceita as permissões novas."
+    },
+    "pbs": {
+      "title": "PBS",
+      "description": "Proxmox Backup Server: onde ficam os backups das VMs e dos CTs. Vê a versão, o espaço dos datastores e as atualizações.",
+      "connect": "Ligar PBS",
+      "notFound": "Este PBS não existe ou já foi desligado.",
+      "accountDescription": "A ligação ao Proxmox Backup Server, com um token de API. O que se vê é o que o token pode ver: o papel Audit em / chega para ler tudo.",
+      "credentialsHint": "O endereço, o token de API e a impressão digital do certificado. Para trocar o token, liga outra vez com um novo.",
+      "token": "Token",
+      "datastores": "Datastores",
+      "datastoresHint": "{{used}} usados de {{total}}",
+      "uptime": "Ligado há",
+      "nodeHidden": "O token não lê o estado do servidor (falta o papel Audit em /).",
+      "memory": "Memória",
+      "memoryHint": "{{used}} de {{total}}",
+      "datastoreItem": "{{name}}: {{used}} de {{total}} ({{percent}})",
+      "datastoreError": "{{name}}: erro — {{error}}",
+      "fingerprintPinned": "Confia só no certificado com a impressão digital {{fingerprint}}.",
+      "fingerprintNone": "Sem impressão digital: o certificado tem de ser válido.",
+      "replaceToken": "Trocar o token",
+      "updateChip": "Nova {{version}}"
     }
   },
   "forgejoModal": {
@@ -2769,7 +2801,9 @@
     "urlInvalid": "O endereço tem de começar por http:// ou https://.",
     "locationHint": "O servidor é obrigatório: é por ele que o agente chega à app quando ela cair.",
     "save": "Guardar",
-    "saveChanges": "Guardar o nome e o endereço"
+    "saveChanges": "Guardar o nome e o endereço",
+    "hostLocation": "Corre no {{location}}, onde está o Coolify. Se o Coolify mudar de sítio, esta app vai com ele.",
+    "hostWithoutLocation": "Esse Coolify ainda não diz onde corre: escolhe o servidor dele em Apps ligadas → Coolify → Onde corre."
   },
   "mcp": {
     "title": "MCP do MyHomeLab",
@@ -2827,5 +2861,22 @@
       "nextcloud": "Corre o nextcloud-mcp-server numa máquina tua (por exemplo um CT), com o endereço do Nextcloud, o teu utilizador e uma palavra-passe de app (Nextcloud → Definições → Segurança). Põe aqui o endereço dele, acabado em /mcp, testa e liga. De início só ficam autorizadas as ferramentas de leitura.",
       "forgejo": "Corre o forgejo-mcp (codeberg.org/goern/forgejo-mcp) numa máquina tua, em modo HTTP/SSE, com o endereço do teu Forgejo e um token de acesso (Forgejo → Definições → Aplicações). Põe aqui o endereço dele, testa e liga. De início só ficam autorizadas as ferramentas de leitura."
     }
+  },
+  "pbsModal": {
+    "title": "Ligar Proxmox Backup Server",
+    "name": "Nome (opcional)",
+    "namePlaceholder": "Ex: PBS",
+    "url": "Endereço",
+    "urlPlaceholder": "https://192.168.1.20:8007",
+    "tokenId": "Id do token",
+    "tokenIdPlaceholder": "root@pam!myhomelab",
+    "tokenIdHint": "No PBS: Configuration → Access Control → API Token → Add. O id fica utilizador@realm!nome.",
+    "tokenIdInvalid": "O id é utilizador@realm!nome (ex.: root@pam!myhomelab).",
+    "tokenSecret": "Segredo do token",
+    "tokenSecretHint": "O PBS só o mostra uma vez, ao criar o token. Dá ao token o papel Audit em / (Permissions → Add → API Token Permission). Fica cifrado no MyHomeLab.",
+    "fingerprint": "Impressão digital do certificado (opcional)",
+    "fingerprintPlaceholder": "AA:BB:CC:…",
+    "fingerprintHint": "Para o certificado self-signed do PBS: Dashboard → Show Fingerprint. O MyHomeLab só confia nesse certificado. Vazio se o certificado for válido.",
+    "connect": "Ligar"
   }
 }

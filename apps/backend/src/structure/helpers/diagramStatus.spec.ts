@@ -60,6 +60,40 @@ const hosts = {
 };
 
 describe('diagramStatus', () => {
+  it('a base de dados pela chave do ping às bases, sem pintar a app dela', () => {
+    const withDatabase: Diagram = {
+      nodes: [
+        ...diagram.nodes,
+        {
+          id: 'database:a1:analytics',
+          kind: 'database',
+          label: 'analytics',
+          ref: { type: 'database', id: 'a1:analytics' },
+        },
+      ],
+      edges: [],
+    };
+    const status = diagramStatus(
+      withDatabase,
+      [
+        result({ key: 'a1', accountId: 'a1', up: true }),
+        result({
+          nodeId: 'bases',
+          key: 'db:a1:analytics',
+          name: 'analytics',
+          up: false,
+          error: 'a base de dados não existe',
+        }),
+      ],
+      hosts,
+    );
+    expect(status.nodes['database:a1:analytics']).toMatchObject({
+      state: 'down',
+      via: 'ping',
+    });
+    expect(status.nodes['app:a1']).toMatchObject({ state: 'up' });
+  });
+
   it('o router pelo host, a app pelo id, o CT e o servidor pelas apps lá dentro', () => {
     const status = diagramStatus(
       diagram,

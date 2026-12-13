@@ -1107,6 +1107,7 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
     comment: string,
     recheckInDays?: number,
     options?: unknown,
+    recheckOn?: Date | null,
   ): Promise<string> {
     if (
       update.status === AppUpdateStatus.IN_PROGRESS &&
@@ -1115,8 +1116,14 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
       return 'Esta atualização está a correr; espera que acabe.';
     }
     const days = Math.round(recheckInDays ?? 0);
-    if (status === 'later' && (days < 1 || days > RECHECK_MAX_DAYS)) {
-      return `Para "rever mais tarde" diz daqui a quantos dias (recheckInDays, de 1 a ${RECHECK_MAX_DAYS}).`;
+    // Uma data exata (ex.: o lançamento + 7 dias) manda sobre os dias.
+    if (status === 'later' && recheckOn) {
+      const ahead = recheckOn.getTime() - now().getTime();
+      if (ahead <= 0 || ahead > RECHECK_MAX_DAYS * 24 * 60 * 60_000) {
+        return `A data de "rever mais tarde" (recheckOn) tem de ser no futuro e até ${RECHECK_MAX_DAYS} dias.`;
+      }
+    } else if (status === 'later' && (days < 1 || days > RECHECK_MAX_DAYS)) {
+      return `Para "rever mais tarde" diz daqui a quantos dias (recheckInDays, de 1 a ${RECHECK_MAX_DAYS}) ou a data (recheckOn).`;
     }
     const cleaned = cleanQuestionOptions(status === 'waiting' ? options : null);
     if ('error' in cleaned) return cleaned.error;
@@ -1138,7 +1145,9 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
       return `A ${updateLabel(update)} ${update.toVersion} está ${STATUS_NAMES[update.status]}: não passa a ${STATUS_NAMES[next]} por aqui.`;
     }
     const recheckAt =
-      next === AppUpdateStatus.LATER ? addDays(now(), days) : null;
+      next === AppUpdateStatus.LATER
+        ? (recheckOn ?? addDays(now(), days))
+        : null;
     await this.record.save(
       update,
       {

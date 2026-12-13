@@ -42,6 +42,7 @@ enum ConnectionProvider {
   JELLYFIN
   TPLINK_ROUTER
   CUSTOM_APP
+  PBS
 }
 
 // Onde é que o serviço corre. Serve para separar o que é do lab do que é de terceiros —
@@ -316,6 +317,10 @@ model ConnectedAccount {
   // o id e o segredo (cifrado). Dá a API toda aos agentes, com as permissões escolhidas lá.
   apiClientId     String?
   apiClientSecret String? @db.Text
+
+  // Certificado self-signed (PBS): a impressão digital SHA-256 que o servidor tem de mostrar.
+  // Só se confia nesse certificado; sem ela, o certificado tem de ser válido.
+  tlsFingerprint String?
 
   // Apps com versão (Forgejo): a versão instalada e, se houver, a mais recente
   // publicada, vistas de 6 em 6 horas. Com versão nova abre-se um aviso.
@@ -2550,6 +2555,10 @@ model BoardState {
   /// A divisão (fase) a que a coluna pertence: as colunas seguidas com a mesma ficam
   /// juntas no quadro, separadas das outras por uma linha (null = sem divisão).
   phase     String?
+  /// O timer da coluna: cada tarefa que entra vai sozinha para esta coluna (o id), depois de
+  /// timerDays dias, ou na data de fim da tarefa (timerDays null). Null = sem timer.
+  timerStateId String?
+  timerDays    Int?
   tasks     BoardTask[]
   schedules AgentSchedule[]
 
@@ -2599,6 +2608,11 @@ model BoardTask {
   cycleId       String?
   cycle         BoardCycle?           @relation(fields: [cycleId], references: [id], onDelete: SetNull)
   awaitingReply Boolean               @default(false) // o agente fez-lhe uma pergunta (board_ask_user) e espera a resposta
+  /// O timer da tarefa: em timerAt passa sozinha para a coluna timerStateId. Mudá-la de coluna
+  /// antes apaga-o (e a coluna nova pode pôr o seu). timerBy = quem o pôs.
+  timerAt       DateTime?
+  timerStateId  String?
+  timerBy       String?
   completedAt   DateTime?
   modules       BoardTaskModule[]
   comments      BoardTaskComment[]
@@ -2616,6 +2630,7 @@ model BoardTask {
   @@index([stateId])
   @@index([parentId])
   @@index([cycleId])
+  @@index([timerAt])
 }
 
 /// Um ciclo (sprint) de um projeto: as tarefas para um período.

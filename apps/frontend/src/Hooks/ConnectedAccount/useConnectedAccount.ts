@@ -65,6 +65,14 @@ export interface CreateDispatcharrAccountPayload extends AppLocationPayload {
   apiKey: string;
 }
 
+export interface CreatePbsAccountPayload extends AppLocationPayload {
+  displayName?: string;
+  baseUrl: string;
+  tokenId: string;
+  tokenSecret: string;
+  fingerprint?: string;
+}
+
 export interface CreateCoolifyAccountPayload extends AppLocationPayload {
   displayName?: string;
   baseUrl: string;
@@ -120,6 +128,9 @@ export interface CreateInfisicalAccountPayload extends AppLocationPayload {
 export interface CreateCustomAppAccountPayload extends AppLocationPayload {
   displayName: string;
   baseUrl: string;
+  hostAccountId?: string;
+  hostResourceUuid?: string;
+  hostResourceName?: string;
 }
 
 export interface CreateStirlingAccountPayload extends AppLocationPayload {
@@ -330,6 +341,21 @@ export const useConnectedAccount = () => {
     try {
       await http.post(End_Points.Connected_Account_Dispatcharr_Endpoint(), data, { withCredentials: true });
       setAlert({ open: true, message: i18n.t('addons:alerts.dispatcharrConnected'), type: 'success' });
+      return true;
+    } catch (error: any) {
+      const msg = error.response?.data?.message || error.message || i18n.t('common:errors.generic');
+      setAlert({ open: true, message: msg, type: 'error' });
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const createPbsAccount = async (data: CreatePbsAccountPayload) => {
+    setLoading(true);
+    try {
+      await http.post(End_Points.Connected_Account_Pbs_Endpoint(), data, { withCredentials: true });
+      setAlert({ open: true, message: i18n.t('addons:alerts.pbsConnected'), type: 'success' });
       return true;
     } catch (error: any) {
       const msg = error.response?.data?.message || error.message || i18n.t('common:errors.generic');
@@ -600,6 +626,7 @@ export const useConnectedAccount = () => {
     createNginxProxyManagerAccount,
     createTplinkRouterAccount,
     createCoolifyAccount,
+    createPbsAccount,
     createDispatcharrAccount,
     createJellyfinAccount,
     createSolidtimeAccount,

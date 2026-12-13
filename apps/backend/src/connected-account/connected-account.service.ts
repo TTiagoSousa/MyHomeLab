@@ -39,6 +39,8 @@ import { createStirlingAccount } from './helpers/createStirlingAccount';
 import { refreshStirlingAccount } from './helpers/refreshStirlingAccount';
 import { CreateCustomAppAccountDto } from './dto/create-custom-app-account.dto';
 import { createCustomAppAccount } from './helpers/createCustomAppAccount';
+import { customAppHost } from './helpers/customAppHost';
+import { resolveAccountHost } from './helpers/resolveAccountHost';
 import { CreatePlaneAccountDto } from './dto/create-plane-account.dto';
 import { createPlaneAccount } from './helpers/createPlaneAccount';
 import { refreshPlaneAccount } from './helpers/refreshPlaneAccount';
@@ -70,6 +72,9 @@ import { CreateCoolifyAccountDto } from './dto/create-coolify-account.dto';
 import { createCoolifyAccount } from './helpers/createCoolifyAccount';
 import { refreshCoolifyAccount } from './helpers/refreshCoolifyAccount';
 import { listCoolifyResources } from './helpers/listCoolifyResources';
+import { CreatePbsAccountDto } from './dto/create-pbs-account.dto';
+import { createPbsAccount } from './helpers/createPbsAccount';
+import { refreshPbsAccount } from './helpers/refreshPbsAccount';
 import { CreateDispatcharrAccountDto } from './dto/create-dispatcharr-account.dto';
 import { createDispatcharrAccount } from './helpers/createDispatcharrAccount';
 import { refreshDispatcharrAccount } from './helpers/refreshDispatcharrAccount';
@@ -526,18 +531,47 @@ export class ConnectedAccountService {
 
   /** Uma app personalizada: sem credenciais nem versão, só o monitor que nasce do endereço. */
   async createCustomApp(dto: CreateCustomAppAccountDto, userId: string) {
+    // "Dentro de uma app": o servidor e o CT/VM vêm do Coolify onde corre.
+    const host = dto.hostAccountId
+      ? await customAppHost(
+          dto.hostAccountId,
+          userId,
+          this.connectedAccountRepository,
+        )
+      : null;
+    const location: AppLocationDto = host
+      ? {
+          serverConnectionId: host.serverConnectionId ?? undefined,
+          guestVmid: host.guestVmid ?? undefined,
+        }
+      : dto;
     await assertOwnServer(
       userId,
-      dto.serverConnectionId,
+      location.serverConnectionId,
+      this.connectedAccountRepository,
+    );
+    const account = await createCustomAppAccount(
+      { ...dto, ...location },
+      userId,
+      this.connectedAccountRepository,
+    );
+    const hostData = await resolveAccountHost(
+      account,
+      userId,
+      {
+        hostAccountId: host?.id ?? null,
+        hostResourceUuid: dto.hostResourceUuid,
+        hostResourceName: dto.hostResourceName,
+      },
       this.connectedAccountRepository,
     );
     return this.connectView(
-      await createCustomAppAccount(
-        dto,
-        userId,
-        this.connectedAccountRepository,
-      ),
-      dto,
+      await this.connectedAccountRepository.update(account.id, {
+        ...hostData,
+        // Sem servidor e CT/VM no pedido nem no Coolify, limpa os de uma app antiga igual.
+        guestVmid: location.guestVmid ?? null,
+      }),
+      location,
     );
   }
 
@@ -737,6 +771,40 @@ export class ConnectedAccountService {
 
   coolifyResources(id: string, userId: string) {
     return listCoolifyResources(id, userId, this.connectedAccountRepository);
+  }
+
+  async createPbs(dto: CreatePbsAccountDto, userId: string) {
+    await assertOwnServer(
+      userId,
+      dto.serverConnectionId,
+      this.connectedAccountRepository,
+    );
+    return this.connectView(
+      await createPbsAccount(dto, userId, this.connectedAccountRepository),
+      dto,
+    );
+  }
+
+  /** O estado do PBS: a versão, os datastores e o servidor. */
+  async pbsStatus(id: string, userId: string) {
+    const { account: checked, ...status } = await refreshPbsAccount(
+      id,
+      userId,
+      this.connectedAccountRepository,
+    );
+    const account = await checkAppVersion(
+      checked,
+      this.connectedAccountRepository,
+      this.notifications,
+      this.updates,
+    );
+    return {
+      ...status,
+      version: account.appVersion ?? status.version,
+      latestVersion: account.appLatestVersion,
+      latestUrl: account.appLatestUrl,
+      checkedAt: account.appCheckedAt,
+    };
   }
 
   async createNginxProxyManager(

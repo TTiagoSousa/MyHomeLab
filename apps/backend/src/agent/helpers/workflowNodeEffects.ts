@@ -43,6 +43,11 @@ const NODE_AREA: Record<string, string> = {
   forgejo: 'forgejo',
   dispatcharr: 'dispatcharr',
   gametracker: 'gametracker',
+  immich: 'immich',
+  clickhouse: 'clickhouse',
+  nginx: 'nginxProxyManager',
+  coolify: 'coolify',
+  pbs: 'backups',
   update: 'updates',
 };
 

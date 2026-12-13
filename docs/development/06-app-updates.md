@@ -183,7 +183,7 @@ next check.
 
 The **Atualizar o Proxmox**, **Atualizar uma app**, **Atualizar o Home Assistant**,
 **Atualizar as apps do Home Assistant**, **Atualizar o Nextcloud**, **Atualizar as apps do
-Nextcloud**, **Atualizar o Forgejo**, **Atualizar o Dispatcharr** and **Atualizar o GamesTracker** workflow templates walk an update through its phases with
+Nextcloud**, **Atualizar o Forgejo**, **Atualizar o Dispatcharr**, **Atualizar o GamesTracker**, **Atualizar o Immich**, **Atualizar o ClickHouse**, **Atualizar o Nginx Proxy Manager**, **Atualizar o Coolify** and **Atualizar o PBS** workflow templates walk an update through its phases with
 the `update` node, while the study, the question and the install stay the ones above. *Take the
 next one* (`update.next`) claims one update of the server project (`workflowId`, `workflowRunId`; one another open run holds is skipped) and follows the
 phase it is in: *Wait for the study* → (the user's decision) → *Checks* → *Install and verify*.
@@ -210,7 +210,17 @@ phase it is in: *Wait for the study* → (the user's decision) → *Checks* → 
   container restarts and drops live streams), installing with `docker compose` on the Dispatcharr
   machine with a snapshot, following the Dispatcharr rules. The GamesTracker template does the same
   with the GamesTracker step (every 6 hours, 02:00–06:00 window, installing on the GamesTracker
-  machine with a snapshot).
+  machine with a snapshot). The Immich template does the same with the Immich step (every 6 hours,
+  02:00–06:00 window, installing with `docker compose` on the Immich machine with a snapshot,
+  following the Immich rules). The ClickHouse template does the same with the ClickHouse step
+  (every 6 hours, 02:00–06:00 window); it only offers the latest fix of the installed line, and
+  moving to a new line stays a recommendation of the study. The Nginx Proxy Manager template does the
+  same with the Nginx Proxy Manager step (every 6 hours, 02:00–06:00 window, because the proxy restarts
+  and every site behind it drops for a few seconds). The Coolify template does the same with the Coolify
+  step (every 6 hours, 02:00–06:00 window: the panel and its proxy restart, and the apps it publishes
+  may drop for a few seconds). The PBS template does the same with the PBS step (every 6 hours,
+  02:00–06:00 window; the new version comes from the Proxmox apt repository of the same major, and
+  a new major is a Debian upgrade that needs the user's approval).
 - The checks are fixed steps: nothing else installing, inside the install window (default
   02:00–06:00; outside it the step waits), for a host no vzdump running and enough free space
   on the system disk, and a new kernel, a new Proxmox VE version or a major app jump only with
@@ -222,6 +232,17 @@ phase it is in: *Wait for the study* → (the user's decision) → *Checks* → 
   task's agent while the step keeps waiting.
 - *Later* ends the run; on the recheck date the update goes back to *Waiting for study* and a new
   run studies it again.
+
+### Fresh releases wait 7 days
+
+The first thing a study does is check the release date of the new version
+(`update_release_notes`). A version released less than `FRESH_RELEASE_DAYS` (7) days ago is not
+studied: the agent sets it to "later" with `recheckOn` = release + 7 days, and the "Estudar"
+workflow step leaves through its `maisTarde` port, which moves the task to the
+"Estudar mais tarde (Menos que 7 dias)" column. That column has a timer rule (back to
+"Espera por estudo" on the due date, which is the recheck date), so on that day the task moves
+back by itself and the study workflow picks it up. Without a release date (e.g. Proxmox
+packages) it is studied right away.
 
 ### Studies, conversation and folders in the log
 
@@ -243,7 +264,7 @@ phase it is in: *Wait for the study* → (the user's decision) → *Checks* → 
 | `update_cron_list`, `update_cron_set` | Read or set each app's updates cron job (interval, "Put in a project", project); `update_cron_set` works only in chat, when the user asks |
 | `update_release_notes`, `update_known_issues` | Research for the study. Release notes are never cut: a long release comes in parts (`version` + `part`) and the agent reads to the end |
 | `update_save_study` | Save the study and choose the next state |
-| `update_set_status`, `update_add_note` | Respond to the user, add notes |
+| `update_set_status`, `update_add_note` | Respond to the user, add notes. "Recheck later" takes days (`recheckInDays`) or an exact date (`recheckOn`) |
 | `update_check`, `update_attempt_close` | Mark attempt points; close a stuck attempt |
 | `update_prepare`, `update_run`, `update_verify` | Prepare, install, verify |
 

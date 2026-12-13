@@ -33,6 +33,7 @@ const Custom_App_Account = () => {
   const { accountId } = useParams();
   const navigate = useNavigate();
   const { connectedAccounts, loading, error: accountsError, fetchConnectedAccounts } = useConnectedAccounts('CUSTOM_APP');
+  const { connectedAccounts: coolifyAccounts } = useConnectedAccounts('COOLIFY');
   const { monitors, checkingId, checkMonitor, fetchMonitors } = useServiceMonitors();
   const { servers } = useServers();
   const { deleteConnectedAccount, loading: removing } = useConnectedAccount();
@@ -48,8 +49,12 @@ const Custom_App_Account = () => {
   const serverName = monitor?.server?.name ?? servers.find((server) => server.id === account?.serverConnectionId)?.name ?? null;
   const guestLabel = account?.guestVmid != null ? (monitor?.guestName ? `${account.guestVmid} · ${monitor.guestName}` : String(account.guestVmid)) : null;
 
+  const hostName = coolifyAccounts.find((item) => item.id === account?.hostAccountId)?.displayName ?? null;
+  const hostResource = account?.hostResourceName ?? account?.hostResourceUuid ?? null;
+  const hostLabel = [hostName, hostResource].filter(Boolean).join(' · ') || '—';
+
   const disconnect = async () => {
-    if (account && (await deleteConnectedAccount(account.id))) navigate('/MyHomeLab/Apps/Custom');
+    if (account && (await deleteConnectedAccount(account.id))) navigate('/MyHomeLab/Apps');
   };
 
   const refreshAccount = () => {
@@ -67,8 +72,8 @@ const Custom_App_Account = () => {
   return (
     <div className='Apps'>
       <Apps_Detail_Header
-        backTo='/MyHomeLab/Apps/Custom'
-        backLabel={t('apps.customApp.title')}
+        backTo='/MyHomeLab/Apps'
+        backLabel={t('page.title')}
         title={name}
         actions={account && <App_Settings_Menu items={menuItems} />}
       />
@@ -100,7 +105,7 @@ const Custom_App_Account = () => {
                 value: guestLabel ?? '—',
               },
               ...(account.hostAccountId
-                ? [{ label: t('apps.customApp.coolify'), value: account.hostResourceName ?? account.hostResourceUuid ?? '—' }]
+                ? [{ label: t('apps.customApp.coolify'), value: hostLabel }]
                 : []),
               {
                 label: t('apps.customApp.monitor.latency'),

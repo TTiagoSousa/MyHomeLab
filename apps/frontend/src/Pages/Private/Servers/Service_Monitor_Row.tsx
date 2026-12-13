@@ -29,6 +29,11 @@ const Service_Monitor_Row = ({
   const { t: tServices } = useTranslation('services');
   const status = statusClass(monitor);
 
+  const appTag = (app: NonNullable<ServiceMonitor['app']>) => {
+    if (app.provider !== 'CUSTOM_APP') return tServices('appMonitor.fromApp', { name: app.name });
+    return app.hostName ? t('monitors.runsIn', { name: app.hostName }) : t('monitors.customApp');
+  };
+
   const lastChecked = monitor.lastCheckedAt
     ? new Date(monitor.lastCheckedAt).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' })
     : '—';
@@ -47,7 +52,7 @@ const Service_Monitor_Row = ({
         <span className='Servers_monitor_name'>
           {monitor.name}
           <span className='Servers_tag'>{monitor.kind}</span>
-          {monitor.app && <span className='Servers_tag'>{tServices('appMonitor.fromApp', { name: monitor.app.name })}</span>}
+          {monitor.app && <span className='Servers_tag'>{appTag(monitor.app)}</span>}
         </span>
         <span className='Servers_monitor_target'>{monitor.target}</span>
         <span className='Servers_monitor_meta'>

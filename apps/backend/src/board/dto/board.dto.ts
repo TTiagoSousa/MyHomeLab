@@ -84,6 +84,27 @@ export class SaveStateDto {
   @IsString()
   @MaxLength(40)
   key?: string;
+
+  /** O timer da coluna: para onde vai cada tarefa que entra (null tira-o). */
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsUUID()
+  timerStateId?: string | null;
+
+  /** Depois de quantos dias; null = na data de fim da tarefa. */
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsInt()
+  timerDays?: number | null;
+}
+
+/** O timer de uma tarefa: em `at` passa para a coluna `stateId`. */
+export class TaskTimerDto {
+  @IsISO8601()
+  at: string;
+
+  @IsUUID()
+  stateId: string;
 }
 
 export class SaveModuleDto {

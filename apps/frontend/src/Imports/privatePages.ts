@@ -44,6 +44,8 @@ export const TplinkRouterAccounts = lazy(() => import('../Pages/Private/Apps/Tpl
 export const TplinkRouterAccount = lazy(() => import('../Pages/Private/Apps/Tplink_Router_Account'));
 export const CoolifyAccounts = lazy(() => import('../Pages/Private/Apps/Coolify_Accounts'));
 export const CoolifyAccount = lazy(() => import('../Pages/Private/Apps/Coolify_Account'));
+export const PbsAccounts = lazy(() => import('../Pages/Private/Apps/Pbs_Accounts'));
+export const PbsAccount = lazy(() => import('../Pages/Private/Apps/Pbs_Account'));
 export const DispatcharrAccounts = lazy(() => import('../Pages/Private/Apps/Dispatcharr_Accounts'));
 export const DispatcharrAccount = lazy(() => import('../Pages/Private/Apps/Dispatcharr_Account'));
 export const JellyfinAccounts = lazy(() => import('../Pages/Private/Apps/Jellyfin_Accounts'));

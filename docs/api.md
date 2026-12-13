@@ -90,7 +90,7 @@ The diagram of how each house is put together (Home and lab → Structure): inte
 |---|---|---|---|
 | GET | `/structure/:houseId` | JWT | `{ diagram: { nodes, edges, generatedAt, updatedAt } \| null, generating, error, guideDocId }` |
 | PUT | `/structure/:houseId` | JWT | Save the diagram as it is `{ nodes, edges }` (positions, new boxes and links become `manual`; boxes pointing to something that is not in the house are dropped) |
-| GET | `/structure/:houseId/status` | JWT | The live state of the diagram from the workflows' Ping steps (database only): `{ nodes: { [boxId]: { state: up\|down\|stale, latencyMs, error, checkedAt, via: ping\|manual\|derived, workflowId, workflowName, target, upCount?, total? } }, targets: [{ workflowId, workflowName, nodeId, key, name, url, state, latencyMs, error, checkedAt, boxId, via: auto\|manual\|null }] }`. Apps match by id, routers and servers by host, containers and servers without their own ping by the apps inside; a box's `statusFrom: { workflowId, nodeId, key }` links any target by hand. A result is `stale` after about two trigger cycles of its workflow, or when the workflow is off |
+| GET | `/structure/:houseId/status` | JWT | The live state of the diagram from the workflows' Ping steps (database only): `{ nodes: { [boxId]: { state: up\|down\|stale, latencyMs, error, checkedAt, via: ping\|manual\|derived, workflowId, workflowName, target, upCount?, total? } }, targets: [{ workflowId, workflowName, nodeId, key, name, url, state, latencyMs, error, checkedAt, boxId, via: auto\|manual\|null }] }`. Apps match by id, databases by their `db:<app id>:<database>` key (from the ClickHouse step's database ping), routers and servers by host, containers and servers without their own ping by the apps inside; a box's `statusFrom: { workflowId, nodeId, key }` links any target by hand. A result is `stale` after about two trigger cycles of its workflow, or when the workflow is off |
 | POST | `/structure/:houseId/generate` | JWT | Ask the AI to redraw it `{ request? }` → 202 `{ generating: true }`; runs in the background (409 if already running), keeps the position of every box already on the diagram and the manual boxes |
 
 Nodes: `{ id, kind (internet|router|extender|switch|server|guest|app|device|custom), label, detail?, roomId?, ref?: { type: server|guest|router|app|device, id }, x?, y?, manual? }`; a node with `ref` gets a fixed id (`server:<id>`, `guest:<serverId>:<vmid>`…). Edges: `{ id, source, target, kind? (wan|lan|wifi|mesh|runs), label?, manual? }`.
@@ -153,7 +153,7 @@ Nodes: `{ id, kind (internet|router|extender|switch|server|guest|app|device|cust
 | GET | `/connected-account/:id/solidtime-status` | JWT | solidtime user, organisation and role, running timer, last 7 days, projects and clients |
 | POST | `/connected-account/stirling` | JWT | Connect Stirling-PDF with an API key |
 | GET | `/connected-account/:id/stirling-status` | JWT | Stirling-PDF operations (and how many are disabled), admin key, MCP tools and version |
-| POST | `/connected-account/custom-app` | JWT | Add a custom app: `{ displayName, baseUrl (http/https), serverConnectionId, guestVmid? }`. No credentials and no version check; the address is kept in `baseUrl`, so the app gets a service monitor (the same address again only renames it) |
+| POST | `/connected-account/custom-app` | JWT | Add a custom app: `{ displayName, baseUrl (http/https), serverConnectionId, guestVmid? }`, or `{ displayName, baseUrl, hostAccountId, hostResourceUuid?, hostResourceName? }` for an app that runs inside one of the user's Coolify accounts: the server and guest are copied from that Coolify (400 when it has no server yet) and it is marked as installed by it. When that Coolify later moves, the custom apps it hosts that were on the same server and guest move with it. No credentials and no version check; the address is kept in `baseUrl`, so the app gets a service monitor (the same address again only renames it) |
 | POST | `/connected-account/plane` | JWT | Connect Plane with a personal token and a workspace |
 | GET | `/connected-account/:id/plane-status` | JWT | Plane user, workspace, edition, projects and version |
 | POST | `/connected-account/gitea-mirror` | JWT | Connect Gitea Mirror with an API key |
@@ -164,6 +164,8 @@ Nodes: `{ id, kind (internet|router|extender|switch|server|guest|app|device|cust
 | GET | `/connected-account/:id/dispatcharr-status` | JWT | Dispatcharr user, channel and stream counts, M3U accounts, EPG sources, live channels, clients and version |
 | POST | `/connected-account/coolify` | JWT | Connect a Coolify instance (`baseUrl`, `apiToken`, optional `displayName` and location) |
 | GET | `/connected-account/:id/coolify-status` | JWT | Current Coolify state: team, servers and unreachable ones, projects, resource counts, unhealthy resources, MCP tool count, version |
+| POST | `/connected-account/pbs` | JWT | Connect a Proxmox Backup Server (`baseUrl`, `tokenId` as `user@realm!name`, `tokenSecret`, optional `fingerprint` — the SHA-256 of a self-signed certificate, the only certificate trusted —, `displayName` and location) |
+| GET | `/connected-account/:id/pbs-status` | JWT | Current PBS state: version, latest version, token id, datastores with space, server uptime/CPU/memory (null when the token cannot read it) |
 | GET | `/connected-account/:id/coolify-resources` | JWT | Read-only list of the Coolify's applications, services and databases `[{ uuid, name, kind }]`, for "Where it runs → Installed by" |
 | POST | `/connected-account/nginx-proxy-manager` | JWT | Connect a Nginx Proxy Manager (`baseUrl`, `email`, `password`, optional `displayName` and location) |
 | GET | `/connected-account/:id/nginx-proxy-manager-status` | JWT | Current state: user, host counts, disabled and nginx-error hosts, certificates and those expiring within 30 days, version |
@@ -464,6 +466,8 @@ The update lifecycle itself is driven by the board and the agents' tools; see
 | POST | `/board/tasks` | Create a task |
 | PATCH | `/board/tasks/:id` | Update a task (moving an update task changes the update's state). Dragging on the board sends `beforeId` (or `afterId`) instead of `position`: the server places the task among all the tasks of the column, including those hidden by the board filters |
 | DELETE | `/board/tasks/:id` | Delete a task |
+| POST | `/board/tasks/:id/timer` | Set a timer `{ at, stateId }`: at that time the task moves to that column by itself (as MyHomeLab, so the column's workflows start). Moving the task to another column clears it |
+| DELETE | `/board/tasks/:id/timer` | Remove the task's timer |
 | POST | `/board/tasks/:id/comments` | Comment (a user comment answers the task's open question) |
 | POST | `/board/tasks/:id/links` | Add a link |
 | DELETE | `/board/tasks/:id/links/:linkId` | Remove a link |

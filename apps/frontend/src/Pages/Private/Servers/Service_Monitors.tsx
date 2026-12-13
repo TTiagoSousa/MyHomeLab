@@ -20,6 +20,9 @@ const Service_Monitors = () => {
     localStorage.setItem(EXPANDED_KEY, String(!expanded));
   };
 
+  const regularMonitors = monitors.filter((monitor) => monitor.app?.provider !== 'CUSTOM_APP');
+  const customMonitors = monitors.filter((monitor) => monitor.app?.provider === 'CUSTOM_APP');
+
   const downCount = monitors.filter((monitor) => monitor.status === 'DOWN').length;
 
   const handleRemove = async (id: string) => {
@@ -30,6 +33,18 @@ const Service_Monitors = () => {
     setConfirmRemove(null);
     await removeMonitor(id);
   };
+
+  const renderRow = (monitor: ServiceMonitor) => (
+    <Service_Monitor_Row
+      key={monitor.id}
+      monitor={monitor}
+      checking={checkingId === monitor.id}
+      confirmingRemove={confirmRemove === monitor.id}
+      onCheck={() => checkMonitor(monitor.id)}
+      onEdit={() => setEditing(monitor)}
+      onRemove={() => handleRemove(monitor.id)}
+    />
+  );
 
   const closeModal = () => {
     setCreating(false);
@@ -60,17 +75,14 @@ const Service_Monitors = () => {
             <p className='Servers_card_empty'>{loading ? t('common:state.loading') : t('monitors.empty')}</p>
           )}
 
-          {monitors.map((monitor) => (
-            <Service_Monitor_Row
-              key={monitor.id}
-              monitor={monitor}
-              checking={checkingId === monitor.id}
-              confirmingRemove={confirmRemove === monitor.id}
-              onCheck={() => checkMonitor(monitor.id)}
-              onEdit={() => setEditing(monitor)}
-              onRemove={() => handleRemove(monitor.id)}
-            />
-          ))}
+          {regularMonitors.map(renderRow)}
+
+          {customMonitors.length > 0 && (
+            <>
+              <span className='Servers_monitors_group'>{t('monitors.customGroup', { count: customMonitors.length })}</span>
+              {customMonitors.map(renderRow)}
+            </>
+          )}
         </div>
       </div>
 

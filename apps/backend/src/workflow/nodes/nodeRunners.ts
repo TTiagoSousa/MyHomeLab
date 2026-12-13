@@ -20,6 +20,11 @@ import { runNextcloud } from './runNextcloud';
 import { runForgejo } from './runForgejo';
 import { runDispatcharr } from './runDispatcharr';
 import { runGameTracker } from './runGameTracker';
+import { runImmich } from './runImmich';
+import { runClickhouse } from './runClickhouse';
+import { runNginx } from './runNginx';
+import { runCoolify } from './runCoolify';
+import { runPbs } from './runPbs';
 import { runPing } from './runPing';
 import { runDoc } from './runDoc';
 import { resumeUpdate, runUpdate } from './runUpdate';
@@ -52,6 +57,11 @@ export const NODE_RUNNERS: Record<NodeType, NodeRunner> = {
   forgejo: runForgejo,
   dispatcharr: runDispatcharr,
   gametracker: runGameTracker,
+  immich: runImmich,
+  clickhouse: runClickhouse,
+  nginx: runNginx,
+  coolify: runCoolify,
+  pbs: runPbs,
   ping: runPing,
   doc: runDoc,
   update: runUpdate,

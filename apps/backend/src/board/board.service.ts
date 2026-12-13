@@ -30,6 +30,7 @@ import {
 import { projectIdentifier, taskKey } from './helpers/projectIdentifier';
 import { isInstallApproval } from './helpers/isInstallApproval';
 import { placeTask, type TaskAnchor } from './helpers/placeTask';
+import { effectiveTimer, timerOnEntry } from './helpers/columnTimer';
 import { updatesAgentKey } from 'src/agent/helpers/updatesAgentKey';
 
 export interface ProjectInput {
@@ -143,6 +144,17 @@ const withState = {
 } satisfies Prisma.BoardTaskInclude;
 
 type TaskRow = Prisma.BoardTaskGetPayload<{ include: typeof withState }>;
+
+/** "17/12/2026, 09:00" na hora de Portugal. */
+const moment = (date: Date) =>
+  date.toLocaleString('pt-PT', {
+    timeZone: 'Europe/Lisbon',
+    dateStyle: 'short',
+    timeStyle: 'short',
+  });
+
+/** Quantas tarefas o verificador dos timers move de cada vez (o resto fica para o minuto seguinte). */
+const TIMER_BATCH = 50;
 
 const day = (date: Date | null) =>
   date
@@ -476,6 +488,8 @@ export class BoardService {
       position?: number;
       phase?: string;
       key?: string;
+      timerStateId?: string | null;
+      timerDays?: number | null;
     },
   ) {
     const state = await this.ownedState(userId, stateId);
@@ -489,6 +503,31 @@ export class BoardService {
     if (input.phase !== undefined)
       data.phase = input.phase.trim().slice(0, 40) || null;
     if (input.group) data.group = input.group;
+    if (input.timerStateId !== undefined) {
+      const target = input.timerStateId || null;
+      if (target) {
+        if (target === stateId) {
+          throw new BadRequestException(
+            'O timer manda a tarefa para outra coluna, não para esta.',
+          );
+        }
+        const exists = await this.prisma.boardState.count({
+          where: { id: target, projectId: state.projectId },
+        });
+        if (!exists)
+          throw new BadRequestException('Essa coluna não é deste projeto.');
+      }
+      data.timerStateId = target;
+      if (!target) data.timerDays = null;
+    }
+    if (input.timerDays !== undefined) {
+      const days =
+        input.timerDays === null ? null : Math.round(input.timerDays);
+      if (days !== null && (days < 1 || days > 365)) {
+        throw new BadRequestException('O timer da coluna é de 1 a 365 dias.');
+      }
+      data.timerDays = days;
+    }
     // A ligação às atualizações: é ele que a escolhe, e cada uma fica numa só coluna.
     if (input.key !== undefined && (input.key || null) !== state.key) {
       const key = input.key.trim() || null;
@@ -554,7 +593,18 @@ export class BoardService {
         `Esta coluna tem ${tasks} tarefa(s): passa-as para outra antes de a apagar.`,
       );
     }
-    await this.prisma.boardState.delete({ where: { id: stateId } });
+    // Os timers que mandavam tarefas para esta coluna deixam de valer.
+    await this.prisma.$transaction([
+      this.prisma.boardState.updateMany({
+        where: { timerStateId: stateId },
+        data: { timerStateId: null, timerDays: null },
+      }),
+      this.prisma.boardTask.updateMany({
+        where: { timerStateId: stateId },
+        data: { timerAt: null, timerStateId: null, timerBy: null },
+      }),
+      this.prisma.boardState.delete({ where: { id: stateId } }),
+    ]);
   }
 
   async createModule(
@@ -783,6 +833,14 @@ export class BoardService {
     const stateId =
       this.pickState(project.states, input) ?? project.states[0]?.id;
     if (!stateId) throw new BadRequestException('O projeto não tem colunas.');
+    const entryState = project.states.find((state) => state.id === stateId);
+    const entryTimer = timerOnEntry(
+      {
+        timerStateId: entryState?.timerStateId ?? null,
+        timerDays: entryState?.timerDays ?? null,
+      },
+      new Date(),
+    );
     const moduleIds = await this.moduleIdsFor(project, input);
     const parentId = input.parentId
       ? (await this.parentFor(userId, input.parentId, projectId)).id
@@ -801,6 +859,7 @@ export class BoardService {
           title,
           description: (input.description ?? '').slice(0, DESCRIPTION_MAX),
           stateId,
+          ...entryTimer,
           priority: input.priority ?? TaskPriority.NONE,
           assignee: input.assignee ?? null,
           labels: cleanLabels(input.labels ?? []),
@@ -877,6 +936,20 @@ export class BoardService {
           : new Date()
         : null;
       changes.push(`${current.state.name} → ${nextState.name}.`);
+      // Mudar de coluna apaga o timer que havia; a coluna nova pode pôr o seu.
+      const entryTimer = timerOnEntry(nextState, new Date());
+      Object.assign(data, entryTimer);
+      if (current.timerAt && current.timerStateId) {
+        changes.push('O timer que havia foi apagado (mudou de coluna).');
+      }
+      if (entryTimer.timerAt) {
+        const target = current.project.states.find(
+          (state) => state.id === entryTimer.timerStateId,
+        );
+        changes.push(
+          `⏱ Timer da coluna: vai para ${target?.name ?? 'outra coluna'} a ${moment(entryTimer.timerAt)}.`,
+        );
+      }
     }
     if (input.priority && input.priority !== current.priority) {
       data.priority = input.priority;
@@ -1013,6 +1086,204 @@ export class BoardService {
         include: withState,
       }),
     );
+  }
+
+  // ── Timers ─────────────────────────────────────────────────────────────
+
+  /**
+   * Põe (ou tira, com null) o timer de uma tarefa: em `at` passa sozinha para a coluna
+   * `stateId` (do mesmo projeto, outra que não a dela).
+   */
+  async setTimer(
+    userId: string,
+    id: string,
+    timer: { at: Date; stateId: string } | null,
+    actor: BoardActor,
+  ) {
+    const task = await this.prisma.boardTask.findFirst({
+      where: { id, userId },
+      include: { state: true, project: { include: { states: true } } },
+    });
+    if (!task) throw new NotFoundException('Esta tarefa já não existe.');
+    if (!timer) {
+      await this.prisma.$transaction([
+        this.prisma.boardTask.update({
+          where: { id },
+          data: { timerAt: null, timerStateId: null, timerBy: null },
+        }),
+        this.prisma.boardTaskActivity.create({
+          data: { taskId: id, actor, text: '⏱ Tirou o timer.' },
+        }),
+      ]);
+      return this.task(userId, id);
+    }
+    if (Number.isNaN(timer.at.getTime())) {
+      throw new BadRequestException('A data do timer não é válida.');
+    }
+    const target = task.project.states.find(
+      (state) => state.id === timer.stateId,
+    );
+    if (!target)
+      throw new BadRequestException('Essa coluna não é deste projeto.');
+    if (target.id === task.stateId) {
+      throw new BadRequestException('A tarefa já está nessa coluna.');
+    }
+    await this.prisma.$transaction([
+      this.prisma.boardTask.update({
+        where: { id },
+        data: { timerAt: timer.at, timerStateId: target.id, timerBy: actor },
+      }),
+      this.prisma.boardTaskActivity.create({
+        data: {
+          taskId: id,
+          actor,
+          text: `⏱ Timer: vai para ${target.name} a ${moment(timer.at)}.`,
+        },
+      }),
+    ]);
+    return this.task(userId, id);
+  }
+
+  /**
+   * O verificador dos timers (de minuto a minuto): as tarefas com o timer vencido passam para
+   * a coluna dele, como se alguém as mudasse — as atualizações seguem e os workflows dessa
+   * coluna começam. Devolve quantas mudaram.
+   */
+  /**
+   * Os timers em vigor de todas as tarefas dele (os postos na tarefa e os das colunas na data
+   * de fim), do mais próximo para o mais longe — a lista que se vê nos Disparos.
+   */
+  async timers(userId: string) {
+    const tasks = await this.prisma.boardTask.findMany({
+      where: {
+        project: { userId },
+        OR: [
+          { timerAt: { not: null }, timerStateId: { not: null } },
+          {
+            dueDate: { not: null },
+            state: { timerStateId: { not: null }, timerDays: null },
+          },
+        ],
+      },
+      select: {
+        id: true,
+        number: true,
+        title: true,
+        timerAt: true,
+        timerStateId: true,
+        timerBy: true,
+        dueDate: true,
+        projectId: true,
+        project: { select: { name: true, identifier: true } },
+        state: {
+          select: { name: true, timerStateId: true, timerDays: true },
+        },
+      },
+      take: 500,
+    });
+    const targets = await this.prisma.boardState.findMany({
+      where: {
+        id: {
+          in: [
+            ...new Set(
+              tasks.flatMap((task) =>
+                [task.timerStateId, task.state.timerStateId].filter(
+                  (id): id is string => Boolean(id),
+                ),
+              ),
+            ),
+          ],
+        },
+      },
+      select: { id: true, name: true },
+    });
+    const names = new Map(targets.map((state) => [state.id, state.name]));
+    return tasks
+      .map((task) => {
+        const timer = effectiveTimer(task, task.state);
+        if (!timer) return null;
+        return {
+          taskId: task.id,
+          key: taskKey(task.project.identifier, task.number),
+          title: task.title,
+          projectId: task.projectId,
+          projectName: task.project.name,
+          from: task.state.name,
+          to: names.get(timer.stateId) ?? '',
+          ...timer,
+        };
+      })
+      .filter((item) => item !== null)
+      .sort((a, b) => a.at.getTime() - b.at.getTime());
+  }
+
+  async runTimers(now = new Date()) {
+    const byTask = await this.prisma.boardTask.findMany({
+      where: { timerAt: { lte: now }, timerStateId: { not: null } },
+      select: { id: true, userId: true, stateId: true, timerStateId: true },
+      orderBy: { timerAt: 'asc' },
+      take: TIMER_BATCH,
+    });
+    const byDueDate = await this.prisma.boardTask.findMany({
+      where: {
+        timerAt: null,
+        dueDate: { lte: now },
+        state: { timerStateId: { not: null }, timerDays: null },
+      },
+      select: {
+        id: true,
+        userId: true,
+        stateId: true,
+        state: { select: { timerStateId: true } },
+      },
+      orderBy: { dueDate: 'asc' },
+      take: TIMER_BATCH,
+    });
+    const due = [
+      ...byTask.map((task) => ({ ...task, target: task.timerStateId! })),
+      ...byDueDate.map((task) => ({
+        ...task,
+        target: task.state.timerStateId!,
+      })),
+    ];
+    let moved = 0;
+    for (const task of due) {
+      try {
+        if (task.target === task.stateId) {
+          await this.prisma.boardTask.update({
+            where: { id: task.id },
+            data: { timerAt: null, timerStateId: null, timerBy: null },
+          });
+          continue;
+        }
+        await this.prisma.boardTaskActivity.create({
+          data: {
+            taskId: task.id,
+            actor: 'MyHomeLab',
+            text: '⏱ Chegou a hora do timer.',
+          },
+        });
+        await this.updateTask(
+          task.userId,
+          task.id,
+          { stateId: task.target },
+          'MyHomeLab',
+        );
+        moved += 1;
+      } catch (error) {
+        // A coluna do timer já não é do projeto (ou a tarefa foi apagada): o timer cai.
+        this.logger.warn(
+          `Timer da tarefa ${task.id}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+        await this.prisma.boardTask
+          .updateMany({
+            where: { id: task.id },
+            data: { timerAt: null, timerStateId: null, timerBy: null },
+          })
+          .catch(() => undefined);
+      }
+    }
+    return moved;
   }
 
   async removeTask(userId: string, id: string) {
@@ -1350,6 +1621,7 @@ export class BoardService {
     const { modules, _count, project, ...rest } = task;
     return {
       ...rest,
+      timer: effectiveTimer(task, task.state),
       key: taskKey(project.identifier, task.number),
       project,
       modules: modules.map((item) => ({

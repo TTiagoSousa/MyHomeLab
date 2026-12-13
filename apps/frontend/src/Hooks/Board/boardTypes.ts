@@ -19,6 +19,15 @@ export interface BoardState {
   position: number;
   key: string | null;
   phase: string | null;
+  timerStateId: string | null;
+  timerDays: number | null;
+}
+
+export interface TaskTimer {
+  at: string;
+  stateId: string;
+  by: string | null;
+  source: 'task' | 'column';
 }
 
 export interface BoardModule {
@@ -94,6 +103,7 @@ export interface BoardTask {
   updateId: string | null;
   cycleId: string | null;
   completedAt: string | null;
+  timer: TaskTimer | null;
   modules: { id: string; name: string }[];
   commentCount: number;
   childCount: number;
@@ -192,4 +202,14 @@ export interface TaskFilters {
   label: string;
   moduleId: string;
   cycleId: string;
+}
+
+export interface BoardTimerItem extends TaskTimer {
+  taskId: string;
+  key: string;
+  title: string;
+  projectId: string;
+  projectName: string;
+  from: string;
+  to: string;
 }

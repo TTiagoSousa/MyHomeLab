@@ -5,6 +5,7 @@ import { useInstanceBackup } from '../../../Hooks/Backups/useInstanceBackup';
 import Instance_Backup_Password_Modal from '../../../Components/Modals/Instance_Backup_Password_Modal/Instance_Backup_Password_Modal';
 import Instance_Restore_Modal from '../../../Components/Modals/Instance_Restore_Modal/Instance_Restore_Modal';
 import App_Backups from '../Apps/App_Backups';
+import Apps_Backups from '../Apps/Apps_Backups';
 import { dateLocale } from '../../../i18n';
 import * as Icon from '../../../Imports/icons';
 
@@ -48,6 +49,10 @@ const Instance_Backup = () => {
       </div>
 
       {!settings.restoreEnabled && <p className='Admin_Backup_Note'>{t('backup.restore.disabled')}</p>}
+
+      <div className='Apps Admin_Backup_Jobs'>
+        <Apps_Backups />
+      </div>
 
       {settings.passwordSet && (
         <div className='Apps Admin_Backup_Jobs'>

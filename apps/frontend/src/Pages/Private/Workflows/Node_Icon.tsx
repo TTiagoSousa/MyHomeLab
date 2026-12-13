@@ -55,6 +55,16 @@ const Node_Icon = ({ node, agentColor, agentName }: Node_Icon_Props) => {
         return <Icon.Dispatcharr />;
       case 'gametracker':
         return <Icon.GameTracker />;
+      case 'immich':
+        return <Icon.Immich />;
+      case 'clickhouse':
+        return <Icon.ClickHouse />;
+      case 'nginx':
+        return <Icon.NginxProxyManager />;
+      case 'coolify':
+        return <Icon.Coolify />;
+      case 'pbs':
+        return <Icon.Pbs />;
       case 'doc':
         return <Icon.Doc />;
       case 'update':

@@ -19,7 +19,7 @@ export interface ServiceMonitor {
   guestVmid: number | null;
   guestName: string | null;
   guestMissing: boolean;
-  app: { id: string; name: string } | null;
+  app: { id: string; name: string; provider: string; hostName: string | null } | null;
   downTaskId: string | null;
   status: MonitorStatus;
   lastCheckedAt: string | null;

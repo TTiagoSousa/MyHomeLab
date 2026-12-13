@@ -119,7 +119,7 @@ function derived(results: PingResultView[]): NodeStatus | null {
   };
 }
 
-/** Os resultados que uma caixa reconhece sozinha (pelo id da app ou pelo host). */
+/** Os resultados que uma caixa reconhece sozinha (pelo id da app, pela chave da base ou pelo host). */
 function directMatches(
   node: DiagramNode,
   results: PingResultView[],
@@ -129,6 +129,8 @@ function directMatches(
   const { type, id } = node.ref;
   if (type === 'app')
     return results.filter((result) => result.accountId === id);
+  if (type === 'database')
+    return results.filter((result) => result.key === `db:${id}`);
   const host =
     type === 'router'
       ? hosts.routers.get(id)
@@ -141,7 +143,8 @@ function directMatches(
 /**
  * O estado de cada caixa do diagrama, tirado dos últimos resultados dos passos "Ping":
  * 1. a ligação escolhida à mão (statusFrom);
- * 2. o que a caixa reconhece sozinha: a app pelo id, o router e o servidor pelo host;
+ * 2. o que a caixa reconhece sozinha: a app pelo id, a base de dados pela chave
+ *    ("db:<app>:<base>", do passo de ping às bases), o router e o servidor pelo host;
  * 3. CT/VM e servidores sem ping próprio, pelas apps que correm lá dentro.
  * Devolve também cada alvo e a caixa onde aparece (sem caixa = para ligar à mão).
  */

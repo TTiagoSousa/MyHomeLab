@@ -4,6 +4,9 @@ import '../Forgejo_Account_Modal/Forgejo_Account_Modal.scss';
 import Global_Input from '../../Inputs/Global_Input/Global_Input';
 import { useConnectedAccount } from '../../../Hooks/ConnectedAccount/useConnectedAccount';
 import App_Location_Fields from '../../App_Location_Fields/App_Location_Fields';
+import App_Host_Fields, { type App_Host_Value } from '../../App_Location_Fields/App_Host_Fields';
+import { useConnectedAccounts } from '../../../Hooks/ConnectedAccount/useConnectedAccounts';
+import { useServers } from '../../../Hooks/Servers/useServers';
 import Modal_Shell from '../Modal_Shell/Modal_Shell';
 
 interface Custom_App_Account_Modal_Props {
@@ -19,19 +22,36 @@ const Custom_App_Account_Modal = ({ onClose, onSaved }: Custom_App_Account_Modal
   const [baseUrl, setBaseUrl] = useState('');
   const [serverId, setServerId] = useState('');
   const [vmid, setVmid] = useState('');
+  const [host, setHost] = useState<App_Host_Value>({ hostAccountId: '', resourceUuid: '', resourceName: '' });
+  const { connectedAccounts: coolifyAccounts } = useConnectedAccounts('COOLIFY');
+  const { servers } = useServers();
   const { createCustomAppAccount, loading } = useConnectedAccount();
 
   const urlInvalid = baseUrl.trim().length > 0 && !isWebAddress(baseUrl);
-  const canSave = displayName.trim().length > 0 && isWebAddress(baseUrl) && serverId.length > 0;
+  const hostAccount = coolifyAccounts.find((account) => account.id === host.hostAccountId);
+  const hostServer = servers.find((server) => server.id === hostAccount?.serverConnectionId);
+  const hostLocation = hostServer ? [hostServer.name, hostAccount?.guestVmid != null ? `CT/VM ${hostAccount.guestVmid}` : null].filter(Boolean).join(' · ') : null;
+  const located = host.hostAccountId ? !!hostServer : serverId.length > 0;
+  const canSave = displayName.trim().length > 0 && isWebAddress(baseUrl) && located;
 
   const handleSave = async () => {
     if (!canSave) return;
-    const success = await createCustomAppAccount({
-      displayName: displayName.trim(),
-      baseUrl: baseUrl.trim(),
-      serverConnectionId: serverId,
-      guestVmid: vmid ? Number(vmid) : undefined,
-    });
+    const success = await createCustomAppAccount(
+      host.hostAccountId
+        ? {
+            displayName: displayName.trim(),
+            baseUrl: baseUrl.trim(),
+            hostAccountId: host.hostAccountId,
+            hostResourceUuid: host.resourceUuid || undefined,
+            hostResourceName: host.resourceUuid ? host.resourceName || undefined : undefined,
+          }
+        : {
+            displayName: displayName.trim(),
+            baseUrl: baseUrl.trim(),
+            serverConnectionId: serverId,
+            guestVmid: vmid ? Number(vmid) : undefined,
+          },
+    );
     if (success) onSaved();
   };
 
@@ -53,6 +73,24 @@ const Custom_App_Account_Modal = ({ onClose, onSaved }: Custom_App_Account_Modal
       </div>
 
       <div className='Forgejo_Account_Modal_Location'>
+        <App_Host_Fields
+          accountId=''
+          value={host}
+          onChange={setHost}
+          className='Forgejo_Account_Modal_Location_Fields'
+          fieldClassName='Forgejo_Account_Modal_Field'
+          errorClassName='Forgejo_Account_Modal_Hint error'
+        />
+      </div>
+
+      {host.hostAccountId ? (
+        <div className='Forgejo_Account_Modal_Location'>
+          <span className='Forgejo_Account_Modal_Hint'>
+            {hostLocation ? t('customAppModal.hostLocation', { location: hostLocation }) : t('customAppModal.hostWithoutLocation')}
+          </span>
+        </div>
+      ) : (
+      <div className='Forgejo_Account_Modal_Location'>
         <App_Location_Fields
           serverId={serverId}
           vmid={vmid}
@@ -66,6 +104,7 @@ const Custom_App_Account_Modal = ({ onClose, onSaved }: Custom_App_Account_Modal
         />
         <span className='Forgejo_Account_Modal_Hint'>{t('customAppModal.locationHint')}</span>
       </div>
+      )}
 
       <div className='Forgejo_Account_Modal_Actions'>
         <button className='Cancel_Button' onClick={onClose} disabled={loading}>

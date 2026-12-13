@@ -44,6 +44,8 @@ const Task_Detail_Content = () => {
     removeRelation,
     addAttachment,
     removeAttachment,
+    setTimer,
+    removeTimer,
   } = useBoardTask(taskId);
   const { projects } = useBoardProjects();
   const { agents } = useAgentNames();
@@ -258,6 +260,8 @@ const Task_Detail_Content = () => {
             project={project}
             agents={agents}
             onSave={(payload) => void saveTask(payload)}
+            onSetTimer={(at, stateId) => void setTimer(at, stateId)}
+            onRemoveTimer={() => void removeTimer()}
             footer={
               !task.updateId && (
                 <div className='Task_Danger'>

@@ -6,6 +6,11 @@ import { nextcloudOperation } from './nextcloudOperations';
 import { forgejoOperation } from './forgejoOperations';
 import { dispatcharrOperation } from './dispatcharrOperations';
 import { gameTrackerOperation } from './gametrackerOperations';
+import { immichOperation } from './immichOperations';
+import { clickhouseOperation } from './clickhouseOperations';
+import { nginxOperation } from './nginxOperations';
+import { coolifyOperation } from './coolifyOperations';
+import { pbsOperation } from './pbsOperations';
 import { proxmoxOperation } from './proxmoxOperations';
 
 /**
@@ -40,6 +45,11 @@ export const NODE_TYPES = [
   'forgejo',
   'dispatcharr',
   'gametracker',
+  'immich',
+  'clickhouse',
+  'nginx',
+  'coolify',
+  'pbs',
   'ping',
   'doc',
   'update',
@@ -121,7 +131,7 @@ export const UPDATE_OPERATIONS = {
   },
   'update.study': {
     label: 'Estudar',
-    ports: ['feito', 'cancelada', 'falhou'],
+    ports: ['feito', 'maisTarde', 'cancelada', 'falhou'],
   },
   'update.ask': {
     label: 'Pedir a tua decisão',
@@ -389,6 +399,16 @@ export function isWriteNode(node: Pick<WorkflowNode, 'type' | 'config'>) {
     return node.config.notify !== false || node.config.todo !== false;
   if (node.type === 'gametracker')
     return gameTrackerOperation(node.config.operation)?.write !== false;
+  if (node.type === 'immich')
+    return immichOperation(node.config.operation)?.write !== false;
+  if (node.type === 'clickhouse')
+    return clickhouseOperation(node.config.operation)?.write !== false;
+  if (node.type === 'nginx')
+    return nginxOperation(node.config.operation)?.write !== false;
+  if (node.type === 'coolify')
+    return coolifyOperation(node.config.operation)?.write !== false;
+  if (node.type === 'pbs')
+    return pbsOperation(node.config.operation)?.write !== false;
   if (node.type === 'update') return node.config.operation !== 'update.hasMore';
   if (node.type === 'doc') return true;
   return ['notify', 'chat', 'todo', 'board', 'agent', 'subworkflow'].includes(
@@ -424,6 +444,11 @@ export const NODE_LABELS: Record<NodeType, string> = {
   forgejo: 'Forgejo',
   dispatcharr: 'Dispatcharr',
   gametracker: 'GamesTracker',
+  immich: 'Immich',
+  clickhouse: 'ClickHouse',
+  nginx: 'Nginx Proxy Manager',
+  coolify: 'Coolify',
+  pbs: 'PBS',
   ping: 'Ping',
   doc: 'Escrever registo',
   update: 'Atualização',

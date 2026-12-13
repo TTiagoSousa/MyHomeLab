@@ -3,6 +3,7 @@ import { appLabel } from 'src/docs/docs.service';
 import { appMonitorTarget } from 'src/service-monitor/helpers/appMonitorTarget';
 import { NodeContext, configList, configText } from '../nodes/nodeContext';
 import { renderTemplate } from './renderTemplate';
+import { tcpTarget } from './tcpTarget';
 
 /** Um endereço que o passo "Ping" vai testar. */
 export interface PingTarget {
@@ -48,7 +49,10 @@ function addressTargets(text: string): PingTarget[] {
   return targets;
 }
 
-/** As apps ligadas que correm no servidor escolhido (todas, ou só as escolhidas). */
+/**
+ * As apps ligadas que correm no servidor escolhido (todas, ou só as escolhidas): por HTTP
+ * no endereço da app, ou por TCP no host:porta das que não falam HTTP (as bases de dados).
+ */
 async function serverTargets(context: NodeContext): Promise<PingTarget[]> {
   const serverId = configText(context, 'serverId');
   if (!serverId) throw new Error('Escolhe o servidor.');
@@ -70,13 +74,14 @@ async function serverTargets(context: NodeContext): Promise<PingTarget[]> {
   );
   const targets: PingTarget[] = [];
   for (const account of accounts) {
-    const url = appMonitorTarget(account);
+    const http = appMonitorTarget(account);
+    const url = http ?? tcpTarget(account.baseUrl);
     if (!url) continue;
     targets.push({
       key: account.id,
       name: appLabel(account),
       url,
-      kind: MonitorKind.HTTP,
+      kind: http ? MonitorKind.HTTP : MonitorKind.TCP,
       server: server.name,
       vmid: account.guestVmid,
       accountId: account.id,

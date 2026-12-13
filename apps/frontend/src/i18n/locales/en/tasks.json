@@ -226,6 +226,14 @@
       "done": "Done",
       "failed": "Failed",
       "cancelled": "Cancel"
+    },
+    "timer": {
+      "label": "Timer",
+      "none": "No timer",
+      "to": "Moves to {{column}}",
+      "dueDate": "on the due date",
+      "afterDays": "after N days",
+      "days": "Days"
     }
   },
   "alerts": {
@@ -236,7 +244,9 @@
     "taskDeleted": "Task deleted.",
     "bulkDone_one": "{{count}} task updated",
     "bulkDone_other": "{{count}} tasks updated",
-    "closedCleared": "Closed tasks deleted."
+    "closedCleared": "Closed tasks deleted.",
+    "timerSet": "Timer set.",
+    "timerRemoved": "Timer removed."
   },
   "bulk": {
     "select": "Select {{key}}",
@@ -366,5 +376,20 @@
     "hintWithProposal": "Approving the rules only approves the document: the update still waits for your answer.",
     "answered": "You answered {{key}} · {{label}}. The agent is on it.",
     "changeAnswer": "Change the answer"
+  },
+  "timer": {
+    "title": "Timer",
+    "goesTo": "Moves to {{column}} on {{date}}",
+    "fromColumn": "Column rule (due date)",
+    "by": "Set by {{who}}",
+    "change": "Change",
+    "override": "Set another",
+    "remove": "Remove",
+    "none": "No timer.",
+    "add": "Set timer",
+    "column": "To which column",
+    "when": "When",
+    "cancel": "Cancel",
+    "apply": "Apply"
   }
 }

@@ -226,6 +226,14 @@
       "done": "Feita",
       "failed": "Falhou",
       "cancelled": "Cancelar"
+    },
+    "timer": {
+      "label": "Timer",
+      "none": "Sem timer",
+      "to": "Vai para {{column}}",
+      "dueDate": "na data de fim",
+      "afterDays": "depois de N dias",
+      "days": "Dias"
     }
   },
   "alerts": {
@@ -236,7 +244,9 @@
     "taskDeleted": "Tarefa apagada.",
     "bulkDone_one": "{{count}} tarefa atualizada",
     "bulkDone_other": "{{count}} tarefas atualizadas",
-    "closedCleared": "Tarefas fechadas apagadas."
+    "closedCleared": "Tarefas fechadas apagadas.",
+    "timerSet": "Timer posto.",
+    "timerRemoved": "Timer tirado."
   },
   "bulk": {
     "select": "Selecionar {{key}}",
@@ -366,5 +376,20 @@
     "hintWithProposal": "Aprovar as regras só aprova o documento: a atualização continua à espera da tua resposta.",
     "answered": "Respondeste {{key}} · {{label}}. O agente está a tratar disso.",
     "changeAnswer": "Mudar a resposta"
+  },
+  "timer": {
+    "title": "Timer",
+    "goesTo": "Vai para {{column}} a {{date}}",
+    "fromColumn": "Regra da coluna (data de fim)",
+    "by": "Posto por {{who}}",
+    "change": "Mudar",
+    "override": "Pôr outro",
+    "remove": "Tirar",
+    "none": "Sem timer.",
+    "add": "Pôr timer",
+    "column": "Para que coluna",
+    "when": "Quando",
+    "cancel": "Cancelar",
+    "apply": "Aplicar"
   }
 }
