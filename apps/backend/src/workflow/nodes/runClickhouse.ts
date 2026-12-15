@@ -1,7 +1,10 @@
 import {
   ConnectedAccount,
   ConnectionProvider,
+  MonitorKind,
 } from 'src/generated/prisma/client/client';
+import { lisbonTime } from 'src/service-monitor/helpers/lisbonTime';
+import { BackService, closeBack } from '../helpers/closeBack';
 import {
   createClickhouseClient,
   num,
@@ -209,16 +212,68 @@ async function databasesPing(account: ConnectedAccount, context: NodeContext) {
     }
   }
   await saveDatabaseResults(context, account, items);
-  return pingResult(items, server);
+  const back = await closeRecovered(context, account, server, items);
+  return pingResult(items, server, back);
 }
 
-function pingResult(items: PingItem[], server: string) {
+/**
+ * O que voltou fecha-se: o aviso, a tarefa e o cartão do quadro do servidor que não
+ * respondia (a chave `<conta>:*`) e os de cada base que voltou a responder. Só o que este
+ * workflow criou (pela chave ou pelo título no quadro); sem nada aberto não muda nada.
+ */
+async function closeRecovered(
+  context: NodeContext,
+  account: ConnectedAccount,
+  server: string,
+  items: PingItem[],
+) {
+  if (context.node.config.closeBack === false) return 0;
+  const ok = items.filter((item) => !item.error);
+  if (!ok.length) return 0;
+  const service = (
+    key: string,
+    name: string,
+    title: string,
+    ms: number | null,
+  ): BackService => ({
+    target: {
+      key,
+      name,
+      url: account.baseUrl ?? '',
+      kind: MonitorKind.HTTP,
+      server,
+      vmid: null,
+      accountId: null,
+      serverConnectionId: null,
+    },
+    title,
+    ms,
+  });
+  const services = [
+    service(
+      `${account.id}:*`,
+      server,
+      `${server} não responde`,
+      ok[0].latencyMs,
+    ),
+    ...ok.map((item) =>
+      service(item.key, item.name, item.title, item.latencyMs),
+    ),
+  ];
+  const closed = await closeBack(context, services, lisbonTime(new Date()));
+  return closed.filter(
+    (item) => item.notifications + item.tasks + item.boardTasks > 0,
+  ).length;
+}
+
+function pingResult(items: PingItem[], server: string, backCount = 0) {
   const down = items.filter((item) => item.error);
   const ok = items.filter((item) => !item.error);
   return done(
     {
       total: items.length,
       downCount: down.length,
+      backCount,
       down,
       ok,
       items,

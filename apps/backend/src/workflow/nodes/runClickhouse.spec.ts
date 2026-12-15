@@ -55,6 +55,9 @@ const openAvailable = jest.fn(() => Promise.resolve([]));
 const upsertResult = jest.fn(() => Promise.resolve({}));
 const pruneResults = jest.fn(() => Promise.resolve({ count: 0 }));
 const markDown = jest.fn(() => Promise.resolve({ count: 2 }));
+let openNotices: { id: string; subject: string; connectedAccountId: null }[] =
+  [];
+const resolveNotices = jest.fn(() => Promise.resolve({ count: 1 }));
 
 const context = (config: Record<string, unknown>) =>
   ({
@@ -72,8 +75,16 @@ const context = (config: Record<string, unknown>) =>
           deleteMany: pruneResults,
           updateMany: markDown,
         },
+        notification: {
+          findMany: () => Promise.resolve(openNotices),
+          updateMany: resolveNotices,
+        },
+        todo: { findMany: () => Promise.resolve([]) },
       },
+      todos: { closeSubject: jest.fn() },
+      board: { updateTask: jest.fn() },
     },
+    graph: { nodes: [] },
   }) as unknown as NodeContext;
 
 describe('ClickHouse', () => {
@@ -125,6 +136,25 @@ describe('ClickHouse', () => {
       error: 'a base de dados não existe',
       title: 'Base de dados gone em baixo · ClickHouse',
     });
+  });
+
+  it('o servidor voltou: fecha o aviso «não responde» deste workflow', async () => {
+    openNotices = [
+      {
+        id: 'n1',
+        subject: 'workflow:w1:avisar:c1:*',
+        connectedAccountId: null,
+      },
+    ];
+    const result = await runClickhouse(
+      context({ operation: 'databases.ping' }),
+    );
+    openNotices = [];
+    expect(resolveNotices).toHaveBeenCalledWith({
+      where: { id: { in: ['n1'] }, resolvedAt: null },
+      data: { resolvedAt: expect.any(Date) as Date },
+    });
+    expect(result.output).toMatchObject({ backCount: 1, downCount: 0 });
   });
 
   it('o nome da base vai entre plicas, sem injeção', async () => {

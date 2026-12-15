@@ -414,7 +414,10 @@ and spaces, so `{{set.Ação}}` reads the `Acao` that **Set values** writes.
   If → For each → Notify / Tasks steps, like the Ping step; each database's result is saved in
   `PingResult` under the key `db:<app id>:<database>`, with no app id so it never paints the app's
   own box, and with the app's server and guest; when the server does not answer, the known
-  databases are marked down). Updates: `updates.list` reads the
+  databases are marked down; what comes back is closed like the Ping step does, through
+  `helpers/closeBack.ts` — the workflow's open notice, task and board card for the server, key
+  `<app id>:*`, and for each database that answers again — with `backCount` in the output and
+  `closeBack: false` to turn it off). Updates: `updates.list` reads the
   latest fix of the installed line through the ClickHouse entry of `VERSION_SOURCES` (moving to a
   new line is left to the study); `updates.open` opens it in *Waiting for study*. It has a branch
   in App updates and the **Atualizar o ClickHouse** template (`clickhouse-install`, every 6 hours,
