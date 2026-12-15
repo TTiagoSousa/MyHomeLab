@@ -164,6 +164,12 @@ export interface AgentContext {
    */
   source?: string;
 
+  /**
+   * Num passo "Agente" de um workflow com "Pode instalar" ligado: o update_run corre as
+   * atualizações estudadas (Estudo feito) sem esperar pelo Ready to update.
+   */
+  workflowInstalls?: boolean;
+
   /** Os dados de saúde importados do Huawei Health (só leitura). */
   health: HealthServices;
 

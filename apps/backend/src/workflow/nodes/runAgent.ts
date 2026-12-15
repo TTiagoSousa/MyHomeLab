@@ -138,6 +138,7 @@ export const runAgent: NodeRunner = async (context) => {
     request: await buildAgentRequest(context),
     tools: configList(context, 'tools'),
     model: configText(context, 'model'),
+    installs: context.node.config.installs === true,
   });
   const match = DECISION_LINE.exec(result.reply);
   const decision = match

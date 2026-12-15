@@ -38,6 +38,16 @@ export interface PbsDatastoreUsage {
   error?: string;
 }
 
+/** Um backup guardado num datastore: "vm"/"ct" e o VMID, ou "host" e o nome. */
+export interface PbsSnapshot {
+  'backup-type': string;
+  'backup-id': string;
+  /** Segundos desde 1970. */
+  'backup-time': number;
+  size?: number;
+  verification?: { state?: string };
+}
+
 export interface PbsNodeStatus {
   uptime?: number;
   cpu?: number;
@@ -208,6 +218,14 @@ export function createPbsClient(connection: PbsConnection) {
     version: () => get<PbsVersion>('/version'),
     datastoreUsage: () => get<PbsDatastoreUsage[]>('/status/datastore-usage'),
     nodeStatus: () => get<PbsNodeStatus>('/nodes/localhost/status'),
+    namespaces: (store: string) =>
+      get<{ ns: string }[]>(
+        `/admin/datastore/${encodeURIComponent(store)}/namespace`,
+      ),
+    snapshots: (store: string, ns = '') =>
+      get<PbsSnapshot[]>(
+        `/admin/datastore/${encodeURIComponent(store)}/snapshots${ns ? `?ns=${encodeURIComponent(ns)}` : ''}`,
+      ),
   };
 }
 

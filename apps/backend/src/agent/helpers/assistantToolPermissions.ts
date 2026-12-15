@@ -114,6 +114,7 @@ const FIXED: Record<string, Requirement> = {
   updates_list: read('updates'),
   update_status: read('updates'),
   update_release_notes: read('updates'),
+  pbs_backups: read('updates'),
   update_list_new: read('updates'),
   update_start: write('updates'),
   update_cron_list: read('updates'),
@@ -493,6 +494,7 @@ export function guardTools(
   access?: { agentKey: string; targets: () => Promise<AccessTarget[]> },
   source?: string,
   confirm?: ChatConfirm,
+  installs = false,
 ): AgentTool[] {
   if (!denied.length && !access && !source && !confirm) return tools;
   return tools.map((tool) => ({
@@ -507,6 +509,7 @@ export function guardTools(
             toolRequirements(tool.name, input).some(
               ([, needed]) => needed === 'write',
             )),
+        installs,
       );
       if (unattended) return unattended;
       if (access) {

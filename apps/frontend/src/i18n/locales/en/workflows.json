@@ -94,7 +94,9 @@
     "recusou": "declined",
     "passou": "passed",
     "feito": "done",
-    "encontrou": "found"
+    "encontrou": "found",
+    "foraDaJanela": "Outside the window",
+    "aguardaBackup": "Wait for backup"
   },
   "outputs": {
     "date": "date",
@@ -479,7 +481,13 @@
         "SONNET": "Sonnet",
         "OPUS": "Opus"
       },
-      "missingTool": "{{tool}} (the agent doesn't have it)"
+      "missingTool": "{{tool}} (the agent doesn't have it)",
+      "installs": "Can install updates",
+      "installsHint": "With Yes, the agent installs on its own the updates in Study done (with a snapshot and a rollback if it fails). The others still need your approval.",
+      "installsOptions": {
+        "no": "No",
+        "yes": "Yes"
+      }
     },
     "if": {
       "value": "Value",
@@ -828,7 +836,13 @@
         "apps": "Nextcloud apps"
       },
       "fromColumn": "Column to take from",
-      "hasMoreColumn": "Column to check"
+      "hasMoreColumn": "Column to check",
+      "outsideWindow": "Outside the window",
+      "outsideWindowHint": "Wait stays paused until the window opens. Stop leaves right away through \"Outside the window\" and the update stays where it was for next time.",
+      "outsideWindowOptions": {
+        "wait": "Wait for the window",
+        "stop": "Stop now"
+      }
     },
     "ha": {
       "hints": {
@@ -1215,7 +1229,8 @@
         "status.get": "The PBS version, uptime and the datastores that are almost full (or failing).",
         "datastores.list": "The PBS datastores with the space used. Those above the limit or failing go into full, for If → For each → Notify / Tasks.",
         "updates.list": "The installed version and the latest one in the Proxmox repository (same major), like the app's «Check updates».",
-        "updates.open": "Opens the new PBS version in Waiting for study, in its own task. Installs nothing."
+        "updates.open": "Opens the new PBS version in Waiting for study, in its own task. Installs nothing.",
+        "backups.check": "Checks whether the CT/VM has a backup newer than N hours, on the PBS (every datastore and namespace) and on Proxmox (the backups of the scheduled backup jobs). A recent backup: passed. Not yet, but a Proxmox scheduled backup covers the machine: wait for backup (the update stays where it is, with a note). Neither: failed, and the update moves to Waiting for reply with the reason."
       },
       "account": "PBS",
       "accountHint": "The PBS connected in Connected apps → PBS.",
@@ -1917,11 +1932,13 @@
   "pbsOps": {
     "status.get": "Status and version",
     "datastores.list": "Datastore space",
+    "backups.check": "Recent backup?",
     "updates.list": "Check updates",
     "updates.open": "Open for study"
   },
   "pbsGroups": {
     "server": "Server",
+    "backups": "Backups",
     "updates": "Updates"
   }
 }

@@ -272,9 +272,11 @@ export const nodePorts = (node: Pick<WorkflowNode, 'type' | 'config'>): string[]
     case 'gmail':
       return node.config.operation === 'message.sendAndWait' ? [REPLIED_PORT, NO_REPLY_PORT] : ['out'];
     case 'update':
-      return [...updateOperation(node.config.operation).ports];
+      return node.config.operation === 'update.checks' && node.config.outsideWindow === 'stop' ? [...updateOperation(node.config.operation).ports, 'foraDaJanela'] : [...updateOperation(node.config.operation).ports];
     case 'proxmox':
       return node.config.operation === 'guest.manualStop' ? ['sim', 'nao'] : ['out'];
+    case 'pbs':
+      return node.config.operation === 'backups.check' ? ['passou', 'aguardaBackup', 'falhou'] : ['out'];
     case 'switch':
       return [...routedEntries(node).filter((entry) => entry.port || entry.name.trim()).map(entryPort), OTHER_PORT];
     case 'ai':

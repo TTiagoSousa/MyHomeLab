@@ -816,6 +816,15 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
             {numberInput('fullPercent', 85, 1, 100)}
           </Field>
         )}
+        {operation.op === 'backups.check' && (
+          <>
+            {template('updateId', t('panel.pbs.updateId'), 1, t('panel.pbs.updateIdHint'), '{{pegar.updateId}}')}
+            {template('vmid', t('panel.pbs.vmid'), 1, t('panel.pbs.vmidHint'), '105')}
+            <Field label={t('panel.pbs.maxAgeHours')} hint={t('panel.pbs.maxAgeHoursHint')}>
+              {numberInput('maxAgeHours', 48, 1)}
+            </Field>
+          </>
+        )}
         {operation.write && <p className='Workflow_Warning'>{t('panel.pbs.writeWarning')}</p>}
       </>
     );
@@ -977,6 +986,9 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
                 {numberInput('minFreeGb', 5, 1, 500)}
               </Field>
             </div>
+            <Field label={t('panel.update.outsideWindow')} hint={t('panel.update.outsideWindowHint')}>
+              <Segmented options={['wait', 'stop'].map((value) => ({ value, label: t(`panel.update.outsideWindowOptions.${value}`) }))} value={config.outsideWindow === 'stop' ? 'stop' : 'wait'} onChange={(value) => set({ outsideWindow: value })} />
+            </Field>
             <Check_Field id={field('kernelApproval')} label={t('panel.update.kernelApproval')} hint={t('panel.update.kernelApprovalHint')} checked={config.kernelApproval !== false} onChange={(kernelApproval) => set({ kernelApproval })} />
             <Check_Field id={field('pveApproval')} label={t('panel.update.pveApproval')} checked={config.pveApproval !== false} onChange={(pveApproval) => set({ pveApproval })} />
             <Check_Field id={field('majorApproval')} label={t('panel.update.majorApproval')} checked={config.majorApproval !== false} onChange={(majorApproval) => set({ majorApproval })} />
@@ -1018,6 +1030,9 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
             {renderAgentTools()}
             <Field label={t('panel.agent.model')} hint={t('panel.agent.modelHint')}>
               <Segmented options={['', 'SONNET', 'OPUS'].map((value) => ({ value, label: t(`panel.agent.models.${value || 'agent'}`) }))} value={text('model')} onChange={(model) => set({ model })} />
+            </Field>
+            <Field label={t('panel.agent.installs')} hint={t('panel.agent.installsHint')}>
+              <Segmented options={['no', 'yes'].map((value) => ({ value, label: t(`panel.agent.installsOptions.${value}`) }))} value={config.installs === true ? 'yes' : 'no'} onChange={(value) => set({ installs: value === 'yes' })} />
             </Field>
           </>
         );

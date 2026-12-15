@@ -443,7 +443,18 @@ and spaces, so `{{set.Ação}}` reads the `Acao` that **Set values** writes.
   `fullPercent`, default 85, or failing), `fullCount`, `ok`, `items` and `text` for If → For each →
   Notify / Tasks; `updates.list` and `updates.open` go through the PBS entry of `VERSION_SOURCES`,
   whose latest version is read from the public Proxmox apt repository (`pbs-no-subscription`) of the
-  same major. Whether the PBS is up comes from the `ping` step (server mode). It has a branch in App
+  same major. `backups.check` (ports `passou`/`aguardaBackup`/`falhou`) checks that a CT/VM has a
+  backup newer than `maxAgeHours` (default 48): on the PBS, in every datastore and namespace
+  (`pbs/helpers/latestPbsBackups.ts`), and on Proxmox, through the scheduled backup jobs that cover
+  the machine (`/cluster/backup`, by VMID, "all" minus `exclude`, or pool) and the backups in those
+  jobs' storages (`proxmox/helpers/guestBackupJobs.ts`). The machine is the update's (`updateId`,
+  e.g. `{{pegar.updateId}}` → the update's or its connected app's `guestVmid`) or a written `vmid`.
+  A recent backup passes; no recent backup but a scheduled job covers the machine → `aguardaBackup`
+  (the update stays put, with a note); otherwise it fails, and with an update it goes to *Waiting
+  for reply* with the reason, like the Checks step (also a Proxmox host update or an app without a
+  CT/VM). A PBS token that sees no datastore is called out in the text. `update.fromColumn` skips
+  updates already taken by the same run or the runs it restarted from, so one left in its column
+  is not taken again until the next run. Whether the PBS is up comes from the `ping` step (server mode). It has a branch in App
   updates and the **Atualizar o PBS** template (`pbs-install`, every 6 hours, 02:00–06:00 window).
 - `ping` (`nodes/runPing.ts`, `helpers/pingTargets.ts`, `helpers/pingTitle.ts`, no AI): tests one
   address, a list of addresses (one per line, `https://…` or `host:port`, templates allowed) or the
@@ -478,7 +489,7 @@ and spaces, so `{{set.Ação}}` reads the `Acao` that **Set values** writes.
   `update.fromColumn` would still take one, ports sim · nao, read only; `update.study` → feito · cancelada · falhou, the
   study always ends in Study done (`STUDIED`);
   `update.study`, `update.ask` and `update.install` wait, polling every minute, and follow the outcome;
-  `update.checks` runs the fixed checks and waits for the install window). Templates
+  `update.checks` runs the fixed checks and waits for the install window, or with `outsideWindow: 'stop'` leaves at once through an extra `foraDaJanela` port, leaving the update untouched). Templates
   **Atualizar o Proxmox** (`proxmox-install`: every 6 hours check the host updates → open the
   new ones for study → take the next one through study, decision, checks and install; brings the
   "Proxmox – atualizar pelo workflow" rules linked to the servers), **Atualizar uma app** (`app-install`), **Atualizar o Home Assistant** (`ha-install`: Core,

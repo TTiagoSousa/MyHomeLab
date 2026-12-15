@@ -200,14 +200,40 @@ export class UpdateWorkflowService {
     });
     const ids = tasks.map((task) => task.updateId as string);
     if (!ids.length) return [];
+    // As que esta volta (ou as voltas antes dela, pelo "Recomeçar") já pegou e deixou ficar
+    // na coluna (ex.: à espera do backup) não voltam a ser pegadas até à próxima execução.
+    const seen = await this.restartChain(runId);
     const updates = await this.prisma.appUpdate.findMany({
-      where: { userId, id: { in: ids }, status: { notIn: NOT_FROM_COLUMN } },
+      where: {
+        userId,
+        id: { in: ids },
+        status: { notIn: NOT_FROM_COLUMN },
+        OR: [{ workflowRunId: null }, { workflowRunId: { notIn: seen } }],
+      },
       include: UPDATE_INCLUDE,
     });
     const free = await this.notTaken(updates, workflowId, runId, false);
     return ids
       .map((id) => free.find((update) => update.id === id))
       .filter((update): update is UpdateWithAccount => Boolean(update));
+  }
+
+  /** Esta execução e as que a antecederam pelo "Recomeçar o workflow" (até 60). */
+  private async restartChain(runId: string): Promise<string[]> {
+    const chain = [runId];
+    let current: string | null = runId;
+    while (current && chain.length < 60) {
+      const run: { triggerData: unknown } | null =
+        await this.prisma.workflowRun.findUnique({
+          where: { id: current },
+          select: { triggerData: true },
+        });
+      const from = (run?.triggerData as { restartedFrom?: unknown } | null)
+        ?.restartedFrom;
+      current = typeof from === 'string' && !chain.includes(from) ? from : null;
+      if (current) chain.push(current);
+    }
+    return chain;
   }
 
   /** Fica marcada com o workflow e a execução (no registo, da primeira vez). */
@@ -521,6 +547,11 @@ export class UpdateWorkflowService {
   }
 
   /** Uma validação falhou: volta para ele com o motivo (Waiting for reply). */
+  /** Uma nota no registo e na tarefa, sem mudar o estado (ex.: à espera do backup). */
+  async note(update: UpdateWithAccount, text: string) {
+    await this.record.save(update, {}, text);
+  }
+
   async failChecks(update: UpdateWithAccount, failed: UpdateCheck[]) {
     const reasons = failed.map((item) => `${item.name}: ${item.detail}`);
     await this.updates.setStatus(

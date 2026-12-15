@@ -84,6 +84,20 @@ const WORKFLOW = new Set(
 );
 
 /**
+ * Num passo de agente com "Pode instalar" ligado, ele (que fez o workflow) já deu o sim
+ * às instalações: preparar, correr, marcar os pontos e verificar a atualização, e
+ * instalar uma peça do Home Assistant.
+ */
+const WORKFLOW_INSTALL = new Set([
+  'update_prepare',
+  'update_check',
+  'update_attempt_close',
+  'update_run',
+  'update_verify',
+  'ha_update_install',
+]);
+
+/**
  * O que um disparo pode correr sem ele, para pôr de pé o que caiu: leituras, ligar ou
  * reiniciar um serviço ou um container, e ligar ou reiniciar um CT/VM. Tudo isto se
  * desfaz sozinho; o resto (apagar, mudar configurações, repor) espera pelo sim dele.
@@ -124,6 +138,7 @@ export function unattendedBlock(
   input: unknown,
   source: string | undefined,
   write: boolean,
+  installs = false,
 ): string | null {
   if (userIsSpeaking(source)) return null;
   const refuse =
@@ -133,6 +148,8 @@ export function unattendedBlock(
   // Uma instalação ou uma verificação já foram aprovadas por ele: corre o que for
   // preciso, menos o que nunca se faz sem ele.
   if (source === 'install' || source === 'verify') return null;
+  if (source === 'workflow' && installs && WORKFLOW_INSTALL.has(toolName))
+    return null;
   if (!allowedFor(source).has(toolName)) return refuse;
   if (toolName === 'server_run_command') {
     const command = (input as { command?: string } | null)?.command ?? '';

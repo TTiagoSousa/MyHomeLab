@@ -5,7 +5,16 @@ import {
 import { createPbsClient, pbsFullVersion } from 'src/pbs/pbs.client';
 import { VERSION_SOURCES } from 'src/connected-account/helpers/checkAppVersion';
 import { cleanVersion, compareVersions } from 'src/integrations/releases';
-import { updateLabel } from 'src/app-update/helpers/updateFields';
+import { isHostUpdate, updateLabel } from 'src/app-update/helpers/updateFields';
+import {
+  PbsLatestBackup,
+  latestPbsBackups,
+} from 'src/pbs/helpers/latestPbsBackups';
+import { lisbon } from 'src/app-update/helpers/updateDates';
+import { renderTemplate } from '../helpers/renderTemplate';
+import { createProxmoxClient } from 'src/proxmox/proxmox.client';
+import { toProxmoxConnection } from 'src/server-connection/server-connection.service';
+import { guestBackupJobs } from 'src/proxmox/helpers/guestBackupJobs';
 import { PbsOperation, pbsOperation } from '../pbsOperations';
 import { NodeResult } from '../workflow.types';
 import { NodeContext, NodeRunner, configText } from './nodeContext';
@@ -207,6 +216,172 @@ async function updatesOpen(account: ConnectedAccount, context: NodeContext) {
   );
 }
 
+const DEFAULT_MAX_AGE_HOURS = 48;
+
+const hoursSince = (date: Date) =>
+  Math.round(((Date.now() - date.getTime()) / 3_600_000) * 10) / 10;
+
+/** O Proxmox da máquina: o da app ligada, ou o único ligado. */
+async function proxmoxFor(context: NodeContext, serverId: string | null) {
+  const servers = await context.deps.prisma.serverConnection.findMany({
+    where: {
+      userId: context.userId,
+      ...(serverId ? { id: serverId } : {}),
+    },
+  });
+  return servers.length === 1
+    ? createProxmoxClient(toProxmoxConnection(servers[0]))
+    : null;
+}
+
+/**
+ * "Backup recente?": a máquina (CT/VM) tem um backup com menos de N horas? Vê no PBS (todos
+ * os datastores e namespaces) e no Proxmox (as tarefas de backup automático que a apanham e
+ * os backups nos storages delas). A máquina é a da atualização ({{pegar.updateId}} → a app
+ * ligada e o CT/VM dela) ou um VMID escrito.
+ * - passou: há um backup recente;
+ * - aguardaBackup: ainda não, mas uma tarefa de backup automático apanha a máquina — a
+ *   atualização fica onde está (com uma nota) para a próxima volta;
+ * - falhou: sem backup recente nem backup automático — com uma atualização, passa a
+ *   Waiting for reply com a razão, como nas Validações.
+ */
+async function backupsCheck(account: ConnectedAccount, context: NodeContext) {
+  const updateId = renderTemplate(
+    configText(context, 'updateId'),
+    context.outputs,
+  ).trim();
+  const written = renderTemplate(
+    configText(context, 'vmid'),
+    context.outputs,
+  ).trim();
+  if (!updateId && !written) {
+    throw new Error(
+      'Escolhe a atualização (ex.: {{pegar.updateId}}) ou escreve o VMID.',
+    );
+  }
+  const update = updateId
+    ? await context.deps.updateFlow.get(context.userId, updateId)
+    : null;
+  const maxAge =
+    Number(context.node.config.maxAgeHours) > 0
+      ? Number(context.node.config.maxAgeHours)
+      : DEFAULT_MAX_AGE_HOURS;
+  const vmid =
+    written ||
+    (update ? String(update.guestVmid ?? update.account?.guestVmid ?? '') : '');
+  const label = update ? `${updateLabel(update)} ${update.toVersion}` : null;
+  const real = context.runId !== 'teste';
+  const fail = async (detail: string, extra: Record<string, unknown> = {}) => {
+    if (update && real) {
+      await context.deps.updateFlow.failChecks(update, [
+        { name: 'Backup no PBS', ok: false, detail },
+      ]);
+    }
+    return {
+      output: { ok: false, vmid: vmid || null, label, text: detail, ...extra },
+      port: 'falhou',
+      summary: detail,
+    };
+  };
+  if (update && !written && isHostUpdate(update)) {
+    return fail(
+      'É o próprio host do Proxmox: o PBS não guarda backups do host, decide tu.',
+    );
+  }
+  if (!vmid || !/^\d+$/.test(vmid)) {
+    return fail(
+      'A app não está ligada a um CT/VM (Apps ligadas → a app → máquina): não sei que backup ver.',
+    );
+  }
+
+  const pbs = await latestPbsBackups(clientFor(account)).catch(
+    (error: unknown) => ({
+      items: [] as PbsLatestBackup[],
+      stores: 0,
+      errors: [error instanceof Error ? error.message : String(error)],
+    }),
+  );
+  const fromPbs = pbs.items.find(
+    (item) => item.id === vmid && item.type !== 'host',
+  );
+  const proxmox = await proxmoxFor(
+    context,
+    update?.account?.serverConnectionId ?? update?.serverConnectionId ?? null,
+  );
+  const fromProxmox = proxmox
+    ? await guestBackupJobs(proxmox, Number(vmid))
+    : null;
+
+  const kind = fromPbs?.type ?? fromProxmox?.type ?? null;
+  const machine =
+    kind === 'vm'
+      ? `VM ${vmid}`
+      : kind === 'ct'
+        ? `CT ${vmid}`
+        : `CT/VM ${vmid}`;
+  const candidates = [
+    fromPbs ? { at: fromPbs.at, where: `PBS ${fromPbs.store}` } : null,
+    fromProxmox?.latest
+      ? {
+          at: fromProxmox.latest.at,
+          where: `Proxmox, storage ${fromProxmox.latest.storage}`,
+        }
+      : null,
+  ].filter((item): item is { at: Date; where: string } => Boolean(item));
+  const newest = candidates.sort(
+    (left, right) => right.at.getTime() - left.at.getTime(),
+  )[0];
+  const jobs = fromProxmox?.jobs ?? [];
+  const jobText = jobs
+    .map(
+      (job) =>
+        `«${job.id}» (${job.schedule ?? 'sem horário'} → ${job.storage ?? '?'}${job['next-run'] ? `, próxima ${lisbon(new Date(job['next-run'] * 1000))}` : ''})`,
+    )
+    .join(', ');
+  const pbsBlind = !pbs.stores
+    ? ' O token do PBS não vê nenhum datastore: dá-lhe o papel DatastoreAudit no datastore (ao próprio token, se tiver «Privilege Separation»).'
+    : '';
+  const base = {
+    vmid,
+    machine,
+    label,
+    at: newest?.at.toISOString() ?? null,
+    ageHours: newest ? hoursSince(newest.at) : null,
+    source: newest?.where ?? null,
+    automatic: jobs.length > 0,
+    jobs: jobs.map((job) => job.id),
+    pbsDatastores: pbs.stores,
+    errors: [...pbs.errors, ...(fromProxmox?.errors ?? [])],
+  };
+
+  if (newest && hoursSince(newest.at) <= maxAge) {
+    const text = `Backup (${machine}) de ${lisbon(newest.at)} (há ${hoursSince(newest.at)} h) no ${newest.where}${jobs.length ? `; backup automático ${jobText}` : ''}.`;
+    return {
+      output: { ok: true, text, ...base },
+      port: 'passou',
+      summary: text,
+    };
+  }
+  const last = newest
+    ? `o último é de ${lisbon(newest.at)} (há ${hoursSince(newest.at)} h, no ${newest.where})`
+    : 'não encontrei nenhum';
+  if (jobs.length) {
+    const text = `Sem backup (${machine}) com menos de ${maxAge} h (${last}), mas o backup automático ${jobText} apanha-o: fica onde está e tenta-se na próxima volta.${pbsBlind}`;
+    if (update && real) {
+      await context.deps.updateFlow.note(update, `⏳ ${text}`);
+    }
+    return {
+      output: { ok: false, text, ...base },
+      port: 'aguardaBackup',
+      summary: text,
+    };
+  }
+  return fail(
+    `Sem backup (${machine}) com menos de ${maxAge} h (${last}) e nenhuma tarefa de backup automático do Proxmox o apanha.${pbsBlind}`,
+    base,
+  );
+}
+
 type Runner = (
   account: ConnectedAccount,
   context: NodeContext,
@@ -215,6 +390,7 @@ type Runner = (
 const RUNNERS: Record<PbsOperation, Runner> = {
   'status.get': statusGet,
   'datastores.list': datastoresList,
+  'backups.check': backupsCheck,
   'updates.list': updatesList,
   'updates.open': updatesOpen,
 };

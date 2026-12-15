@@ -384,6 +384,7 @@ async function runOnce(
       },
       context.source,
       confirm,
+      Boolean(context.workflowInstalls),
     ),
   );
   // As notas dos MCP ligados diretamente dependem do que está ligado agora (as contas

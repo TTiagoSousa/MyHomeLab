@@ -4,6 +4,12 @@ import { targetLabel, updateLabel } from 'src/app-update/helpers/updateFields';
 import { lisbon } from 'src/app-update/helpers/updateDates';
 import type { StudyInput } from 'src/app-update/app-update.service';
 import { lisbonInstant, parseLisbonDate } from 'src/utils/lisbonTime';
+import {
+  AppUpdateStatus,
+  ConnectionProvider,
+} from 'src/generated/prisma/client/client';
+import { createPbsClient } from 'src/pbs/pbs.client';
+import { latestPbsBackups } from 'src/pbs/helpers/latestPbsBackups';
 
 /** "AAAA-MM-DDTHH:MM" (hora de Portugal), um ISO com fuso, ou "AAAA-MM-DD" (às 09:00). */
 const recheckDate = (value: string) => {
@@ -293,6 +299,77 @@ export function buildUpdatesTools(context: AgentContext): AgentTool[] {
         required: ['update'],
       },
       handler: withUpdate((update) => context.updates.statusForAgent(update)),
+    },
+    {
+      name: 'pbs_backups',
+      description:
+        'O backup mais recente de cada CT/VM no Proxmox Backup Server ligado (todos os datastores): o VMID, a data, há quantas horas e se foi verificado. Usa-o antes de instalar para confirmar que a máquina tem um backup recente.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          guest: {
+            type: 'string',
+            description:
+              'Só este VMID (ex.: "105"). Vazio: todos os CT/VM com backup.',
+          },
+          max_age_hours: {
+            type: 'number',
+            description:
+              'Até quantas horas conta como recente (omissão: 48). O resultado diz "recente" ou "antigo".',
+          },
+        },
+      },
+      handler: async (input: { guest?: string; max_age_hours?: number }) => {
+        const accounts = (
+          await context.connectedAccountRepository.findAllByUser(
+            context.userId,
+            ConnectionProvider.PBS,
+          )
+        ).filter(
+          (account) =>
+            account.isActive &&
+            account.baseUrl &&
+            account.accessToken &&
+            account.username,
+        );
+        if (!accounts.length) {
+          return 'Não há nenhum PBS ligado (Apps ligadas → PBS): não dá para confirmar backups.';
+        }
+        const maxAge =
+          input.max_age_hours && input.max_age_hours > 0
+            ? input.max_age_hours
+            : 48;
+        const guest = input.guest?.trim();
+        const lines: string[] = [];
+        for (const account of accounts) {
+          const { items, errors } = await latestPbsBackups(
+            createPbsClient({
+              baseUrl: account.baseUrl!,
+              tokenId: account.username!,
+              tokenSecret: account.accessToken!,
+              fingerprint: account.tlsFingerprint,
+            }),
+          );
+          const shown = guest
+            ? items.filter((item) => item.id === guest)
+            : items;
+          lines.push(
+            `PBS «${account.displayName ?? account.baseUrl}»:`,
+            ...(shown.length
+              ? shown.map(
+                  (item) =>
+                    `- ${item.type} ${item.id}: ${lisbon(item.at)} (há ${item.ageHours} h, ${item.ageHours <= maxAge ? 'recente' : 'antigo'}) no ${item.store}${item.verified ? `, verificação ${item.verified}` : ''}${item.sizeGb != null ? `, ${item.sizeGb} GB` : ''}, ${item.backups} backups`,
+                )
+              : [
+                  guest
+                    ? `- ${guest}: sem nenhum backup neste PBS.`
+                    : '- Sem backups.',
+                ]),
+            ...errors.map((error) => `- Erro no datastore ${error}`),
+          );
+        }
+        return lines.join('\n');
+      },
     },
     {
       name: 'update_release_notes',
@@ -692,8 +769,14 @@ export function buildUpdatesTools(context: AgentContext): AgentTool[] {
           context.updates.run(update, input, {
             agentKey,
             turnId: context.turnId,
-            // No chat o update_run já passou pelo cartão (ou pelo modo Auto).
-            direct: context.source === 'chat',
+            // No chat o update_run já passou pelo cartão (ou pelo modo Auto). Num workflow
+            // com "Pode instalar" ligado, ele (que fez o workflow) deu essa autorização às
+            // que estão estudadas (Estudo feito).
+            direct:
+              context.source === 'chat' ||
+              (context.source === 'workflow' &&
+                Boolean(context.workflowInstalls) &&
+                update.status === AppUpdateStatus.STUDIED),
           }),
       ),
     },

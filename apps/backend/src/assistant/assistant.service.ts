@@ -1787,6 +1787,8 @@ ${recent}`
     tools?: string[];
     /** O modelo do passo ("OPUS" ou "SONNET"); vazio = o do agente. */
     model?: string;
+    /** "Pode instalar": o update_run corre as atualizações em Estudo feito. */
+    installs?: boolean;
   }): Promise<{
     reply: string;
     tokensIn: number;
@@ -1828,6 +1830,7 @@ ${recent}`
         crew,
         'workflow',
       ),
+      workflowInstalls: Boolean(input.installs),
       onUsage: (used) => {
         usage.input += newInputTokens(used);
         usage.output += used.output;

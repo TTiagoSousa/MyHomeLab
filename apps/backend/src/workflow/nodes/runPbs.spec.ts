@@ -23,6 +23,24 @@ jest.mock('src/pbs/pbs.client', () => {
           { store: 'local', total: 100 * GIB, used: 20 * GIB, avail: 80 * GIB },
           { store: 'usb', error: 'unable to open chunk store' },
         ]),
+      namespaces: () => Promise.resolve([{ ns: '' }]),
+      snapshots: (store: string) =>
+        Promise.resolve(
+          store === 'local'
+            ? [
+                {
+                  'backup-type': 'ct',
+                  'backup-id': '105',
+                  'backup-time': Math.floor(Date.now() / 1000) - 10 * 3600,
+                },
+                {
+                  'backup-type': 'vm',
+                  'backup-id': '106',
+                  'backup-time': Math.floor(Date.now() / 1000) - 100 * 3600,
+                },
+              ]
+            : [],
+        ),
     }),
   };
 });
@@ -39,6 +57,29 @@ const accounts = [
 ];
 const runUpdatesCronJob = jest.fn(() => Promise.resolve(1));
 const openAvailable = jest.fn(() => Promise.resolve([]));
+const failChecks = jest.fn(() => Promise.resolve());
+const note = jest.fn(() => Promise.resolve());
+let servers: object[] = [];
+const guestBackupJobs = jest.fn();
+jest.mock('src/proxmox/helpers/guestBackupJobs', () => ({
+  guestBackupJobs: (...args: unknown[]) => guestBackupJobs(...args) as unknown,
+}));
+jest.mock('src/server-connection/server-connection.service', () => ({
+  toProxmoxConnection: (row: object) => row,
+}));
+jest.mock('src/proxmox/proxmox.client', () => ({
+  createProxmoxClient: () => ({}),
+}));
+const appUpdate = (guestVmid: number | null) => ({
+  id: 'up1',
+  app: 'immich',
+  appName: 'Immich',
+  toVersion: '3.4.2',
+  guestVmid: null,
+  account: { guestVmid },
+});
+let currentUpdate: ReturnType<typeof appUpdate> = appUpdate(105);
+const getUpdate = jest.fn(() => Promise.resolve(currentUpdate));
 
 const context = (config: Record<string, unknown>) =>
   ({
@@ -49,7 +90,10 @@ const context = (config: Record<string, unknown>) =>
     deps: {
       accounts: { findAllByUser: () => Promise.resolve(accounts) },
       connected: { runUpdatesCronJob },
-      updateFlow: { openAvailable },
+      updateFlow: { openAvailable, failChecks, note, get: getUpdate },
+      prisma: {
+        serverConnection: { findMany: () => Promise.resolve(servers) },
+      },
     },
   }) as unknown as NodeContext;
 
@@ -92,6 +136,60 @@ describe('PBS', () => {
       latest: '4.2.9',
       text: 'PBS: 4.2.7 → 4.2.9',
     });
+  });
+
+  it('backup recente: o CT da app ligada tem um backup com menos de 48 h', async () => {
+    currentUpdate = appUpdate(105);
+    const result = await runPbs(
+      context({ operation: 'backups.check', updateId: 'up1' }),
+    );
+    expect(result.port).toBe('passou');
+    expect(result.output).toMatchObject({ vmid: '105', source: 'PBS local' });
+    expect(failChecks).not.toHaveBeenCalled();
+  });
+
+  it('backup antigo ou sem máquina: falhou e a atualização fica à espera dele', async () => {
+    for (const vmid of [106, null]) {
+      currentUpdate = appUpdate(vmid);
+      const result = await runPbs(
+        context({ operation: 'backups.check', updateId: 'up1' }),
+      );
+      expect(result.port).toBe('falhou');
+    }
+    expect(failChecks).toHaveBeenCalledTimes(2);
+  });
+
+  it('sem backup recente mas com backup automático: aguarda, sem mexer no estado', async () => {
+    currentUpdate = appUpdate(106);
+    servers = [{ id: 's1' }];
+    guestBackupJobs.mockResolvedValueOnce({
+      jobs: [{ id: 'daily', schedule: '02:30', storage: 'pbs-usb' }],
+      latest: null,
+      errors: [],
+    });
+    const result = await runPbs(
+      context({ operation: 'backups.check', updateId: 'up1' }),
+    );
+    servers = [];
+    expect(result.port).toBe('aguardaBackup');
+    expect(failChecks).not.toHaveBeenCalled();
+    expect(note).toHaveBeenCalled();
+  });
+
+  it('o PBS não vê o backup mas o Proxmox vê um recente: passou', async () => {
+    currentUpdate = appUpdate(102);
+    servers = [{ id: 's1' }];
+    guestBackupJobs.mockResolvedValueOnce({
+      jobs: [{ id: 'daily', schedule: '02:30', storage: 'pbs-usb' }],
+      latest: { at: new Date(Date.now() - 5 * 3600_000), storage: 'pbs-usb' },
+      errors: [],
+    });
+    const result = await runPbs(
+      context({ operation: 'backups.check', updateId: 'up1' }),
+    );
+    servers = [];
+    expect(result.port).toBe('passou');
+    expect(result.output).toMatchObject({ vmid: '102', automatic: true });
   });
 
   it('abrir para estudo é escrita; o resto só lê', async () => {

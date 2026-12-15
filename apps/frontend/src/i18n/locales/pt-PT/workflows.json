@@ -94,7 +94,9 @@
     "recusou": "recusou",
     "passou": "passou",
     "feito": "feito",
-    "encontrou": "encontrou"
+    "encontrou": "encontrou",
+    "foraDaJanela": "Fora da janela",
+    "aguardaBackup": "Aguardar backup"
   },
   "outputs": {
     "date": "data",
@@ -479,7 +481,13 @@
         "SONNET": "Sonnet",
         "OPUS": "Opus"
       },
-      "missingTool": "{{tool}} (o agente não a tem)"
+      "missingTool": "{{tool}} (o agente não a tem)",
+      "installs": "Pode instalar atualizações",
+      "installsHint": "Com Sim, o agente instala sozinho as atualizações que estão em Estudo feito (com snapshot e volta atrás se falhar). As outras continuam a precisar da tua aprovação.",
+      "installsOptions": {
+        "no": "Não",
+        "yes": "Sim"
+      }
     },
     "if": {
       "value": "Valor",
@@ -828,7 +836,13 @@
         "apps": "Apps do Nextcloud"
       },
       "fromColumn": "Coluna de onde pega",
-      "hasMoreColumn": "Coluna a ver"
+      "hasMoreColumn": "Coluna a ver",
+      "outsideWindow": "Fora da janela",
+      "outsideWindowHint": "Esperar fica parado até a janela abrir. Acabar sai logo por «Fora da janela» e a atualização fica onde estava para a próxima vez.",
+      "outsideWindowOptions": {
+        "wait": "Esperar pela janela",
+        "stop": "Acabar já"
+      }
     },
     "ha": {
       "hints": {
@@ -1215,7 +1229,8 @@
         "status.get": "A versão do PBS, o tempo ligado e os datastores quase cheios (ou com erro).",
         "datastores.list": "Os datastores do PBS com o espaço usado. Os que passam do limite ou dão erro vão em full, para o Se → Para cada → Notificar / Tarefas.",
         "updates.list": "A versão instalada e a mais recente no repositório da Proxmox (na mesma major), como no «Ver atualizações» da app.",
-        "updates.open": "Abre a versão nova do PBS em Espera por estudo, na sua tarefa. Não instala nada."
+        "updates.open": "Abre a versão nova do PBS em Espera por estudo, na sua tarefa. Não instala nada.",
+        "backups.check": "Vê se o CT/VM tem um backup com menos de N horas, no PBS (todos os datastores e namespaces) e no Proxmox (os backups das tarefas de backup automático). Há backup recente: passou. Ainda não, mas um backup automático do Proxmox apanha a máquina: aguardar backup (a atualização fica onde está, com uma nota). Nenhum dos dois: falhou, e a atualização passa a Waiting for reply com a razão."
       },
       "account": "PBS",
       "accountHint": "O PBS ligado em Apps ligadas → PBS.",
@@ -1917,11 +1932,13 @@
   "pbsOps": {
     "status.get": "Estado e versão",
     "datastores.list": "Espaço dos datastores",
+    "backups.check": "Backup recente?",
     "updates.list": "Ver atualizações",
     "updates.open": "Abrir para estudo"
   },
   "pbsGroups": {
     "server": "Servidor",
+    "backups": "Backups",
     "updates": "Atualizações"
   }
 }

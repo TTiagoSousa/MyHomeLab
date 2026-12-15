@@ -274,6 +274,26 @@ describe('Atualização · fases', () => {
     expect(flow.failChecks).not.toHaveBeenCalled();
   });
 
+  it('fora da janela com "Acabar já": sai por foraDaJanela sem esperar', async () => {
+    flow.check.mockResolvedValueOnce({
+      checks: [],
+      waitUntil: new Date(Date.now() + 3_600_000),
+    });
+    const node = {
+      operation: 'update.checks',
+      updateId: '{{pegar.updateId}}',
+      window: '02:00-06:00',
+      outsideWindow: 'stop',
+    };
+    const result = await runUpdate(context(node));
+    expect(result.port).toBe('foraDaJanela');
+    expect(result.waitUntil).toBeUndefined();
+    expect(flow.failChecks).not.toHaveBeenCalled();
+    expect(nodePorts({ type: 'update', config: node })).toContain(
+      'foraDaJanela',
+    );
+  });
+
   it('instalar solta a atualização e espera pelo fim', async () => {
     flow.installOutcome.mockReturnValueOnce(null);
     const started = await runUpdate(

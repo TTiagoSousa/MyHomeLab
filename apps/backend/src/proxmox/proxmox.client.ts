@@ -169,6 +169,22 @@ export interface ProxmoxStorage {
   active?: number;
 }
 
+/** Uma tarefa de backup agendada do cluster (Datacenter → Backup). */
+export interface ProxmoxBackupJob {
+  id: string;
+  enabled?: number;
+  schedule?: string;
+  storage?: string;
+  /** "100,102" quando escolhe as máquinas uma a uma. */
+  vmid?: string;
+  all?: number;
+  exclude?: string;
+  pool?: string;
+  node?: string;
+  'next-run'?: number;
+  comment?: string;
+}
+
 /** Um sistema de ficheiros dentro de uma VM, pelo QEMU guest agent (agent/get-fsinfo). */
 export interface ProxmoxGuestFs {
   name: string;
@@ -216,6 +232,16 @@ export interface ProxmoxClient {
   aptUpdates(node: string): Promise<ProxmoxAptUpdate[]>;
   /** O changelog Debian de um pacote (a versão por instalar), como o `apt changelog`. */
   aptChangelog(node: string, name: string): Promise<string>;
+  /** As tarefas de backup agendadas do cluster. */
+  backupJobs(): Promise<ProxmoxBackupJob[]>;
+  /** Os CT/VM que nenhuma tarefa de backup apanha. */
+  notBackedUp(): Promise<{ vmid: number; name?: string; type?: string }[]>;
+  /** Os backups de um CT/VM guardados num storage (ex.: um PBS), vistos pelo nó. */
+  storageBackups(
+    node: string,
+    storage: string,
+    vmid: number,
+  ): Promise<{ volid: string; ctime: number; size?: number }[]>;
 
   // Escrita (nível 1): precisa de um token com permissões nas VMs/CTs.
   guestConfig(ref: ProxmoxGuestRef): Promise<Record<string, unknown>>;
@@ -382,6 +408,15 @@ export function createProxmoxClient(conn: ProxmoxConnection): ProxmoxClient {
       ),
     listNodes,
     listGuests,
+    backupJobs: () => get<ProxmoxBackupJob[]>('/cluster/backup'),
+    notBackedUp: () =>
+      get<{ vmid: number; name?: string; type?: string }[]>(
+        '/cluster/backup-info/not-backed-up',
+      ),
+    storageBackups: (node, storage, vmid) =>
+      get<{ volid: string; ctime: number; size?: number }[]>(
+        `/nodes/${encodeURIComponent(node)}/storage/${encodeURIComponent(storage)}/content?content=backup&vmid=${vmid}`,
+      ),
     guestConfig: (ref) =>
       get<Record<string, unknown>>(`${guestPath(ref)}/config`),
     guestPower: (ref, action) =>

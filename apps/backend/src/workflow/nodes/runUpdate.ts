@@ -336,6 +336,9 @@ function rulesOf(context: NodeContext): CheckRules {
   };
 }
 
+/** As Validações com "Fora da janela: acabar": sai por aqui em vez de esperar pela janela. */
+const OUTSIDE_WINDOW_PORT = 'foraDaJanela';
+
 async function checkStep(
   context: NodeContext,
   saved?: Record<string, unknown>,
@@ -345,6 +348,13 @@ async function checkStep(
     update,
     rulesOf(context),
   );
+  if (waitUntil && context.node.config.outsideWindow === 'stop') {
+    return {
+      output: { ...describe(update), checks: [], outside: true },
+      port: OUTSIDE_WINDOW_PORT,
+      summary: `fora da janela ${configText(context, 'window')}: fica para a próxima`,
+    };
+  }
   if (waitUntil) {
     return {
       output: { ...describe(update), checks: [] },

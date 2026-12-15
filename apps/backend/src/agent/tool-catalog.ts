@@ -1830,6 +1830,7 @@ export const TOOL_CATALOG: ToolDescriptor[] = [
     'read',
     'a ler as notas das versões',
   ),
+  tool('pbs_backups', 'updates', 'updates', 'read', 'a ver os backups no PBS'),
   tool(
     'update_known_issues',
     'updates',

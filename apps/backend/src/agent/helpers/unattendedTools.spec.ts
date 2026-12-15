@@ -126,6 +126,25 @@ describe('um workflow corre com menos do que um disparo', () => {
     expect(unattendedBlock('board_comment', {}, 'workflow', true)).toBeNull();
     expect(unattendedBlock('docs_log', {}, 'workflow', true)).toBeNull();
   });
+
+  it('com "Pode instalar" ligado, instala sem perguntar', () => {
+    for (const tool of ['update_run', 'update_prepare', 'ha_update_install']) {
+      expect(unattendedBlock(tool, {}, 'workflow', true)).toMatch(/Recusado/);
+      expect(unattendedBlock(tool, {}, 'workflow', true, true)).toBeNull();
+      expect(unattendedBlock(tool, {}, 'schedule', true, true)).toMatch(
+        /Recusado/,
+      );
+    }
+    expect(
+      unattendedBlock(
+        'pve_guest_power',
+        { action: 'stop' },
+        'workflow',
+        true,
+        true,
+      ),
+    ).toMatch(/Recusado/);
+  });
 });
 
 describe('no chat, o que apaga ou não se desfaz pede um cartão', () => {

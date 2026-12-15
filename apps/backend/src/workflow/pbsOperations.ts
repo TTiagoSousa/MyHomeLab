@@ -6,6 +6,7 @@
 export const PBS_OPERATIONS = {
   'status.get': { label: 'Estado e versão', write: false },
   'datastores.list': { label: 'Espaço dos datastores', write: false },
+  'backups.check': { label: 'Backup recente?', write: false },
   'updates.list': { label: 'Ver atualizações', write: false },
   'updates.open': { label: 'Abrir para estudo', write: true },
 } as const;

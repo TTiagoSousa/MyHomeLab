@@ -161,8 +161,14 @@ Each preparation opens a new attempt: an install that went back to *Waiting for 
 *Ready to update* closes its attempt (only an install paused while *In progress* continues the
 same one). A newer version released during the study drops what was prepared (commands, spec):
 the old study is refused and `update_run` refuses an attempt for another version. `update_run`
-only runs an update in *Ready to update*, an install paused while *In progress*, or when asked from
-the chat (where the tool already went through its approval card or Auto mode). A study run
+only runs an update in *Ready to update*, an install paused while *In progress*, when asked from
+the chat (where the tool already went through its approval card or Auto mode), or from an
+**Agent** workflow step with **Can install updates** on — then only updates in *Study done*
+(`STUDIED`): the user who built the workflow gave that approval, so the unattended gate also lets
+that step prepare, run and verify updates and install Home Assistant updates (`ha_update_install`)
+without asking. `pbs_backups` lists the latest
+Proxmox Backup Server backup of each CT/VM (all datastores, age in hours) so the agent can
+require a recent backup before installing. A study run
 that fails before starting (no agent, no AI) counts as a failed attempt. On
 restart: an install requested but not started goes to *Waiting for reply*, a verification is
 resumed only once, and attempts still validating are stopped.

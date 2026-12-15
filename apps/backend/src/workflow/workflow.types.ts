@@ -363,10 +363,17 @@ export function nodePorts(
         ? [REPLIED_PORT, NO_REPLY_PORT]
         : ['out'];
     case 'update':
-      return [...updateOperation(node.config.operation).ports];
+      return node.config.operation === 'update.checks' &&
+        node.config.outsideWindow === 'stop'
+        ? [...updateOperation(node.config.operation).ports, 'foraDaJanela']
+        : [...updateOperation(node.config.operation).ports];
     case 'proxmox':
       return node.config.operation === 'guest.manualStop'
         ? ['sim', 'nao']
+        : ['out'];
+    case 'pbs':
+      return node.config.operation === 'backups.check'
+        ? ['passou', 'aguardaBackup', 'falhou']
         : ['out'];
     default:
       return ['out'];
