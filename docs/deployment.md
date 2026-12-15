@@ -138,7 +138,7 @@ The menu lists each setting with its current value (secrets masked). The databas
 
 | Variable | Purpose |
 |---|---|
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Gmail and Google Tasks. Register `<APP_URL>/api/connected-account/google/callback` as the redirect URI |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Gmail, Google Tasks, Google Drive and Google Calendar (enable the Calendar API in the Google Cloud project). Register `<APP_URL>/api/connected-account/google/callback` as the redirect URI |
 | `GOOGLE_AGENT_CLIENT_ID`, `GOOGLE_AGENT_CLIENT_SECRET` | Optional. The OAuth client for the agents' Gmail and Google Drive MCP (below) |
 | `TRUSTED_PROXIES` | The reverse proxy in front (e.g. Nginx Proxy Manager): IPs or CIDRs, comma-separated. Without it every request seems to come from the proxy and the login limit blocks everyone at once |
 | `BACKUP_OFFSITE_DIR` | A folder mounted from another machine (NFS, SMB…) that receives a copy of each daily dump. Without it the backups only live in the CT and the app warns the admins |

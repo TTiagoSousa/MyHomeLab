@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next';
+import { CALENDAR_EVENT_COLOR_KEYS } from '@myhomelab/shared';
+import i18n from '../../../i18n';
 import Global_Input from '../../../Components/Inputs/Global_Input/Global_Input';
 import Global_Dropdown from '../../../Components/Inputs/Global_Dropdown/Global_Dropdown';
 import type { WorkflowNode, WorkflowNodeConfig } from '../../../Hooks/Workflows/workflowTypes';
@@ -61,6 +63,9 @@ const WEEKDAYS = ['1', '2', '3', '4', '5', '6', '7'];
 const SCOPES = ['today', 'unread', 'inbox', 'query'];
 const UNITS = ['minutes', 'hours', 'days'];
 const BOARD_OPS = ['task.create', 'task.move', 'task.timer'];
+const CALENDAR_OPS = ['event.create', 'events.list', 'event.delete'];
+const CALENDAR_REPEATS = ['', 'DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'];
+const CALENDAR_REMINDERS = ['', '0', '5', '10', '15', '30', '60', '1440'];
 const EVERY = [5, 10, 15, 30, 60, 120, 360, 720, 1440];
 
 const toLocalInput = (iso: string) => {
@@ -1191,6 +1196,58 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
             </Field>
           </>
         );
+      case 'calendar': {
+        const operation = CALENDAR_OPS.includes(text('operation')) ? text('operation') : 'event.create';
+        return (
+          <>
+            <Field label={t('panel.calendar.operation')}>
+              <Segmented options={CALENDAR_OPS.map((value) => ({ value, label: t(`panel.calendar.ops.${value}`) }))} value={operation} onChange={(value) => set({ operation: value })} />
+            </Field>
+            {operation === 'event.create' && (
+              <>
+                {template('calendarName', t('panel.calendar.calendarName'), 1, t('panel.calendar.calendarNameHint'), 'Pessoal')}
+                {template('title', t('panel.message.title'), 1)}
+                <div className='Workflow_Row'>
+                  {template('date', t('panel.calendar.date'), 1, t('panel.calendar.dateHint'), '2026-12-20')}
+                  {template('time', t('panel.calendar.time'), 1, t('panel.calendar.timeHint'), '09:00')}
+                </div>
+                <div className='Workflow_Row'>
+                  <Field label={t('panel.calendar.duration')} id={field('durationMinutes')}>
+                    {numberInput('durationMinutes', 60, 0, 43200)}
+                  </Field>
+                  <Field label={t('panel.calendar.reminder')}>
+                    <Global_Dropdown value={String(config.reminderMinutes ?? '')} onChange={(value) => set({ reminderMinutes: value === '' ? '' : Number(value) })} options={CALENDAR_REMINDERS.map((value) => ({ value, label: t(`panel.calendar.reminders.${value || 'none'}`) }))} />
+                  </Field>
+                </div>
+                <Field label={t('panel.calendar.repeat')}>
+                  <Global_Dropdown value={text('repeat')} onChange={(repeat) => set({ repeat })} options={CALENDAR_REPEATS.map((value) => ({ value, label: t(`panel.calendar.repeats.${value || 'none'}`) }))} />
+                </Field>
+                {template('location', t('panel.calendar.location'), 1)}
+                <div className='Workflow_Row'>
+                  {template('tags', t('panel.calendar.tags'), 1, t('panel.calendar.tagsHint'))}
+                  <Field label={t('panel.calendar.color')}>
+                    <Global_Dropdown value={text('color')} onChange={(color) => set({ color })} options={['', ...CALENDAR_EVENT_COLOR_KEYS].map((value) => ({ value, label: i18n.t(`calendar:colors.${value || 'calendar'}`) }))} />
+                  </Field>
+                </div>
+                {template('notes', t('panel.todo.notes'), 3)}
+                {template('dedupeKey', t('panel.calendar.dedupeKey'), 1, t('panel.calendar.dedupeKeyHint'))}
+              </>
+            )}
+            {operation === 'events.list' && (
+              <>
+                <div className='Workflow_Row'>
+                  {template('from', t('panel.calendar.from'), 1, t('panel.calendar.fromHint'), '{{quando.date}}')}
+                  <Field label={t('panel.calendar.days')} id={field('days')}>
+                    {numberInput('days', 1, 1, 60)}
+                  </Field>
+                </div>
+                {template('calendarName', t('panel.calendar.calendarName'), 1, t('panel.calendar.onlyCalendarHint'))}
+              </>
+            )}
+            {operation === 'event.delete' && template('dedupeKey', t('panel.calendar.dedupeKey'), 1, t('panel.calendar.deleteKeyHint'))}
+          </>
+        );
+      }
       case 'todo':
         return (
           <>

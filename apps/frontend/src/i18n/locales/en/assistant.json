@@ -135,6 +135,10 @@
           "name": "Tasks",
           "description": "See your tasks and lists (the Tasks page). Changing is creating, editing, completing and deleting."
         },
+        "calendar": {
+          "name": "Calendar",
+          "description": "See your calendars and events (the Calendar page). Change means creating, editing and deleting events and calendars."
+        },
         "healthSleep": {
           "name": "Sleep",
           "description": "Nights and sleep stages."
@@ -419,7 +423,8 @@
       "clickhouse": "ClickHouse",
       "postgres": "PostgreSQL",
       "vaultwarden": "Vaultwarden",
-      "infisical": "Infisical"
+      "infisical": "Infisical",
+      "calendar": "Calendar"
     },
     "editor": {
       "name": "Name",

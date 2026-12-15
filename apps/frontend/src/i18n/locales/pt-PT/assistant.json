@@ -135,6 +135,10 @@
           "name": "Tarefas",
           "description": "Ver as tuas tarefas e listas (a página Tarefas). Alterar é criar, mudar, fechar e apagar."
         },
+        "calendar": {
+          "name": "Calendário",
+          "description": "Ver os teus calendários e eventos (a página Calendário). Alterar é criar, mudar e apagar eventos e calendários."
+        },
         "healthSleep": {
           "name": "Sono",
           "description": "As noites e as fases do sono."
@@ -419,7 +423,8 @@
       "clickhouse": "ClickHouse",
       "postgres": "PostgreSQL",
       "vaultwarden": "Vaultwarden",
-      "infisical": "Infisical"
+      "infisical": "Infisical",
+      "calendar": "Calendário"
     },
     "editor": {
       "name": "Nome",

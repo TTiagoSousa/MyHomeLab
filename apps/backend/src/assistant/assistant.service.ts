@@ -72,6 +72,7 @@ import { runTeamAgent } from './agents/team-agent';
 import { DocsService } from 'src/docs/docs.service';
 import { ProjectsService } from 'src/docs/projects.service';
 import { TodoService } from 'src/todo/todo.service';
+import { CalendarService } from 'src/calendar/calendar.service';
 import { BoardService } from 'src/board/board.service';
 import { AgentAccessService } from 'src/agent/agent-access.service';
 import { AiUsageService } from 'src/ai-credential/ai-usage.service';
@@ -355,6 +356,7 @@ export class AssistantService implements OnModuleInit {
     private readonly projects: ProjectsService,
     private readonly board: BoardService,
     private readonly todos: TodoService,
+    private readonly calendar: CalendarService,
     private readonly agentAccess: AgentAccessService,
     private readonly aiUsage: AiUsageService,
     private readonly chatFiles: ChatFileService,
@@ -412,6 +414,7 @@ export class AssistantService implements OnModuleInit {
       structure: this.structure,
       board: this.board,
       todos: this.todos,
+      calendar: this.calendar,
       chatFiles: this.chatFiles,
       drive: this.drive,
       approvals: this.approvals,

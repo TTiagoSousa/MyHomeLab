@@ -3,6 +3,7 @@ import { AssistantService } from 'src/assistant/assistant.service';
 import { NotificationService } from 'src/notification/notification.service';
 import { EmailCronService } from 'src/email-rule-proposal/email-cron.service';
 import { TodoService } from 'src/todo/todo.service';
+import { CalendarService } from 'src/calendar/calendar.service';
 import { BoardService } from 'src/board/board.service';
 import { PrismaConnectedAccountRepository } from 'src/connected-account/repositories/prisma/prisma-connected-account-repository';
 import { ConnectedAccountService } from 'src/connected-account/connected-account.service';
@@ -44,6 +45,7 @@ export interface NodeContext {
     notifications: NotificationService;
     emailCron: EmailCronService;
     todos: TodoService;
+    calendar: CalendarService;
     board: BoardService;
     accounts: PrismaConnectedAccountRepository;
     servers: ServerConnectionService;

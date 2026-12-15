@@ -18,8 +18,8 @@ export class GoogleAccessRevokedError extends Error {
   }
 }
 
-/** O que se liga com uma conta Google: o Gmail, o Google Tasks ou o Drive (cada um a sua conta). */
-export type GoogleConnectionKind = 'gmail' | 'tasks' | 'drive';
+/** O que se liga com uma conta Google: o Gmail, o Google Tasks, o Drive ou o Calendar (cada um a sua conta). */
+export type GoogleConnectionKind = 'gmail' | 'tasks' | 'drive' | 'calendar';
 
 const GMAIL_SCOPES = [
   'https://www.googleapis.com/auth/gmail.readonly',
@@ -38,6 +38,13 @@ const TASKS_SCOPES = [
   'https://www.googleapis.com/auth/userinfo.email',
 ];
 
+// Só os calendários (ler, criar, mudar e apagar calendários e eventos).
+export const GOOGLE_CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar';
+const CALENDAR_SCOPES = [
+  GOOGLE_CALENDAR_SCOPE,
+  'https://www.googleapis.com/auth/userinfo.email',
+];
+
 // O Drive todo (procurar, ler, criar, copiar) e as Folhas do Google (mexer nas células).
 // Ligar o Drive não dá acesso ao email.
 const DRIVE_SCOPES = [
@@ -50,11 +57,14 @@ const SCOPES: Record<GoogleConnectionKind, string[]> = {
   gmail: GMAIL_SCOPES,
   tasks: TASKS_SCOPES,
   drive: DRIVE_SCOPES,
+  calendar: CALENDAR_SCOPES,
 };
 
 /** O tipo de ligação que veio no pedido (omissão: o Gmail). */
 export const googleKind = (value: unknown): GoogleConnectionKind =>
-  value === 'tasks' || value === 'drive' ? value : 'gmail';
+  value === 'tasks' || value === 'drive' || value === 'calendar'
+    ? value
+    : 'gmail';
 
 /**
  * Os MCP oficiais da Google (Gmail, Drive) só aceitam tokens de um cliente OAuth marcado

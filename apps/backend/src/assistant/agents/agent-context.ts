@@ -27,6 +27,7 @@ import { AppUpdateService } from 'src/app-update/app-update.service';
 import { AgentScheduleService } from 'src/agent-schedule/agent-schedule.service';
 import { WorkflowService } from 'src/workflow/workflow.service';
 import { TodoService } from 'src/todo/todo.service';
+import { CalendarService } from 'src/calendar/calendar.service';
 import { ChatFileService } from 'src/chat-file/chat-file.service';
 import { DriveService } from 'src/google-drive/drive.service';
 import { ChatApprovalService } from 'src/chat-approval/chat-approval.service';
@@ -93,6 +94,8 @@ export interface AgentContext {
   board: BoardService;
   /** As tarefas do utilizador (os afazeres, em Tarefas). */
   todos: TodoService;
+  /** O Calendário do utilizador (calendários e eventos). */
+  calendar: CalendarService;
   /** Os ficheiros que ele manda no chat (PDF, Word, Excel…). */
   chatFiles: ChatFileService;
   /** O Google Drive (a conta, as ligações a projetos e a regra de só mudar o que está ligado). */

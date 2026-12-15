@@ -79,7 +79,7 @@ export function zoneOffsetMinutes(date: Date, timeZone: string): number {
 }
 
 /** O instante de uma hora de relógio num fuso (ex.: 20:00 em Lisboa a 23 de outubro). */
-function zonedTimeToUtc(
+export function zonedTimeToUtc(
   year: number,
   month: number,
   day: number,

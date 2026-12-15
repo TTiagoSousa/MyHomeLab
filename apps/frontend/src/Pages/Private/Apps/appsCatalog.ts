@@ -38,6 +38,7 @@ export const APP_KINDS: Record<App_Kind, App_Kind_Info> = {
   DISPATCHARR: { icon: Icon.Dispatcharr, titleKey: 'apps.dispatcharr.title', listPath: '/MyHomeLab/Apps/Dispatcharr', hosting: 'selfHosted' },
   JELLYFIN: { icon: Icon.Jellyfin, titleKey: 'apps.jellyfin.title', listPath: '/MyHomeLab/Apps/Jellyfin', hosting: 'selfHosted' },
   GOOGLE_TASKS: { icon: Icon.GoogleTasks, titleKey: 'apps.googleTasks.title', listPath: '/MyHomeLab/Apps/GoogleTasks', hosting: 'cloud' },
+  GOOGLE_CALENDAR: { icon: Icon.GoogleCalendar, titleKey: 'apps.googleCalendar.title', listPath: '/MyHomeLab/Apps/GoogleCalendar', hosting: 'cloud' },
   GOOGLE_DRIVE: { icon: Icon.GoogleDrive, titleKey: 'apps.googleDrive.title', listPath: '/MyHomeLab/Apps/GoogleDrive', hosting: 'cloud' },
   GMAIL: { icon: Icon.Gmail, titleKey: 'apps.gmail.title', listPath: '/MyHomeLab/Apps/Gmail', hosting: 'cloud' },
   OUTLOOK: { icon: Icon.Mail, titleKey: 'apps.types.OUTLOOK', hosting: 'cloud' },

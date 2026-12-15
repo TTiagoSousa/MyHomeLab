@@ -42,6 +42,12 @@ const AREAS: Record<string, string[]> = {
     'TodoSyncGroup',
     'TodoSyncLink',
     'TodoSyncItem',
+    'Calendar',
+    'CalendarEvent',
+    'CalendarSyncSetting',
+    'CalendarSyncGroup',
+    'CalendarSyncLink',
+    'CalendarSyncItem',
   ],
   'apps-ligadas': [
     'ConnectedAccount',

@@ -28,6 +28,7 @@ import { runPbs } from './runPbs';
 import { runPing } from './runPing';
 import { runDoc } from './runDoc';
 import { resumeUpdate, runUpdate } from './runUpdate';
+import { runCalendar } from './runCalendar';
 
 /** O que o motor corre para cada tipo de nó. */
 export const NODE_RUNNERS: Record<NodeType, NodeRunner> = {
@@ -40,6 +41,7 @@ export const NODE_RUNNERS: Record<NodeType, NodeRunner> = {
   notify: runNotify,
   chat: runChat,
   todo: runTodo,
+  calendar: runCalendar,
   board: runBoard,
   forEach: runForEach,
   filter: runFilter,

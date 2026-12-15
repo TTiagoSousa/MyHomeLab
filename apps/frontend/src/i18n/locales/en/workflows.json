@@ -1237,7 +1237,58 @@
       "onlyOne": "The only one connected",
       "fullPercent": "Almost full from (%)",
       "fullPercentHint": "A datastore at this usage or more goes into full.",
-      "writeWarning": "This step opens an update for study (changes the board)."
+      "writeWarning": "This step opens an update for study (changes the board).",
+      "updateId": "Update",
+      "updateIdHint": "One from a \"Take the next\": the backup is the connected app's CT/VM.",
+      "vmid": "VMID",
+      "vmidHint": "Only when there is no update, or to check another machine.",
+      "maxAgeHours": "Recent up to (hours)",
+      "maxAgeHoursHint": "48 = a backup from the last 2 days."
+    },
+    "calendar": {
+      "operation": "What it does",
+      "ops": {
+        "event.create": "Create event",
+        "events.list": "Read events",
+        "event.delete": "Delete event"
+      },
+      "calendarName": "Calendar",
+      "calendarNameHint": "By name; created if missing.",
+      "onlyCalendarHint": "Empty = all calendars.",
+      "date": "Day",
+      "dateHint": "YYYY-MM-DD, or \"YYYY-MM-DD HH:MM\".",
+      "time": "Time",
+      "timeHint": "No time = all day.",
+      "duration": "Duration (minutes)",
+      "reminder": "Reminder",
+      "reminders": {
+        "none": "No reminder",
+        "0": "At start",
+        "5": "5 min before",
+        "10": "10 min before",
+        "15": "15 min before",
+        "30": "30 min before",
+        "60": "1 h before",
+        "1440": "1 day before"
+      },
+      "repeat": "Repeat",
+      "repeats": {
+        "none": "Does not repeat",
+        "DAILY": "Every day",
+        "WEEKLY": "Every week",
+        "MONTHLY": "Every month",
+        "YEARLY": "Every year"
+      },
+      "location": "Location",
+      "dedupeKey": "One event per",
+      "dedupeKeyHint": "The same key updates the same event instead of creating another.",
+      "deleteKeyHint": "The key used in \"One event per\" in the step that created it.",
+      "from": "From day",
+      "fromHint": "Empty = today.",
+      "days": "How many days",
+      "tags": "Tags",
+      "tagsHint": "Comma-separated; accepts variables from earlier steps.",
+      "color": "Colour"
     }
   },
   "picker": {
@@ -1420,7 +1471,8 @@
     "clickhouse": "ClickHouse",
     "nginx": "Nginx Proxy Manager",
     "coolify": "Coolify",
-    "pbs": "PBS"
+    "pbs": "PBS",
+    "calendar": "Calendar"
   },
   "ndv": {
     "input": "Input",
@@ -1524,7 +1576,9 @@
     "trek": {
       "tool": "The TREK tool is missing."
     },
-    "listName": "The list name is missing."
+    "listName": "The list name is missing.",
+    "calendarDate": "Set the event day.",
+    "calendarKey": "Set the key of the event to delete."
   },
   "warnings": {
     "notUpstream": "Uses data from a step that does not come before this one: it stays empty.",

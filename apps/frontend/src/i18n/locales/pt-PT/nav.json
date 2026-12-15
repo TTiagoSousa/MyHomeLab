@@ -12,6 +12,7 @@
     "help": "Ajuda",
     "admin": "Admin",
     "tasks": "Tarefas",
+    "calendar": "Calendário",
     "today": "Hoje",
     "projects": "Projetos",
     "workflows": "Workflows",
@@ -34,6 +35,7 @@
   "hints": {
     "today": "O que precisa de ti hoje",
     "tasks": "As tuas tarefas pessoais",
+    "calendar": "Eventos, aniversários e marcações",
     "notifications": "Avisos dos agentes, backups e atualizações",
     "services": "Atalhos para os teus serviços self-hosted",
     "servers": "Os teus servidores Proxmox e as máquinas",

@@ -32,6 +32,7 @@ export type ToolSet =
   | 'workflows'
   | 'board'
   | 'todos'
+  | 'calendar'
   | 'serverControl'
   | 'serverShell'
   | 'diskAlerts'
@@ -73,6 +74,7 @@ export type ToolGroup =
   | 'workflows'
   | 'board'
   | 'todos'
+  | 'calendar'
   | 'serverControl'
   | 'serverShell'
   | 'chatFiles'
@@ -210,6 +212,32 @@ export const TOOL_CATALOG: ToolDescriptor[] = [
   ),
 
   tool('todo_lists', 'todos', 'todos', 'read', 'a ver as listas de tarefas'),
+  tool('calendar_list', 'calendar', 'calendar', 'read', 'a ver os calendários'),
+  tool('calendar_events', 'calendar', 'calendar', 'read', 'a ler o calendário'),
+  tool('calendar_tags', 'calendar', 'calendar', 'read', 'a ver as etiquetas'),
+  tool(
+    'calendar_free',
+    'calendar',
+    'calendar',
+    'read',
+    'a ver as horas livres',
+  ),
+  tool('calendar_create', 'calendar', 'calendar', 'write', 'a criar um evento'),
+  tool('calendar_update', 'calendar', 'calendar', 'write', 'a mudar um evento'),
+  tool(
+    'calendar_delete',
+    'calendar',
+    'calendar',
+    'write',
+    'a apagar um evento',
+  ),
+  tool(
+    'calendar_create_calendar',
+    'calendar',
+    'calendar',
+    'write',
+    'a criar um calendário',
+  ),
   tool('todo_list', 'todos', 'todos', 'read', 'a ler as tarefas'),
   tool('todo_create', 'todos', 'todos', 'write', 'a criar uma tarefa'),
   tool('todo_update', 'todos', 'todos', 'write', 'a mudar uma tarefa'),

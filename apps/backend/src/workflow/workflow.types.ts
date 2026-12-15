@@ -28,6 +28,7 @@ export const NODE_TYPES = [
   'notify',
   'chat',
   'todo',
+  'calendar',
   'board',
   'forEach',
   'filter',
@@ -418,6 +419,7 @@ export function isWriteNode(node: Pick<WorkflowNode, 'type' | 'config'>) {
     return pbsOperation(node.config.operation)?.write !== false;
   if (node.type === 'update') return node.config.operation !== 'update.hasMore';
   if (node.type === 'doc') return true;
+  if (node.type === 'calendar') return node.config.operation !== 'events.list';
   return ['notify', 'chat', 'todo', 'board', 'agent', 'subworkflow'].includes(
     node.type,
   );
@@ -434,6 +436,7 @@ export const NODE_LABELS: Record<NodeType, string> = {
   notify: 'Notificar',
   chat: 'Pôr no chat',
   todo: 'Criar tarefa (Tarefas)',
+  calendar: 'Calendário',
   board: 'Criar tarefa (quadro)',
   forEach: 'Para cada',
   filter: 'Filtrar',

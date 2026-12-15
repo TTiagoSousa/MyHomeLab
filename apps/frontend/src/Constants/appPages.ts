@@ -7,6 +7,7 @@ export const APP_PAGES: Record<string, string> = {
   GMAIL: '/MyHomeLab/Apps/Gmail',
   GOOGLE_TASKS: '/MyHomeLab/Apps/GoogleTasks',
   GOOGLE_DRIVE: '/MyHomeLab/Apps/GoogleDrive',
+  GOOGLE_CALENDAR: '/MyHomeLab/Apps/GoogleCalendar',
   OPENGYM: '/MyHomeLab/Apps/OpenGym',
   GAMETRACKER: '/MyHomeLab/Apps/GameTracker',
   IMMICH: '/MyHomeLab/Apps/Immich',

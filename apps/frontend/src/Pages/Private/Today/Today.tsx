@@ -7,6 +7,7 @@ import { APP_PAGES } from '../../../Constants/appPages';
 import { APP_KINDS } from '../Apps/appsCatalog';
 import { useTodayShortcuts, type Today_Shortcut } from '../../../Hooks/Today/useTodayShortcuts';
 import Today_Weather from './Today_Weather';
+import Today_Calendar from './Today_Calendar';
 import Today_Shortcut_Modal from './Today_Shortcut_Modal';
 import Today_Intakes_Modal from './Today_Intakes_Modal';
 import Health_Form_Modal from '../../../Components/Health_Forms/Health_Form_Modal';
@@ -65,6 +66,8 @@ const Today = () => {
       </header>
 
       <Today_Weather />
+
+      <Today_Calendar />
 
       <section className='Today_Shortcuts' aria-labelledby='today-shortcuts-title'>
         <div className='Today_Shortcuts_Header'>

@@ -114,6 +114,87 @@
     }
   }
 
+  .Today_Calendar{
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+
+    .Today_Shortcuts_Header{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+
+      > span{ @include Mixin.Hud_Title; }
+    }
+
+    .Today_Ghost_Button{ text-decoration: none; }
+
+    .Today_Calendar_Empty{
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-soft);
+    }
+
+    .Today_Calendar_List{
+      @include Mixin.Panel_Surface;
+      display: flex;
+      flex-direction: column;
+      margin: 0;
+      padding: 6px;
+      list-style: none;
+    }
+
+    .Today_Calendar_Item{
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 36px;
+      padding: 0 10px;
+      border-radius: var(--ctrl-radius);
+      text-decoration: none;
+      color: var(--text-main);
+      font-size: 13px;
+      transition: background .15s ease;
+
+      &:hover{ background: var(--accent-soft); }
+      &:focus-visible{ outline: none; box-shadow: 0 0 0 2px var(--accent); }
+
+      strong{
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-weight: 600;
+      }
+
+      small{
+        min-width: 0;
+        margin-left: auto;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 12px;
+        color: var(--text-faint);
+      }
+    }
+
+    .Today_Calendar_Time{
+      flex-shrink: 0;
+      width: 64px;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-soft);
+    }
+
+    .Today_Calendar_Dot{
+      flex-shrink: 0;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--event-color);
+    }
+  }
+
   .Today_Shortcuts{
     display: flex;
     flex-direction: column;

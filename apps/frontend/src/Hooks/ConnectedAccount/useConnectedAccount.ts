@@ -201,6 +201,10 @@ export const useConnectedAccount = () => {
     window.location.href = `${BASE_URL}${End_Points.Connected_Account_Google_Drive_Connect_Endpoint()}`;
   };
 
+  const connectGoogleCalendarAccount = () => {
+    window.location.href = `${BASE_URL}${End_Points.Connected_Account_Google_Calendar_Connect_Endpoint()}`;
+  };
+
   const createNextcloudAccount = async (data: CreateNextcloudAccountPayload) => {
     setLoading(true);
     try {
@@ -636,6 +640,7 @@ export const useConnectedAccount = () => {
     deleteConnectedAccount,
     connectGoogleTasksAccount,
     connectGoogleDriveAccount,
+    connectGoogleCalendarAccount,
     loading,
   };
 };

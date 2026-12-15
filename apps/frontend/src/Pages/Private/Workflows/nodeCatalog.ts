@@ -39,6 +39,7 @@ export const NODE_KIND: Record<string, NodeKind> = {
   notify: 'homelab',
   chat: 'homelab',
   todo: 'homelab',
+  calendar: 'homelab',
   board: 'homelab',
   proxmox: 'app',
   homeassistant: 'app',
@@ -385,6 +386,7 @@ export const isWriteNode = (node: Pick<WorkflowNode, 'type' | 'config'>) =>
   (node.type === 'pbs' && pbsOperation(node.config.operation).write) ||
   (node.type === 'ping' && (node.config.notify !== false || node.config.todo !== false)) ||
   (node.type === 'update' && node.config.operation !== 'update.hasMore') ||
+  (node.type === 'calendar' && node.config.operation !== 'events.list') ||
   ['notify', 'chat', 'todo', 'board', 'agent', 'subworkflow', 'doc'].includes(node.type);
 
 export const defaultTimeout = (type: WorkflowNodeType) => (type === 'agent' ? 15 : 5);
@@ -406,6 +408,7 @@ const ID_BASE: Record<string, string> = {
   notify: 'aviso',
   chat: 'chat',
   todo: 'tarefa',
+  calendar: 'calendario',
   board: 'quadro',
   update: 'atualizacao',
   proxmox: 'proxmox',
@@ -578,6 +581,10 @@ export const nodeProblems = (node: WorkflowNode, context: Problems_Context): str
       break;
     case 'subworkflow':
       if (blank('workflowId')) problems.push('problems.workflowId');
+      break;
+    case 'calendar':
+      if ((config.operation || 'event.create') === 'event.create' && blank('date')) problems.push('problems.calendarDate');
+      if (config.operation === 'event.delete' && blank('dedupeKey')) problems.push('problems.calendarKey');
       break;
     case 'todo':
       if (config.listMode === 'name' ? blank('listName') : blank('listId')) problems.push(config.listMode === 'name' ? 'problems.listName' : 'problems.listId');

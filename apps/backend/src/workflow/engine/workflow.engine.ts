@@ -4,6 +4,7 @@ import { AssistantService } from 'src/assistant/assistant.service';
 import { NotificationService } from 'src/notification/notification.service';
 import { EmailCronService } from 'src/email-rule-proposal/email-cron.service';
 import { TodoService } from 'src/todo/todo.service';
+import { CalendarService } from 'src/calendar/calendar.service';
 import { BoardService } from 'src/board/board.service';
 import { PrismaConnectedAccountRepository } from 'src/connected-account/repositories/prisma/prisma-connected-account-repository';
 import { ConnectedAccountService } from 'src/connected-account/connected-account.service';
@@ -189,6 +190,7 @@ export class WorkflowEngine implements OnModuleInit {
     private readonly notifications: NotificationService,
     private readonly emailCron: EmailCronService,
     private readonly todos: TodoService,
+    private readonly calendar: CalendarService,
     private readonly board: BoardService,
     private readonly accounts: PrismaConnectedAccountRepository,
     private readonly workflows: WorkflowService,
@@ -1296,6 +1298,7 @@ export class WorkflowEngine implements OnModuleInit {
       notifications: this.notifications,
       emailCron: this.emailCron,
       todos: this.todos,
+      calendar: this.calendar,
       board: this.board,
       accounts: this.accounts,
       servers: this.servers,

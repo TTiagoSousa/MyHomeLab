@@ -88,6 +88,7 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
       key: 'homelab',
       entries: [
         entry('todo', 'todo', { listMode: 'choose', listId: '', listName: '', parent: '', title: '', notes: '', dedupeKey: '' }, 'types.todo'),
+        entry('calendar', 'calendar', { operation: 'event.create', calendarName: 'Pessoal', title: '', date: '', time: '', durationMinutes: 60, location: '', notes: '', repeat: '', reminderMinutes: '', dedupeKey: '' }, 'types.calendar'),
         entry('board', 'board', { projectId: '', stateId: '', assignee: '', title: '', description: '' }, 'types.board'),
         entry('board-move', 'board', { operation: 'task.move', projectId: '', stateId: '', taskId: '{{pegar.taskId}}' }, 'panel.board.ops.move'),
         entry('board-timer', 'board', { operation: 'task.timer', projectId: '', stateId: '', taskId: '{{pegar.taskId}}', timerMode: 'in', amount: 7, unit: 'days' }, 'panel.board.ops.timer'),

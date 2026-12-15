@@ -397,6 +397,14 @@
         }
       }
     },
+    "googleCalendar": {
+      "title": "Google Calendar",
+      "description": "Your Google calendars: events sync both ways with Calendar.",
+      "connect": "Connect with Google",
+      "meta": "Choose what syncs in Calendar → Sync.",
+      "disconnect": "Disconnect",
+      "confirmDisconnect": "Confirm: disconnect"
+    },
     "connectGoogle": "Connect Google account",
     "forgejo": {
       "title": "Forgejo",

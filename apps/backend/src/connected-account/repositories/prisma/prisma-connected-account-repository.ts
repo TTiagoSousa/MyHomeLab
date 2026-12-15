@@ -446,7 +446,9 @@ export class PrismaConnectedAccountRepository implements ConnectedAccountReposit
         ? 'Google Tasks'
         : account.provider === ConnectionProvider.GOOGLE_DRIVE
           ? 'Google Drive'
-          : 'Gmail';
+          : account.provider === ConnectionProvider.GOOGLE_CALENDAR
+            ? 'Google Calendar'
+            : 'Gmail';
     await this.prisma.notification.create({
       data: {
         userId: account.userId,
@@ -524,6 +526,7 @@ export class PrismaConnectedAccountRepository implements ConnectedAccountReposit
             ConnectionProvider.GMAIL,
             ConnectionProvider.GOOGLE_TASKS,
             ConnectionProvider.GOOGLE_DRIVE,
+            ConnectionProvider.GOOGLE_CALENDAR,
           ],
         },
         emailAddress: { equals: emailAddress, mode: 'insensitive' },

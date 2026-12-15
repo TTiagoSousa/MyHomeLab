@@ -26,6 +26,7 @@ export const ASSISTANT_PERMISSION_AREAS: readonly AssistantPermissionArea[] = [
   { key: 'emailSend', group: 'email', access: ['write'] },
   { key: 'emailRules', group: 'email', access: ['read', 'write'] },
   { key: 'todos', group: 'organization', access: ['read', 'write'] },
+  { key: 'calendar', group: 'organization', access: ['read', 'write'] },
   { key: 'healthSleep', group: 'health', access: ['read'] },
   { key: 'healthVitals', group: 'health', access: ['read', 'write'] },
   { key: 'healthActivity', group: 'health', access: ['read', 'write'] },

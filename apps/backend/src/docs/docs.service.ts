@@ -76,6 +76,7 @@ export const PROVIDER_NAMES: Record<ConnectionProvider, string> = {
   SOLIDTIME: 'solidtime',
   STIRLING_PDF: 'Stirling-PDF',
   GOOGLE_DRIVE: 'Google Drive',
+  GOOGLE_CALENDAR: 'Google Calendar',
   PLANE: 'Plane',
   GITEA_MIRROR: 'Gitea Mirror',
   INFISICAL: 'Infisical',

@@ -31,6 +31,8 @@ import { CronJobModule } from './cron-job/cron-job.module';
 import { DocsModule } from './docs/docs.module';
 import { TodoModule } from './todo/todo.module';
 import { TodoSyncModule } from './todo-sync/todo-sync.module';
+import { CalendarModule } from './calendar/calendar.module';
+import { CalendarSyncModule } from './calendar-sync/calendar-sync.module';
 import { BoardModule } from './board/board.module';
 import { GoogleDriveModule } from './google-drive/google-drive.module';
 import { AppUpdateModule } from './app-update/app-update.module';
@@ -73,6 +75,8 @@ import { McpServerModule } from './mcp-server/mcp-server.module';
     DocsModule,
     TodoModule,
     TodoSyncModule,
+    CalendarModule,
+    CalendarSyncModule,
     BoardModule,
     GoogleDriveModule,
     AppUpdateModule,

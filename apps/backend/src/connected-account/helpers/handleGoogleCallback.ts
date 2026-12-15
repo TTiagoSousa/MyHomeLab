@@ -15,6 +15,7 @@ const PROVIDERS: Record<GoogleConnectionKind, ConnectionProvider> = {
   gmail: ConnectionProvider.GMAIL,
   tasks: ConnectionProvider.GOOGLE_TASKS,
   drive: ConnectionProvider.GOOGLE_DRIVE,
+  calendar: ConnectionProvider.GOOGLE_CALENDAR,
 };
 
 /**

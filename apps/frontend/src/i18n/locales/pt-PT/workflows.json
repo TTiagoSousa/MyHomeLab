@@ -1237,7 +1237,58 @@
       "onlyOne": "O único ligado",
       "fullPercent": "Quase cheio a partir de (%)",
       "fullPercentHint": "Um datastore com este uso ou mais vai em full.",
-      "writeWarning": "Este passo abre uma atualização para estudo (muda o quadro)."
+      "writeWarning": "Este passo abre uma atualização para estudo (muda o quadro).",
+      "updateId": "Atualização",
+      "updateIdHint": "A de um «Pegar a próxima»: o backup é o do CT/VM da app ligada.",
+      "vmid": "VMID",
+      "vmidHint": "Só se não houver atualização, ou para ver outra máquina.",
+      "maxAgeHours": "Recente até (horas)",
+      "maxAgeHoursHint": "48 = um backup dos últimos 2 dias."
+    },
+    "calendar": {
+      "operation": "O que faz",
+      "ops": {
+        "event.create": "Criar evento",
+        "events.list": "Ler eventos",
+        "event.delete": "Apagar evento"
+      },
+      "calendarName": "Calendário",
+      "calendarNameHint": "Pelo nome; cria-se se não existir.",
+      "onlyCalendarHint": "Vazio = todos os calendários.",
+      "date": "Dia",
+      "dateHint": "AAAA-MM-DD, ou \"AAAA-MM-DD HH:MM\".",
+      "time": "Hora",
+      "timeHint": "Sem hora = dia inteiro.",
+      "duration": "Duração (minutos)",
+      "reminder": "Lembrete",
+      "reminders": {
+        "none": "Sem lembrete",
+        "0": "Na hora",
+        "5": "5 min antes",
+        "10": "10 min antes",
+        "15": "15 min antes",
+        "30": "30 min antes",
+        "60": "1 h antes",
+        "1440": "1 dia antes"
+      },
+      "repeat": "Repetição",
+      "repeats": {
+        "none": "Não se repete",
+        "DAILY": "Todos os dias",
+        "WEEKLY": "Todas as semanas",
+        "MONTHLY": "Todos os meses",
+        "YEARLY": "Todos os anos"
+      },
+      "location": "Local",
+      "dedupeKey": "Um evento por",
+      "dedupeKeyHint": "A mesma chave atualiza o mesmo evento em vez de criar outro.",
+      "deleteKeyHint": "A chave usada em \"Um evento por\" no passo que o criou.",
+      "from": "Desde o dia",
+      "fromHint": "Vazio = hoje.",
+      "days": "Quantos dias",
+      "tags": "Etiquetas",
+      "tagsHint": "Separadas por vírgulas; aceita variáveis dos passos anteriores.",
+      "color": "Cor"
     }
   },
   "picker": {
@@ -1420,7 +1471,8 @@
     "clickhouse": "ClickHouse",
     "nginx": "Nginx Proxy Manager",
     "coolify": "Coolify",
-    "pbs": "PBS"
+    "pbs": "PBS",
+    "calendar": "Calendário"
   },
   "ndv": {
     "input": "Entrada",
@@ -1524,7 +1576,9 @@
     "trek": {
       "tool": "Falta a ferramenta do TREK."
     },
-    "listName": "Falta o nome da lista."
+    "listName": "Falta o nome da lista.",
+    "calendarDate": "Põe o dia do evento.",
+    "calendarKey": "Põe a chave do evento a apagar."
   },
   "warnings": {
     "notUpstream": "Usa um dado de um passo que não vem antes deste: fica vazio.",

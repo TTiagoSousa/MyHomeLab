@@ -26,6 +26,7 @@ const NEVER = new Set([
   'docs_decide',
   'trash_email',
   'todo_delete',
+  'calendar_delete',
   'delete_email_rule',
   'vaultwarden_delete_user',
   'infisical_secret_delete',
@@ -52,6 +53,8 @@ const SCHEDULE = new Set([
   'draft_email',
   'todo_create',
   'todo_update',
+  'calendar_create',
+  'calendar_update',
   'analyze_email_proposals',
   'disk_alert_save_study',
   'disk_alert_ask',
@@ -151,6 +154,12 @@ export function unattendedBlock(
   if (source === 'workflow' && installs && WORKFLOW_INSTALL.has(toolName))
     return null;
   if (!allowedFor(source).has(toolName)) return refuse;
+  // Mandar convites por email a outras pessoas é sempre com ele a ver.
+  if (
+    (toolName === 'calendar_create' || toolName === 'calendar_update') &&
+    (input as { notify_guests?: boolean } | null)?.notify_guests
+  )
+    return refuse;
   if (toolName === 'server_run_command') {
     const command = (input as { command?: string } | null)?.command ?? '';
     if (!unattendedCommandAllowed(command)) {

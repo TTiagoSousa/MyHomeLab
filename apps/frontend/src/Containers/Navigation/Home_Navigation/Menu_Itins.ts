@@ -43,6 +43,14 @@ export const menuItems: MenuItem[] = [
     path: '/MyHomeLab/Tasks'
   },
   {
+    id: 'calendar',
+    labelKey: 'menu.calendar',
+    hintKey: 'hints.calendar',
+    group: 'daily',
+    icon: Icon.Calendar,
+    path: '/MyHomeLab/Calendar'
+  },
+  {
     id: 'notifications',
     labelKey: 'menu.notifications',
     hintKey: 'hints.notifications',

@@ -22,6 +22,7 @@ import { buildSchedulesTools } from './schedules-tools';
 import { buildWorkflowTools } from './workflow-tools';
 import { buildBoardTools } from './board-tools';
 import { buildTodoTools } from './todo-tools';
+import { buildCalendarTools } from './calendar-tools';
 import {
   buildServerControlTools,
   buildServerShellTools,
@@ -66,6 +67,7 @@ const TOOL_SETS: Record<
   workflows: buildWorkflowTools,
   board: buildBoardTools,
   todos: buildTodoTools,
+  calendar: buildCalendarTools,
   serverControl: buildServerControlTools,
   serverShell: buildServerShellTools,
   diskAlerts: buildDiskAlertTools,

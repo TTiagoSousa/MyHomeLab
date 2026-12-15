@@ -30,6 +30,7 @@ enum ConnectionProvider {
   SOLIDTIME
   STIRLING_PDF
   GOOGLE_DRIVE
+  GOOGLE_CALENDAR
   PLANE
   GITEA_MIRROR
   INFISICAL
@@ -175,6 +176,11 @@ model User {
   todoSyncSetting     TodoSyncSetting?
   todoSyncGroups      TodoSyncGroup[]
   todoSyncLinks       TodoSyncLink[]
+  calendars           Calendar[]
+  calendarEvents      CalendarEvent[]
+  calendarSyncSetting CalendarSyncSetting?
+  calendarSyncGroups  CalendarSyncGroup[]
+  calendarSyncLinks   CalendarSyncLink[]
   docProposals        DocProposal[]
   chatApprovals       ChatApproval[]
   appUpdates          AppUpdate[]
@@ -377,13 +383,14 @@ model ConnectedAccount {
   backupDestinations BackupDestination[] @relation("DestinationAccount")
   notifications      Notification[]
   todoSyncLinks      TodoSyncLink[]
+  calendarSyncLinks  CalendarSyncLink[]
   driveLinks         DriveLink[]
   // O MCP oficial da app (hoje só o do Gmail): o acesso próprio dos agentes, à parte da API.
   mcp                AppMcpConnection?
 
   /// A mesma conta Google/Microsoft só se liga uma vez por utilizador (ligar duas vezes
   /// seguidas não a duplica). As outras apps podem repetir o email (ex.: vários Forgejo).
-  @@unique([userId, provider, emailAddress], map: "ConnectedAccount_oauth_email_key", where: raw("provider = ANY (ARRAY['GMAIL'::\"ConnectionProvider\", 'OUTLOOK'::\"ConnectionProvider\", 'GOOGLE_TASKS'::\"ConnectionProvider\", 'GOOGLE_DRIVE'::\"ConnectionProvider\"])"))
+  @@unique([userId, provider, emailAddress], map: "ConnectedAccount_oauth_email_key", where: raw("provider = ANY (ARRAY['GMAIL'::\"ConnectionProvider\", 'OUTLOOK'::\"ConnectionProvider\", 'GOOGLE_TASKS'::\"ConnectionProvider\", 'GOOGLE_DRIVE'::\"ConnectionProvider\", 'GOOGLE_CALENDAR'::\"ConnectionProvider\"])"))
   @@index([userId])
   @@index([serverConnectionId])
   @@index([hostAccountId])
@@ -2544,23 +2551,23 @@ enum TaskPriority {
 
 /// As colunas de um projeto. `key` marca as que o MyHomeLab usa (as das atualizações).
 model BoardState {
-  id        String          @id @default(uuid())
-  projectId String
-  project   Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  name      String
-  group     BoardStateGroup @default(UNSTARTED)
-  color     String          @default("#8a94a6")
-  position  Int             @default(0)
-  key       String?
+  id           String          @id @default(uuid())
+  projectId    String
+  project      Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name         String
+  group        BoardStateGroup @default(UNSTARTED)
+  color        String          @default("#8a94a6")
+  position     Int             @default(0)
+  key          String?
   /// A divisão (fase) a que a coluna pertence: as colunas seguidas com a mesma ficam
   /// juntas no quadro, separadas das outras por uma linha (null = sem divisão).
-  phase     String?
+  phase        String?
   /// O timer da coluna: cada tarefa que entra vai sozinha para esta coluna (o id), depois de
   /// timerDays dias, ou na data de fim da tarefa (timerDays null). Null = sem timer.
   timerStateId String?
   timerDays    Int?
-  tasks     BoardTask[]
-  schedules AgentSchedule[]
+  tasks        BoardTask[]
+  schedules    AgentSchedule[]
 
   @@unique([projectId, key])
   @@index([projectId, position])
@@ -2918,6 +2925,176 @@ model TodoSyncItem {
   @@unique([linkId, remoteId])
   @@unique([linkId, todoId])
   @@index([todoId])
+}
+
+/// Um calendário do Calendário (como uma lista das Tarefas), com cor e um nível de sub-calendários.
+model Calendar {
+  id         String             @id @default(uuid())
+  userId     String
+  user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  color      String?
+  position   Int                @default(0)
+  /// O calendário-mãe (sub-calendário; um nível só). Apagar a mãe deixa os filhos soltos.
+  parentId   String?
+  parent     Calendar?          @relation("CalendarChildren", fields: [parentId], references: [id], onDelete: SetNull)
+  children   Calendar[]         @relation("CalendarChildren")
+  events     CalendarEvent[]
+  syncLinks  CalendarSyncLink[]
+  /// Subscrição (só leitura): o endereço .ics/webcal de onde vêm os eventos.
+  sourceUrl  String?
+  /// Quando se foi buscar a subscrição pela última vez, e o erro dessa vez.
+  fetchedAt  DateTime?
+  fetchError String?
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+
+  @@unique([userId, name])
+  @@index([parentId])
+}
+
+/// Um evento. Com allDay, startAt/endAt são dias (meia-noite UTC; o fim é exclusivo, como no
+/// iCalendar). Repete-se pela `recurrence` (uma RRULE: FREQ, INTERVAL, BYDAY, UNTIL, COUNT),
+/// menos os dias em `exdates` (o início de cada ocorrência apagada).
+model CalendarEvent {
+  id            String              @id @default(uuid())
+  userId        String
+  user          User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  calendarId    String
+  calendar      Calendar            @relation(fields: [calendarId], references: [id], onDelete: Cascade)
+  title         String
+  notes         String?             @db.Text
+  location      String?
+  startAt       DateTime
+  endAt         DateTime
+  allDay        Boolean             @default(false)
+  recurrence    String?
+  exdates       DateTime[]          @default([])
+  /// Minutos antes do início de cada lembrete (até 5).
+  reminders     Int[]               @default([])
+  /// A hora do último lembrete avisado (início da ocorrência menos os minutos).
+  remindedAt    DateTime?
+  /// Onde se trata: páginas do site ou URLs.
+  links         String[]            @default([])
+  /// As etiquetas (CATEGORIES no Nextcloud).
+  categories    String[]            @default([])
+  /// Uma das cores de evento (CALENDAR_EVENT_COLORS); null = a do calendário.
+  color         String?
+  status        CalendarEventStatus @default(CONFIRMED)
+  /// false = aparece como livre (TRANSP:TRANSPARENT / transparency: transparent).
+  busy          Boolean             @default(true)
+  visibility    CalendarVisibility  @default(DEFAULT)
+  /// Os convidados: [{ email, name, status, optional }].
+  attendees     Json                @default("[]")
+  /// O organizador (email), como veio de lá.
+  organizer     String?
+  /// O link da videochamada (Google Meet, Talk), como veio de lá.
+  conferenceUrl String?
+  /// Pedir ao Google um Meet na próxima sincronização.
+  meetRequested Boolean             @default(false)
+  /// Mandar convites/atualizações aos convidados na próxima escrita lá.
+  notifyGuests  Boolean             @default(false)
+  /// Uma ocorrência mudada de uma série: a série e o início original dessa ocorrência.
+  seriesId      String?
+  series        CalendarEvent?      @relation("CalendarEventOverrides", fields: [seriesId], references: [id], onDelete: Cascade)
+  overrides     CalendarEvent[]     @relation("CalendarEventOverrides")
+  originalStart DateTime?
+  /// O UID na subscrição de onde veio (só nos calendários subscritos).
+  sourceUid     String?
+  /// O agente que o criou (null = o utilizador).
+  agentName     String?
+  /// Os que o código cria e atualiza sozinho (ex.: workflow:<id>:<chave>).
+  subject       String?
+  syncItems     CalendarSyncItem[]
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  @@unique([userId, subject])
+  @@unique([seriesId, originalStart])
+  @@index([userId, startAt])
+  @@index([calendarId])
+}
+
+enum CalendarEventStatus {
+  CONFIRMED
+  TENTATIVE
+}
+
+enum CalendarVisibility {
+  DEFAULT
+  PUBLIC
+  PRIVATE
+  CONFIDENTIAL
+}
+
+model CalendarSyncSetting {
+  id              String    @id @default(uuid())
+  userId          String    @unique
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  enabled         Boolean   @default(false)
+  intervalMinutes Int       @default(15)
+  lastRunAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+/// Um grupo de sincronização do Calendário: umas contas (Google, Nextcloud) e o que
+/// sincroniza (tudo ou só uns calendários, pelo nome). O Calendário daqui entra sempre.
+model CalendarSyncGroup {
+  id         String             @id @default(uuid())
+  userId     String
+  user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  scope      TodoSyncScope      @default(ALL)
+  listNames  String[]           @default([])
+  accountIds String[]           @default([])
+  lastError  String?            @db.Text
+  links      CalendarSyncLink[]
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+
+  @@index([userId])
+}
+
+/// Um calendário de uma conta ligado nos dois sentidos a um calendário daqui.
+model CalendarSyncLink {
+  id             String             @id @default(uuid())
+  userId         String
+  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  groupId        String
+  group          CalendarSyncGroup  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  calendarId     String
+  calendar       Calendar           @relation(fields: [calendarId], references: [id], onDelete: Cascade)
+  accountId      String
+  account        ConnectedAccount   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  remoteListId   String
+  remoteListName String
+  lastSyncAt     DateTime?
+  lastError      String?            @db.Text
+  items          CalendarSyncItem[]
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  @@unique([calendarId, accountId])
+  @@unique([accountId, remoteListId])
+  @@index([userId])
+  @@index([groupId])
+}
+
+/// Um evento daqui e o de lá, com as datas de alteração da última volta.
+model CalendarSyncItem {
+  id              String           @id @default(uuid())
+  linkId          String
+  link            CalendarSyncLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  eventId         String?
+  event           CalendarEvent?   @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  remoteId        String
+  localUpdatedAt  DateTime
+  remoteUpdatedAt DateTime
+
+  @@unique([linkId, remoteId])
+  @@unique([linkId, eventId])
+  @@index([eventId])
 }
 
 /// Uma pasta ou um ficheiro do Google Drive ligado a um projeto. O Jarvis lê o Drive todo,

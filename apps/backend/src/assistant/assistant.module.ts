@@ -17,6 +17,7 @@ import { EmailRuleProposalModule } from 'src/email-rule-proposal/email-rule-prop
 import { BackupModule } from 'src/backup/backup.module';
 import { DocsModule } from 'src/docs/docs.module';
 import { TodoModule } from 'src/todo/todo.module';
+import { CalendarModule } from 'src/calendar/calendar.module';
 import { AppUpdateModule } from 'src/app-update/app-update.module';
 import { UpdateStudyScheduler } from './update-study.scheduler';
 import { AgentScheduleModule } from 'src/agent-schedule/agent-schedule.module';
@@ -49,6 +50,7 @@ import { UserMemoryModule } from 'src/user-memory/user-memory.module';
     StructureModule,
     BoardModule,
     TodoModule,
+    CalendarModule,
     ChatFileModule,
     GoogleDriveModule,
     ChatApprovalModule,

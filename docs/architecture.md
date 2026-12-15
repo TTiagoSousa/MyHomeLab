@@ -288,6 +288,20 @@ validated / not validated / not applicable, with the evidence. See
   side stays completed. No code creates
   to-dos on its own: an agent adds one only when there is something the user really has to do
   or must not forget, and closes the ones that no longer apply.
+- **Calendar** works like Tasks: calendars with a colour (and one level of sub-calendars) and events,
+  timed or all-day, with a location, notes, links, tags, an event colour, up to five reminders
+  (notifications), tentative/free, visibility, guests (with their replies) and a video call link
+  (a Google Meet can be requested), and repetition (an RRULE: daily, weekly on chosen days,
+  monthly, yearly, with an end date or a count; one occurrence can be changed or deleted on its own).
+  Read-only subscriptions to public `.ics` calendars (e.g. Portuguese holidays) refresh every 6 hours. Repetitions are expanded when read and keep the Lisbon wall-clock time
+  across daylight saving changes. It syncs both ways, by groups, with Google Calendar (its own app in
+  Connected apps, asking only for calendar access) and Nextcloud
+  (CalDAV VEVENT), carrying all of the above both ways plus the calendar colour; guests are only
+  emailed when "notify guests" is ticked (otherwise Google gets `sendUpdates=none` and Nextcloud
+  `SCHEDULE-AGENT=CLIENT`). Unknown properties of a Nextcloud event are kept. A
+  Nextcloud calendar that also holds tasks is never deleted from here, only its events. Jarvis and
+  the admin agent read and change it (`calendar_*`), the Today page shows today's events and the
+  **Calendar** workflow step creates (one event per key), reads or deletes events.
 
 ## Notifications
 

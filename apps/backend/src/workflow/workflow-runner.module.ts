@@ -3,6 +3,7 @@ import { AssistantModule } from 'src/assistant/assistant.module';
 import { NotificationModule } from 'src/notification/notification.module';
 import { EmailRuleProposalModule } from 'src/email-rule-proposal/email-rule-proposal.module';
 import { TodoModule } from 'src/todo/todo.module';
+import { CalendarModule } from 'src/calendar/calendar.module';
 import { BoardModule } from 'src/board/board.module';
 import { ConnectedAccountModule } from 'src/connected-account/connected-account.module';
 import { ServerConnectionModule } from 'src/server-connection/server-connection.module';
@@ -23,6 +24,7 @@ import { WorkflowTestController } from './workflow-test.controller';
     NotificationModule,
     EmailRuleProposalModule,
     TodoModule,
+    CalendarModule,
     BoardModule,
     ConnectedAccountModule,
     ServerConnectionModule,

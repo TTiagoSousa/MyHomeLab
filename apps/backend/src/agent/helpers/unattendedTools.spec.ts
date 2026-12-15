@@ -50,6 +50,28 @@ describe('o que um disparo pode alterar', () => {
     }
   });
 
+  it('marca eventos sozinho, mas convites por email só com ele a ver', () => {
+    expect(
+      unattendedBlock('calendar_create', { title: 'x' }, 'schedule', true),
+    ).toBeNull();
+    expect(
+      unattendedBlock(
+        'calendar_update',
+        { event: 'x', notify_guests: true },
+        'schedule',
+        true,
+      ),
+    ).toMatch(/.+/);
+    expect(
+      unattendedBlock(
+        'calendar_create',
+        { title: 'x', notify_guests: true },
+        'chat',
+        true,
+      ),
+    ).toBeNull();
+  });
+
   it('só o estudo grava o estudo', () => {
     expect(unattendedBlock('update_save_study', {}, 'study', true)).toBeNull();
     expect(unattendedBlock('update_save_study', {}, 'schedule', true)).toMatch(

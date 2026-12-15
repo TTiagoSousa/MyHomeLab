@@ -499,6 +499,30 @@ The update lifecycle itself is driven by the board and the agents' tools; see
 | DELETE | `/todo-sync/groups/:id` | Remove a sync group (no tasks are deleted) |
 | POST | `/todo-sync/run` | Sync now |
 
+## Calendar · `/calendar`, `/calendar-sync`
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/calendar/calendars` | Calendars with event counts (creates "Pessoal" when there is none) |
+| POST | `/calendar/calendars` | Create a calendar (`parentId` makes it a sub-calendar) |
+| PATCH | `/calendar/calendars/:id` | Rename, recolour or move a calendar (a subscription can also change `sourceUrl`) |
+| POST | `/calendar/subscriptions` | Subscribe to a read-only `.ics` calendar (`name`, `url` — http/https/webcal —, `color?`) |
+| POST | `/calendar/calendars/:id/refresh` | Fetch a subscription again |
+| GET | `/calendar/tags` | Tags used in events, with counts |
+| DELETE | `/calendar/calendars/:id` | Delete a calendar and its events (also in linked accounts) |
+| GET | `/calendar/events` | Occurrences between `?from=&to=` (ISO, max 400 days; `calendarId`, `search`, `tag`), repeating events expanded, changed occurrences in their place |
+| GET | `/calendar/events/:id` | One event (the series) |
+| POST | `/calendar/events` | Create an event (`allDay`: days at UTC midnight, end exclusive; `recurrence`: an RRULE; `reminders` (minutes, up to 5), `categories`, `color` (`lavender`…`tomato`), `status`, `busy`, `visibility`, `attendees`, `meetRequested`, `notifyGuests`) |
+| PATCH | `/calendar/events/:id` | Update an event; with `?occurrence=<ISO start>` only that occurrence of a series |
+| DELETE | `/calendar/events/:id` | Delete an event, or with `?occurrence=` only that occurrence of a series |
+| GET | `/calendar-sync` | Sync settings, accounts and groups |
+| PUT | `/calendar-sync/setting` | Enable/disable sync and set the interval |
+| GET | `/calendar-sync/accounts/:id/lists` | Calendars of a Google / Nextcloud account |
+| POST | `/calendar-sync/groups` | Create a sync group |
+| PUT | `/calendar-sync/groups/:id` | Update a sync group |
+| DELETE | `/calendar-sync/groups/:id` | Remove a sync group (no events are deleted) |
+| POST | `/calendar-sync/run` | Sync now |
+
 ## Notifications · `/notifications`
 
 | Method | Path | Purpose |

@@ -7,6 +7,7 @@ const GOOGLE_PROVIDERS: ConnectionProvider[] = [
   ConnectionProvider.GMAIL,
   ConnectionProvider.GOOGLE_TASKS,
   ConnectionProvider.GOOGLE_DRIVE,
+  ConnectionProvider.GOOGLE_CALENDAR,
 ];
 
 /**

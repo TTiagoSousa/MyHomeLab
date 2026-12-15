@@ -397,6 +397,14 @@
         }
       }
     },
+    "googleCalendar": {
+      "title": "Google Calendar",
+      "description": "Tus calendarios de Google: los eventos se sincronizan con Calendario en ambos sentidos.",
+      "connect": "Conectar con Google",
+      "meta": "Elige qué se sincroniza en Calendario → Sincronización.",
+      "disconnect": "Desconectar",
+      "confirmDisconnect": "Confirmar: desconectar"
+    },
     "connectGoogle": "Conectar cuenta de Google",
     "forgejo": {
       "title": "Forgejo",

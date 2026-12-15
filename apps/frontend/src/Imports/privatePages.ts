@@ -61,6 +61,7 @@ export const ForgejoConnections = lazy(() => import('../Pages/Private/Apps/Forge
 export const TrekAccounts = lazy(() => import('../Pages/Private/Apps/Trek_Accounts'));
 export const GoogleTasksAccounts = lazy(() => import('../Pages/Private/Apps/Google_Tasks_Accounts'));
 export const GoogleTasksConnections = lazy(() => import('../Pages/Private/Apps/Google_Tasks_Connections'));
+export const GoogleCalendarAccounts = lazy(() => import('../Pages/Private/Apps/Google_Calendar_Accounts'));
 export const GoogleDriveAccounts = lazy(() => import('../Pages/Private/Apps/Google_Drive_Accounts'));
 export const GoogleDriveAccount = lazy(() => import('../Pages/Private/Apps/Google_Drive_Account'));
 export const TrekAccount = lazy(() => import('../Pages/Private/Apps/Trek_Account'));
@@ -111,6 +112,7 @@ export const Vitals = lazy(() => import('../Pages/Private/Health/Vitals/Vitals')
 export const HealthDevices = lazy(() => import('../Pages/Private/Health/Devices/Devices'));
 export const Docs = lazy(() => import('../Pages/Private/Docs/Docs'));
 export const Todos = lazy(() => import('../Pages/Private/Todos/Todos'));
+export const Calendar = lazy(() => import('../Pages/Private/Calendar/Calendar'));
 export const Tasks = lazy(() => import('../Pages/Private/Tasks/Tasks'));
 export { default as Today } from '../Pages/Private/Today/Today';
 export const SystemStatus = lazy(() => import('../Pages/Private/Admin/Status/Status'));

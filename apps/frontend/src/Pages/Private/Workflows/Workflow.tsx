@@ -247,6 +247,8 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
         return configString(config, 'title');
       case 'ping':
         return (configString(config, 'mode') || 'server') === 'server' ? (options.servers.find((server) => server.id === configString(config, 'serverId'))?.name ?? t('panel.ping.chooseServer')) : t(`panel.ping.modes.${configString(config, 'mode')}`);
+      case 'calendar':
+        return t(`panel.calendar.ops.${configString(config, 'operation') || 'event.create'}`);
       case 'todo':
         if (configString(config, 'listMode') === 'name') return configString(config, 'listName') || t('panel.todo.listName');
         return options.todoLists.find((list) => list.id === configString(config, 'listId'))?.name ?? t('panel.todo.chooseList');

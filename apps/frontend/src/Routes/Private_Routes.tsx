@@ -53,6 +53,7 @@ const Private_Routes = () => {
       <Route path='MyHomeLab/Docs/attempts/:attemptId' element={ <Private_Page.Docs /> } />
       <Route path='MyHomeLab/Tasks' element={ <Tasks_Entry /> } />
       <Route path='MyHomeLab/Tasks/:taskId' element={ <Legacy_Board_Redirect /> } />
+      <Route path='MyHomeLab/Calendar' element={ <Private_Page.Calendar /> } />
       <Route path='MyHomeLab/Projects' element={ <Private_Page.Tasks /> } />
       <Route path='MyHomeLab/Projects/:taskId' element={ <Private_Page.Task /> } />
       <Route path='MyHomeLab/Schedules' element={ <Navigate to='/MyHomeLab/Projects?view=triggers' replace /> } />
@@ -69,6 +70,7 @@ const Private_Routes = () => {
       <Route path='MyHomeLab/Apps/Trek' element={ <Private_Page.TrekAccounts /> } />
       <Route path='MyHomeLab/Apps/GoogleTasks' element={ <Private_Page.GoogleTasksAccounts /> } />
       <Route path='MyHomeLab/Apps/GoogleTasks/Connections' element={ <Private_Page.GoogleTasksConnections /> } />
+      <Route path='MyHomeLab/Apps/GoogleCalendar' element={ <Private_Page.GoogleCalendarAccounts /> } />
       <Route path='MyHomeLab/Apps/GoogleDrive' element={ <Private_Page.GoogleDriveAccounts /> } />
       <Route path='MyHomeLab/Apps/GoogleDrive/:accountId' element={ <Private_Page.GoogleDriveAccount /> } />
       <Route path='MyHomeLab/Apps/Trek/:accountId' element={ <Private_Page.TrekAccount /> } />

@@ -3,7 +3,7 @@ import { End_Points } from "../../Service/endPoints";
 import http from "../../Service/httpService";
 import i18n from "../../i18n";
 
-export type ConnectionProvider = 'GMAIL' | 'OUTLOOK' | 'IMAP' | 'NEXTCLOUD' | 'FORGEJO' | 'TREK' | 'HOME_ASSISTANT' | 'ADGUARD' | 'GOOGLE_TASKS' | 'OPENGYM' | 'GAMETRACKER' | 'IMMICH' | 'PAPERLESS' | 'SOLIDTIME' | 'STIRLING_PDF' | 'GOOGLE_DRIVE' | 'PLANE' | 'GITEA_MIRROR' | 'INFISICAL' | 'VAULTWARDEN' | 'POSTGRES' | 'CLICKHOUSE' | 'NGINX_PROXY_MANAGER' | 'COOLIFY' | 'DISPATCHARR' | 'JELLYFIN' | 'TPLINK_ROUTER' | 'CUSTOM_APP' | 'PBS';
+export type ConnectionProvider = 'GMAIL' | 'OUTLOOK' | 'IMAP' | 'NEXTCLOUD' | 'FORGEJO' | 'TREK' | 'HOME_ASSISTANT' | 'ADGUARD' | 'GOOGLE_TASKS' | 'OPENGYM' | 'GAMETRACKER' | 'IMMICH' | 'PAPERLESS' | 'SOLIDTIME' | 'STIRLING_PDF' | 'GOOGLE_DRIVE' | 'GOOGLE_CALENDAR' | 'PLANE' | 'GITEA_MIRROR' | 'INFISICAL' | 'VAULTWARDEN' | 'POSTGRES' | 'CLICKHOUSE' | 'NGINX_PROXY_MANAGER' | 'COOLIFY' | 'DISPATCHARR' | 'JELLYFIN' | 'TPLINK_ROUTER' | 'CUSTOM_APP' | 'PBS';
 
 export interface ConnectedAccount {
   id: string;

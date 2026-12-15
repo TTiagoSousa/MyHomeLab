@@ -23,6 +23,7 @@ apps/backend/
 │   ├── agent-schedule/      triggers (agent jobs) and the daily summary
 │   ├── board/               projects board
 │   ├── todo/ todo-sync/     personal tasks and Google Tasks / Nextcloud sync
+│   ├── calendar/ calendar-sync/  calendar, recurrence, reminders and Google Calendar / Nextcloud sync
 │   ├── workflow/            workflows: node graph, durable engine, 5 s runner, node runners
 │   ├── docs/                documents, proposals, conflict checker
 │   ├── app-update/          app / host updates: records, attempts, runner

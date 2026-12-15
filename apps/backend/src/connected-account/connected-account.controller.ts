@@ -124,14 +124,16 @@ export class ConnectedAccountController {
         `${process.env.FRONTEND_URL}/MyHomeLab/Apps/${page}/${encodeURIComponent(accountId)}?mcp=${error ?? 'ok'}`,
       );
     }
-    // Volta à página de onde se ligou: a do Gmail, a do Google Tasks ou a do Drive
-    // (com ?google=cancelled|failed quando não ficou ligada, para a página o dizer).
+    // Volta à página de onde se ligou: a do Gmail, a do Google Tasks, a do Drive ou a do
+    // Calendar (com ?google=cancelled|failed quando não ficou ligada, para a página o dizer).
     const page =
       kind === 'tasks'
         ? 'GoogleTasks'
         : kind === 'drive'
           ? 'GoogleDrive'
-          : 'Gmail';
+          : kind === 'calendar'
+            ? 'GoogleCalendar'
+            : 'Gmail';
     res.redirect(
       `${process.env.FRONTEND_URL}/MyHomeLab/Apps/${page}${error ? `?google=${error}` : ''}`,
     );

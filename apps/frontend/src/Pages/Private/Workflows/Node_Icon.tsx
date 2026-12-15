@@ -104,6 +104,8 @@ const Node_Icon = ({ node, agentColor, agentName }: Node_Icon_Props) => {
         return <Icon.Chat />;
       case 'todo':
         return <Icon.Checklist />;
+      case 'calendar':
+        return <Icon.Calendar />;
       case 'board':
         return <Icon.Board />;
       default:
