@@ -7,6 +7,12 @@ Portuguese and Spanish, in [`releases/`](./releases).
 
 <!-- The release script (npm run release -- --prepare) adds new versions below this line. -->
 
+## [2.1.1] — 2026-12-17
+
+### Fixes
+- **audit**: email rules that archive after 30 min to 6 h, safer workflows (serial runs, retries on transient errors, resume after restart, cancel stops the step, continue on failure, missed schedules skipped), a 5-step App updates flow, mirror standby mode, board timer loops blocked, rate limits, hardened Email and .ics subscriptions, and dependency fixes
+
+
 ## [2.1.0] — 2026-12-17
 
 ### Features
@@ -327,3 +333,4 @@ First public release of MyHomeLab.
 [1.23.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v1.23.0
 [2.0.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.0.0
 [2.1.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.1.0
+[2.1.1]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.1.1
