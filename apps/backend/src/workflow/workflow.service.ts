@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { updatesAgentKey } from 'src/agent/helpers/updatesAgentKey';
 import { NotificationService } from 'src/notification/notification.service';
 import { CronJobService, UpcomingCronJob } from 'src/cron-job/cron-job.service';
 import {
@@ -544,16 +545,27 @@ export class WorkflowService {
           select: { id: true, states: { select: { id: true, key: true } } },
         })
       : null;
+    const nodes = withTemplateColumns(
+      withTemplateDocs(structuredClone(template.nodes), docIds),
+      project,
+    );
+    // Nos modelos do servidor, um passo de agente sem agente fica com o das atualizações.
+    if (template.serverProject) {
+      const agentKey = await updatesAgentKey(this.prisma, userId);
+      for (const node of nodes) {
+        const config = node.config as Record<string, unknown> | undefined;
+        if (node.type === 'agent' && config && !config.agentKey) {
+          config.agentKey = agentKey;
+        }
+      }
+    }
     return this.create(
       userId,
       {
         name: options.name?.trim() || template.name,
         description: template.description,
         projectId,
-        nodes: withTemplateColumns(
-          withTemplateDocs(structuredClone(template.nodes), docIds),
-          project,
-        ),
+        nodes,
         edges: structuredClone(template.edges),
         settings: template.settings ?? {},
         enabled: false,

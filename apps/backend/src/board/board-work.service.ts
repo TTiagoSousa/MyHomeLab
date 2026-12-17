@@ -19,6 +19,18 @@ const RELATION_NAMES: Record<TaskRelationKind, string> = {
   DUPLICATES: 'repete',
 };
 
+/** Os métodos que mudam o quadro (todos com o userId primeiro). */
+const LIVE_METHODS = [
+  'createCycle',
+  'updateCycle',
+  'removeCycle',
+  'relate',
+  'unrelate',
+  'attach',
+  'removeAttachment',
+  'bulkUpdate',
+] as const;
+
 /**
  * O resto do quadro: ciclos (sprints), relações entre tarefas, anexos, mudanças em
  * várias tarefas de uma vez e o painel "precisa de ti".
@@ -28,7 +40,21 @@ export class BoardWorkService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly board: BoardService,
-  ) {}
+  ) {
+    // Como no BoardService: no fim de cada mudança a página dos Projetos é avisada ao vivo.
+    for (const name of LIVE_METHODS) {
+      const original = this[name].bind(this) as (
+        ...args: unknown[]
+      ) => Promise<unknown>;
+      Object.assign(this, {
+        [name]: async (...args: unknown[]) => {
+          const result = await original(...args);
+          if (typeof args[0] === 'string') this.board.changed(args[0]);
+          return result;
+        },
+      });
+    }
+  }
 
   // ── Ciclos ──
 
@@ -232,9 +258,14 @@ export class BoardWorkService {
             userId,
             OR: [
               { awaitingReply: true },
-              // "Rever mais tarde" das atualizações não precisa dele; as colunas sem chave são dos projetos gerais.
+              // "Estudar mais tarde" das atualizações não precisa dele; as colunas sem chave são dos projetos gerais.
               { state: { group: 'WAITING', key: null } },
-              { state: { group: 'WAITING', key: { not: 'later' } } },
+              {
+                state: {
+                  group: 'WAITING',
+                  key: { notIn: ['later', 'recheck'] },
+                },
+              },
             ],
           },
           include: {

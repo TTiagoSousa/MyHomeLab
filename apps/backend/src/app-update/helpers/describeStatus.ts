@@ -7,9 +7,11 @@ import { afterChecksOf, historyOf, updateLabel } from './updateFields';
 /** O estado de uma atualização para o agente (update_status): o resumo, a checklist e o histórico recente. */
 export function describeStatus(update: UpdateWithAccount): string {
   const checks = (update.checks as unknown as UpdateCheck[] | null) ?? [];
+  const vmid = update.guestVmid ?? update.account?.guestVmid ?? null;
   return [
     `${updateLabel(update)} ${update.fromVersion} → ${update.toVersion}: ${update.status}` +
       (update.boardTaskKey ? ` (tarefa ${update.boardTaskKey})` : ''),
+    vmid != null ? `Máquina: CT/VM ${vmid} (o guest do pbs_backups).` : null,
     update.risk
       ? `Risco: ${RISK[update.risk as keyof typeof RISK] ?? update.risk}. ${update.recommendation ?? ''}`
       : null,

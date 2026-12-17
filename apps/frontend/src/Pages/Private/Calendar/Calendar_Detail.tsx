@@ -48,10 +48,11 @@ interface Calendar_Detail_Props {
   saving: boolean;
   onSave: (payload: CalendarEventPayload, target?: CalendarEventTarget) => Promise<boolean>;
   onDelete: (target?: CalendarEventTarget) => Promise<void>;
+  onBack?: () => void;
   onClose: () => void;
 }
 
-const Calendar_Detail = ({ event, seed, calendars, tags, defaultCalendarId, saving, onSave, onDelete, onClose }: Calendar_Detail_Props) => {
+const Calendar_Detail = ({ event, seed, calendars, tags, defaultCalendarId, saving, onSave, onDelete, onBack, onClose }: Calendar_Detail_Props) => {
   const { t } = useTranslation('calendar');
   const navigate = useNavigate();
   const initial = event ? draftOfEvent(event) : null;
@@ -134,7 +135,14 @@ const Calendar_Detail = ({ event, seed, calendars, tags, defaultCalendarId, savi
   return (
     <aside className='Todo_Detail Calendar_detail'>
       <div className='Todo_Detail_Head'>
-        <span className='Todo_Detail_Kicker'>{event ? t('detail.title') : t('detail.newTitle')}</span>
+        {onBack ? (
+          <button type='button' className='Todo_Detail_Parent' onClick={onBack}>
+            <Icon.Chevron />
+            <span>{t('dayPanel.back')}</span>
+          </button>
+        ) : (
+          <span className='Todo_Detail_Kicker'>{event ? t('detail.title') : t('detail.newTitle')}</span>
+        )}
         <button type='button' className='Todo_Detail_Close' onClick={onClose} aria-label={t('detail.close')} title={t('detail.close')}>
           <Icon.Close />
         </button>

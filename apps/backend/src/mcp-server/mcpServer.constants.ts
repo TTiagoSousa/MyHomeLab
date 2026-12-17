@@ -92,28 +92,10 @@ export const BUILTIN_MCPS: BuiltinMcp[] = [
       'plan_trip',
     ],
   },
-  {
-    builtin: 'nextcloud',
-    key: 'nextcloud',
-    name: 'Nextcloud',
-    url: '',
-    selfHosted: true,
-    instructions:
-      'O Nextcloud dele: ficheiros, notas, calendário, contactos, Deck e Tabelas. Antes de mudar ou apagar alguma coisa diz o que vais fazer.',
-    // As de leitura autorizam-se na primeira vez que o servidor responde.
-    allowedTools: [],
-  },
-  {
-    builtin: 'forgejo',
-    key: 'forgejo',
-    name: 'Forgejo',
-    url: '',
-    selfHosted: true,
-    instructions:
-      'O Forgejo dele: repositórios, issues, pull requests, ramos, releases e ficheiros. Antes de criar, mudar, fechar ou apagar alguma coisa diz o que vais fazer.',
-    allowedTools: [],
-  },
 ];
+
+/** Os de origem que já existiram e saíram: apagam-se de quem ainda os tem. */
+export const REMOVED_BUILTIN_MCPS = ['nextcloud', 'forgejo', 'jellyfin'];
 
 /** Os nomes que já são de outros MCP dos agentes (as apps e a ponte do MyHomeLab). */
 export const RESERVED_MCP_KEYS = [

@@ -14,9 +14,13 @@ import { FORGEJO_GROUPS, FORGEJO_OPERATIONS } from './forgejoCatalog';
 import { DISPATCHARR_GROUPS, DISPATCHARR_OPERATIONS } from './dispatcharrCatalog';
 import { GAMETRACKER_GROUPS, GAMETRACKER_OPERATIONS } from './gametrackerCatalog';
 import { IMMICH_GROUPS, IMMICH_OPERATIONS } from './immichCatalog';
+import { STIRLING_GROUPS, STIRLING_OPERATIONS } from './stirlingCatalog';
 import { CLICKHOUSE_GROUPS, CLICKHOUSE_OPERATIONS } from './clickhouseCatalog';
 import { NGINX_GROUPS, NGINX_OPERATIONS } from './nginxCatalog';
 import { PBS_GROUPS, PBS_OPERATIONS } from './pbsCatalog';
+import { FRIGATE_GROUPS, FRIGATE_OPERATIONS } from './frigateCatalog';
+import { JELLYFIN_GROUPS, JELLYFIN_OPERATIONS } from './jellyfinCatalog';
+import { GITEA_MIRROR_GROUPS, GITEA_MIRROR_OPERATIONS } from './giteaMirrorCatalog';
 import { COOLIFY_GROUPS, COOLIFY_OPERATIONS } from './coolifyCatalog';
 
 interface Node_Picker_Props {
@@ -73,15 +77,19 @@ const DISPATCHARR_ENTRIES: Picker_Entry[] = DISPATCHARR_OPERATIONS.map((operatio
 
 const GAMETRACKER_ENTRIES: Picker_Entry[] = GAMETRACKER_OPERATIONS.map((operation) => entry(`gametracker-${operation.op}`, 'gametracker', { operation: operation.op, accountId: '' }, `gametrackerOps.${operation.op}`));
 const IMMICH_ENTRIES: Picker_Entry[] = IMMICH_OPERATIONS.map((operation) => entry(`immich-${operation.op}`, 'immich', { operation: operation.op, accountId: '' }, `immichOps.${operation.op}`));
+const STIRLING_ENTRIES: Picker_Entry[] = STIRLING_OPERATIONS.map((operation) => entry(`stirling-${operation.op}`, 'stirling', { operation: operation.op, accountId: '' }, `stirlingOps.${operation.op}`));
 const CLICKHOUSE_ENTRIES: Picker_Entry[] = CLICKHOUSE_OPERATIONS.map((operation) => entry(`clickhouse-${operation.op}`, 'clickhouse', { operation: operation.op, accountId: '' }, `clickhouseOps.${operation.op}`));
 const NGINX_ENTRIES: Picker_Entry[] = NGINX_OPERATIONS.map((operation) => entry(`nginx-${operation.op}`, 'nginx', { operation: operation.op, accountId: '' }, `nginxOps.${operation.op}`));
 const COOLIFY_ENTRIES: Picker_Entry[] = COOLIFY_OPERATIONS.map((operation) => entry(`coolify-${operation.op}`, 'coolify', { operation: operation.op, accountId: '' }, `coolifyOps.${operation.op}`));
 const PBS_ENTRIES: Picker_Entry[] = PBS_OPERATIONS.map((operation) => entry(`pbs-${operation.op}`, 'pbs', { operation: operation.op, accountId: '' }, `pbsOps.${operation.op}`));
+const FRIGATE_ENTRIES: Picker_Entry[] = FRIGATE_OPERATIONS.map((operation) => entry(`frigate-${operation.op}`, 'frigate', { operation: operation.op, accountId: '' }, `frigateOps.${operation.op}`));
+const JELLYFIN_ENTRIES: Picker_Entry[] = JELLYFIN_OPERATIONS.map((operation) => entry(`jellyfin-${operation.op}`, 'jellyfin', { operation: operation.op, accountId: '' }, `jellyfinOps.${operation.op}`));
+const GITEA_MIRROR_ENTRIES: Picker_Entry[] = GITEA_MIRROR_OPERATIONS.map((operation) => entry(`giteamirror-${operation.op}`, 'giteamirror', { operation: operation.op, accountId: '' }, `giteaMirrorOps.${operation.op}`));
 
 const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
   const { t } = useTranslation('workflows');
   const [query, setQuery] = useState('');
-  const [view, setView] = useState<'root' | 'gmail' | 'proxmox' | 'homeassistant' | 'opengym' | 'trek' | 'adguard' | 'nextcloud' | 'forgejo' | 'dispatcharr' | 'gametracker' | 'immich' | 'clickhouse' | 'nginx' | 'coolify' | 'pbs'>('root');
+  const [view, setView] = useState<'root' | 'gmail' | 'proxmox' | 'homeassistant' | 'opengym' | 'trek' | 'adguard' | 'nextcloud' | 'forgejo' | 'dispatcharr' | 'gametracker' | 'immich' | 'stirling' | 'clickhouse' | 'nginx' | 'coolify' | 'pbs' | 'frigate' | 'jellyfin' | 'giteamirror'>('root');
 
   const sections: Section[] = [
     {
@@ -142,8 +150,8 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
   const label = (item: Picker_Entry) => t(item.nameKey, item.nameValues);
   const words = query.trim().toLowerCase();
   const matches = words
-    ? [...GMAIL_ENTRIES, ...PROXMOX_ENTRIES, ...HA_ENTRIES, ...OPENGYM_ENTRIES, ...TREK_ENTRIES, ...ADGUARD_ENTRIES, ...NEXTCLOUD_ENTRIES, ...FORGEJO_ENTRIES, ...DISPATCHARR_ENTRIES, ...GAMETRACKER_ENTRIES, ...IMMICH_ENTRIES, ...CLICKHOUSE_ENTRIES, ...NGINX_ENTRIES, ...COOLIFY_ENTRIES, ...PBS_ENTRIES, ...sections.flatMap((section) => section.entries)].filter((item) =>
-        `${label(item)} ${item.type === 'gmail' ? 'gmail email' : item.type === 'homeassistant' ? 'home assistant ha' : item.type === 'proxmox' ? 'proxmox pve' : item.type === 'opengym' ? 'opengym gym ginásio treino' : item.type === 'trek' ? 'trek viagens travel' : item.type === 'adguard' ? 'adguard dns listas bloqueio' : item.type === 'nextcloud' ? 'nextcloud apps cloud ficheiros files' : item.type === 'forgejo' ? 'forgejo git gitea repositórios repos' : item.type === 'dispatcharr' ? 'dispatcharr iptv tv canais channels streams' : item.type === 'gametracker' ? 'gamestracker gametracker jogos games' : item.type === 'immich' ? 'immich fotos photos vídeos videos álbuns albums' : item.type === 'clickhouse' ? 'clickhouse bases de dados databases ping' : item.type === 'nginx' ? 'nginx proxy manager npm proxy certificados certificates' : item.type === 'coolify' ? 'coolify docker deploy recursos resources' : item.type === 'pbs' ? 'pbs proxmox backup server backups datastores cópias' : ''}`.toLowerCase().includes(words),
+    ? [...GMAIL_ENTRIES, ...PROXMOX_ENTRIES, ...HA_ENTRIES, ...OPENGYM_ENTRIES, ...TREK_ENTRIES, ...ADGUARD_ENTRIES, ...NEXTCLOUD_ENTRIES, ...FORGEJO_ENTRIES, ...DISPATCHARR_ENTRIES, ...GAMETRACKER_ENTRIES, ...IMMICH_ENTRIES, ...STIRLING_ENTRIES, ...CLICKHOUSE_ENTRIES, ...NGINX_ENTRIES, ...COOLIFY_ENTRIES, ...PBS_ENTRIES, ...FRIGATE_ENTRIES, ...JELLYFIN_ENTRIES, ...GITEA_MIRROR_ENTRIES, ...sections.flatMap((section) => section.entries)].filter((item) =>
+        `${label(item)} ${item.type === 'gmail' ? 'gmail email' : item.type === 'homeassistant' ? 'home assistant ha' : item.type === 'proxmox' ? 'proxmox pve' : item.type === 'opengym' ? 'opengym gym ginásio treino' : item.type === 'trek' ? 'trek viagens travel' : item.type === 'adguard' ? 'adguard dns listas bloqueio' : item.type === 'nextcloud' ? 'nextcloud apps cloud ficheiros files' : item.type === 'forgejo' ? 'forgejo git gitea repositórios repos' : item.type === 'dispatcharr' ? 'dispatcharr iptv tv canais channels streams' : item.type === 'gametracker' ? 'gamestracker gametracker jogos games' : item.type === 'immich' ? 'immich fotos photos vídeos videos álbuns albums' : item.type === 'stirling' ? 'stirling pdf documentos documents versão version' : item.type === 'clickhouse' ? 'clickhouse bases de dados databases ping' : item.type === 'nginx' ? 'nginx proxy manager npm proxy certificados certificates' : item.type === 'coolify' ? 'coolify docker deploy recursos resources' : item.type === 'pbs' ? 'pbs proxmox backup server backups datastores cópias' : item.type === 'frigate' ? 'frigate nvr câmaras cameras deteção detection' : item.type === 'jellyfin' ? 'jellyfin media filmes séries movies tv' : item.type === 'giteamirror' ? 'gitea mirror espelhos mirrors github repositórios repos' : ''}`.toLowerCase().includes(words),
       )
     : [];
 
@@ -156,7 +164,11 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
     if (item.type === 'dispatcharr') return DISPATCHARR_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'dispatcharrWrite' : 'dispatcharrRead';
     if (item.type === 'gametracker') return GAMETRACKER_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'gametrackerWrite' : 'gametrackerRead';
     if (item.type === 'immich') return IMMICH_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'immichWrite' : 'immichRead';
+    if (item.type === 'stirling') return STIRLING_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'stirlingWrite' : 'stirlingRead';
     if (item.type === 'pbs') return PBS_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'pbsWrite' : 'pbsRead';
+    if (item.type === 'frigate') return FRIGATE_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'frigateWrite' : 'frigateRead';
+    if (item.type === 'jellyfin') return JELLYFIN_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'jellyfinWrite' : 'jellyfinRead';
+    if (item.type === 'giteamirror') return GITEA_MIRROR_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'giteaMirrorWrite' : 'giteaMirrorRead';
     if (item.type === 'coolify') return COOLIFY_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'coolifyWrite' : 'coolifyRead';
     if (item.type === 'nginx') return NGINX_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'nginxWrite' : 'nginxRead';
     if (item.type === 'clickhouse') return CLICKHOUSE_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'clickhouseWrite' : 'clickhouseRead';
@@ -184,7 +196,7 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
         {view !== 'root' ? (
           <button type='button' className='Workflow_Drawer_back' onClick={() => setView('root')}>
             <Icon.Chevron />
-            <span>{view === 'gmail' ? 'Gmail' : view === 'homeassistant' ? 'Home Assistant' : view === 'opengym' ? 'openGym' : view === 'trek' ? 'TREK' : view === 'adguard' ? 'AdGuard' : view === 'nextcloud' ? 'Nextcloud' : view === 'forgejo' ? 'Forgejo' : view === 'dispatcharr' ? 'Dispatcharr' : view === 'gametracker' ? 'GamesTracker' : view === 'immich' ? 'Immich' : view === 'clickhouse' ? 'ClickHouse' : view === 'nginx' ? 'Nginx Proxy Manager' : view === 'coolify' ? 'Coolify' : view === 'pbs' ? 'Proxmox Backup Server' : 'Proxmox'}</span>
+            <span>{view === 'gmail' ? 'Gmail' : view === 'homeassistant' ? 'Home Assistant' : view === 'opengym' ? 'openGym' : view === 'trek' ? 'TREK' : view === 'adguard' ? 'AdGuard' : view === 'nextcloud' ? 'Nextcloud' : view === 'forgejo' ? 'Forgejo' : view === 'dispatcharr' ? 'Dispatcharr' : view === 'gametracker' ? 'GamesTracker' : view === 'immich' ? 'Immich' : view === 'stirling' ? 'Stirling-PDF' : view === 'clickhouse' ? 'ClickHouse' : view === 'nginx' ? 'Nginx Proxy Manager' : view === 'coolify' ? 'Coolify' : view === 'pbs' ? 'Proxmox Backup Server' : view === 'frigate' ? 'Frigate' : view === 'jellyfin' ? 'Jellyfin' : view === 'giteamirror' ? 'Gitea Mirror' : 'Proxmox'}</span>
           </button>
         ) : (
           <span className='Workflow_Drawer_title'>{t('picker.title')}</span>
@@ -260,6 +272,34 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
             <section key={group}>
               <span className='Workflow_Field_label'>{t(`immichGroups.${group}`)}</span>
               <ul className='Node_Picker_list'>{IMMICH_ENTRIES.filter((item) => IMMICH_OPERATIONS.find((operation) => `immich-${operation.op}` === item.key)?.group === group).map(renderEntry)}</ul>
+            </section>
+          ))
+        ) : view === 'stirling' ? (
+          STIRLING_GROUPS.map((group) => (
+            <section key={group}>
+              <span className='Workflow_Field_label'>{t(`stirlingGroups.${group}`)}</span>
+              <ul className='Node_Picker_list'>{STIRLING_ENTRIES.filter((item) => STIRLING_OPERATIONS.find((operation) => `stirling-${operation.op}` === item.key)?.group === group).map(renderEntry)}</ul>
+            </section>
+          ))
+        ) : view === 'frigate' ? (
+          FRIGATE_GROUPS.map((group) => (
+            <section key={group}>
+              <span className='Workflow_Field_label'>{t(`frigateGroups.${group}`)}</span>
+              <ul className='Node_Picker_list'>{FRIGATE_ENTRIES.filter((item) => FRIGATE_OPERATIONS.find((operation) => `frigate-${operation.op}` === item.key)?.group === group).map(renderEntry)}</ul>
+            </section>
+          ))
+        ) : view === 'jellyfin' ? (
+          JELLYFIN_GROUPS.map((group) => (
+            <section key={group}>
+              <span className='Workflow_Field_label'>{t(`jellyfinGroups.${group}`)}</span>
+              <ul className='Node_Picker_list'>{JELLYFIN_ENTRIES.filter((item) => JELLYFIN_OPERATIONS.find((operation) => `jellyfin-${operation.op}` === item.key)?.group === group).map(renderEntry)}</ul>
+            </section>
+          ))
+        ) : view === 'giteamirror' ? (
+          GITEA_MIRROR_GROUPS.map((group) => (
+            <section key={group}>
+              <span className='Workflow_Field_label'>{t(`giteaMirrorGroups.${group}`)}</span>
+              <ul className='Node_Picker_list'>{GITEA_MIRROR_ENTRIES.filter((item) => GITEA_MIRROR_OPERATIONS.find((operation) => `giteamirror-${operation.op}` === item.key)?.group === group).map(renderEntry)}</ul>
             </section>
           ))
         ) : view === 'pbs' ? (
@@ -437,6 +477,18 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
                   </button>
                 </li>
                 <li>
+                  <button type='button' onClick={() => setView('stirling')}>
+                    <Node_Icon node={{ type: 'stirling', config: {}, name: 'Stirling-PDF' }} />
+                    <span className='Node_Picker_text'>
+                      <b>Stirling-PDF</b>
+                      <small>{t('picker.stirlingHint', { count: STIRLING_ENTRIES.length })}</small>
+                    </span>
+                    <span className='Node_Picker_more'>
+                      <Icon.Chevron />
+                    </span>
+                  </button>
+                </li>
+                <li>
                   <button type='button' onClick={() => setView('clickhouse')}>
                     <Node_Icon node={{ type: 'clickhouse', config: {}, name: 'ClickHouse' }} />
                     <span className='Node_Picker_text'>
@@ -478,6 +530,42 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
                     <span className='Node_Picker_text'>
                       <b>Proxmox Backup Server</b>
                       <small>{t('picker.pbsHint', { count: PBS_ENTRIES.length })}</small>
+                    </span>
+                    <span className='Node_Picker_more'>
+                      <Icon.Chevron />
+                    </span>
+                  </button>
+                </li>
+                <li>
+                  <button type='button' onClick={() => setView('frigate')}>
+                    <Node_Icon node={{ type: 'frigate', config: {}, name: 'Frigate' }} />
+                    <span className='Node_Picker_text'>
+                      <b>Frigate</b>
+                      <small>{t('picker.frigateHint', { count: FRIGATE_ENTRIES.length })}</small>
+                    </span>
+                    <span className='Node_Picker_more'>
+                      <Icon.Chevron />
+                    </span>
+                  </button>
+                </li>
+                <li>
+                  <button type='button' onClick={() => setView('jellyfin')}>
+                    <Node_Icon node={{ type: 'jellyfin', config: {}, name: 'Jellyfin' }} />
+                    <span className='Node_Picker_text'>
+                      <b>Jellyfin</b>
+                      <small>{t('picker.jellyfinHint', { count: JELLYFIN_ENTRIES.length })}</small>
+                    </span>
+                    <span className='Node_Picker_more'>
+                      <Icon.Chevron />
+                    </span>
+                  </button>
+                </li>
+                <li>
+                  <button type='button' onClick={() => setView('giteamirror')}>
+                    <Node_Icon node={{ type: 'giteamirror', config: {}, name: 'Gitea Mirror' }} />
+                    <span className='Node_Picker_text'>
+                      <b>Gitea Mirror</b>
+                      <small>{t('picker.giteaMirrorHint', { count: GITEA_MIRROR_ENTRIES.length })}</small>
                     </span>
                     <span className='Node_Picker_more'>
                       <Icon.Chevron />

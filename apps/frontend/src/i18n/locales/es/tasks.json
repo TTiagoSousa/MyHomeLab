@@ -210,7 +210,7 @@
       "more": "Mostrar más"
     },
     "role": "Vínculo",
-    "roleHint": "Vínculo: lo que la columna significa para las actualizaciones. Las nuevas entran en la columna con \"Espera de estudio\". Arrastrar una tarea a una columna con vínculo hace esa acción (ej.: Aprobar instalación, Cancelar); los workflows cambian de columna sin hacerla. Cada vínculo está en una sola columna, y MyHomeLab no cambia las tareas de columna por su cuenta.",
+    "roleHint": "Vínculo: lo que la columna significa para las actualizaciones. Las nuevas entran en la columna con \"Espera de estudio\". Arrastrar una tarea a una columna con vínculo hace esa acción (ej.: Aprobar instalación, Cancelar); los workflows cambian de columna sin hacerla. Cada vínculo está en una sola columna. Cuando la actualización cambia de estado sola (ej.: instalada, verificada), la tarea pasa a la columna con ese vínculo.",
     "roles": {
       "none": "Sin vínculo",
       "new": "Entrada",
@@ -220,7 +220,8 @@
       "studied": "Estudio hecho",
       "ready": "Aprobar instalación",
       "waiting": "Esperándote",
-      "later": "Revisar más tarde",
+      "later": "Estudiar más tarde (menos de 7 días)",
+      "recheck": "Volver a estudiar más tarde",
       "in_progress": "Instalando",
       "verifying": "Verificando",
       "done": "Hecha",
@@ -343,7 +344,7 @@
     },
     "study": {
       "title": "Estudio",
-      "hint": "El agente estudia una a una."
+      "hint": "El agente estudia una a una. Las aplazadas esperan en las columnas de estudiar más tarde y vuelven solas a la espera de estudio en la fecha fijada."
     },
     "decision": {
       "title": "Decisión",

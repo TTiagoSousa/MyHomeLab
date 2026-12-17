@@ -7,10 +7,11 @@ import { firstDayKey, formatAllDayRange, formatDayLong, timeLabel } from './cale
 interface Calendar_Detail_Read_Props {
   event: CalendarEvent;
   calendarName: string;
+  onBack?: () => void;
   onClose: () => void;
 }
 
-const Calendar_Detail_Read = ({ event, calendarName, onClose }: Calendar_Detail_Read_Props) => {
+const Calendar_Detail_Read = ({ event, calendarName, onBack, onClose }: Calendar_Detail_Read_Props) => {
   const { t } = useTranslation('calendar');
   const when = event.allDay
     ? `${formatAllDayRange(event)} · ${t('allDay')}`
@@ -19,7 +20,14 @@ const Calendar_Detail_Read = ({ event, calendarName, onClose }: Calendar_Detail_
   return (
     <aside className='Todo_Detail Calendar_detail'>
       <div className='Todo_Detail_Head'>
-        <span className='Todo_Detail_Kicker'>{t('detail.title')}</span>
+        {onBack ? (
+          <button type='button' className='Todo_Detail_Parent' onClick={onBack}>
+            <Icon.Chevron />
+            <span>{t('dayPanel.back')}</span>
+          </button>
+        ) : (
+          <span className='Todo_Detail_Kicker'>{t('detail.title')}</span>
+        )}
         <button type='button' className='Todo_Detail_Close' onClick={onClose} aria-label={t('detail.close')} title={t('detail.close')}>
           <Icon.Close />
         </button>

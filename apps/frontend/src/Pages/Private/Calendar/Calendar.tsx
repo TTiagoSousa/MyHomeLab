@@ -14,6 +14,7 @@ import Calendar_Time_Grid from './Calendar_Time_Grid';
 import Calendar_List from './Calendar_List';
 import Calendar_Detail from './Calendar_Detail';
 import Calendar_Detail_Read from './Calendar_Detail_Read';
+import Calendar_Day_Panel from './Calendar_Day_Panel';
 import Calendar_Sync from './Calendar_Sync';
 import { CALENDAR_VIEWS, addDays, dayStartIso, daysBetween, occurrenceKey, periodTitle, shiftAnchor, todayKey, viewRange, type CalendarView } from './calendarDates';
 import type { NewEventSeed } from './calendarDraft';
@@ -49,6 +50,7 @@ const Calendar = () => {
   const [selectedCalendar, setSelectedCalendar] = useState('');
   const [opened, setOpened] = useState<CalendarEvent | null>(null);
   const [seed, setSeed] = useState<NewEventSeed | null>(null);
+  const [pickedDay, setPickedDay] = useState('');
   const today = todayKey();
   const { from, days } = viewRange(view, anchor);
   const dayKeys = daysBetween(from, days);
@@ -91,22 +93,43 @@ const Calendar = () => {
     : null;
   const selectedKey = openEvent ? occurrenceKey(openEvent) : '';
   const detailOpen = Boolean(openEvent || seed);
+  const dayPanelOpen = Boolean(pickedDay && !detailOpen);
   const openReadOnly = Boolean(openEvent && calendars.find((calendar) => calendar.id === openEvent.calendarId)?.readOnly);
 
-  const openOne = (event: CalendarEvent) => {
+  const openFromDay = (event: CalendarEvent) => {
     setSeed(null);
     setOpened(event);
   };
 
-  const startNew = (day: string, hour?: number) => {
+  const openOne = (event: CalendarEvent) => {
+    setPickedDay('');
+    openFromDay(event);
+  };
+
+  const startNewFromDay = (day: string, hour?: number) => {
     if (!defaultCalendarId) return;
     setOpened(null);
     setSeed({ day, hour });
   };
 
-  const closeDetail = () => {
+  const startNew = (day: string, hour?: number) => {
+    setPickedDay('');
+    startNewFromDay(day, hour);
+  };
+
+  const backToDay = () => {
     setOpened(null);
     setSeed(null);
+  };
+
+  const closeDetail = () => {
+    backToDay();
+    setPickedDay('');
+  };
+
+  const pickDay = (day: string) => {
+    backToDay();
+    setPickedDay(day);
   };
 
   const showDay = (day: string) => setParams({ view: 'day', date: day });
@@ -135,7 +158,7 @@ const Calendar = () => {
   const remove = async (target?: CalendarEventTarget) => {
     if (!openEvent) return;
     if (!(await deleteEvent(target?.id ?? openEvent.id, target?.occurrence))) return;
-    closeDetail();
+    backToDay();
     await afterChange();
   };
 
@@ -152,7 +175,7 @@ const Calendar = () => {
   const removeCalendar = async (id: string) => {
     if (!(await deleteCalendar(id))) return;
     setSelectedCalendar('');
-    if (openEvent?.calendarId === id) closeDetail();
+    if (openEvent?.calendarId === id) backToDay();
     await fetchEvents();
     await fetchTags();
   };
@@ -184,13 +207,13 @@ const Calendar = () => {
     if (loading) return <p className='Todos_note'>{t('loading')}</p>;
     if (error) return <p className='Todos_note error'>{error}</p>;
     const shared = { today, events: visible, selectedKey, colorOf, onOpen: openOne };
-    if (view === 'month') return <Calendar_Month {...shared} days={dayKeys} anchor={anchor} onCreate={(day) => startNew(day)} onShowDay={showDay} />;
+    if (view === 'month') return <Calendar_Month {...shared} days={dayKeys} anchor={anchor} pickedDay={pickedDay} onPickDay={pickDay} onShowDay={showDay} />;
     if (view === 'list') return <Calendar_List {...shared} days={dayKeys} calendarName={calendarName} />;
     return <Calendar_Time_Grid key={view} {...shared} days={dayKeys} onCreate={startNew} onShowDay={showDay} />;
   };
 
   return (
-    <div className={`Todos Calendar${detailOpen ? ' with_detail' : ''}`}>
+    <div className={`Todos Calendar${detailOpen || dayPanelOpen ? ' with_detail' : ''}`}>
       <header>
         <div className='Right_Side'>
           <span>{t('title')}</span>
@@ -287,7 +310,28 @@ const Calendar = () => {
           {renderView()}
         </section>
 
-        {openEvent && openReadOnly && <Calendar_Detail_Read key={occurrenceKey(openEvent)} event={openEvent} calendarName={calendarName(openEvent.calendarId)} onClose={closeDetail} />}
+        {dayPanelOpen && (
+          <Calendar_Day_Panel
+            day={pickedDay}
+            events={visible}
+            canCreate={Boolean(defaultCalendarId)}
+            colorOf={colorOf}
+            calendarName={calendarName}
+            onOpen={openFromDay}
+            onCreate={(day) => startNewFromDay(day)}
+            onClose={closeDetail}
+          />
+        )}
+
+        {openEvent && openReadOnly && (
+          <Calendar_Detail_Read
+            key={occurrenceKey(openEvent)}
+            event={openEvent}
+            calendarName={calendarName(openEvent.calendarId)}
+            onBack={pickedDay ? backToDay : undefined}
+            onClose={closeDetail}
+          />
+        )}
 
         {detailOpen && !openReadOnly && (
           <Calendar_Detail
@@ -300,6 +344,7 @@ const Calendar = () => {
             saving={openEvent ? savingId === openEvent.id : savingId === 'new'}
             onSave={save}
             onDelete={remove}
+            onBack={pickedDay ? backToDay : undefined}
             onClose={closeDetail}
           />
         )}

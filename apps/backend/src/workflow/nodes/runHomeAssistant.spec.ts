@@ -36,6 +36,7 @@ const client = {
           friendly_name: 'Mosquitto',
           installed_version: '6.4',
           latest_version: '6.5',
+          supported_features: 25,
         },
         last_changed: 't4',
       },

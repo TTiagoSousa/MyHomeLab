@@ -9,8 +9,8 @@ export interface Process_Phase {
 
 const KNOWN_PHASES: [string, string[]][] = [
   ['intake', ['new', 'study']],
-  ['study', ['studying', 'studied']],
-  ['decision', ['ready', 'waiting', 'later']],
+  ['study', ['studying', 'studied', 'later', 'recheck']],
+  ['decision', ['ready', 'waiting', 'later', 'recheck']],
   ['install', ['in_progress', 'verifying']],
   ['end', ['done', 'failed', 'cancelled']],
 ];

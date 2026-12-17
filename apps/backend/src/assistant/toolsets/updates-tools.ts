@@ -10,6 +10,8 @@ import {
 } from 'src/generated/prisma/client/client';
 import { createPbsClient } from 'src/pbs/pbs.client';
 import { latestPbsBackups } from 'src/pbs/helpers/latestPbsBackups';
+import { createProxmoxClient } from 'src/proxmox/proxmox.client';
+import { guestBackupJobs } from 'src/proxmox/helpers/guestBackupJobs';
 
 /** "AAAA-MM-DDTHH:MM" (hora de Portugal), um ISO com fuso, ou "AAAA-MM-DD" (às 09:00). */
 const recheckDate = (value: string) => {
@@ -83,14 +85,14 @@ export function buildUpdatesTools(context: AgentContext): AgentTool[] {
     {
       name: 'updates_list',
       description:
-        'As atualizações das apps ligadas e do Proxmox VE dos servidores (o host): a versão de → para, o estado (STUDY à espera de estudo, TODO estudada e pronta, WAITING à espera de uma resposta do utilizador, LATER a rever mais tarde, IN_PROGRESS, VERIFYING instalada e por verificar, DONE, CANCELLED, FAILED), o risco e a tarefa no quadro.',
+        'As atualizações das apps ligadas e do Proxmox VE dos servidores (o host): a versão de → para, o estado (STUDY à espera de estudo, STUDYING a ser estudada, STUDIED estudada, READY em Ready to update, pronta a instalar, WAITING à espera de uma resposta do utilizador, LATER a rever mais tarde, IN_PROGRESS, VERIFYING instalada e por verificar, DONE, CANCELLED, FAILED), o risco e a tarefa no quadro.',
       inputSchema: {
         type: 'object',
         properties: {
           status: {
             type: 'string',
             description:
-              'open (omissão: STUDY, TODO, WAITING, LATER, IN_PROGRESS, VERIFYING), all, ou um estado.',
+              'open (omissão: STUDY, STUDYING, STUDIED, READY, WAITING, LATER, IN_PROGRESS, VERIFYING), all, ou um estado.',
           },
         },
       },
@@ -103,7 +105,9 @@ export function buildUpdatesTools(context: AgentContext): AgentTool[] {
               : wanted === 'OPEN'
                 ? [
                     'STUDY',
-                    'TODO',
+                    'STUDYING',
+                    'STUDIED',
+                    'READY',
                     'WAITING',
                     'LATER',
                     'IN_PROGRESS',
@@ -158,6 +162,26 @@ export function buildUpdatesTools(context: AgentContext): AgentTool[] {
       handler: withUpdate(
         (update, input: { update: string; reason?: string }) =>
           context.updates.start(update, input.reason ?? ''),
+      ),
+    },
+    {
+      name: 'update_queue_first',
+      description:
+        'Põe a tarefa de uma atualização no topo da coluna onde está (ex.: Estudo feito, Espera por estudo): é a próxima que o workflow pega. Usa-o depois de ver a lista inteira (updates_list) e decidir qual vai primeiro.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          update: UPDATE,
+          reason: {
+            type: 'string',
+            description:
+              'Porque vai primeiro, numa frase (ex.: "corrige uma falha de segurança").',
+          },
+        },
+        required: ['update', 'reason'],
+      },
+      handler: withUpdate((update, input: { update: string; reason: string }) =>
+        context.updates.queueFirst(update, input.reason),
       ),
     },
     {
@@ -303,7 +327,7 @@ export function buildUpdatesTools(context: AgentContext): AgentTool[] {
     {
       name: 'pbs_backups',
       description:
-        'O backup mais recente de cada CT/VM no Proxmox Backup Server ligado (todos os datastores): o VMID, a data, há quantas horas e se foi verificado. Usa-o antes de instalar para confirmar que a máquina tem um backup recente.',
+        'O backup mais recente de cada CT/VM no Proxmox Backup Server ligado (todos os datastores) e, com guest, também nos storages de backup do Proxmox: o VMID, a data, há quantas horas e se foi verificado. Usa-o antes de instalar, sempre com o guest da máquina, para confirmar que tem um backup recente.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -332,17 +356,17 @@ export function buildUpdatesTools(context: AgentContext): AgentTool[] {
             account.accessToken &&
             account.username,
         );
-        if (!accounts.length) {
-          return 'Não há nenhum PBS ligado (Apps ligadas → PBS): não dá para confirmar backups.';
-        }
         const maxAge =
           input.max_age_hours && input.max_age_hours > 0
             ? input.max_age_hours
             : 48;
         const guest = input.guest?.trim();
         const lines: string[] = [];
+        if (!accounts.length) {
+          lines.push('Não há nenhum PBS ligado (Apps ligadas → PBS).');
+        }
         for (const account of accounts) {
-          const { items, errors } = await latestPbsBackups(
+          const { items, errors, stores } = await latestPbsBackups(
             createPbsClient({
               baseUrl: account.baseUrl!,
               tokenId: account.username!,
@@ -366,9 +390,41 @@ export function buildUpdatesTools(context: AgentContext): AgentTool[] {
                     : '- Sem backups.',
                 ]),
             ...errors.map((error) => `- Erro no datastore ${error}`),
+            ...(stores
+              ? []
+              : [
+                  '- O token deste PBS não vê nenhum datastore (falta-lhe o papel DatastoreAudit): "sem backups" aqui não quer dizer que não haja backups.',
+                ]),
           );
         }
-        return lines.join('\n');
+        if (guest && /^\d+$/.test(guest)) {
+          // O PBS pode não mostrar (token sem permissões): o Proxmox vê os backups nos storages
+          // das tarefas de backup automático que apanham a máquina, como o passo «Backup recente?».
+          for (const connection of await context.serverConnections.connectionsFor(
+            context.userId,
+          )) {
+            const found = await guestBackupJobs(
+              createProxmoxClient(connection),
+              Number(guest),
+            ).catch(() => null);
+            if (!found) continue;
+            const jobs = found.jobs.map((job) => `«${job.id}»`).join(', ');
+            const age = found.latest
+              ? Math.round(
+                  ((Date.now() - found.latest.at.getTime()) / 3_600_000) * 10,
+                ) / 10
+              : null;
+            lines.push(
+              `Proxmox «${connection.name}»:`,
+              found.latest && age != null
+                ? `- ${found.type ?? 'CT/VM'} ${guest}: ${lisbon(found.latest.at)} (há ${age} h, ${age <= maxAge ? 'recente' : 'antigo'}) no storage ${found.latest.storage}${jobs ? `; backup automático ${jobs}` : ''}`
+                : `- ${guest}: nenhum backup nos storages de backup${jobs ? ` (backup automático ${jobs})` : ''}.`,
+            );
+          }
+        }
+        return lines.length
+          ? lines.join('\n')
+          : 'Não há PBS nem Proxmox ligados: não dá para confirmar backups.';
       },
     },
     {
@@ -410,7 +466,7 @@ export function buildUpdatesTools(context: AgentContext): AgentTool[] {
     {
       name: 'update_save_study',
       description:
-        'Grava o relatório de uma atualização (no registo em Documentos e na tarefa do quadro) e passa-a a Estudo feito, onde fica parada. Em next dizes o passo seguinte que propões (instalar, recomendar, perguntar-lhe ou voltar a estudar daqui a N dias): fica escrito como proposta, não muda a coluna. Num novo estudo da mesma versão, reescreve o relatório com o que mudou.',
+        'Grava o relatório de uma atualização (no registo em Documentos e na tarefa do quadro) e põe-na na coluna pelo next: install → Ready to update (o agente das instalações instala-a na volta das 02:00), waiting → Waiting for reply com a pergunta, later → Voltar a estudar mais tarde. Num novo estudo da mesma versão, reescreve o relatório com o que mudou.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -447,7 +503,7 @@ export function buildUpdatesTools(context: AgentContext): AgentTool[] {
             type: 'string',
             enum: ['install', 'recommend', 'waiting', 'later'],
             description:
-              'A tua proposta (a atualização fica sempre em Estudo feito): install = está tudo validado e pode instalar-se (os pontos do estudo passam, nada parte para nós e volta-se atrás; salto major, risco alto, passos à mão ou o host sem risco baixo contam como recommend) · recommend = recomendas instalar mas a decisão tem de ser dele · waiting = precisa de uma resposta dele antes (escreve a pergunta em question) · later = voltar a estudar daqui a recheckInDays.',
+              'O que acontece: install = instalar (vai para Ready to update; os riscos e os cuidados ficam no estudo para quem instala) · recommend = o mesmo que install · waiting = só para algo extremamente urgente ou grave que só ele decide (escreve a pergunta em question) · later = voltar a estudar daqui a recheckInDays (ex.: à espera de uma correção).',
           },
           question: {
             type: 'string',
@@ -771,11 +827,11 @@ export function buildUpdatesTools(context: AgentContext): AgentTool[] {
             turnId: context.turnId,
             // No chat o update_run já passou pelo cartão (ou pelo modo Auto). Num workflow
             // com "Pode instalar" ligado, ele (que fez o workflow) deu essa autorização às
-            // que estão estudadas (Estudo feito).
+            // que estão estudadas (Estudo feito); num disparo, só às de Ready to update.
             direct:
               context.source === 'chat' ||
               (context.source === 'workflow' &&
-                Boolean(context.workflowInstalls) &&
+                Boolean(context.installs) &&
                 update.status === AppUpdateStatus.STUDIED),
           }),
       ),

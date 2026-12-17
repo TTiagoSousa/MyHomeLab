@@ -27,6 +27,24 @@ export interface WorkflowTemplate {
 }
 
 /** Os modelos de "Começar de um modelo" (e da ferramenta workflow_templates do Jarvis). */
+/** O que o agente usa para rever a lista das atualizações antes de pegar numa. */
+const REVIEW_TOOLS = [
+  'updates_list',
+  'update_list_new',
+  'update_status',
+  'update_set_status',
+  'update_queue_first',
+];
+
+const STUDY_REVIEW_PROMPT = [
+  'Antes do estudo, vê a lista inteira: updates_list (as abertas) e, se precisares, update_status de cada uma.',
+  'Olha para as que estão em «Espera por estudo» e decide:',
+  '- cancelar (update_set_status cancelled, com a razão) as que não vale a pena estudar: há outra aberta da mesma app ou peça com uma versão mais nova (fica a mais nova), está repetida, a app já está nessa versão ou à frente, ou não se instala por aqui (ex.: o Home Assistant só informa a versão);',
+  '- pôr no topo (update_queue_first, com a razão) a que deve ser estudada primeiro: uma correção de segurança, a app mais importante ou a que espera há mais tempo. Se a ordem já está bem, não mexas.',
+  'Não estudes, não instales e não mexas nas que estão noutras colunas.',
+  'Responde numa linha: o que cancelaste, o que puseste no topo e porquê (ou «a lista está bem»).',
+].join('\n');
+
 export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
   {
     key: 'rules-run',
@@ -1014,7 +1032,7 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
 
 /**
  * Um "Atualizar uma app" só para uma app ou umas partes dela (Home Assistant, Nextcloud,
- * Forgejo, Dispatcharr, GamesTracker, Immich, ClickHouse, Nginx Proxy Manager, Coolify, PBS): começa como o "Atualizar o Proxmox", com o nó da app a ver as atualizações e
+ * Forgejo, Dispatcharr, GamesTracker, Immich, ClickHouse, Nginx Proxy Manager, Coolify, PBS, Frigate, Jellyfin, Gitea Mirror): começa como o "Atualizar o Proxmox", com o nó da app a ver as atualizações e
  * a abrir as novas para estudo.
  */
 function appInstallFor(
@@ -1038,10 +1056,14 @@ function appInstallFor(
       | 'dispatcharr'
       | 'gametracker'
       | 'immich'
+      | 'stirling'
       | 'clickhouse'
       | 'nginx'
       | 'coolify'
-      | 'pbs';
+      | 'pbs'
+      | 'frigate'
+      | 'jellyfin'
+      | 'giteamirror';
   },
 ): WorkflowTemplate {
   const appNode = options.node ?? 'homeassistant';
@@ -1194,6 +1216,11 @@ function immichOpenBranch(id: string, name: string, y: number) {
   return openBranch(id, name, y, 'immich', { accountId: '' });
 }
 
+/** O mesmo ramo no Stirling-PDF: a versão nova do Stirling-PDF. */
+function stirlingOpenBranch(id: string, name: string, y: number) {
+  return openBranch(id, name, y, 'stirling', { accountId: '' });
+}
+
 /** O mesmo ramo no ClickHouse: a correção nova da linha instalada. */
 function clickhouseOpenBranch(id: string, name: string, y: number) {
   return openBranch(id, name, y, 'clickhouse', { accountId: '' });
@@ -1214,6 +1241,21 @@ function pbsOpenBranch(id: string, name: string, y: number) {
   return openBranch(id, name, y, 'pbs', { accountId: '' });
 }
 
+/** O mesmo ramo no Frigate: a versão nova do Frigate. */
+function frigateOpenBranch(id: string, name: string, y: number) {
+  return openBranch(id, name, y, 'frigate', { accountId: '' });
+}
+
+/** O mesmo ramo no Jellyfin: a versão nova do Jellyfin. */
+function jellyfinOpenBranch(id: string, name: string, y: number) {
+  return openBranch(id, name, y, 'jellyfin', { accountId: '' });
+}
+
+/** O mesmo ramo no Gitea Mirror: a versão nova do Gitea Mirror. */
+function giteaMirrorOpenBranch(id: string, name: string, y: number) {
+  return openBranch(id, name, y, 'giteamirror', { accountId: '' });
+}
+
 /** Um ramo "Ver atualizações → Há novas? → Abrir para estudo" de uma app. */
 function openBranch(
   id: string,
@@ -1230,10 +1272,14 @@ function openBranch(
     | 'dispatcharr'
     | 'gametracker'
     | 'immich'
+    | 'stirling'
     | 'clickhouse'
     | 'nginx'
     | 'coolify'
-    | 'pbs',
+    | 'pbs'
+    | 'frigate'
+    | 'jellyfin'
+    | 'giteamirror',
   filter: Record<string, unknown>,
 ) {
   return {
@@ -1293,6 +1339,10 @@ const haBranches = [
   nginxOpenBranch('Nginx', 'Nginx Proxy Manager', 3300),
   coolifyOpenBranch('Coolify', 'Coolify', 3520),
   pbsOpenBranch('Pbs', 'PBS', 3740),
+  stirlingOpenBranch('Stirling', 'Stirling-PDF', 3960),
+  frigateOpenBranch('Frigate', 'Frigate', 4180),
+  jellyfinOpenBranch('Jellyfin', 'Jellyfin', 4400),
+  giteaMirrorOpenBranch('GiteaMirror', 'Gitea Mirror', 4620),
 ];
 
 WORKFLOW_TEMPLATES.splice(
@@ -1303,7 +1353,7 @@ WORKFLOW_TEMPLATES.splice(
     serverProject: true,
     name: 'Atualizações das apps',
     description:
-      'De 6 em 6 horas vê se há versão nova nas apps do homelab e abre as novas em Espera por estudo, no projeto do servidor, cada uma na sua tarefa, com um ramo por grupo. No Home Assistant: o sistema (Core, Supervisor e OS), as apps (add-ons), o HACS, o firmware dos dispositivos e as outras integrações. No Proxmox: a versão nova do Proxmox VE e os pacotes do sistema (o kernel e o resto do Debian), cada um à parte. No openGym, no TREK e no AdGuard: a versão nova da app. No Nextcloud: a versão nova do próprio Nextcloud e, à parte, cada app dele (Calendar, Tasks…) com versão nova na App Store, cada uma na sua tarefa. No Forgejo: a versão nova do Forgejo. No Dispatcharr: a versão nova do Dispatcharr. No GamesTracker: a versão nova do GamesTracker. No Immich: a versão nova do Immich. No ClickHouse: a correção nova da linha instalada (mudar de linha fica para o estudo). No Nginx Proxy Manager: a versão nova do NPM. No Coolify: a versão nova do Coolify. No PBS: a versão nova do Proxmox Backup Server. Não instala nada: o estudo é do workflow "Estudar as atualizações".',
+      'De 6 em 6 horas vê se há versão nova nas apps do homelab e abre as novas em Espera por estudo, no projeto do servidor, cada uma na sua tarefa, com um ramo por grupo. No Home Assistant: o sistema (Core, Supervisor e OS), as apps (add-ons), o HACS, o firmware dos dispositivos e as outras integrações. No Proxmox: a versão nova do Proxmox VE e os pacotes do sistema (o kernel e o resto do Debian), cada um à parte. No openGym, no TREK e no AdGuard: a versão nova da app. No Nextcloud: a versão nova do próprio Nextcloud e, à parte, cada app dele (Calendar, Tasks…) com versão nova na App Store, cada uma na sua tarefa. No Forgejo: a versão nova do Forgejo. No Dispatcharr: a versão nova do Dispatcharr. No GamesTracker: a versão nova do GamesTracker. No Immich: a versão nova do Immich. No ClickHouse: a correção nova da linha instalada (mudar de linha fica para o estudo). No Nginx Proxy Manager: a versão nova do NPM. No Coolify: a versão nova do Coolify. No PBS: a versão nova do Proxmox Backup Server. No Stirling-PDF: a versão nova do Stirling-PDF. No Frigate: a versão nova do Frigate. No Jellyfin: a versão nova do Jellyfin. No Gitea Mirror: a versão nova do Gitea Mirror. Não instala nada: o estudo é do workflow "Estudar as atualizações".',
     nodes: [
       {
         id: 'quando',
@@ -1322,7 +1372,7 @@ WORKFLOW_TEMPLATES.splice(
     serverProject: true,
     name: 'Estudar as atualizações',
     description:
-      'Quando entra uma atualização na coluna Espera por estudo, pega na primeira, passa-a para a coluna Study e o agente estuda-a: as notas da versão, a data de lançamento, as issues abertas e as regras do estudo. No fim passa-a para Estudo feito, com o relatório e a proposta do agente na tarefa, e se ainda houver mais na coluna recomeça (uma execução por atualização) até a esvaziar. As colunas escolhem-se em cada passo; não decide nem instala nada.',
+      'Quando entra uma atualização na coluna Espera por estudo, o agente vê a lista inteira (cancela as que não vale a pena estudar, como versões já ultrapassadas ou repetidas, e põe no topo a que vai primeiro), pega na primeira, passa-a para a coluna Study e o agente estuda-a: as notas da versão, a data de lançamento, as issues abertas e as regras do estudo. No fim a tarefa vai para Ready to update (o disparo das instalações instala-a), Voltar a estudar mais tarde, Estudar mais tarde (lançada há menos de 7 dias) ou, se for extremamente urgente, Waiting for reply, com o relatório na tarefa, e se ainda houver mais na coluna recomeça (uma execução por atualização) até a esvaziar. Não instala nada.',
     nodes: [
       {
         id: 'quando',
@@ -1333,8 +1383,32 @@ WORKFLOW_TEMPLATES.splice(
         config: { mode: 'column', stateKey: 'study' },
       },
       {
-        id: 'pegar',
+        id: 'primeira',
         x: 300,
+        y: 0,
+        type: 'if',
+        name: 'Primeira volta?',
+        config: {
+          value: '{{quando.trigger}}',
+          op: 'not_equals',
+          compare: 'restart',
+        },
+      },
+      {
+        id: 'rever',
+        x: 580,
+        y: -160,
+        type: 'agent',
+        name: 'Agente: rever a lista',
+        config: {
+          agentKey: '',
+          tools: REVIEW_TOOLS,
+          prompt: STUDY_REVIEW_PROMPT,
+        },
+      },
+      {
+        id: 'pegar',
+        x: 860,
         y: 0,
         type: 'update',
         name: 'Pegar a próxima da coluna',
@@ -1342,7 +1416,7 @@ WORKFLOW_TEMPLATES.splice(
       },
       {
         id: 'nada',
-        x: 660,
+        x: 1220,
         y: 220,
         type: 'stop',
         name: 'Nada para estudar',
@@ -1350,7 +1424,7 @@ WORKFLOW_TEMPLATES.splice(
       },
       {
         id: 'emEstudo',
-        x: 660,
+        x: 1220,
         y: -120,
         type: 'board',
         name: 'Mover para Study',
@@ -1362,7 +1436,7 @@ WORKFLOW_TEMPLATES.splice(
       },
       {
         id: 'estudo',
-        x: 1020,
+        x: 1580,
         y: -120,
         type: 'update',
         name: 'Estudar',
@@ -1373,32 +1447,8 @@ WORKFLOW_TEMPLATES.splice(
         },
       },
       {
-        id: 'paraEstudoFeito',
-        x: 1380,
-        y: -260,
-        type: 'board',
-        name: 'Mover para Estudo feito',
-        config: {
-          operation: 'task.move',
-          taskId: '{{pegar.taskId}}',
-          stateKey: 'studied',
-        },
-      },
-      {
-        id: 'paraMaisTarde',
-        x: 1380,
-        y: -110,
-        type: 'board',
-        name: 'Mover para Estudar mais tarde',
-        config: {
-          operation: 'task.move',
-          taskId: '{{pegar.taskId}}',
-          stateKey: 'later',
-        },
-      },
-      {
         id: 'falhou',
-        x: 1380,
+        x: 1940,
         y: 60,
         type: 'notify',
         name: 'Avisar que o estudo falhou',
@@ -1410,7 +1460,7 @@ WORKFLOW_TEMPLATES.splice(
       },
       {
         id: 'temMais',
-        x: 1740,
+        x: 2300,
         y: -100,
         type: 'update',
         name: 'Tem mais na coluna?',
@@ -1418,7 +1468,7 @@ WORKFLOW_TEMPLATES.splice(
       },
       {
         id: 'recomecar',
-        x: 2100,
+        x: 2660,
         y: -200,
         type: 'stop',
         name: 'Recomeçar o workflow',
@@ -1426,7 +1476,7 @@ WORKFLOW_TEMPLATES.splice(
       },
       {
         id: 'vazia',
-        x: 2100,
+        x: 2660,
         y: 0,
         type: 'stop',
         name: 'Tudo estudado',
@@ -1434,15 +1484,18 @@ WORKFLOW_TEMPLATES.splice(
       },
     ],
     edges: [
-      { from: 'quando', to: 'pegar' },
+      // Na primeira volta o agente vê a lista inteira: cancela as que não vale a pena estudar e põe no topo a primeira.
+      { from: 'quando', to: 'primeira' },
+      { from: 'primeira', port: 'sim', to: 'rever' },
+      { from: 'primeira', port: 'nao', to: 'pegar' },
+      { from: 'rever', to: 'pegar' },
       { from: 'pegar', port: 'nada', to: 'nada' },
       { from: 'pegar', port: 'encontrou', to: 'emEstudo' },
       { from: 'emEstudo', to: 'estudo' },
-      { from: 'estudo', port: 'feito', to: 'paraEstudoFeito' },
-      { from: 'paraEstudoFeito', to: 'temMais' },
-      // Lançada há menos de 7 dias: espera na coluna de "mais tarde", que a devolve na data.
-      { from: 'estudo', port: 'maisTarde', to: 'paraMaisTarde' },
-      { from: 'paraMaisTarde', to: 'temMais' },
+      // O estudo já põe a tarefa na coluna certa: Ready to update, Waiting for reply, Voltar a
+      // estudar mais tarde ou, lançada há menos de 7 dias, Estudar mais tarde.
+      { from: 'estudo', port: 'feito', to: 'temMais' },
+      { from: 'estudo', port: 'maisTarde', to: 'temMais' },
       { from: 'estudo', port: 'cancelada', to: 'temMais' },
       { from: 'estudo', port: 'falhou', to: 'falhou' },
       { from: 'falhou', to: 'temMais' },
@@ -1604,6 +1657,45 @@ WORKFLOW_TEMPLATES.splice(
     groups: [],
     node: 'pbs',
   }),
+  appInstallFor(appInstall, {
+    key: 'frigate-install',
+    name: 'Atualizar o Frigate',
+    description:
+      'De 6 em 6 horas o nó do Frigate vê se há versão nova do Frigate e abre-a em Espera por estudo. Depois: o agente estuda (as notas das versões pelo meio, as breaking changes e as mudanças à configuração e aos detetores), pergunta-te quando é preciso, as validações passam (janela 02:00–06:00, porque o contentor reinicia e as câmaras deixam de gravar uns minutos; salto de versão com breaking changes só com a tua aprovação) e instala-a na máquina do Frigate (Apps ligadas → Frigate → Onde corre) com docker compose pull e up -d, com snapshot antes e volta ao snapshot se falhar, seguindo as regras do Frigate (cópia do config.yml antes; no fim a versão e todas as câmaras com imagem).',
+    providers: ['FRIGATE'],
+    parts: ['app'],
+    everyMinutes: 360,
+    trigger: 'De 6 em 6 horas',
+    window: '02:00-06:00',
+    groups: [],
+    node: 'frigate',
+  }),
+  appInstallFor(appInstall, {
+    key: 'jellyfin-install',
+    name: 'Atualizar o Jellyfin',
+    description:
+      'De 6 em 6 horas o nó do Jellyfin vê se há versão nova do Jellyfin e abre-a em Espera por estudo. Depois: o agente estuda (as notas das versões pelo meio, as breaking changes, as migrações da base de dados e os plugins que deixam de funcionar), pergunta-te quando é preciso, as validações passam (janela 02:00–06:00, porque o servidor reinicia e quem estiver a ver perde a reprodução; salto major só com a tua aprovação) e instala-a na máquina do Jellyfin (Apps ligadas → Jellyfin → Onde corre) da forma como lá está instalado (imagem Docker ou pacote), com snapshot antes e volta ao snapshot se falhar, seguindo as regras do Jellyfin (cópia da pasta de dados antes, ninguém a ver; no fim a versão, as bibliotecas e os plugins batem certo).',
+    providers: ['JELLYFIN'],
+    parts: ['app'],
+    everyMinutes: 360,
+    trigger: 'De 6 em 6 horas',
+    window: '02:00-06:00',
+    groups: [],
+    node: 'jellyfin',
+  }),
+  appInstallFor(appInstall, {
+    key: 'gitea-mirror-install',
+    name: 'Atualizar o Gitea Mirror',
+    description:
+      'De 6 em 6 horas o nó do Gitea Mirror vê se há versão nova do Gitea Mirror e abre-a em Espera por estudo. Depois: o agente estuda (as notas das versões pelo meio, as breaking changes, as migrações da base de dados e as mudanças na configuração), pergunta-te quando é preciso, as validações passam (janela 02:00–06:00, porque os espelhos param enquanto reinicia; salto major só com a tua aprovação) e instala-a na máquina do Gitea Mirror (Apps ligadas → Gitea Mirror → Onde corre) da forma como lá está instalado (imagem Docker ou script), com snapshot antes e volta ao snapshot se falhar (no fim a versão, a base de dados e os espelhos sem falhas novas batem certo).',
+    providers: ['GITEA_MIRROR'],
+    parts: ['app'],
+    everyMinutes: 360,
+    trigger: 'De 6 em 6 horas',
+    window: '02:00-06:00',
+    groups: [],
+    node: 'giteamirror',
+  }),
 );
 
 /**
@@ -1694,6 +1786,9 @@ for (const key of [
   'nginx-install',
   'coolify-install',
   'pbs-install',
+  'frigate-install',
+  'jellyfin-install',
+  'gitea-mirror-install',
 ]) {
   const index = WORKFLOW_TEMPLATES.findIndex((item) => item.key === key);
   if (index >= 0) {

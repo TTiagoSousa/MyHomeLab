@@ -217,6 +217,19 @@ export class HaComponentsService {
         }
       }
 
+      // O HA só informa a versão (ex.: o servidor Frigate, que tem a sua app): não se abre
+      // e uma já aberta e por instalar cancela-se, para não ir parar à instalação.
+      if (!item.installable) {
+        if (open) {
+          await this.record.save(
+            open,
+            { status: AppUpdateStatus.CANCELLED, finishedAt: now() },
+            `O Home Assistant não instala ${item.entityId} (só informa a versão): cancelada aqui. Se a app tem a sua ligação no MyHomeLab, a versão nova chega por lá.`,
+          );
+        }
+        continue;
+      }
+
       // Uma em Recheck later fica parada até ao dia combinado: o HA pode dar a versão nova
       // por instalada antes de ela estar ativa (o HAOS grava-a no outro slot e só entra ao reiniciar).
       if (
@@ -286,7 +299,14 @@ export class HaComponentsService {
       where: {
         component: { not: null },
         spec: { not: null },
-        status: { in: [AppUpdateStatus.READY, AppUpdateStatus.WAITING] },
+        // Estudo feito também: os agentes dos workflows instalam-nas sozinhos daí.
+        status: {
+          in: [
+            AppUpdateStatus.STUDIED,
+            AppUpdateStatus.READY,
+            AppUpdateStatus.WAITING,
+          ],
+        },
       },
       select: { accountId: true },
       distinct: ['accountId'],

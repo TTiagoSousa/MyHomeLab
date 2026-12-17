@@ -19,8 +19,12 @@ import { runAdguard } from './runAdguard';
 import { runNextcloud } from './runNextcloud';
 import { runForgejo } from './runForgejo';
 import { runDispatcharr } from './runDispatcharr';
+import { runFrigate } from './runFrigate';
+import { runJellyfin } from './runJellyfin';
+import { runGiteaMirror } from './runGiteaMirror';
 import { runGameTracker } from './runGameTracker';
 import { runImmich } from './runImmich';
+import { runStirling } from './runStirling';
 import { runClickhouse } from './runClickhouse';
 import { runNginx } from './runNginx';
 import { runCoolify } from './runCoolify';
@@ -60,10 +64,14 @@ export const NODE_RUNNERS: Record<NodeType, NodeRunner> = {
   dispatcharr: runDispatcharr,
   gametracker: runGameTracker,
   immich: runImmich,
+  stirling: runStirling,
   clickhouse: runClickhouse,
   nginx: runNginx,
   coolify: runCoolify,
   pbs: runPbs,
+  frigate: runFrigate,
+  jellyfin: runJellyfin,
+  giteamirror: runGiteaMirror,
   ping: runPing,
   doc: runDoc,
   update: runUpdate,

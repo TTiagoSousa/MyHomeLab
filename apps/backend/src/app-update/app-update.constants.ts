@@ -82,6 +82,7 @@ export const FROM_BOARD: Partial<Record<BoardStatus, AppUpdateStatus>> = {
   ready: AppUpdateStatus.READY,
   waiting: AppUpdateStatus.WAITING,
   later: AppUpdateStatus.LATER,
+  recheck: AppUpdateStatus.LATER,
   cancelled: AppUpdateStatus.CANCELLED,
   verifying: AppUpdateStatus.VERIFYING,
   done: AppUpdateStatus.DONE,

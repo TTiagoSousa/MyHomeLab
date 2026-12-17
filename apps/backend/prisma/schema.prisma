@@ -44,6 +44,7 @@ enum ConnectionProvider {
   TPLINK_ROUTER
   CUSTOM_APP
   PBS
+  FRIGATE
 }
 
 // Onde é que o serviço corre. Serve para separar o que é do lab do que é de terceiros —
@@ -2369,6 +2370,9 @@ model AgentSchedule {
   notify            Boolean             @default(true) // avisa (notificações) quando há algo a dizer
   /// A resposta de cada vez fica numa conversa nova do Jarvis (ex.: um resumo diário).
   toChat            Boolean             @default(false)
+  /// "Pode instalar": ele deu o sim às instalações das atualizações em Ready to update
+  /// (preparar, correr, verificar e instalar peças do Home Assistant). Só ele o liga.
+  installs          Boolean             @default(false)
   tags              String[]            @default([]) // etiquetas para filtrar (minúsculas)
   nextRunAt         DateTime?
   createdBy         String              @default("user") // "user" ou a chave do agente

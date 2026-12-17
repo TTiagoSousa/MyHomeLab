@@ -261,12 +261,11 @@ servers that do not belong to a connected app. Five come built in, created the f
 opened and given to the agents that have `trek_*` tools: Kiwi.com for flights
 (`https://mcp.kiwi.com`, only `search-flight`; `feedback-to-devs` stays off) Trivago for hotels
 (`https://mcp.trivago.com/mcp`) and Blue Pillow for any kind of stay with the price on each booking site
-(`https://mcp.b2a.bluepillow.com`, the five search tools; `get_anonymous_key` stays off), Direct Hotels for each hotel's own booking site (no prices; `suggest_hotel` stays off) and OKstays for hotels ranked by guest-reported comfort; none needs an account or a key. Two more are
-self-hosted (`selfHosted`): Nextcloud (the community `nextcloud-mcp-server`, with the Nextcloud address,
-user and app password set there) and Forgejo (the community `forgejo-mcp`, with the Forgejo address and an
-access token set there). The user runs them on their own machine, so they are created turned off, with no
-address, and given to Jarvis (`ceo`). Its address can be changed, it cannot be turned on without one, and the first
-time the server answers only the tools it marks read-only are allowed. The user can add any other
+(`https://mcp.b2a.bluepillow.com`, the five search tools; `get_anonymous_key` stays off), Direct Hotels for each hotel's own booking site (no prices; `suggest_hotel` stays off) and OKstays for hotels ranked by guest-reported comfort; none needs an account or a key. A built-in
+can be self-hosted (`selfHosted`, none today): created turned off, with no address, and given to Jarvis
+(`ceo`); its address can be changed, it cannot be turned on without one, and the first time the server answers
+only the tools it marks read-only are allowed. Built-ins that were dropped (`REMOVED_BUILTIN_MCPS`: the old
+Nextcloud, Forgejo and Jellyfin ones) are deleted from every user the next time the list is opened. The user can add any other
 remote MCP by address, with an optional key (sent as Bearer, stored encrypted; changing the address to another host
 without typing the key again drops the stored key, so it never reaches the new host). Each server has the
 agents that use it, the allowed tools (read from the server with *Test connection*; only those run,
@@ -379,14 +378,25 @@ change a project, client, task or tag (write). It never deletes. Times are taken
 user's time zone (from `/users/me`) and sent in UTC. The **Timekeeper** template (`timekeeper`) has
 them. solidtime does not report its installed version, so it has no new-version alerts.
 
-**Stirling-PDF** has an official MCP (`/mcp`, `X-API-KEY`), but it is in the paid (proprietary) part and
-only answers when the server has `mcp.enabled`. So the base is its REST API: the `stirling_*` tools
+**Stirling-PDF** has an official MCP (`/mcp`, streamable HTTP), off by default and in OAuth mode by
+default. Connecting with an admin key turns it on (`mcp.enabled: true`, `mcp.auth.mode: apikey` through
+`PUT /api/v1/admin/settings`, then `POST /api/v1/admin/settings/restart`); the app page has a **Turn on
+MCP** button for existing connections and shows why it is not answering (off, OAuth, down). The REST
+API stays as the base: the `stirling_*` tools
 read the operations from Stirling's own OpenAPI (`/v1/api-docs`), run any of them as multipart with
-files taken from Paperless (`paperless_id`), Nextcloud (`nextcloud_path`) or an earlier result (kept 2
-hours, for chaining), and save the output as a new Paperless document or Nextcloud file — never over the
-original. Admin keys also read and change the server settings (`/api/v1/admin/settings`, preview first,
-secrets refused). On Claude Code, when the MCP answers, it is also connected directly
-(`stirlingDirect`, `mcp__stirling__*`, read-only tools only outside chat or with read access).
+files taken from the chat (`chat_file`, a file the user sent), Paperless (`paperless_id`), Nextcloud
+(`nextcloud_path`) or an earlier result (kept 2 hours, for chaining), and hand the output back in the chat
+(`save.chat`, below the answer) or save it as a new Paperless document or Nextcloud file — never over the
+original. Jarvis has them too (no settings), so a PDF sent in the chat can be changed right there. Admin keys also read and change the server settings (`/api/v1/admin/settings`, preview first,
+secrets refused). On Claude Code, when the MCP answers, it is connected directly
+(`stirlingDirect`, `mcp__stirling__*`, read-only tools only outside chat or with read access) and, like
+TREK and openGym, it replaces `stirling_operations`, `stirling_describe` and `stirling_run`: operations
+run through the MCP's own tools. Files cross over through a bridge that only exists with the MCP:
+`stirling_file_in` puts a chat, Paperless, Nextcloud or earlier-result file on Stirling
+(`stirling_upload`, base64) and returns its `fileId`; `stirling_file_out` fetches a result by `fileId`
+(`stirling_download`, up to Stirling's inline limit) and hands it back in the chat or saves it to
+Paperless or Nextcloud, named after the original file (Stirling names results by their `fileId`). Without the MCP the REST tools stay as they are (`stirling_run` also takes the
+MCP's short names, `compress-pdf`).
 
 **Plane** (`plane`, Jarvis): projects, states, labels and work items through the v1 API (`X-API-Key`,
 workspace slug stored per connection); search, create, update and comment. Plane Community has no

@@ -102,6 +102,8 @@ Nodes: `{ id, kind (internet|router|extender|switch|server|guest|app|device|cust
 | GET | `/user/me` | JWT | Current user |
 | GET | `/user` | ADMIN | List users |
 | POST | `/user` | ADMIN | Create a user (public registration is closed after the first) |
+| GET | `/user/me/reset` | JWT | What "Reset everything" would delete (counts) |
+| POST | `/user/me/reset` | JWT (session only) | "Reset everything": `{ confirm: "APAGAR", password }` deletes all of the caller's data and keeps only the account (same id, password and session); 403 on a wrong password, 409 while one of their updates, schedules or workflows is running. External services are not touched |
 
 ## Service catalogue · `/category`, `/service`
 
@@ -152,7 +154,8 @@ Nodes: `{ id, kind (internet|router|extender|switch|server|guest|app|device|cust
 | POST | `/connected-account/solidtime` | JWT | Connect solidtime with a personal API token (one organisation per connection) |
 | GET | `/connected-account/:id/solidtime-status` | JWT | solidtime user, organisation and role, running timer, last 7 days, projects and clients |
 | POST | `/connected-account/stirling` | JWT | Connect Stirling-PDF with an API key |
-| GET | `/connected-account/:id/stirling-status` | JWT | Stirling-PDF operations (and how many are disabled), admin key, MCP tools and version |
+| GET | `/connected-account/:id/stirling-status` | JWT | Stirling-PDF operations (and how many are disabled), admin key, MCP tools (or why not: `mcpReason`, `mcpError`) and version |
+| POST | `/connected-account/:id/stirling-mcp` | JWT | Turn on Stirling-PDF's MCP with the API key (admin key) and restart it |
 | POST | `/connected-account/custom-app` | JWT | Add a custom app: `{ displayName, baseUrl (http/https), serverConnectionId, guestVmid? }`, or `{ displayName, baseUrl, hostAccountId, hostResourceUuid?, hostResourceName? }` for an app that runs inside one of the user's Coolify accounts: the server and guest are copied from that Coolify (400 when it has no server yet) and it is marked as installed by it. When that Coolify later moves, the custom apps it hosts that were on the same server and guest move with it. No credentials and no version check; the address is kept in `baseUrl`, so the app gets a service monitor (the same address again only renames it) |
 | POST | `/connected-account/plane` | JWT | Connect Plane with a personal token and a workspace |
 | GET | `/connected-account/:id/plane-status` | JWT | Plane user, workspace, edition, projects and version |
@@ -166,6 +169,8 @@ Nodes: `{ id, kind (internet|router|extender|switch|server|guest|app|device|cust
 | GET | `/connected-account/:id/coolify-status` | JWT | Current Coolify state: team, servers and unreachable ones, projects, resource counts, unhealthy resources, MCP tool count, version |
 | POST | `/connected-account/pbs` | JWT | Connect a Proxmox Backup Server (`baseUrl`, `tokenId` as `user@realm!name`, `tokenSecret`, optional `fingerprint` — the SHA-256 of a self-signed certificate, the only certificate trusted —, `displayName` and location) |
 | GET | `/connected-account/:id/pbs-status` | JWT | Current PBS state: version, latest version, token id, datastores with space, server uptime/CPU/memory (null when the token cannot read it) |
+| POST | `/connected-account/frigate` | JWT | Connect Frigate (`baseUrl`; optional `username` and `password` for the authenticated port 8971 — leave them empty on the internal port 5000 —, `displayName` and location); the same address takes the new login |
+| GET | `/connected-account/:id/frigate-status` | JWT | Current Frigate state: cameras with FPS, detectors with inference speed, uptime, version and latest version |
 | GET | `/connected-account/:id/coolify-resources` | JWT | Read-only list of the Coolify's applications, services and databases `[{ uuid, name, kind }]`, for "Where it runs → Installed by" |
 | POST | `/connected-account/nginx-proxy-manager` | JWT | Connect a Nginx Proxy Manager (`baseUrl`, `email`, `password`, optional `displayName` and location) |
 | GET | `/connected-account/:id/nginx-proxy-manager-status` | JWT | Current state: user, host counts, disabled and nginx-error hosts, certificates and those expiring within 30 days, version |
@@ -445,6 +450,7 @@ The update lifecycle itself is driven by the board and the agents' tools; see
 
 | Method | Path | Purpose |
 |---|---|---|
+| GET | `/board/stream` | Live board changes (SSE): one event `{ at }` each time a task, comment, column or project of the user changes (from the page, an agent, a workflow or a timer); the Projects board and the task page read again |
 | GET | `/board/attention` | What on the board is waiting for the user |
 | GET | `/board/projects` | Projects with columns, modules and cycles (creates the updates project on first use) |
 | POST | `/board/projects` | Create a project |
@@ -522,6 +528,27 @@ The update lifecycle itself is driven by the board and the agents' tools; see
 | PUT | `/calendar-sync/groups/:id` | Update a sync group |
 | DELETE | `/calendar-sync/groups/:id` | Remove a sync group (no events are deleted) |
 | POST | `/calendar-sync/run` | Sync now |
+
+## Email · `/mail`
+
+The **Email** page reads and changes the Gmail mailbox of the user's connected Gmail accounts (active
+ones only; another user's or a disconnected account answers 404). `accountId` is optional on the
+reads: without it, every account.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/mail/unread` | Unread conversations in the inbox, summed (`{ unread, accounts }`, one request per account — the menu badge) |
+| GET | `/mail/labels` | Per account: folders (`INBOX`, `STARRED`, `IMPORTANT`, `SENT`, `DRAFT`, `SPAM`, `TRASH`) with `threadsUnread` / `threadsTotal`, and user labels with colour; a user label's numbers are `null` until counted (cached for a minute; any change made here drops the cache) |
+| GET | `/mail/labels/counts?items=<accountId>:<labelId>,…` | `threadsUnread` / `threadsTotal` of up to 150 user labels (the ones shown), 8 at a time, cached for 3 minutes |
+| GET | `/mail/overview` | `unread` (inbox), `today` (inbox since midnight in Lisbon), `starred`, and the 5 user labels with the most unread among those already counted |
+| GET | `/mail/threads` | A page of conversations: `labelId` (a folder or label id; `ALL` = all mail) or `labelName` (a user label by name, for several accounts), `q` (Gmail search syntax), `cursor`. 20 per page; several accounts are merged by date and the opaque `cursor` remembers where each account is. `errors` lists accounts that failed (the others still come) |
+| GET | `/mail/:accountId/threads/:threadId` | The whole conversation: each message with headers, text, HTML and attachments. Opening marks it read (`?markRead=false` does not) |
+| GET | `/mail/:accountId/messages/:messageId/attachments/:attachmentId` | An attachment (`?filename=&mimeType=`); images and PDF open inline, anything else downloads (`nosniff`) |
+| POST | `/mail/modify` | `{ threads: [{ accountId, threadId }], action, addLabelIds?, removeLabelIds? }` — `archive`, `inbox`, `read`, `unread`, `star`, `unstar`, `trash`, `untrash` (Gmail trash, 30 days, never deleted for good), `spam`, `notSpam`, `labels`. Returns `{ changed, failed }` |
+| POST | `/mail/:accountId/send` | Multipart: `to`, `cc?`, `bcc?`, `subject`, `text`, `replyToMessageId?` (same conversation, with `In-Reply-To`/`References`), `forwardMessageId?` + `forwardAttachments?`, and the files in `files` (up to 20, 25 MB in total). Sent with Gmail's multipart upload; `From` is always the account |
+| POST | `/mail/:accountId/labels` | Create a label (`name`, `color?` from Gmail's palette) |
+| PATCH | `/mail/:accountId/labels/:labelId` | Rename or recolour a label |
+| DELETE | `/mail/:accountId/labels/:labelId` | Delete a label (the emails stay) |
 
 ## Notifications · `/notifications`
 

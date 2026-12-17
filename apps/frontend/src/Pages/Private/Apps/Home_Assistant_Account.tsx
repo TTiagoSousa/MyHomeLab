@@ -17,6 +17,7 @@ import App_Linked_Cards from './App_Linked_Cards';
 import { appSettingsItems, type App_Panel } from './appSettingsItems';
 import App_Location_Panel from './App_Location_Panel';
 import App_Remove_Account from './App_Remove_Account';
+import Home_Assistant_Account_Modal from '../../../Components/Modals/Home_Assistant_Account_Modal/Home_Assistant_Account_Modal';
 import Linked_Docs from '../../../Components/Linked_Docs/Linked_Docs';
 import Agent_Access from '../../../Components/Agent_Access/Agent_Access';
 import Update_Attempts from '../../../Components/Update_Attempts/Update_Attempts';
@@ -31,6 +32,7 @@ const Home_Assistant_Account = () => {
   const { status, loading: checking, error, fetchStatus } = useHomeAssistantStatus(accountId);
   const { deleteConnectedAccount, loading: removing } = useConnectedAccount();
   const [panel, setPanel] = useState<App_Panel | null>(null);
+  const [replacing, setReplacing] = useState(false);
   const [linkedVersion, setLinkedVersion] = useState(0);
 
   const account = connectedAccounts.find((item) => item.id === accountId);
@@ -47,7 +49,7 @@ const Home_Assistant_Account = () => {
     setPanel(null);
   };
 
-  const menuItems = appSettingsItems(t, setPanel, { accountHint: t('apps.homeAssistant.credentialsHint') });
+  const menuItems = appSettingsItems(t, setPanel, { accountHint: t('apps.homeAssistant.credentialsHint'), onReplace: () => setReplacing(true) });
 
   return (
     <div className='Apps'>
@@ -135,6 +137,11 @@ const Home_Assistant_Account = () => {
               onCheck={() => void fetchStatus()}
               removing={removing}
               onDisconnect={disconnect}
+              actions={
+                <button type='button' onClick={() => setReplacing(true)}>
+                  {t('apps.homeAssistant.replaceToken')}
+                </button>
+              }
               details={
                 status && (
                   <>
@@ -158,6 +165,18 @@ const Home_Assistant_Account = () => {
           {panel === 'location' && <App_Location_Panel account={account} onSaved={fetchConnectedAccounts} />}
           {panel === 'remove' && <App_Remove_Account name={name} removing={removing} onCancel={closePanel} onConfirm={disconnect} />}
         </App_Modal>
+      )}
+
+      {replacing && (
+        <Home_Assistant_Account_Modal
+          initialUrl={account?.appBaseUrl ?? ''}
+          onClose={() => setReplacing(false)}
+          onSaved={() => {
+            setReplacing(false);
+            fetchConnectedAccounts();
+            void fetchStatus();
+          }}
+        />
       )}
     </div>
   );

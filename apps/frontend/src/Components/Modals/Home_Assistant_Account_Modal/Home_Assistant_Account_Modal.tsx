@@ -9,14 +9,15 @@ import Modal_Shell from '../Modal_Shell/Modal_Shell';
 interface Home_Assistant_Account_Modal_Props {
   onClose: () => void;
   onSaved: () => void;
+  initialUrl?: string;
 }
 
-const Home_Assistant_Account_Modal = ({ onClose, onSaved }: Home_Assistant_Account_Modal_Props) => {
+const Home_Assistant_Account_Modal = ({ onClose, onSaved, initialUrl = '' }: Home_Assistant_Account_Modal_Props) => {
   const { t } = useTranslation('addons');
   const [displayName, setDisplayName] = useState('');
   const [serverId, setServerId] = useState('');
   const [vmid, setVmid] = useState('');
-  const [baseUrl, setBaseUrl] = useState('');
+  const [baseUrl, setBaseUrl] = useState(initialUrl);
   const [token, setToken] = useState('');
   const { createHomeAssistantAccount, loading } = useConnectedAccount();
 

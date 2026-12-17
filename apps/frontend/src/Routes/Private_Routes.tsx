@@ -17,7 +17,7 @@ const Private_Routes = () => {
       <Route path='MyHomeLab/Assistant' element={ <Private_Page.Assistant /> } />
       <Route path='MyHomeLab/Assistant/Settings' element={ <Private_Page.AssistantSettings /> } />
       <Route path='MyHomeLab/Assistant/Workflow' element={ <Private_Page.AgentsWorkflow /> } />
-      <Route path='MyHomeLab/Email' element={ <Navigate to='/MyHomeLab/Apps/Gmail' replace /> } />
+      <Route path='MyHomeLab/Email' element={ <Private_Page.Mail /> } />
       <Route path='MyHomeLab/Email/:accountId' element={ <Private_Page.LegacyEmailRedirect to='rules' /> } />
       <Route path='MyHomeLab/Email/:accountId/proposals' element={ <Private_Page.LegacyEmailRedirect to='account' /> } />
       <Route path='MyHomeLab/Health' element={ <Private_Page.Health /> } />
@@ -121,6 +121,8 @@ const Private_Routes = () => {
       <Route path='MyHomeLab/Apps/Coolify/:accountId' element={ <Private_Page.CoolifyAccount /> } />
       <Route path='MyHomeLab/Apps/PBS' element={ <Private_Page.PbsAccounts /> } />
       <Route path='MyHomeLab/Apps/PBS/:accountId' element={ <Private_Page.PbsAccount /> } />
+      <Route path='MyHomeLab/Apps/Frigate' element={ <Private_Page.FrigateAccounts /> } />
+      <Route path='MyHomeLab/Apps/Frigate/:accountId' element={ <Private_Page.FrigateAccount /> } />
       <Route path='MyHomeLab/Apps/Dispatcharr' element={ <Private_Page.DispatcharrAccounts /> } />
       <Route path='MyHomeLab/Apps/Dispatcharr/:accountId' element={ <Private_Page.DispatcharrAccount /> } />
       <Route path='MyHomeLab/Apps/Jellyfin' element={ <Private_Page.JellyfinAccounts /> } />

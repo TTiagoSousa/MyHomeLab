@@ -9,6 +9,8 @@ export interface StirlingStatus {
   disabled: number | null;
   isAdmin: boolean;
   mcpTools: number | null;
+  mcpReason: 'off' | 'auth' | 'down' | null;
+  mcpError: string | null;
   version: string | null;
   latestVersion: string | null;
   latestUrl: string | null;

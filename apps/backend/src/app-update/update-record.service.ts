@@ -12,7 +12,7 @@ import { normalizeText } from 'src/docs/helpers/docText';
 import { BoardService } from 'src/board/board.service';
 import { NotificationService } from 'src/notification/notification.service';
 import { TodoService } from 'src/todo/todo.service';
-import { updatesBoard } from './task-board/taskBoard';
+import { BoardStatus, updatesBoard } from './task-board/taskBoard';
 import { UpdateAttemptService } from './update-attempt.service';
 import {
   BOARD_STATUS,
@@ -26,6 +26,7 @@ import { readSetting } from './helpers/readSetting';
 import { answeredNote, replyTodoSubject } from './helpers/replyTodo';
 import { LogMessage, logContent, logTitle } from './helpers/logContent';
 import { archiveStudy } from './helpers/pastStudies';
+import { columnFits, statusColumns } from './helpers/statusColumns';
 import {
   ensureDocFolder,
   serverLogFolder,
@@ -85,7 +86,8 @@ export class UpdateRecordService {
     update: AppUpdate,
     data: Prisma.AppUpdateUncheckedUpdateInput,
     event?: string,
-    options: { links?: boolean } = {},
+    /** `columns`: para onde vai a tarefa se o estado mudar (em vez das do estado). */
+    options: { links?: boolean; columns?: BoardStatus[] } = {},
   ) {
     // O histórico lê-se da base de dados e não do objeto recebido: esse pode ter
     // sido lido antes (uma instalação longa) e apagava as notas escritas entretanto.
@@ -148,12 +150,16 @@ export class UpdateRecordService {
       return created ?? saved;
     }
     try {
-      // A coluna é dele (e dos workflows): o estado da atualização já não a muda.
       await target.board.updateTask(target.projectId, saved.boardTaskId, {
         title: taskTitle(saved),
         description: taskDescription(saved),
         ...taskDates(saved),
       });
+      // A tarefa acompanha o estado (ex.: instalada → Verifying → Done), a não ser que já
+      // esteja numa coluna que sirva para ele.
+      if (saved.status !== update.status) {
+        await this.followStatus(saved, update.status, options.columns);
+      }
       if (event)
         await target.board.comment(target.projectId, saved.boardTaskId, event);
       // Cancelada a atualização, os passos à mão dela que ainda estão abertos também se cancelam.
@@ -374,6 +380,86 @@ export class UpdateRecordService {
         },
       });
     }
+  }
+
+  /** A tarefa passa para a coluna do estado novo, se a de agora não servir para ele. */
+  private async followStatus(
+    update: AppUpdate,
+    before: AppUpdateStatus,
+    columns?: BoardStatus[],
+  ) {
+    if (!update.boardTaskId) return;
+    const task = await this.prisma.boardTask.findUnique({
+      where: { id: update.boardTaskId },
+      select: { state: { select: { key: true } } },
+    });
+    if (!task) return;
+    if (columns) {
+      if (!columns.includes(task.state.key as BoardStatus))
+        await this.moveToColumn(update, columns);
+      return;
+    }
+    if (columnFits(task.state.key, update.status)) return;
+    await this.moveToColumn(update, statusColumns(update.status, before));
+  }
+
+  /**
+   * Põe a tarefa na primeira destas colunas que o projeto tiver (pela ligação). É o
+   * MyHomeLab que a move, por isso não conta como uma mudança dele no quadro.
+   */
+  private async moveToColumn(update: AppUpdate, keys: BoardStatus[]) {
+    if (!update.boardTaskId) return;
+    const project = await this.board.ensureUpdatesProject(update.userId);
+    const key = keys.find((item) =>
+      project.states.some((state) => state.key === item),
+    );
+    if (!key) return;
+    await this.board
+      .updateTask(
+        update.userId,
+        update.boardTaskId,
+        { stateKey: key },
+        'MyHomeLab',
+      )
+      .catch((error) => this.boardFailed(update.id, error));
+  }
+
+  /**
+   * Põe a tarefa da atualização no topo da coluna onde está: é a primeira que o "Pegar a
+   * próxima da coluna" leva. O agente usa-o depois de ver a lista inteira.
+   */
+  async queueFirst(update: UpdateWithAccount, reason: string): Promise<string> {
+    const label = `${updateLabel(update)} ${update.toVersion}`;
+    if (!update.boardTaskId)
+      return `A ${label} ainda não tem tarefa no quadro.`;
+    const task = await this.prisma.boardTask.findFirst({
+      where: { id: update.boardTaskId, userId: update.userId },
+      select: { stateId: true, state: { select: { name: true } } },
+    });
+    if (!task) return `A tarefa da ${label} já não existe no quadro.`;
+    const first = await this.prisma.boardTask.findFirst({
+      where: {
+        userId: update.userId,
+        stateId: task.stateId,
+        id: { not: update.boardTaskId },
+      },
+      orderBy: [{ position: 'asc' }, { number: 'desc' }],
+      select: { id: true },
+    });
+    if (first) {
+      await this.board.updateTask(
+        update.userId,
+        update.boardTaskId,
+        { beforeId: first.id },
+        'MyHomeLab',
+      );
+    }
+    await this.save(
+      update,
+      {},
+      `⬆ Posta no topo de «${task.state.name}»: é a próxima a tratar.${reason.trim() ? ` ${reason.trim()}` : ''}`,
+    );
+    return `A ${label}${update.boardTaskKey ? ` (${update.boardTaskKey})` : ''} está no topo de «${task.state.name}»: é a próxima que o workflow pega.`;
   }
 
   private async boardTarget(userId: string) {

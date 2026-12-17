@@ -34,7 +34,7 @@ export async function refreshStirlingAccount(
         .settings('system')
         .then(() => true)
         .catch(() => false),
-      client.mcpTools(),
+      client.mcpProbe(),
     ]);
     const current =
       isAdmin !== account.isAdmin
@@ -48,7 +48,9 @@ export async function refreshStirlingAccount(
         ? Object.values(disabled).filter((enabled) => enabled === false).length
         : null,
       isAdmin,
-      mcpTools: mcp ? mcp.length : null,
+      mcpTools: 'tools' in mcp && mcp.tools.length ? mcp.tools.length : null,
+      mcpReason: 'reason' in mcp ? mcp.reason : null,
+      mcpError: 'detail' in mcp ? mcp.detail : null,
     };
   } catch (error) {
     throw new BadRequestException(

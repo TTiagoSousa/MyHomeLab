@@ -1,0 +1,49 @@
+.Settings .Settings_section.Settings_danger{
+  border-color: var(--danger-color);
+
+  .Settings_section_title{ color: var(--danger-color); }
+
+  .Settings_danger_row{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 16px;
+    border: 1px solid var(--danger-color);
+    border-radius: var(--ctrl-radius);
+  }
+
+  .Settings_danger_text{
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    font-size: 13px;
+    color: var(--text-soft);
+
+    strong{ color: var(--text-main); }
+  }
+
+  .Settings_danger_button{
+    flex-shrink: 0;
+    height: 36px;
+    padding: 0 16px;
+    border: 1px solid var(--danger-color);
+    border-radius: var(--ctrl-radius);
+    background: var(--danger-color);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover{ filter: brightness(1.08); }
+    &:focus-visible{ outline: 2px solid var(--danger-color); outline-offset: 2px; }
+  }
+
+  @media (max-width: 640px) {
+    .Settings_danger_row{
+      flex-direction: column;
+      align-items: stretch;
+    }
+  }
+}

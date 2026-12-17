@@ -22,6 +22,11 @@
     "day": "Día",
     "list": "Lista"
   },
+  "dayPanel": {
+    "empty": "No hay nada este día.",
+    "new": "+ Nuevo evento este día",
+    "back": "Volver al día"
+  },
   "empty": {
     "list": "Nada programado en los próximos 60 días."
   },

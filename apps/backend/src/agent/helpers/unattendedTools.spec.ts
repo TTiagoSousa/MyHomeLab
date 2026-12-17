@@ -153,7 +153,10 @@ describe('um workflow corre com menos do que um disparo', () => {
     for (const tool of ['update_run', 'update_prepare', 'ha_update_install']) {
       expect(unattendedBlock(tool, {}, 'workflow', true)).toMatch(/Recusado/);
       expect(unattendedBlock(tool, {}, 'workflow', true, true)).toBeNull();
-      expect(unattendedBlock(tool, {}, 'schedule', true, true)).toMatch(
+      // Um disparo com "Pode instalar" também (o update_run só corre as de Ready to update).
+      expect(unattendedBlock(tool, {}, 'schedule', true)).toMatch(/Recusado/);
+      expect(unattendedBlock(tool, {}, 'schedule', true, true)).toBeNull();
+      expect(unattendedBlock(tool, {}, 'study', true, true)).toMatch(
         /Recusado/,
       );
     }

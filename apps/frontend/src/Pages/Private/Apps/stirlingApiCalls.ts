@@ -22,14 +22,14 @@ export const STIRLING_USED_CALLS: Stirling_Api_Call[] = [
   { id: 'operation', method: 'POST', path: '/api/v1/{operação}', access: 'user', write: true, usedBy: ['assistant'] },
   { id: 'settings', method: 'GET', path: '/api/v1/admin/settings', access: 'admin', usedBy: ['connect', 'status', 'assistant'] },
   { id: 'settingsDelta', method: 'GET', path: '/api/v1/admin/settings/delta', access: 'admin', usedBy: ['assistant'] },
-  { id: 'settingsUpdate', method: 'PUT', path: '/api/v1/admin/settings', access: 'admin', write: true, usedBy: ['assistant'] },
+  { id: 'settingsUpdate', method: 'PUT', path: '/api/v1/admin/settings', access: 'admin', write: true, usedBy: ['connect', 'assistant'] },
+  { id: 'restart', method: 'POST', path: '/api/v1/admin/settings/restart', access: 'admin', write: true, usedBy: ['connect'] },
   { id: 'mcp', method: 'POST', path: '/mcp', access: 'user', usedBy: ['status', 'assistant'] },
   { id: 'releases', method: 'GET', path: 'api.github.com/repos/Stirling-Tools/Stirling-PDF/releases', access: 'github', usedBy: ['updates'] },
 ];
 
 export const STIRLING_POSSIBLE_CALLS: Stirling_Api_Call[] = [
   { id: 'pipeline', method: 'POST', path: '/api/v1/pipeline/handleData', access: 'user', write: true, usedBy: [] },
-  { id: 'restart', method: 'POST', path: '/api/v1/admin/settings/restart', access: 'admin', write: true, usedBy: [] },
   { id: 'users', method: 'GET', path: '/api/v1/user/admin/users', access: 'admin', usedBy: [] },
   { id: 'audit', method: 'GET', path: '/api/v1/audit/data', access: 'admin', usedBy: [] },
 ];

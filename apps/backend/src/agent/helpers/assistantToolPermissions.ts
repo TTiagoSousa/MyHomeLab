@@ -125,6 +125,7 @@ const FIXED: Record<string, Requirement> = {
   pbs_backups: read('updates'),
   update_list_new: read('updates'),
   update_start: write('updates'),
+  update_queue_first: write('updates'),
   update_cron_list: read('updates'),
   update_cron_set: write('updates'),
   update_known_issues: read('updates'),
@@ -241,6 +242,8 @@ const FIXED: Record<string, Requirement> = {
   stirling_results: read('stirling'),
   stirling_settings: read('stirling'),
   stirling_run: write('stirling'),
+  stirling_file_in: read('stirling'),
+  stirling_file_out: write('stirling'),
   stirling_set_settings: write('stirling'),
   plane_overview: read('plane'),
   plane_project: read('plane'),
@@ -436,7 +439,8 @@ const HEALTH_SUMMARY: Requirement[] = [
 const HEALTH_AREAS = [...new Set(Object.values(HEALTH_AREA))];
 
 /**
- * O que a chamada faz noutras áreas além da sua: o stirling_run lê e grava no Paperless
+ * O que a chamada faz noutras áreas além da sua: o stirling_run (e a ponte do MCP,
+ * stirling_file_in/out) lê e grava no Paperless
  * e no Nextcloud, o update_run corre comandos como root no servidor e os passos de um
  * workflow criado ou mudado pelo Jarvis correm depois com as mesmas permissões.
  */
@@ -446,11 +450,19 @@ function otherAreas(toolName: string, input: unknown): Requirement[] {
   if (toolName === 'workflow_create' || toolName === 'workflow_update') {
     return workflowNodeEffects(fields.nodes).requirements;
   }
-  if (toolName !== 'stirling_run') return [];
+  if (
+    toolName !== 'stirling_run' &&
+    toolName !== 'stirling_file_in' &&
+    toolName !== 'stirling_file_out'
+  )
+    return [];
   const extra: Requirement[] = [];
-  const inputs = Array.isArray(fields.inputs)
-    ? (fields.inputs as Record<string, unknown>[])
-    : [];
+  const inputs =
+    toolName === 'stirling_file_in'
+      ? [fields]
+      : Array.isArray(fields.inputs)
+        ? (fields.inputs as Record<string, unknown>[])
+        : [];
   if (inputs.some((item) => item?.paperless_id !== undefined)) {
     extra.push(read('paperless'));
   }

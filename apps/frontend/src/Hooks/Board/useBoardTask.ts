@@ -4,6 +4,7 @@ import http from "../../Service/httpService";
 import { useAlert } from "../../Contexts/Alert_Context";
 import i18n from "../../i18n";
 import { boardErrorMessage } from "./useBoardProjects";
+import { useBoardLive } from "./useBoardLive";
 import type { TaskDetail, TaskPayload } from "./boardTypes";
 
 const REFRESH_MS = 8000;
@@ -15,6 +16,7 @@ export const useBoardTask = (taskId: string | undefined) => {
   const [error, setError] = useState('');
   const [checkedAt, setCheckedAt] = useState(0);
   const { setAlert } = useAlert();
+  const changes = useBoardLive();
 
   const fetchTask = async () => {
     if (!taskId) return;
@@ -34,6 +36,10 @@ export const useBoardTask = (taskId: string | undefined) => {
     setLoading(true);
     fetchTask();
   }, [taskId]);
+
+  useEffect(() => {
+    if (changes) fetchTask();
+  }, [changes]);
 
   useEffect(() => {
     const running = task?.schedules.some((schedule) => schedule.runs[0]?.status === 'RUNNING' || (schedule.enabled && schedule.nextRunAt && new Date(schedule.nextRunAt) <= new Date()));

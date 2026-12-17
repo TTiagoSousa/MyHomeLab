@@ -849,6 +849,20 @@ export const TOOL_CATALOG: ToolDescriptor[] = [
     'a ver as definições do Stirling-PDF',
   ),
   tool(
+    'stirling_file_in',
+    'stirling',
+    'stirling',
+    'read',
+    'a pôr um ficheiro no Stirling-PDF',
+  ),
+  tool(
+    'stirling_file_out',
+    'stirling',
+    'stirling',
+    'write',
+    'a trazer um PDF do Stirling-PDF',
+  ),
+  tool(
     'stirling_run',
     'stirling',
     'stirling',
@@ -1836,6 +1850,13 @@ export const TOOL_CATALOG: ToolDescriptor[] = [
     'updates',
     'write',
     'a abrir uma atualização',
+  ),
+  tool(
+    'update_queue_first',
+    'updates',
+    'updates',
+    'write',
+    'a pôr uma atualização no topo da coluna',
   ),
   tool(
     'update_cron_list',

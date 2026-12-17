@@ -32,6 +32,7 @@ import { DocsModule } from './docs/docs.module';
 import { TodoModule } from './todo/todo.module';
 import { TodoSyncModule } from './todo-sync/todo-sync.module';
 import { CalendarModule } from './calendar/calendar.module';
+import { MailModule } from './mail/mail.module';
 import { CalendarSyncModule } from './calendar-sync/calendar-sync.module';
 import { BoardModule } from './board/board.module';
 import { GoogleDriveModule } from './google-drive/google-drive.module';
@@ -76,6 +77,7 @@ import { McpServerModule } from './mcp-server/mcp-server.module';
     TodoModule,
     TodoSyncModule,
     CalendarModule,
+    MailModule,
     CalendarSyncModule,
     BoardModule,
     GoogleDriveModule,

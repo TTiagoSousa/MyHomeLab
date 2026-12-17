@@ -29,7 +29,7 @@ export function studyRequest(update: UpdateWithAccount): string {
     (update.account
       ? '. Segue "Atualizações das apps e do Proxmox – como funcionam" e as regras da app (os documentos dela vêm no fim deste pedido e mandam nos pormenores): update_release_notes, ' +
         'update_known_issues, as regras do estudo, e no fim update_save_study. ' +
-        'Os documentos da app vêm no fim deste pedido: segue-os à letra. No fim propões (em next; a atualização fica em Estudo feito e a decisão vem depois): install (pode instalar-se — só risco baixo, sem salto major nem passos à mão, quando as regras passam), recommend (recomendas, mas a decisão é dele: usa-o quando achas que é importante ele decidir), waiting (uma pergunta que só ele responde) ou later. Um salto major ou outra versão melhor não são perguntas: ficam na recomendação. ' +
+        'Os documentos da app vêm no fim deste pedido: segue-os à letra. No fim escolhes em next o que acontece: install (vai para Ready to update e o agente das instalações instala-a sozinho na volta das 02:00; os riscos e os cuidados ficam no estudo para ele), waiting (só para algo extremamente urgente ou grave que só ele pode decidir, com a pergunta) ou later (voltar a estudar daqui a N dias, ex.: à espera de uma correção). Um salto major ou outra versão melhor não são perguntas: ficam no estudo. ' +
         'O que precisa de ser lido ou verificado lê-se e verifica-se agora, no estudo; as decisões dele vão todas numa só pergunta, com as respostas em options (botões A, B, C; a recomendada marcada). ' +
         'O que se resolve com segurança dentro das regras (limpar caches, aumentar o disco de um CT dentro de "Falta espaço") não é pergunta: fica no estudo como o que se faz no início da instalação. Passos à mão (manualSteps) só se forem reais na instalação.'
       : `. É o próprio servidor (o host Proxmox VE de ${update.hostServer?.name ?? 'servidor'}), não uma app: não há snapshot do host. ` +
@@ -37,11 +37,11 @@ export function studyRequest(update: UpdateWithAccount): string {
           ? `São os ${update.hostPackages} pacotes do sistema (o kernel e o resto do Debian) por atualizar, sem o Proxmox VE em si (pve-manager e proxmox-ve): a versão nova dele, se houver, é outra atualização com o seu estudo. Instalam-se só estes pacotes (apt-get install --only-upgrade), nunca o pve-manager; se o apt quiser puxar o Proxmox VE, é um ponto do estudo. ` +
             'Segue as regras do servidor (os documentos dele vêm no fim deste pedido), update_release_notes (a lista dos pacotes, de → para), ' +
             'quais são de segurança, se há kernel ou pacotes do Proxmox (pede reinício?), e no fim update_save_study. ' +
-            'Propõe em next: install (só com risco baixo), recommend (a decisão é dele) ou later. ' +
+            'Escolhe em next: install (vai para Ready to update; quem instala nunca reinicia o nó, pede-lhe o reinício), waiting (só se for extremamente urgente) ou later. ' +
             'Sem passos à mão (manualSteps vazio): o que for preciso depois, como reiniciar, fica escrito no estudo.'
           : 'Segue as regras do servidor (os documentos dele vêm no fim deste pedido), update_release_notes (o changelog do pve-manager), ' +
             'update_known_issues (o fórum e o bugzilla do Proxmox não se conseguem ler: se não vier nada, escreve "não se consegue ver"; não sobe o risco nem bloqueia, e não lhe pedes para ir lá ver), os pacotes por atualizar e se há kernel novo (pede reinício), e no fim update_save_study. ' +
-            'Propõe em next: install (só com risco baixo), recommend (a decisão é dele) ou later. Sem passos à mão (manualSteps vazio).')) +
+            'Escolhe em next: install (vai para Ready to update; quem instala nunca reinicia o nó, pede-lhe o reinício), waiting (só se for extremamente urgente) ou later. Sem passos à mão (manualSteps vazio).')) +
     (update.component && update.account?.provider === 'NEXTCLOUD'
       ? ` É uma app DENTRO do Nextcloud (${update.componentTitle}, id ${update.component}): as notas e as issues são as do repositório dela (a ficha está em ${update.releaseUrl ?? 'https://apps.nextcloud.com'}); segue as regras do Nextcloud (as das apps lá dentro valem, as só do servidor não se aplicam). Instala-se com o occ na máquina do Nextcloud (occ app:update ${update.component}; num CT por pct exec, numa VM por qm guest exec), com snapshot antes, como a app. As apps instaladas veem-se com nextcloud_list_apps, sem comandos na máquina.`
       : '') +
@@ -58,6 +58,6 @@ export function studyRequest(update: UpdateWithAccount): string {
       ? ` Esta app está instalada pelo Coolify (${update.account.hostResourceName ?? update.account.hostResourceUuid ?? 'recurso por indicar'}${update.account.hostResourceUuid ? `, uuid ${update.account.hostResourceUuid}` : ''}): gere-se e atualiza-se pelo Coolify (as ferramentas coolify_*: a imagem ou a versão, as variáveis e o deploy do recurso), não com docker compose ou comandos diretos na máquina.`
       : '') +
     before +
-    ` Durante o estudo não mudas nada: só lês e medes. O estudo acaba sempre em Estudo feito (a única exceção é a versão com menos de ${FRESH_RELEASE_DAYS} dias, lá em cima): não a mudas de coluna nem a instalas, mesmo que proponhas install.`
+    ` Durante o estudo não mudas nada: só lês e medes. O update_save_study põe-na na coluna pelo next (Ready to update, Voltar a estudar mais tarde ou Waiting for reply; a versão com menos de ${FRESH_RELEASE_DAYS} dias é a exceção, lá em cima): não a mudas de coluna nem a instalas.`
   );
 }

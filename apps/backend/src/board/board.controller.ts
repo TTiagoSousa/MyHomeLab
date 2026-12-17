@@ -5,16 +5,19 @@ import {
   Delete,
   Get,
   HttpCode,
+  MessageEvent,
   Param,
   Patch,
   Post,
   Query,
   Req,
+  Sse,
   StreamableFile,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import { Observable, map } from 'rxjs';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Request } from 'express';
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
@@ -55,6 +58,15 @@ export class BoardController {
     private readonly board: BoardService,
     private readonly work: BoardWorkService,
   ) {}
+
+  /**
+   * As mudanças no quadro, ao vivo (SSE): a página dos Projetos volta a ler quando um
+   * agente, um workflow ou outra janela mexe numa tarefa, sem F5.
+   */
+  @Sse('stream')
+  stream(@Req() req: AuthedRequest): Observable<MessageEvent> {
+    return this.board.changesOf(req.user.id).pipe(map((data) => ({ data })));
+  }
 
   /** O que precisa dele: perguntas, disparos que falharam, prazos e tentativas a meio. */
   @Get('attention')

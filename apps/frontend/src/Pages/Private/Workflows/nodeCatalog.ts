@@ -7,9 +7,13 @@ import { forgejoOperation } from './forgejoCatalog';
 import { dispatcharrOperation } from './dispatcharrCatalog';
 import { gameTrackerOperation } from './gametrackerCatalog';
 import { immichOperation } from './immichCatalog';
+import { stirlingOperation } from './stirlingCatalog';
 import { clickhouseOperation } from './clickhouseCatalog';
 import { nginxOperation } from './nginxCatalog';
 import { pbsOperation } from './pbsCatalog';
+import { frigateOperation } from './frigateCatalog';
+import { jellyfinOperation } from './jellyfinCatalog';
+import { giteaMirrorOperation } from './giteaMirrorCatalog';
 import { coolifyOperation } from './coolifyCatalog';
 import type { WorkflowEdge, WorkflowNode, WorkflowNodeConfig, WorkflowNodeType } from '../../../Hooks/Workflows/workflowTypes';
 import type { Workflow_Options } from '../../../Hooks/Workflows/useWorkflowOptions';
@@ -51,10 +55,14 @@ export const NODE_KIND: Record<string, NodeKind> = {
   dispatcharr: 'app',
   gametracker: 'app',
   immich: 'app',
+  stirling: 'app',
   clickhouse: 'app',
   nginx: 'app',
   coolify: 'app',
   pbs: 'app',
+  frigate: 'app',
+  jellyfin: 'app',
+  giteamirror: 'app',
   ping: 'homelab',
   doc: 'homelab',
   update: 'homelab',
@@ -162,7 +170,7 @@ export const updateOperation = (op: unknown) => UPDATE_OPERATIONS.find((item) =>
 
 export const UPDATE_PARTS = ['app', 'system', 'addons', 'hacs', 'firmware', 'other', 'apps'] as const;
 
-export const UPDATE_PROVIDERS = ['', 'HOME_ASSISTANT', 'NEXTCLOUD', 'FORGEJO', 'DISPATCHARR', 'GAMETRACKER'] as const;
+export const UPDATE_PROVIDERS = ['', 'HOME_ASSISTANT', 'NEXTCLOUD', 'FORGEJO', 'DISPATCHARR', 'GAMETRACKER', 'FRIGATE', 'JELLYFIN', 'GITEA_MIRROR'] as const;
 
 export const proxmoxOperation = (op: unknown) => PROXMOX_OPERATIONS.find((item) => item.op === op) ?? PROXMOX_OPERATIONS.find((item) => item.op === 'disks.list')!;
 
@@ -351,6 +359,8 @@ export const nodeOutputs = (node: Pick<WorkflowNode, 'type' | 'config'>): string
       return [...gameTrackerOperation(node.config.operation).outputs];
     case 'immich':
       return [...immichOperation(node.config.operation).outputs];
+    case 'stirling':
+      return [...stirlingOperation(node.config.operation).outputs];
     case 'clickhouse':
       return [...clickhouseOperation(node.config.operation).outputs];
     case 'nginx':
@@ -359,6 +369,12 @@ export const nodeOutputs = (node: Pick<WorkflowNode, 'type' | 'config'>): string
       return [...coolifyOperation(node.config.operation).outputs];
     case 'pbs':
       return [...pbsOperation(node.config.operation).outputs];
+    case 'frigate':
+      return [...frigateOperation(node.config.operation).outputs];
+    case 'jellyfin':
+      return [...jellyfinOperation(node.config.operation).outputs];
+    case 'giteamirror':
+      return [...giteaMirrorOperation(node.config.operation).outputs];
     case 'doc':
       return ['docId', 'title'];
     case 'update':
@@ -380,10 +396,14 @@ export const isWriteNode = (node: Pick<WorkflowNode, 'type' | 'config'>) =>
   (node.type === 'dispatcharr' && dispatcharrOperation(node.config.operation).write) ||
   (node.type === 'gametracker' && gameTrackerOperation(node.config.operation).write) ||
   (node.type === 'immich' && immichOperation(node.config.operation).write) ||
+  (node.type === 'stirling' && stirlingOperation(node.config.operation).write) ||
   (node.type === 'clickhouse' && clickhouseOperation(node.config.operation).write) ||
   (node.type === 'nginx' && nginxOperation(node.config.operation).write) ||
   (node.type === 'coolify' && coolifyOperation(node.config.operation).write) ||
   (node.type === 'pbs' && pbsOperation(node.config.operation).write) ||
+  (node.type === 'frigate' && frigateOperation(node.config.operation).write) ||
+  (node.type === 'jellyfin' && jellyfinOperation(node.config.operation).write) ||
+  (node.type === 'giteamirror' && giteaMirrorOperation(node.config.operation).write) ||
   (node.type === 'ping' && (node.config.notify !== false || node.config.todo !== false)) ||
   (node.type === 'update' && node.config.operation !== 'update.hasMore') ||
   (node.type === 'calendar' && node.config.operation !== 'events.list') ||
@@ -421,10 +441,14 @@ const ID_BASE: Record<string, string> = {
   dispatcharr: 'dispatcharr',
   gametracker: 'gametracker',
   immich: 'immich',
+  stirling: 'stirling',
   clickhouse: 'clickhouse',
   nginx: 'nginx',
   coolify: 'coolify',
   pbs: 'pbs',
+  frigate: 'frigate',
+  jellyfin: 'jellyfin',
+  giteamirror: 'giteaMirror',
   ping: 'ping',
 };
 

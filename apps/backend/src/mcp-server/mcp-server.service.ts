@@ -10,6 +10,7 @@ import { appMcps } from './helpers/appMcps';
 import { McpToolInfo, probeMcp } from './helpers/mcpRemote';
 import {
   BUILTIN_MCPS,
+  REMOVED_BUILTIN_MCPS,
   isReservedMcpKey,
   mcpKeyOf,
 } from './mcpServer.constants';
@@ -153,6 +154,9 @@ export class McpServerService {
 
   /** Os de origem que ainda não existem, ligados a quem tem as ferramentas do TREK. */
   private async ensureBuiltins(userId: string) {
+    await this.prisma.mcpServer.deleteMany({
+      where: { userId, builtin: { in: REMOVED_BUILTIN_MCPS } },
+    });
     const existing = await this.prisma.mcpServer.findMany({
       where: { userId, builtin: { not: null } },
       select: { builtin: true },

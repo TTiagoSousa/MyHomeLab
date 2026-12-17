@@ -1644,6 +1644,8 @@ ${recent}`
             : 'schedule',
       ),
       userMessage: schedule.userMessage ?? undefined,
+      // "Pode instalar" ligado no disparo: as que estão em Ready to update instalam-se.
+      installs: schedule.installs,
       scheduleIds: [
         schedule.id,
         ...(schedule.sourceId ? [schedule.sourceId] : []),
@@ -1833,7 +1835,7 @@ ${recent}`
         crew,
         'workflow',
       ),
-      workflowInstalls: Boolean(input.installs),
+      installs: Boolean(input.installs),
       onUsage: (used) => {
         usage.input += newInputTokens(used);
         usage.output += used.output;

@@ -5,8 +5,12 @@ import { adguardOperation } from './adguardOperations';
 import { nextcloudOperation } from './nextcloudOperations';
 import { forgejoOperation } from './forgejoOperations';
 import { dispatcharrOperation } from './dispatcharrOperations';
+import { frigateOperation } from './frigateOperations';
+import { jellyfinOperation } from './jellyfinOperations';
+import { giteaMirrorOperation } from './giteaMirrorOperations';
 import { gameTrackerOperation } from './gametrackerOperations';
 import { immichOperation } from './immichOperations';
+import { stirlingOperation } from './stirlingOperations';
 import { clickhouseOperation } from './clickhouseOperations';
 import { nginxOperation } from './nginxOperations';
 import { coolifyOperation } from './coolifyOperations';
@@ -47,10 +51,14 @@ export const NODE_TYPES = [
   'dispatcharr',
   'gametracker',
   'immich',
+  'stirling',
   'clickhouse',
   'nginx',
   'coolify',
   'pbs',
+  'frigate',
+  'jellyfin',
+  'giteamirror',
   'ping',
   'doc',
   'update',
@@ -403,12 +411,20 @@ export function isWriteNode(node: Pick<WorkflowNode, 'type' | 'config'>) {
     return forgejoOperation(node.config.operation)?.write !== false;
   if (node.type === 'dispatcharr')
     return dispatcharrOperation(node.config.operation)?.write !== false;
+  if (node.type === 'frigate')
+    return frigateOperation(node.config.operation)?.write !== false;
+  if (node.type === 'jellyfin')
+    return jellyfinOperation(node.config.operation)?.write !== false;
+  if (node.type === 'giteamirror')
+    return giteaMirrorOperation(node.config.operation)?.write !== false;
   if (node.type === 'ping')
     return node.config.notify !== false || node.config.todo !== false;
   if (node.type === 'gametracker')
     return gameTrackerOperation(node.config.operation)?.write !== false;
   if (node.type === 'immich')
     return immichOperation(node.config.operation)?.write !== false;
+  if (node.type === 'stirling')
+    return stirlingOperation(node.config.operation)?.write !== false;
   if (node.type === 'clickhouse')
     return clickhouseOperation(node.config.operation)?.write !== false;
   if (node.type === 'nginx')
@@ -455,10 +471,14 @@ export const NODE_LABELS: Record<NodeType, string> = {
   dispatcharr: 'Dispatcharr',
   gametracker: 'GamesTracker',
   immich: 'Immich',
+  stirling: 'Stirling-PDF',
   clickhouse: 'ClickHouse',
   nginx: 'Nginx Proxy Manager',
   coolify: 'Coolify',
   pbs: 'PBS',
+  frigate: 'Frigate',
+  jellyfin: 'Jellyfin',
+  giteamirror: 'Gitea Mirror',
   ping: 'Ping',
   doc: 'Escrever registo',
   update: 'Atualização',

@@ -5,6 +5,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useConnectedAccounts } from '../../../Hooks/ConnectedAccount/useConnectedAccounts';
 import { useConnectedAccount } from '../../../Hooks/ConnectedAccount/useConnectedAccount';
 import { useStirlingStatus } from '../../../Hooks/ConnectedAccount/useStirlingStatus';
+import { useStirlingMcp } from '../../../Hooks/ConnectedAccount/useStirlingMcp';
 import { Apps_Detail_Header } from './appsShared';
 import App_Account from './App_Account';
 import App_Location from './App_Location';
@@ -31,6 +32,7 @@ const Stirling_Account = () => {
   const { connectedAccounts, loading, error: accountsError, fetchConnectedAccounts } = useConnectedAccounts('STIRLING_PDF');
   const { status, loading: checking, error, fetchStatus } = useStirlingStatus(accountId);
   const { deleteConnectedAccount, loading: removing } = useConnectedAccount();
+  const { enabling, restarting, restartNeeded, error: mcpError, enableMcp } = useStirlingMcp();
   const [panel, setPanel] = useState<App_Panel | null>(null);
   const [replacing, setReplacing] = useState(false);
   const [linkedVersion, setLinkedVersion] = useState(0);
@@ -40,6 +42,13 @@ const Stirling_Account = () => {
   const label = account?.displayName ? `Stirling-PDF · ${account.displayName}` : 'Stirling-PDF';
   const baseUrl = account?.appBaseUrl ?? '';
   const state = !account?.isActive ? 'off' : error ? 'error' : checking && !status ? 'checking' : status ? 'ok' : 'unknown';
+
+  const mcpOff = Boolean(status && !status.mcpTools);
+  const mcpHint = status?.mcpTools ? t('apps.stirling.mcpHint', { count: status.mcpTools }) : status?.mcpReason ? t(`apps.stirling.mcpReason.${status.mcpReason}`) : t('apps.stirling.mcpOffHint');
+
+  const turnOnMcp = async () => {
+    if (accountId && (await enableMcp(accountId))) void fetchStatus();
+  };
 
   const disconnect = async () => {
     if (account && (await deleteConnectedAccount(account.id))) navigate('/MyHomeLab/Apps/StirlingPDF');
@@ -97,7 +106,7 @@ const Stirling_Account = () => {
               {
                 label: t('apps.stirling.mcp'),
                 value: status ? t(status.mcpTools ? 'apps.stirling.mcpOn' : 'apps.stirling.mcpOff') : '—',
-                hint: status?.mcpTools ? t('apps.stirling.mcpHint', { count: status.mcpTools }) : t('apps.stirling.mcpOffHint'),
+                hint: mcpHint,
               },
               {
                 label: t('apps.stirling.key'),
@@ -108,6 +117,19 @@ const Stirling_Account = () => {
           >
             {error && <p className='Apps_section_note error'>{error}</p>}
             {status && !status.isAdmin && <p className='Apps_section_note'>{t('apps.stirling.notAdmin')}</p>}
+            {mcpOff && !restarting && !restartNeeded && (
+              <p className='Apps_section_note'>
+                {t(status?.isAdmin ? 'apps.stirling.mcpMissing' : 'apps.stirling.mcpNeedsAdmin')}{' '}
+                {status?.isAdmin && (
+                  <button type='button' className='Apps_header_button compact' disabled={enabling} onClick={() => void turnOnMcp()}>
+                    {enabling ? t('apps.stirling.mcpEnabling') : t('apps.stirling.mcpEnable')}
+                  </button>
+                )}
+              </p>
+            )}
+            {mcpOff && restarting && <p className='Apps_section_note'>{t('apps.stirling.mcpRestarting')}</p>}
+            {mcpOff && restartNeeded && <p className='Apps_section_note'>{t('apps.stirling.mcpRestartNeeded')}</p>}
+            {mcpError && <p className='Apps_section_note error'>{mcpError}</p>}
           </App_Summary>
 
           <App_Updates accountId={account.id} appName={t('apps.stirling.title')} />

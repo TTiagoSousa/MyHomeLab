@@ -75,7 +75,7 @@ function runTool(context: Partial<AgentContext>, status: string) {
 describe('correr uma instalação num workflow', () => {
   it('com "Pode instalar" corre as que estão em Estudo feito', async () => {
     const { tool, run } = runTool(
-      { source: 'workflow', workflowInstalls: true },
+      { source: 'workflow', installs: true },
       'STUDIED',
     );
     await tool.handler({ update: 'u1' });
@@ -92,7 +92,7 @@ describe('correr uma instalação num workflow', () => {
       [true, 'WAITING'],
     ] as const) {
       const { tool, run } = runTool(
-        { source: 'workflow', workflowInstalls: installs },
+        { source: 'workflow', installs: installs },
         status,
       );
       await tool.handler({ update: 'u1' });

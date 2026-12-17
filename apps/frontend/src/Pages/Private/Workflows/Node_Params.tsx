@@ -41,9 +41,13 @@ import { FORGEJO_GROUPS, FORGEJO_OPERATIONS, forgejoOperation } from './forgejoC
 import { DISPATCHARR_GROUPS, DISPATCHARR_OPERATIONS, dispatcharrOperation } from './dispatcharrCatalog';
 import { GAMETRACKER_GROUPS, GAMETRACKER_OPERATIONS, gameTrackerOperation } from './gametrackerCatalog';
 import { IMMICH_GROUPS, IMMICH_OPERATIONS, immichOperation } from './immichCatalog';
+import { STIRLING_GROUPS, STIRLING_OPERATIONS, stirlingOperation } from './stirlingCatalog';
 import { CLICKHOUSE_GROUPS, CLICKHOUSE_OPERATIONS, clickhouseOperation } from './clickhouseCatalog';
 import { NGINX_GROUPS, NGINX_OPERATIONS, nginxOperation } from './nginxCatalog';
 import { PBS_GROUPS, PBS_OPERATIONS, pbsOperation } from './pbsCatalog';
+import { FRIGATE_GROUPS, FRIGATE_OPERATIONS, frigateOperation } from './frigateCatalog';
+import { JELLYFIN_GROUPS, JELLYFIN_OPERATIONS, jellyfinOperation } from './jellyfinCatalog';
+import { GITEA_MIRROR_GROUPS, GITEA_MIRROR_OPERATIONS, giteaMirrorOperation } from './giteaMirrorCatalog';
 import { COOLIFY_GROUPS, COOLIFY_OPERATIONS, coolifyOperation } from './coolifyCatalog';
 import Clickhouse_Databases from './Clickhouse_Databases';
 import { HA_CONFIG_KINDS, HA_GROUPS, HA_OPERATIONS, HA_PERIODS, HA_REGISTRIES, HA_UPDATE_GROUPS, haOperation } from './homeAssistantCatalog';
@@ -645,6 +649,72 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
     );
   };
 
+  const renderFrigate = () => {
+    const operation = frigateOperation(config.operation);
+    const accounts = options.apps.filter((app) => app.provider === 'FRIGATE');
+    return (
+      <>
+        <Field label={t('panel.gmail.operation')}>
+          <Global_Dropdown
+            value={operation.op}
+            onChange={(value) => set({ operation: value })}
+            options={FRIGATE_GROUPS.flatMap((group) => FRIGATE_OPERATIONS.filter((item) => item.group === group).map((item) => ({ value: item.op, label: `${t(`frigateGroups.${group}`)} · ${t(`frigateOps.${item.op}`)}` })))}
+            maxVisibleOptions={8}
+          />
+        </Field>
+        <p className='Workflow_Panel_Hint'>{t(`panel.frigate.hints.${operation.op}`)}</p>
+        <Field label={t('panel.frigate.account')} hint={t('panel.frigate.accountHint')}>
+          <Global_Dropdown value={text('accountId')} onChange={(accountId) => set({ accountId })} options={[{ value: '', label: t('panel.frigate.onlyOne') }, ...accounts.map((app) => ({ value: app.id, label: app.label }))]} />
+        </Field>
+        {operation.write && <p className='Workflow_Warning'>{t('panel.frigate.writeWarning')}</p>}
+      </>
+    );
+  };
+
+  const renderJellyfin = () => {
+    const operation = jellyfinOperation(config.operation);
+    const accounts = options.apps.filter((app) => app.provider === 'JELLYFIN');
+    return (
+      <>
+        <Field label={t('panel.gmail.operation')}>
+          <Global_Dropdown
+            value={operation.op}
+            onChange={(value) => set({ operation: value })}
+            options={JELLYFIN_GROUPS.flatMap((group) => JELLYFIN_OPERATIONS.filter((item) => item.group === group).map((item) => ({ value: item.op, label: `${t(`jellyfinGroups.${group}`)} · ${t(`jellyfinOps.${item.op}`)}` })))}
+            maxVisibleOptions={8}
+          />
+        </Field>
+        <p className='Workflow_Panel_Hint'>{t(`panel.jellyfin.hints.${operation.op}`)}</p>
+        <Field label={t('panel.jellyfin.account')} hint={t('panel.jellyfin.accountHint')}>
+          <Global_Dropdown value={text('accountId')} onChange={(accountId) => set({ accountId })} options={[{ value: '', label: t('panel.jellyfin.onlyOne') }, ...accounts.map((app) => ({ value: app.id, label: app.label }))]} />
+        </Field>
+        {operation.write && <p className='Workflow_Warning'>{t('panel.jellyfin.writeWarning')}</p>}
+      </>
+    );
+  };
+
+  const renderGiteaMirror = () => {
+    const operation = giteaMirrorOperation(config.operation);
+    const accounts = options.apps.filter((app) => app.provider === 'GITEA_MIRROR');
+    return (
+      <>
+        <Field label={t('panel.gmail.operation')}>
+          <Global_Dropdown
+            value={operation.op}
+            onChange={(value) => set({ operation: value })}
+            options={GITEA_MIRROR_GROUPS.flatMap((group) => GITEA_MIRROR_OPERATIONS.filter((item) => item.group === group).map((item) => ({ value: item.op, label: `${t(`giteaMirrorGroups.${group}`)} · ${t(`giteaMirrorOps.${item.op}`)}` })))}
+            maxVisibleOptions={8}
+          />
+        </Field>
+        <p className='Workflow_Panel_Hint'>{t(`panel.giteaMirror.hints.${operation.op}`)}</p>
+        <Field label={t('panel.giteaMirror.account')} hint={t('panel.giteaMirror.accountHint')}>
+          <Global_Dropdown value={text('accountId')} onChange={(accountId) => set({ accountId })} options={[{ value: '', label: t('panel.giteaMirror.onlyOne') }, ...accounts.map((app) => ({ value: app.id, label: app.label }))]} />
+        </Field>
+        {operation.write && <p className='Workflow_Warning'>{t('panel.giteaMirror.writeWarning')}</p>}
+      </>
+    );
+  };
+
   const renderPing = () => {
     const mode = text('mode') || 'server';
     const apps = options.apps.filter((app) => app.serverConnectionId === text('serverId'));
@@ -728,6 +798,28 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
           <Global_Dropdown value={text('accountId')} onChange={(accountId) => set({ accountId })} options={[{ value: '', label: t('panel.immich.onlyOne') }, ...accounts.map((app) => ({ value: app.id, label: app.label }))]} />
         </Field>
         {operation.write && <p className='Workflow_Warning'>{t('panel.immich.writeWarning')}</p>}
+      </>
+    );
+  };
+
+  const renderStirling = () => {
+    const operation = stirlingOperation(config.operation);
+    const accounts = options.apps.filter((app) => app.provider === 'STIRLING_PDF');
+    return (
+      <>
+        <Field label={t('panel.gmail.operation')}>
+          <Global_Dropdown
+            value={operation.op}
+            onChange={(value) => set({ operation: value })}
+            options={STIRLING_GROUPS.flatMap((group) => STIRLING_OPERATIONS.filter((item) => item.group === group).map((item) => ({ value: item.op, label: `${t(`stirlingGroups.${group}`)} · ${t(`stirlingOps.${item.op}`)}` })))}
+            maxVisibleOptions={8}
+          />
+        </Field>
+        <p className='Workflow_Panel_Hint'>{t(`panel.stirling.hints.${operation.op}`)}</p>
+        <Field label={t('panel.stirling.account')} hint={t('panel.stirling.accountHint')}>
+          <Global_Dropdown value={text('accountId')} onChange={(accountId) => set({ accountId })} options={[{ value: '', label: t('panel.stirling.onlyOne') }, ...accounts.map((app) => ({ value: app.id, label: app.label }))]} />
+        </Field>
+        {operation.write && <p className='Workflow_Warning'>{t('panel.stirling.writeWarning')}</p>}
       </>
     );
   };
@@ -1063,6 +1155,8 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
         return renderGameTracker();
       case 'immich':
         return renderImmich();
+      case 'stirling':
+        return renderStirling();
       case 'clickhouse':
         return renderClickhouse();
       case 'nginx':
@@ -1071,6 +1165,12 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
         return renderCoolify();
       case 'pbs':
         return renderPbs();
+      case 'frigate':
+        return renderFrigate();
+      case 'jellyfin':
+        return renderJellyfin();
+      case 'giteamirror':
+        return renderGiteaMirror();
       case 'ping':
         return renderPing();
       case 'doc':

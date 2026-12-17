@@ -188,9 +188,7 @@ export class OpenGymService {
    */
   private async credentials(connection: OpenGymConnection) {
     if (connection.accountId) {
-      const account = await this.prisma.connectedAccount.findUnique({
-        where: { id: connection.accountId },
-      });
+      const account = await this.linkedAccount(connection);
       if (!account?.baseUrl || !account.accessToken) {
         throw new OpenGymError(
           'A app openGym ligada já não tem token: emparelha-a outra vez em Apps ligadas → openGym.',
@@ -225,6 +223,38 @@ export class OpenGymService {
         });
       },
     };
+  }
+
+  /**
+   * A app openGym que a Saúde usa. Se essa foi desligada e o mesmo perfil (endereço e
+   * id) voltou a ser ligado noutra conta, passa a usar essa: antes ficava presa à
+   * conta morta e dizia que não havia token.
+   */
+  private async linkedAccount(connection: OpenGymConnection) {
+    if (!connection.accountId) return null;
+    const account = await this.prisma.connectedAccount.findUnique({
+      where: { id: connection.accountId },
+    });
+    if (!account || (account.accessToken && !account.disconnectedAt)) {
+      return account;
+    }
+    const live = await this.prisma.connectedAccount.findFirst({
+      where: {
+        userId: connection.userId,
+        provider: 'OPENGYM',
+        disconnectedAt: null,
+        accessToken: { not: null },
+        baseUrl: account.baseUrl,
+        username: account.username,
+      },
+      orderBy: { updatedAt: 'desc' },
+    });
+    if (!live) return account;
+    await this.prisma.openGymConnection.update({
+      where: { id: connection.id },
+      data: { accountId: live.id, accountName: live.displayName },
+    });
+    return live;
   }
 
   async update(userId: string, dto: UpdateOpenGymDto) {

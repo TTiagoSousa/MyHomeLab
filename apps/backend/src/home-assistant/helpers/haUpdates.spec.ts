@@ -23,4 +23,16 @@ describe('grupos das atualizações do HA', () => {
     );
     expect(items.map((item) => item.group)).toEqual(['hacs', 'hacs', 'other']);
   });
+
+  it('as que só informam a versão (sem o bit de instalar) não se instalam pelo HA', () => {
+    const [frigate, addon] = haUpdates(
+      [
+        state('update.frigate_server', { supported_features: 0 }),
+        state('update.mosquitto_update', { supported_features: 25 }),
+      ],
+      [],
+    ).sort((a, b) => a.entityId.localeCompare(b.entityId));
+    expect(frigate.installable).toBe(false);
+    expect(addon.installable).toBe(true);
+  });
 });

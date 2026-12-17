@@ -1,0 +1,85 @@
+.Server_Modal_Overlay .Server_Modal.Account_Reset_Modal{
+  width: 520px;
+  height: min(640px, calc(100vh - 32px));
+  overflow: hidden;
+
+  .Server_Modal_Mark.danger{
+    border-color: var(--danger-color);
+    background: var(--danger-color);
+    color: #fff;
+  }
+
+  .Account_Reset_Body{
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+  }
+
+  .Account_Reset_Warning{
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--danger-color);
+    border-radius: var(--ctrl-radius);
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--danger-color);
+  }
+
+  .Account_Reset_Summary{
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    ul{
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px 16px;
+    }
+
+    li{
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--text-soft);
+
+      strong{
+        min-width: 32px;
+        text-align: right;
+        color: var(--text-main);
+        font-variant-numeric: tabular-nums;
+      }
+    }
+  }
+
+  .Account_Reset_Label{
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-main);
+  }
+
+  .Account_Reset_Backup{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border: var(--card-border);
+    border-radius: var(--ctrl-radius);
+    font-size: 12.5px;
+    color: var(--text-soft);
+
+    button{ flex-shrink: 0; }
+  }
+
+  .Server_Modal_Actions .Save_Button.danger{
+    background-color: var(--danger-color);
+    color: #fff;
+  }
+}

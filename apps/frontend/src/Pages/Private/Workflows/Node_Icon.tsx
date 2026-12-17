@@ -57,6 +57,8 @@ const Node_Icon = ({ node, agentColor, agentName }: Node_Icon_Props) => {
         return <Icon.GameTracker />;
       case 'immich':
         return <Icon.Immich />;
+      case 'stirling':
+        return <Icon.StirlingPdf />;
       case 'clickhouse':
         return <Icon.ClickHouse />;
       case 'nginx':
@@ -65,6 +67,12 @@ const Node_Icon = ({ node, agentColor, agentName }: Node_Icon_Props) => {
         return <Icon.Coolify />;
       case 'pbs':
         return <Icon.Pbs />;
+      case 'frigate':
+        return <Icon.Frigate />;
+      case 'jellyfin':
+        return <Icon.Jellyfin />;
+      case 'giteamirror':
+        return <Icon.GiteaMirror />;
       case 'doc':
         return <Icon.Doc />;
       case 'update':

@@ -350,6 +350,11 @@
       background: var(--accent);
       color: var(--on-accent);
     }
+
+    &.picked{
+      background: var(--accent-soft);
+      box-shadow: inset 0 0 0 2px var(--accent);
+    }
   }
 
   .Calendar_month_day{
@@ -657,6 +662,17 @@
     }
 
     small:empty{ display: none; }
+  }
+
+  .Calendar_day_panel .Todo_Detail_Body{ gap: 4px; }
+
+  .Calendar_day_panel .Calendar_list_time{ width: 80px; }
+
+  .Calendar_day_empty{
+    margin: 24px 0 0;
+    font-size: 13px;
+    color: var(--text-faint);
+    text-align: center;
   }
 
   .Calendar_hint{

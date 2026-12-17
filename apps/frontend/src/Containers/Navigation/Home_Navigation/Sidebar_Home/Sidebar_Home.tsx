@@ -6,6 +6,7 @@ import { useTheme } from '../../../../Contexts/ThemeContext';
 import { useAuth } from '../../../../Contexts/Auth_Context';
 import { useServers } from '../../../../Hooks/Servers/useServers';
 import { useNotificationCount } from '../../../../Hooks/Notifications/useNotificationCount';
+import { useMailUnread } from '../../../../Hooks/Mail/useMailUnread';
 import * as Icon from '../../../../Imports/icons';
 import './Sidebar_Home.scss';
 import { activateOnKey } from '../../../../Service/activateOnKey';
@@ -22,6 +23,7 @@ export const Sidebar_Home: React.FC<Sidebar_Home_Props> = ({ open = false }) => 
   const [expandedMenus, setExpandedMenus] = useState<Set<string>>(new Set());
   const { servers } = useServers();
   const { count: notificationCount } = useNotificationCount();
+  const { unread: mailUnread } = useMailUnread();
   const visibleMenuItems = menuItems.filter(
     (item) => (!item.adminOnly || role === 'ADMIN') && (!item.serversOnly || servers.length > 0),
   );
@@ -105,6 +107,9 @@ export const Sidebar_Home: React.FC<Sidebar_Home_Props> = ({ open = false }) => 
                       <span className="Menu_Lable">{t(item.labelKey)}</span>
                       {item.id === 'notifications' && notificationCount > 0 && (
                         <span className="Menu_Badge">{notificationCount}</span>
+                      )}
+                      {item.id === 'email' && mailUnread > 0 && (
+                        <span className="Menu_Badge">{mailUnread > 99 ? '99+' : mailUnread}</span>
                       )}
                     </Link>
                   )}

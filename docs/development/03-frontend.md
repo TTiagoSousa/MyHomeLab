@@ -16,7 +16,7 @@ apps/frontend/src/
 ├── Pages/
 │   ├── Public/         login
 │   └── Private/        Today, Services, Assistant (+ Team, Settings), Apps, Servers,
-│                       Projects (board), Todos, Schedules, Workflows, Docs, Health,
+│                       Projects (board), Todos, Calendar, Mail, Schedules, Workflows, Docs, Health,
 │                       Notifications, Help, Admin, Settings
 ├── Components/         shared UI (modals, inputs, buttons, charts, error boundary…)
 ├── Containers/         header and sidebar navigation
@@ -33,6 +33,21 @@ heavier pages (health dashboards, Docs, Todos, Assistant, Team, Admin and all th
 pages) are lazy-loaded behind one `Suspense` in `Private_Routes`, to keep the main bundle
 small. After an update, an open tab asking for a chunk that no longer exists reloads itself
 once (`vite:preloadError` in `main.tsx`, at most once every 10 seconds).
+
+**Email** (`Pages/Private/Mail/`, route `/MyHomeLab/Email`, namespace `mail`, hooks in
+`Hooks/Mail/`) is a Gmail client in the Daily group of the menu, with the inbox unread count as
+a badge (`useMailUnread`, every 2 minutes and on `mail:changed`). Three columns: folders and labels
+(a collapsible tree by `/`, with a filter box; only the labels shown get their unread numbers, from
+`/mail/labels/counts`; create, rename, recolour, delete), the conversation list (multi-select bulk bar, infinite
+loading, one inbox for every account with an account filter) and the reading panel. HTML emails
+are sanitised with DOMPurify and shown in a sandboxed iframe without scripts, sized to their content;
+remote images are blocked until "Show images". In the dark theme an HTML email is shown dark (the
+iframe document is inverted with `invert(1) hue-rotate(180deg)` and images re-inverted, its base
+colours picked so the result matches the theme); "View original" shows it as sent and is remembered
+per sender (`localStorage['mail:original']`). Quoted replies (Gmail, Apple, Outlook) and `>` lines in
+plain text are hidden behind "Show quoted text". The composer (reply, reply all, forward, new) sends attachments as
+multipart. "Ask Jarvis" leaves a prompt in `sessionStorage` (`assistant:ask`), which the Assistant
+puts in its input. Shortcuts: `j`/`k`, `e` archive, `r` reply, `#` trash, `c` compose, `Esc`.
 
 The agents team page is labelled **Team** in the interface (`nav:menu.workflow`) but keeps
 its route, `/MyHomeLab/Assistant/Workflow`. **Workflows** (`Pages/Private/Workflows/`,

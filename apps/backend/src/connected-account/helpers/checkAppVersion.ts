@@ -77,6 +77,7 @@ import {
   PBS_RELEASE_NOTES_URL,
   pbsVersion,
 } from 'src/pbs/pbs.client';
+import { FRIGATE_REPOSITORY, frigateVersion } from 'src/frigate/frigate.client';
 import {
   latestPostgresRelease,
   POSTGRES_ISSUES_NOTE,
@@ -222,6 +223,17 @@ export const VERSION_SOURCES: Partial<
       }),
     latest: (installed) => latestPbsRelease(installed),
     issuesNote: `O PBS não tem issues públicas num repositório: as notas de cada versão estão em ${PBS_RELEASE_NOTES_URL} e os problemas conhecidos no fórum da Proxmox (forum.proxmox.com).`,
+  },
+  [ConnectionProvider.FRIGATE]: {
+    appName: 'Frigate',
+    repository: { host: 'github', repo: FRIGATE_REPOSITORY },
+    installed: (account) =>
+      frigateVersion({
+        baseUrl: account.baseUrl ?? '',
+        username: account.username,
+        password: account.accessToken,
+      }),
+    latest: () => latestGithubRelease(FRIGATE_REPOSITORY),
   },
   [ConnectionProvider.POSTGRES]: {
     appName: 'PostgreSQL',

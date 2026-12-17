@@ -37,6 +37,7 @@ import { CreatePaperlessAccountDto } from './dto/create-paperless-account.dto';
 import { CreateStirlingAccountDto } from './dto/create-stirling-account.dto';
 import { createStirlingAccount } from './helpers/createStirlingAccount';
 import { refreshStirlingAccount } from './helpers/refreshStirlingAccount';
+import { enableStirlingMcp } from './helpers/enableStirlingMcp';
 import { CreateCustomAppAccountDto } from './dto/create-custom-app-account.dto';
 import { createCustomAppAccount } from './helpers/createCustomAppAccount';
 import { customAppHost } from './helpers/customAppHost';
@@ -78,6 +79,9 @@ import { refreshPbsAccount } from './helpers/refreshPbsAccount';
 import { CreateDispatcharrAccountDto } from './dto/create-dispatcharr-account.dto';
 import { createDispatcharrAccount } from './helpers/createDispatcharrAccount';
 import { refreshDispatcharrAccount } from './helpers/refreshDispatcharrAccount';
+import { CreateFrigateAccountDto } from './dto/create-frigate-account.dto';
+import { createFrigateAccount } from './helpers/createFrigateAccount';
+import { refreshFrigateAccount } from './helpers/refreshFrigateAccount';
 import { CreateJellyfinAccountDto } from './dto/create-jellyfin-account.dto';
 import { createJellyfinAccount } from './helpers/createJellyfinAccount';
 import { refreshJellyfinAccount } from './helpers/refreshJellyfinAccount';
@@ -526,7 +530,20 @@ export class ConnectedAccountService {
       dto,
     );
     void this.checkVersion(account);
+    // Com chave de administrador, o MCP fica logo ligado (as ferramentas dele passam a ser as do agente).
+    if (account.isAdmin) {
+      void enableStirlingMcp(
+        account.id,
+        userId,
+        this.connectedAccountRepository,
+      ).catch(() => null);
+    }
     return toAccountView(account);
+  }
+
+  /** Liga o MCP do Stirling-PDF (com a chave de API) e reinicia-o. */
+  enableStirlingMcp(id: string, userId: string) {
+    return enableStirlingMcp(id, userId, this.connectedAccountRepository);
   }
 
   /** Uma app personalizada: sem credenciais nem versão, só o monitor que nasce do endereço. */
@@ -713,6 +730,39 @@ export class ConnectedAccountService {
       ),
       dto,
     );
+  }
+
+  async createFrigate(dto: CreateFrigateAccountDto, userId: string) {
+    await assertOwnServer(
+      userId,
+      dto.serverConnectionId,
+      this.connectedAccountRepository,
+    );
+    return this.connectView(
+      await createFrigateAccount(dto, userId, this.connectedAccountRepository),
+      dto,
+    );
+  }
+
+  /** O estado do Frigate (câmaras e detetores) e a versão. */
+  async frigateStatus(id: string, userId: string) {
+    const { account: checked, ...status } = await refreshFrigateAccount(
+      id,
+      userId,
+      this.connectedAccountRepository,
+    );
+    const account = await checkAppVersion(
+      checked,
+      this.connectedAccountRepository,
+      this.notifications,
+      this.updates,
+    );
+    return {
+      ...status,
+      version: account.appVersion,
+      latestVersion: account.appLatestVersion,
+      latestUrl: account.appLatestUrl,
+    };
   }
 
   /** O estado do Dispatcharr e a versão. */

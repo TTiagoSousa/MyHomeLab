@@ -24,6 +24,7 @@ apps/backend/
 │   ├── board/               projects board
 │   ├── todo/ todo-sync/     personal tasks and Google Tasks / Nextcloud sync
 │   ├── calendar/ calendar-sync/  calendar, recurrence, reminders and Google Calendar / Nextcloud sync
+│   ├── mail/               the Email page: Gmail threads, labels, attachments and sending (MIME built here)
 │   ├── workflow/            workflows: node graph, durable engine, 5 s runner, node runners
 │   ├── docs/                documents, proposals, conflict checker
 │   ├── app-update/          app / host updates: records, attempts, runner
@@ -385,6 +386,35 @@ and spaces, so `{{set.Ação}}` reads the `Acao` that **Set values** writes.
   through study, decision, checks and the usual install on the Dispatcharr machine ("Where it
   runs"; `docker compose pull` and `up -d`) with `update_prepare` / `update_run`, a snapshot before
   and a rollback to it when the run fails, following the Dispatcharr rules.
+- `frigate` (`nodes/runFrigate.ts`, operations in `frigateOperations.ts`, no AI): the connected
+  Frigate (`accountId`; empty when only one is connected). With a user it logs in on every call
+  (`POST /api/login`, the JWT from the `frigate_token` cookie; the self-signed certificate of port
+  8971 is accepted); without one it is the internal port 5000. `status.get` (the version from
+  `/api/version`, the cameras from `/api/stats` and the ones without image in `stopped`, the
+  detectors and the uptime) and updates: `updates.list` / `updates.open` through the Frigate entry
+  of `VERSION_SOURCES` (`/api/version` without the commit, and the GitHub releases of
+  `blakeblackshear/frigate`). It has a branch in App updates (new workflows only) and the
+  **Atualizar o Frigate** template (`frigate-install`, every 6 hours, 02:00–06:00 window: the
+  container restarts and the cameras stop recording for a few minutes), installing with
+  `docker compose pull` and `up -d` on the Frigate machine with a snapshot, following the Frigate
+  rules (a copy of `config.yml` before; afterwards every camera shows an image again).
+- `jellyfin` (`nodes/runJellyfin.ts`, operations in `jellyfinOperations.ts`, no AI): the connected
+  Jellyfin (`accountId`; empty when only one is connected), with the API key from Connected apps.
+  `status.get` (the version and server name from `/System/Info`, how many sessions are playing from
+  `/Sessions`, and `pendingRestart`) and updates: `updates.list` / `updates.open` through the
+  Jellyfin entry of `VERSION_SOURCES` (the public info and the GitHub releases of `jellyfin/jellyfin`).
+  It has a branch in App updates and the **Atualizar o Jellyfin** template (`jellyfin-install`,
+  every 6 hours, 02:00–06:00 window: the server restarts and playback stops), installing the way it
+  is installed on the Jellyfin machine with a snapshot (a copy of the data folder before, nobody
+  watching; afterwards the version, libraries and plugins match).
+- `giteamirror` (`nodes/runGiteaMirror.ts`, operations in `giteaMirrorOperations.ts`, no AI): the
+  connected Gitea Mirror (`accountId`; empty when only one is connected). `status.get` (the version,
+  status and database from `/api/health`, which needs no key, and, with the API key, how many
+  repositories there are and how many failed) and updates: `updates.list` / `updates.open` through
+  the Gitea Mirror entry of `VERSION_SOURCES` (`/api/health` and the GitHub releases of
+  `RayLabsHQ/gitea-mirror`). It has a branch in App updates and the **Atualizar o Gitea Mirror**
+  template (`gitea-mirror-install`, every 6 hours, 02:00–06:00 window), installing the way it is
+  installed on its machine with a snapshot.
 - `gametracker` (`nodes/runGameTracker.ts`, operations in `gametrackerOperations.ts`, no AI): the
   connected GamesTracker (`accountId`; empty when only one is connected), with the stored token.
   `status.get` (the version from `/api/health`, the token's user, whether it is an admin and the
@@ -406,6 +436,13 @@ and spaces, so `{{set.Ação}}` reads the `Acao` that **Set values** writes.
   window: the containers restart and the database migrates) takes it through study, decision,
   checks and the usual install on the Immich machine with `docker compose`, a snapshot before and a
   rollback to it when the run fails, following the Immich rules.
+- `stirling` (`nodes/runStirling.ts`, operations in `stirlingOperations.ts`, no AI): the connected
+  Stirling-PDF (`accountId`; empty when only one is connected), with the stored API key.
+  `status.get` (the version and status from `/api/v1/info/status`) and updates: `updates.list` reads
+  the installed and latest versions through the Stirling-PDF entry of `VERSION_SOURCES` (the same
+  source as the app's "See updates"); `updates.open` runs the app's `app` cron job and opens the new
+  version in Waiting for study. A branch of **Atualizações das apps** (`verStirling` /
+  `novasStirling` / `abrirStirling`). PDF work stays with the assistant (`stirling_*`).
 - `clickhouse` (`nodes/runClickhouse.ts`, operations in `clickhouseOperations.ts`, no AI): the
   connected ClickHouse (`accountId`; empty when only one is connected), with the stored user and
   password. `status.get` (version, user, number of databases), `databases.list` (the databases you
@@ -487,8 +524,8 @@ and spaces, so `{{set.Ação}}` reads the `Acao` that **Set values** writes.
 - `update` (`nodes/runUpdate.ts`, `app-update/update-workflow.service.ts`): the phases of an
   update (`update.next` → ports estudar · decidir · validar · nada; `update.fromColumn` → the first
   update task of a chosen column, ports encontrou · nada; `update.hasMore` → whether
-  `update.fromColumn` would still take one, ports sim · nao, read only; `update.study` → feito · cancelada · falhou, the
-  study always ends in Study done (`STUDIED`);
+  `update.fromColumn` would still take one, ports sim · nao, read only; `update.study` → feito · cancelada · falhou · maisTarde, the
+  study puts the task in Ready to update, Waiting for reply or Check again later itself;
   `update.study`, `update.ask` and `update.install` wait, polling every minute, and follow the outcome;
   `update.checks` runs the fixed checks and waits for the install window, or with `outsideWindow: 'stop'` leaves at once through an extra `foraDaJanela` port, leaving the update untouched). Templates
   **Atualizar o Proxmox** (`proxmox-install`: every 6 hours check the host updates → open the

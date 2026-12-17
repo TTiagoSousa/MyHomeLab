@@ -79,6 +79,11 @@ export class SaveAgentScheduleDto {
   @IsBoolean()
   toChat?: boolean;
 
+  /** "Pode instalar": as atualizações em Ready to update instalam-se sem outro sim. */
+  @IsOptional()
+  @IsBoolean()
+  installs?: boolean;
+
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(20)

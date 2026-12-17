@@ -87,6 +87,7 @@ export const PROVIDER_NAMES: Record<ConnectionProvider, string> = {
   TPLINK_ROUTER: 'TP-Link Archer',
   COOLIFY: 'Coolify',
   DISPATCHARR: 'Dispatcharr',
+  FRIGATE: 'Frigate',
   JELLYFIN: 'Jellyfin',
   CUSTOM_APP: 'App personalizada',
   PBS: 'Proxmox Backup Server',

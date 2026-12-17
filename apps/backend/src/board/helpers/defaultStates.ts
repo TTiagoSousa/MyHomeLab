@@ -59,6 +59,20 @@ export const UPDATE_STATES: StateSeed[] = [
     phase: 'Estudo',
   },
   {
+    name: 'Estudar mais tarde (menos de 7 dias)',
+    group: 'WAITING',
+    color: '#a78bfa',
+    key: 'later',
+    phase: 'Estudo',
+  },
+  {
+    name: 'Voltar a estudar mais tarde',
+    group: 'WAITING',
+    color: '#8b5cf6',
+    key: 'recheck',
+    phase: 'Estudo',
+  },
+  {
     name: 'Ready to update',
     group: 'UNSTARTED',
     color: '#3fb27f',
@@ -70,13 +84,6 @@ export const UPDATE_STATES: StateSeed[] = [
     group: 'WAITING',
     color: '#c084fc',
     key: 'waiting',
-    phase: 'Decisão',
-  },
-  {
-    name: 'Recheck later',
-    group: 'WAITING',
-    color: '#a78bfa',
-    key: 'later',
     phase: 'Decisão',
   },
   {

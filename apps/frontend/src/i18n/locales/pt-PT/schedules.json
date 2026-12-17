@@ -101,7 +101,9 @@
     "tags": "Etiquetas",
     "tagsHint": "Enter ou vírgula para acrescentar (ex.: atualizações, backups).",
     "toChat": "Pôr a resposta numa conversa do Jarvis",
-    "toChatHint": "Cada vez que corre, a resposta fica numa conversa nova do Assistente e recebes um aviso (ex.: um resumo diário)."
+    "toChatHint": "Cada vez que corre, a resposta fica numa conversa nova do Assistente e recebes um aviso (ex.: um resumo diário).",
+    "installs": "Pode instalar atualizações",
+    "installsHint": "As atualizações em Ready to update instalam-se sem te perguntar outra vez: preparar, correr com snapshot, verificar e instalar peças do Home Assistant."
   },
   "linked": {
     "title": "Disparos",

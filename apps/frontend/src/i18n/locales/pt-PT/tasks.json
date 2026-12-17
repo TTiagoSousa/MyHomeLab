@@ -210,7 +210,7 @@
       "more": "Mostrar mais"
     },
     "role": "Ligação",
-    "roleHint": "Ligação: o que a coluna quer dizer para as atualizações. As novas entram na coluna com \"Espera por estudo\". Arrastar uma tarefa para uma coluna com ligação faz essa ação (ex.: Aprovar instalação, Cancelar); os workflows mudam de coluna sem a fazer. Cada ligação está numa só coluna, e o MyHomeLab não muda as tarefas de coluna sozinho.",
+    "roleHint": "Ligação: o que a coluna quer dizer para as atualizações. As novas entram na coluna com \"Espera por estudo\". Arrastar uma tarefa para uma coluna com ligação faz essa ação (ex.: Aprovar instalação, Cancelar); os workflows mudam de coluna sem a fazer. Cada ligação está numa só coluna. Quando a atualização muda de estado sozinha (ex.: instalada, verificada), a tarefa passa para a coluna com essa ligação.",
     "roles": {
       "none": "Sem ligação",
       "new": "Entrada",
@@ -220,7 +220,8 @@
       "studied": "Estudo feito",
       "ready": "Aprovar instalação",
       "waiting": "À tua espera",
-      "later": "Rever mais tarde",
+      "later": "Estudar mais tarde (menos de 7 dias)",
+      "recheck": "Voltar a estudar mais tarde",
       "in_progress": "A instalar",
       "verifying": "A verificar",
       "done": "Feita",
@@ -343,7 +344,7 @@
     },
     "study": {
       "title": "Estudo",
-      "hint": "O agente estuda uma de cada vez."
+      "hint": "O agente estuda uma de cada vez. As adiadas esperam em Estudar mais tarde e voltam sozinhas a Espera por estudo na data marcada."
     },
     "decision": {
       "title": "Decisão",

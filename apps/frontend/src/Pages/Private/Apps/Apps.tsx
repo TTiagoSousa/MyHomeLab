@@ -38,6 +38,7 @@ const CATALOG: { kind: App_Kind; descriptionKey: string }[] = [
   { kind: 'TPLINK_ROUTER', descriptionKey: 'apps.tplinkRouter.description' },
   { kind: 'COOLIFY', descriptionKey: 'apps.coolify.description' },
   { kind: 'PBS', descriptionKey: 'apps.pbs.description' },
+  { kind: 'FRIGATE', descriptionKey: 'apps.frigate.description' },
   { kind: 'DISPATCHARR', descriptionKey: 'apps.dispatcharr.description' },
   { kind: 'JELLYFIN', descriptionKey: 'apps.jellyfin.description' },
   { kind: 'PROXMOX', descriptionKey: 'apps.proxmox.description' },

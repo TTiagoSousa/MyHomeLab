@@ -567,7 +567,8 @@ async function updatesList(client: HomeAssistantClient, context: NodeContext) {
   const items = haUpdates(states, registries.entities).filter((item) =>
     groups.includes(item.group),
   );
-  const pending = items.filter((item) => item.pending);
+  // As que o HA não instala (só informam) não contam: não se abrem para estudo.
+  const pending = items.filter((item) => item.pending && item.installable);
   return done(
     {
       count: items.length,

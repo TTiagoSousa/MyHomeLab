@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { AppIntegrationError } from 'src/integrations/app-integration.error';
 import { createLanAxios } from 'src/integrations/lanAxios';
+import { rpcResult } from 'src/trek/trekMcp.client';
 
 // O Stirling-PDF (as ferramentas de PDF): a API REST em <endereço>/api/v1, com a chave de API
 // da conta (Definições da conta → Chave de API) no cabeçalho "X-API-KEY". As operações são
@@ -202,6 +203,8 @@ const fileName = (disposition: string | undefined, fallback: string) => {
   return match ? decodeURIComponent(match[1]) : fallback;
 };
 
+const MCP_PROTOCOL = '2025-03-26';
+
 export function createStirlingClient(baseUrl: string, apiKey: string) {
   const root = normalizeStirlingUrl(baseUrl);
   const http = createLanAxios({
@@ -216,6 +219,98 @@ export function createStirlingClient(baseUrl: string, apiKey: string) {
       return (await run()).data;
     } catch (error) {
       throw failure(error, what);
+    }
+  };
+  // O MCP (HTTP "streamable"): initialize → notifications/initialized e depois os pedidos,
+  // com a sessão que o servidor der.
+  const mcpSession = async () => {
+    let session: string | undefined;
+    let nextId = 1;
+    const request = async (
+      method: string,
+      params: Record<string, unknown>,
+      timeout = 15_000,
+    ) => {
+      const id = method.startsWith('notifications/') ? null : nextId++;
+      const response = await http.post<string>(
+        '/mcp',
+        { jsonrpc: '2.0', ...(id === null ? {} : { id }), method, params },
+        {
+          timeout,
+          responseType: 'text',
+          transformResponse: (data: unknown) => data,
+          headers: {
+            Accept: 'application/json, text/event-stream',
+            'MCP-Protocol-Version': MCP_PROTOCOL,
+            ...(session ? { 'Mcp-Session-Id': session } : {}),
+          },
+        },
+      );
+      const header = response.headers['mcp-session-id'] as string | undefined;
+      if (header) session = header;
+      return id === null ? null : rpcResult(response.data, id, 'Stirling-PDF');
+    };
+    await request('initialize', {
+      protocolVersion: MCP_PROTOCOL,
+      capabilities: {},
+      clientInfo: { name: 'MyHomeLab', version: '1' },
+    });
+    await request('notifications/initialized', {}).catch(() => null);
+    return request;
+  };
+  // Uma ferramenta do MCP; o erro dela (isError) vira exceção com o texto.
+  const mcpCall = async (name: string, args: Record<string, unknown>) => {
+    try {
+      const request = await mcpSession();
+      const result = (await request(
+        'tools/call',
+        { name, arguments: args },
+        300_000,
+      )) as McpCallResult;
+      if (result?.isError) {
+        throw new AppIntegrationError(
+          'APP_UNREACHABLE',
+          `O MCP do Stirling-PDF recusou ${name}: ${mcpText(result).slice(0, 300) || 'erro'}`,
+        );
+      }
+      return result;
+    } catch (error) {
+      if (error instanceof AppIntegrationError) throw error;
+      throw failure(error, `MCP ${name}`);
+    }
+  };
+  // Não deita erros: diz porque não dá.
+  const mcpProbe = async (): Promise<StirlingMcpProbe> => {
+    try {
+      const request = await mcpSession();
+      const result = (await request('tools/list', {})) as {
+        tools?: { name: string; annotations?: { readOnlyHint?: boolean } }[];
+      };
+      return {
+        tools: (result?.tools ?? []).map((tool) => ({
+          name: tool.name,
+          readOnly: tool.annotations?.readOnlyHint === true,
+        })),
+      };
+    } catch (error) {
+      const status = axios.isAxiosError(error) ? error.response?.status : null;
+      if (status === 401 || status === 403) {
+        return {
+          reason: 'auth',
+          detail:
+            'O MCP está ligado mas não aceita a chave de API (está em OAuth: mcp.auth.mode tem de ser apikey).',
+        };
+      }
+      if (status === 404 || status === 405) {
+        return {
+          reason: 'off',
+          detail: 'O MCP não está ligado neste servidor (mcp.enabled).',
+        };
+      }
+      return {
+        reason: 'down',
+        detail: `O MCP não respondeu: ${error instanceof Error ? error.message : String(error)}`,
+      };
     }
   };
 
@@ -311,43 +406,60 @@ export function createStirlingClient(baseUrl: string, apiKey: string) {
         http.get<Record<string, unknown>>('/api/v1/admin/settings/delta'),
       ),
     /** Se o MCP está ligado neste servidor (mcp.enabled): a lista das ferramentas dele. */
-    mcpTools: async (): Promise<
-      { name: string; annotations?: { readOnlyHint?: boolean } }[] | null
-    > => {
-      try {
-        const response = await http.post<
-          string | { result?: { tools?: { name: string }[] } }
-        >(
-          '/mcp',
-          { jsonrpc: '2.0', id: 1, method: 'tools/list' },
-          {
-            timeout: 15_000,
-            headers: { Accept: 'application/json, text/event-stream' },
-            responseType: 'text',
-            validateStatus: (status) => status === 200,
-          },
+    mcpTools: async (): Promise<StirlingMcpTool[] | null> => {
+      const probe = await mcpProbe();
+      return 'tools' in probe && probe.tools.length ? probe.tools : null;
+    },
+    /** O MCP visto agora: as ferramentas, ou porque não dá (desligado, OAuth, em baixo). */
+    mcpProbe: () => mcpProbe(),
+    /** Põe um ficheiro no Stirling pelo MCP (stirling_upload): o fileId para as operações. */
+    mcpUpload: async (file: StirlingFile) => {
+      const result = await mcpCall('stirling_upload', {
+        file: file.data.toString('base64'),
+        fileName: file.name,
+      });
+      const fileId = mcpFileId(result);
+      if (!fileId) {
+        throw new AppIntegrationError(
+          'APP_UNREACHABLE',
+          `O MCP do Stirling-PDF não devolveu o fileId: ${mcpText(result).slice(0, 200)}`,
         );
-        const text =
-          typeof response.data === 'string'
-            ? response.data
-            : JSON.stringify(response.data);
-        const json = text.trim().startsWith('{')
-          ? text
-          : (text
-              .split('\n')
-              .find((line) => line.startsWith('data:'))
-              ?.slice(5) ?? '');
-        const parsed = JSON.parse(json) as {
-          result?: {
-            tools?: {
-              name: string;
-              annotations?: { readOnlyHint?: boolean };
-            }[];
-          };
-        };
-        return parsed.result?.tools ?? null;
-      } catch {
-        return null;
+      }
+      return fileId;
+    },
+    /** Traz um ficheiro do Stirling pelo MCP (stirling_download), até ao limite inline. */
+    mcpDownload: async (fileId: string): Promise<StirlingFile> => {
+      const result = await mcpCall('stirling_download', { fileId });
+      const file = mcpFile(result, fileId);
+      if (!file) {
+        throw new AppIntegrationError(
+          'APP_UNREACHABLE',
+          `O MCP do Stirling-PDF não devolveu o ficheiro ${fileId} (pode passar do limite inline, mcp.maxInlineResponseBytes): ${mcpText(result).slice(0, 200)}`,
+        );
+      }
+      return file;
+    },
+    /**
+     * Liga o MCP no servidor com a chave de API (mcp.enabled e mcp.auth.mode=apikey, que por
+     * omissão é OAuth) e reinicia o Stirling para valer. Só com chave de administrador.
+     * Devolve false quando o Stirling não se deixa reiniciar pela API (ex.: "development
+     * mode"): as definições ficam gravadas e valem quando for reiniciado à mão.
+     */
+    enableMcp: async (): Promise<boolean> => {
+      await call('/api/v1/admin/settings', () =>
+        http.put<Record<string, unknown>>('/api/v1/admin/settings', {
+          settings: { 'mcp.enabled': true, 'mcp.auth.mode': 'apikey' },
+        }),
+      );
+      try {
+        await http.post('/api/v1/admin/settings/restart');
+        return true;
+      } catch (error) {
+        const status = axios.isAxiosError(error)
+          ? error.response?.status
+          : null;
+        if (status === 503 || status === 404 || status === 405) return false;
+        throw failure(error, '/api/v1/admin/settings/restart');
       }
     },
     mcpUrl: () => `${root}/mcp`,
@@ -355,6 +467,125 @@ export function createStirlingClient(baseUrl: string, apiKey: string) {
 }
 
 export type StirlingClient = ReturnType<typeof createStirlingClient>;
+
+/** Uma ferramenta do MCP do Stirling. */
+export interface StirlingMcpTool {
+  name: string;
+  readOnly: boolean;
+}
+
+interface McpContent {
+  type: string;
+  text?: string;
+  data?: string;
+  mimeType?: string;
+  resource?: { uri?: string; mimeType?: string; blob?: string; text?: string };
+}
+
+interface McpCallResult {
+  content?: McpContent[];
+  structuredContent?: Record<string, unknown>;
+  isError?: boolean;
+}
+
+const mcpText = (result: McpCallResult | null) =>
+  (result?.content ?? [])
+    .map((item) => item.text ?? item.resource?.text ?? '')
+    .filter(Boolean)
+    .join('\n');
+
+/** Os objetos JSON que vêm na resposta (structuredContent e o texto que for JSON). */
+function mcpObjects(result: McpCallResult | null): Record<string, unknown>[] {
+  const objects: Record<string, unknown>[] = [];
+  if (result?.structuredContent) objects.push(result.structuredContent);
+  for (const item of result?.content ?? []) {
+    const text = item.text ?? item.resource?.text;
+    if (!text?.trim().startsWith('{')) continue;
+    try {
+      objects.push(JSON.parse(text) as Record<string, unknown>);
+    } catch {
+      // texto que só parece JSON
+    }
+  }
+  return objects;
+}
+
+const FILE_ID_KEYS = ['fileId', 'file_id', 'id'];
+
+/** O fileId de uma resposta do MCP (campo, ou o stirling://file/<id>). */
+export function mcpFileId(result: McpCallResult | null): string | null {
+  for (const object of mcpObjects(result)) {
+    for (const key of FILE_ID_KEYS) {
+      const value = object[key];
+      if (typeof value === 'string' && value.trim()) return value.trim();
+    }
+  }
+  const uri = [
+    ...(result?.content ?? []).map((item) => item.resource?.uri ?? ''),
+    mcpText(result),
+  ].join('\n');
+  return (
+    /stirling:\/\/file\/([\w.-]+)/.exec(uri)?.[1] ??
+    /"?file_?id"?\s*[:=]\s*"?([\w.-]+)/i.exec(uri)?.[1] ??
+    null
+  );
+}
+
+const BASE64_KEYS = ['base64', 'data', 'content', 'file', 'blob'];
+const NAME_KEYS = ['fileName', 'filename', 'name'];
+
+/** O ficheiro de uma resposta do MCP: um resource com blob, uma imagem, ou base64 num JSON. */
+export function mcpFile(
+  result: McpCallResult | null,
+  fileId: string,
+): StirlingFile | null {
+  const objects = mcpObjects(result);
+  const named = objects
+    .flatMap((object) => NAME_KEYS.map((key) => object[key]))
+    .find((value): value is string => typeof value === 'string' && !!value);
+  const typed = objects
+    .map((object) => object.mimeType ?? object.contentType)
+    .find((value): value is string => typeof value === 'string');
+  const name = (fallbackType?: string) =>
+    named ??
+    `${fileId}${(fallbackType ?? typed) === 'application/pdf' || !(fallbackType ?? typed) ? '.pdf' : ''}`;
+  for (const item of result?.content ?? []) {
+    const blob =
+      item.resource?.blob ?? (item.type === 'image' ? item.data : undefined);
+    if (blob) {
+      const contentType =
+        item.resource?.mimeType ?? item.mimeType ?? typed ?? 'application/pdf';
+      return {
+        name: name(contentType),
+        data: Buffer.from(blob, 'base64'),
+        contentType,
+      };
+    }
+  }
+  for (const object of objects) {
+    for (const key of BASE64_KEYS) {
+      const value = object[key];
+      if (
+        typeof value === 'string' &&
+        value.length > 32 &&
+        /^[A-Za-z0-9+/=\s]+$/.test(value)
+      ) {
+        const contentType = typed ?? 'application/pdf';
+        return {
+          name: name(contentType),
+          data: Buffer.from(value, 'base64'),
+          contentType,
+        };
+      }
+    }
+  }
+  return null;
+}
+
+/** O MCP do Stirling: as ferramentas, ou o porquê de não dar. */
+export type StirlingMcpProbe =
+  | { tools: StirlingMcpTool[] }
+  | { reason: 'off' | 'auth' | 'down'; detail: string };
 
 /** A versão instalada, para as atualizações ("v3.3.0"). */
 export async function stirlingVersion(baseUrl: string, apiKey: string) {

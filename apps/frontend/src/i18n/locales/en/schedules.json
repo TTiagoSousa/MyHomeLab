@@ -101,7 +101,9 @@
     "tags": "Tags",
     "tagsHint": "Enter or comma to add (e.g. updates, backups).",
     "toChat": "Put the answer in a Jarvis conversation",
-    "toChatHint": "Each time it runs, the answer goes to a new Assistant conversation and you get a notice (e.g. a daily summary)."
+    "toChatHint": "Each time it runs, the answer goes to a new Assistant conversation and you get a notice (e.g. a daily summary).",
+    "installs": "Can install updates",
+    "installsHint": "Updates in Ready to update are installed without asking you again: prepare, run with a snapshot, verify and install Home Assistant parts."
   },
   "linked": {
     "title": "Triggers",

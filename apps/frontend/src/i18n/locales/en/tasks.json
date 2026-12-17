@@ -210,7 +210,7 @@
       "more": "Show more"
     },
     "role": "Link",
-    "roleHint": "Link: what the column means for updates. New ones go into the column linked to \"Waiting for study\". Dragging a task into a linked column does that action (e.g. Approve install, Cancel); workflows move tasks without doing it. Each link is on one column only, and MyHomeLab never moves tasks between columns on its own.",
+    "roleHint": "Link: what the column means for updates. New ones go into the column linked to \"Waiting for study\". Dragging a task into a linked column does that action (e.g. Approve install, Cancel); workflows move tasks without doing it. Each link is on one column only. When the update changes state on its own (e.g. installed, verified), the task moves to the column with that link.",
     "roles": {
       "none": "No link",
       "new": "Intake",
@@ -220,7 +220,8 @@
       "studied": "Study done",
       "ready": "Approve install",
       "waiting": "Waiting for you",
-      "later": "Recheck later",
+      "later": "Study later (under 7 days old)",
+      "recheck": "Study again later",
       "in_progress": "Installing",
       "verifying": "Verifying",
       "done": "Done",
@@ -343,7 +344,7 @@
     },
     "study": {
       "title": "Study",
-      "hint": "The agent studies one at a time."
+      "hint": "The agent studies one at a time. Postponed ones wait in the study-later columns and go back to waiting for study on their own on the set date."
     },
     "decision": {
       "title": "Decision",

@@ -35,6 +35,7 @@ export const APP_KINDS: Record<App_Kind, App_Kind_Info> = {
   TPLINK_ROUTER: { icon: Icon.TplinkRouter, titleKey: 'apps.tplinkRouter.title', listPath: '/MyHomeLab/Apps/TplinkRouter', hosting: 'selfHosted' },
   COOLIFY: { icon: Icon.Coolify, titleKey: 'apps.coolify.title', listPath: '/MyHomeLab/Apps/Coolify', hosting: 'selfHosted' },
   PBS: { icon: Icon.Pbs, titleKey: 'apps.pbs.title', listPath: '/MyHomeLab/Apps/PBS', hosting: 'selfHosted' },
+  FRIGATE: { icon: Icon.Frigate, titleKey: 'apps.frigate.title', listPath: '/MyHomeLab/Apps/Frigate', hosting: 'selfHosted' },
   DISPATCHARR: { icon: Icon.Dispatcharr, titleKey: 'apps.dispatcharr.title', listPath: '/MyHomeLab/Apps/Dispatcharr', hosting: 'selfHosted' },
   JELLYFIN: { icon: Icon.Jellyfin, titleKey: 'apps.jellyfin.title', listPath: '/MyHomeLab/Apps/Jellyfin', hosting: 'selfHosted' },
   GOOGLE_TASKS: { icon: Icon.GoogleTasks, titleKey: 'apps.googleTasks.title', listPath: '/MyHomeLab/Apps/GoogleTasks', hosting: 'cloud' },

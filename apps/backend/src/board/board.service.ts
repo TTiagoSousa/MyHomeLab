@@ -8,6 +8,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { Observable, Subject, filter, map } from 'rxjs';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { TodoService } from 'src/todo/todo.service';
 import { NotificationService } from 'src/notification/notification.service';
@@ -162,6 +163,39 @@ const day = (date: Date | null) =>
     : 'sem data';
 
 /**
+ * Os métodos que mudam o quadro: no fim de cada um a página dos Projetos é avisada ao vivo.
+ * Todos recebem o userId primeiro. Os timers não estão aqui: movem pelo updateTask.
+ */
+const LIVE_METHODS = [
+  'clearClosed',
+  'createProject',
+  'updateProject',
+  'removeProject',
+  'createState',
+  'updateState',
+  'removeState',
+  'createModule',
+  'updateModule',
+  'removeModule',
+  'createTask',
+  'updateTask',
+  'setTimer',
+  'removeTask',
+  'comment',
+  'answeredInChat',
+  'askUser',
+  'addLink',
+  'removeLink',
+  'linkDoc',
+  'unlinkDoc',
+] as const;
+
+/** Uma mudança no quadro de um utilizador. */
+interface BoardChange {
+  userId: string;
+}
+
+/**
  * O quadro de tarefas do MyHomeLab (Projetos): projetos com colunas e módulos,
  * tarefas com comentários, links, documentos e disparos. Um comentário do
  * utilizador põe o agente responsável a trabalhar (um disparo agora).
@@ -169,6 +203,7 @@ const day = (date: Date | null) =>
 @Injectable()
 export class BoardService {
   private readonly logger = new Logger(BoardService.name);
+  private readonly changes = new Subject<BoardChange>();
   private listeners: StateListener[] = [];
   private commentListeners: ((taskId: string) => Promise<unknown>)[] = [];
   private entryListeners: ((entry: TaskEntry) => Promise<unknown>)[] = [];
@@ -184,7 +219,35 @@ export class BoardService {
     private readonly prisma: PrismaService,
     private readonly todos: TodoService,
     private readonly notifications: NotificationService,
-  ) {}
+  ) {
+    // Embrulha-se cada método em vez de avisar à mão em cada um: assim nenhum caminho
+    // (a página, os agentes, os workflows, os timers) fica sem aviso.
+    for (const name of LIVE_METHODS) {
+      const original = this[name].bind(this) as (
+        ...args: unknown[]
+      ) => Promise<unknown>;
+      Object.assign(this, {
+        [name]: async (...args: unknown[]) => {
+          const result = await original(...args);
+          if (typeof args[0] === 'string') this.changed(args[0]);
+          return result;
+        },
+      });
+    }
+  }
+
+  /** Avisa as páginas abertas de que o quadro mudou (elas voltam a ler). */
+  changed(userId: string) {
+    this.changes.next({ userId });
+  }
+
+  /** As mudanças no quadro deste utilizador, para o SSE da página dos Projetos. */
+  changesOf(userId: string): Observable<{ at: string }> {
+    return this.changes.pipe(
+      filter((change) => change.userId === userId),
+      map(() => ({ at: new Date().toISOString() })),
+    );
+  }
 
   onStateChange(listener: StateListener) {
     this.listeners.push(listener);

@@ -30,16 +30,27 @@ agents. The code lives in `apps/backend/src/app-update/` and the agent tools in
   (Proxmox, apps, Home Assistant) have a *Move task to column* step between every phase
   (study, decision, install, done, failed), each with its own column.
 - **The study.** The *Estudar as atualizações* workflow (`updates-study`) starts when a task
-  enters *Waiting for study* (trigger `column`), takes the first update task in that column
+  enters *Waiting for study* (trigger `column`). On the first pass of a run (`{{quando.trigger}}`
+  is not `restart`) an agent step, *Agent: review the list*, sees every open update: it cancels
+  the ones not worth studying (superseded by a newer version of the same app, duplicated,
+  already installed, or not installable from there) and puts the one to go first at the top of
+  the column with `update_queue_first`. Then the workflow takes the first update task in that column
   (`update.fromColumn`, board order, one at a time), moves it to the study column, asks for the
-  study (`update.study`, which re-queues an update that was already studied) and moves it to
-  *Study done*; a failed study notifies and the task stays in the study column. Then
+  study (`update.study`, which re-queues an update that was already studied); a failed study
+  notifies and the task stays in the study column. Then
   `update.hasMore` checks the column again and, while there are more, the run ends with
   *Restart the workflow* (one run per update, up to 50 in a row), so a manual run also empties
   the column; the columns are fields of each
-  step (the template fills them from the links). `update_save_study` leaves the update in the
-  internal state `STUDIED`; the agent's `next` (install, recommend, waiting, later) is only
-  written down as a proposal in the log.
+  step (the template fills them from the links). `update_save_study` puts the update where the
+  agent's `next` says: `install` (and `recommend`) → *Ready to update*, `waiting` → *Waiting for
+  reply* with the question (only for something extremely urgent), `later` → *Check again
+  later* on the date; cautions (major jump, high risk, manual steps, the host) are written down
+  for whoever installs. A release younger than 7 days goes to *Study later* before the study.
+- **The install.** A daily **trigger** (Disparo) in the project, *Instalar as atualizações* at
+  02:00 with **Can install updates** on, takes the updates in *Ready to update* one at a time and
+  follows its linked doc: order (security first), already live → verify only, a PBS backup under
+  2 days old (backups are automatic every two days) or skip it, install, verify, and ask only
+  when something is extremely urgent; it never reboots a Proxmox node.
 - **Catch-up.** A column trigger only fires when a task enters the column, so on startup and
   when such a workflow is switched on (or its trigger changes) `catchUpColumnRuns` queues one run
   for each enabled column workflow with no open run and a task that changed after its last run.
@@ -105,7 +116,7 @@ new version detected ──► available (no task yet)
 ```
 
 1. **Detection.** Version checks create an *available* update with no task. The app's
-   updates cron job (`updates.app`, plus `updates.ha_components` / `updates.nextcloud_apps`; AdGuard, TREK and openGym have no `updates.app`, their branch in the App updates workflow does it; Nextcloud keeps both cron jobs and also has two branches there, one for Nextcloud itself and one for its apps; Forgejo and Dispatcharr likewise keep `updates.app` and have one branch there each)
+   updates cron job (`updates.app`, plus `updates.ha_components` / `updates.nextcloud_apps`; AdGuard, TREK and openGym have no `updates.app`, their branch in the App updates workflow does it; Nextcloud keeps both cron jobs and also has two branches there, one for Nextcloud itself and one for its apps; Forgejo and Dispatcharr likewise keep `updates.app` and have one branch there each). Home Assistant `update.*` entities that HA cannot install (no install bit in `supported_features`, e.g. `update.frigate_server`) are not counted by the Home Assistant step and never opened; an open one that is not installed yet is cancelled with a note (Frigate has its own app for that)
    puts it on the board in code: with "Put in a project" on, each available update goes to
    the chosen updates project, always in Waiting for study (it waits there until an update workflow asks for the study); one whose app or component
    already has an open update waits for the next run. The user turns the cron job on in the
@@ -163,10 +174,11 @@ same one). A newer version released during the study drops what was prepared (co
 the old study is refused and `update_run` refuses an attempt for another version. `update_run`
 only runs an update in *Ready to update*, an install paused while *In progress*, when asked from
 the chat (where the tool already went through its approval card or Auto mode), or from an
-**Agent** workflow step with **Can install updates** on — then only updates in *Study done*
-(`STUDIED`): the user who built the workflow gave that approval, so the unattended gate also lets
-that step prepare, run and verify updates and install Home Assistant updates (`ha_update_install`)
-without asking. `pbs_backups` lists the latest
+**Agent** workflow step with **Can install updates** on — then also updates in *Study done*
+(`STUDIED`) — or from a trigger with **Can install updates** on (`AgentSchedule.installs`, set
+only by the user in the trigger form) — then only updates in *Ready to update*. The user gave
+that approval, so the unattended gate also lets that step or trigger prepare, run and verify
+updates and install Home Assistant updates (`ha_update_install`) without asking. `pbs_backups` lists the latest
 Proxmox Backup Server backup of each CT/VM (all datastores, age in hours) so the agent can
 require a recent backup before installing. A study run
 that fails before starting (no agent, no AI) counts as a failed attempt. On
@@ -189,7 +201,7 @@ next check.
 
 The **Atualizar o Proxmox**, **Atualizar uma app**, **Atualizar o Home Assistant**,
 **Atualizar as apps do Home Assistant**, **Atualizar o Nextcloud**, **Atualizar as apps do
-Nextcloud**, **Atualizar o Forgejo**, **Atualizar o Dispatcharr**, **Atualizar o GamesTracker**, **Atualizar o Immich**, **Atualizar o ClickHouse**, **Atualizar o Nginx Proxy Manager**, **Atualizar o Coolify** and **Atualizar o PBS** workflow templates walk an update through its phases with
+Nextcloud**, **Atualizar o Forgejo**, **Atualizar o Dispatcharr**, **Atualizar o GamesTracker**, **Atualizar o Immich**, **Atualizar o ClickHouse**, **Atualizar o Nginx Proxy Manager**, **Atualizar o Coolify**, **Atualizar o PBS** and **Atualizar o Frigate** workflow templates walk an update through its phases with
 the `update` node, while the study, the question and the install stay the ones above. *Take the
 next one* (`update.next`) claims one update of the server project (`workflowId`, `workflowRunId`; one another open run holds is skipped) and follows the
 phase it is in: *Wait for the study* → (the user's decision) → *Checks* → *Install and verify*.
@@ -267,6 +279,7 @@ packages) it is studied right away.
 |---|---|
 | `updates_list`, `update_list_new`, `update_status` | Read updates and their state |
 | `update_start` | Open an available update (creates the task, moves to study) |
+| `update_queue_first` | Put an update's task at the top of its column, so it is the next one a workflow takes |
 | `update_cron_list`, `update_cron_set` | Read or set each app's updates cron job (interval, "Put in a project", project); `update_cron_set` works only in chat, when the user asks |
 | `update_release_notes`, `update_known_issues` | Research for the study. Release notes are never cut: a long release comes in parts (`version` + `part`) and the agent reads to the end |
 | `update_save_study` | Save the study and choose the next state |

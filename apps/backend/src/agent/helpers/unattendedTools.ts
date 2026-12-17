@@ -38,7 +38,7 @@ const NEVER = new Set([
   'opengym_delete_routine',
 ]);
 
-/** Um disparo: comentar, perguntar, registar, propor, abrir uma atualização (só fica em Espera por estudo), preparar um rascunho. */
+/** Um disparo: comentar, perguntar, registar, propor, abrir uma atualização (só fica em Espera por estudo), pô-la no topo da coluna, preparar um rascunho. */
 const SCHEDULE = new Set([
   'board_comment',
   'board_ask_user',
@@ -50,6 +50,7 @@ const SCHEDULE = new Set([
   'update_add_note',
   'update_set_status',
   'update_start',
+  'update_queue_first',
   'draft_email',
   'todo_create',
   'todo_update',
@@ -87,9 +88,9 @@ const WORKFLOW = new Set(
 );
 
 /**
- * Num passo de agente com "Pode instalar" ligado, ele (que fez o workflow) já deu o sim
- * às instalações: preparar, correr, marcar os pontos e verificar a atualização, e
- * instalar uma peça do Home Assistant.
+ * Num passo de agente ou num disparo com "Pode instalar" ligado, ele já deu o sim às
+ * instalações: preparar, correr, marcar os pontos e verificar a atualização, e instalar
+ * uma peça do Home Assistant. Num disparo, o update_run só corre as de Ready to update.
  */
 const WORKFLOW_INSTALL = new Set([
   'update_prepare',
@@ -151,7 +152,11 @@ export function unattendedBlock(
   // Uma instalação ou uma verificação já foram aprovadas por ele: corre o que for
   // preciso, menos o que nunca se faz sem ele.
   if (source === 'install' || source === 'verify') return null;
-  if (source === 'workflow' && installs && WORKFLOW_INSTALL.has(toolName))
+  if (
+    (source === 'workflow' || source === 'schedule') &&
+    installs &&
+    WORKFLOW_INSTALL.has(toolName)
+  )
     return null;
   if (!allowedFor(source).has(toolName)) return refuse;
   // Mandar convites por email a outras pessoas é sempre com ele a ver.

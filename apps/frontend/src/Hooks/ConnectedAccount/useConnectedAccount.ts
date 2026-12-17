@@ -65,6 +65,13 @@ export interface CreateDispatcharrAccountPayload extends AppLocationPayload {
   apiKey: string;
 }
 
+export interface CreateFrigateAccountPayload extends AppLocationPayload {
+  displayName?: string;
+  baseUrl: string;
+  username?: string;
+  password?: string;
+}
+
 export interface CreatePbsAccountPayload extends AppLocationPayload {
   displayName?: string;
   baseUrl: string;
@@ -330,6 +337,21 @@ export const useConnectedAccount = () => {
     try {
       await http.post(End_Points.Connected_Account_Jellyfin_Endpoint(), data, { withCredentials: true });
       setAlert({ open: true, message: i18n.t('addons:alerts.jellyfinConnected'), type: 'success' });
+      return true;
+    } catch (error: any) {
+      const msg = error.response?.data?.message || error.message || i18n.t('common:errors.generic');
+      setAlert({ open: true, message: msg, type: 'error' });
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const createFrigateAccount = async (data: CreateFrigateAccountPayload) => {
+    setLoading(true);
+    try {
+      await http.post(End_Points.Connected_Account_Frigate_Endpoint(), data, { withCredentials: true });
+      setAlert({ open: true, message: i18n.t('addons:alerts.frigateConnected'), type: 'success' });
       return true;
     } catch (error: any) {
       const msg = error.response?.data?.message || error.message || i18n.t('common:errors.generic');
@@ -632,6 +654,7 @@ export const useConnectedAccount = () => {
     createCoolifyAccount,
     createPbsAccount,
     createDispatcharrAccount,
+    createFrigateAccount,
     createJellyfinAccount,
     createSolidtimeAccount,
     createTrekAccount,

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { CalendarEvent } from '../../../Hooks/Calendar/calendarTypes';
 import Calendar_Chip from './Calendar_Chip';
-import { dayDate, occurrenceKey, occursOn, weekdayNames } from './calendarDates';
+import { dayDate, formatDayLong, occurrenceKey, occursOn, weekdayNames } from './calendarDates';
 
 const MAX_CHIPS = 3;
 
@@ -13,11 +13,12 @@ interface Calendar_Month_Props {
   selectedKey: string;
   colorOf: (event: CalendarEvent) => string;
   onOpen: (event: CalendarEvent) => void;
-  onCreate: (day: string) => void;
+  pickedDay: string;
+  onPickDay: (day: string) => void;
   onShowDay: (day: string) => void;
 }
 
-const Calendar_Month = ({ days, anchor, today, events, selectedKey, colorOf, onOpen, onCreate, onShowDay }: Calendar_Month_Props) => {
+const Calendar_Month = ({ days, anchor, today, events, selectedKey, colorOf, pickedDay, onOpen, onPickDay, onShowDay }: Calendar_Month_Props) => {
   const { t } = useTranslation('calendar');
   const month = anchor.slice(0, 7);
 
@@ -36,10 +37,10 @@ const Calendar_Month = ({ days, anchor, today, events, selectedKey, colorOf, onO
           return (
             <div
               key={day}
-              className={`Calendar_month_cell${day.slice(0, 7) === month ? '' : ' outside'}${day === today ? ' today' : ''}`}
-              onClick={(e) => e.target === e.currentTarget && onCreate(day)}
+              className={`Calendar_month_cell${day.slice(0, 7) === month ? '' : ' outside'}${day === today ? ' today' : ''}${day === pickedDay ? ' picked' : ''}`}
+              onClick={(e) => e.target === e.currentTarget && onPickDay(day)}
             >
-              <button type='button' className='Calendar_month_day' onClick={() => onShowDay(day)} aria-label={t('views.day')}>
+              <button type='button' className='Calendar_month_day' onClick={() => onPickDay(day)} aria-label={formatDayLong(day)}>
                 {dayDate(day).getDate()}
               </button>
               {shown.map((event) => (

@@ -167,7 +167,7 @@ export async function overview(account: ConnectedAccount): Promise<string> {
     client.status(),
     operationsOf(account),
     client.disabledEndpoints().catch(() => null),
-    client.mcpTools(),
+    client.mcpProbe(),
   ]);
   const byTag = new Map<string, number>();
   for (const op of ops) byTag.set(op.tag, (byTag.get(op.tag) ?? 0) + 1);
@@ -182,9 +182,9 @@ export async function overview(account: ConnectedAccount): Promise<string> {
     off.length
       ? `Desligadas no servidor: ${off.slice(0, 30).join(', ')}.`
       : 'Nenhuma operação desligada no servidor.',
-    mcp
-      ? `MCP: ligado (${mcp.length} ferramentas em ${clientOf(account).mcpUrl()}).`
-      : 'MCP: não está ligado neste servidor (mcp.enabled) ou é da versão paga.',
+    'tools' in mcp
+      ? `MCP: ligado (${mcp.tools.length} ferramentas em ${clientOf(account).mcpUrl()}; no Claude Code chegam como mcp__stirling__*).`
+      : `MCP: ${mcp.detail} Liga-se na página da app (Ligar MCP, com chave de administrador).`,
     'Para correr: stirling_operations para encontrar, stirling_describe para os parâmetros e stirling_run com os ficheiros (Paperless, Nextcloud ou um resultado anterior).',
   ].join('\n');
 }
@@ -256,11 +256,22 @@ export interface StirlingInput {
   nextcloud?: string;
   /** Um resultado anterior (r-xxxxxxxx). */
   result?: string;
+  /** Um ficheiro que ele mandou no chat (o id). */
+  chat_file?: string;
 }
 
 export interface StirlingSave {
   paperless?: { title?: string; account?: string };
   nextcloud?: { path: string; account?: string };
+  /** Devolve o resultado na conversa (ele descarrega-o no chat). */
+  chat?: boolean;
+}
+
+/** Os ficheiros do chat: os que ele mandou (entrada) e a resposta (saída). */
+export interface StirlingChat {
+  load(id: string): Promise<StirlingFile>;
+  /** Junta o ficheiro à resposta; null quando não há conversa (num disparo). */
+  share(file: StirlingFile): Promise<string | null>;
 }
 
 async function nextcloudFiles(
@@ -286,7 +297,13 @@ async function loadInput(
   repository: PrismaConnectedAccountRepository,
   userId: string,
   input: StirlingInput,
+  chat?: StirlingChat,
 ): Promise<{ file: StirlingFile; from: string }> {
+  if (input.chat_file) {
+    if (!chat) throw new Error('Aqui não há ficheiros do chat.');
+    const file = await chat.load(input.chat_file.trim());
+    return { file, from: `chat «${file.name}»` };
+  }
   if (input.result) {
     const entry = kept(userId, input.result);
     if (!entry)
@@ -322,7 +339,7 @@ async function loadInput(
     };
   }
   throw new Error(
-    'Cada ficheiro vem de paperless_id, nextcloud_path ou result.',
+    'Cada ficheiro vem de chat_file, paperless_id, nextcloud_path ou result.',
   );
 }
 
@@ -339,15 +356,20 @@ export async function runOperation(
     parameters?: Record<string, unknown>;
     save?: StirlingSave;
   },
+  chat?: StirlingChat,
 ): Promise<string> {
   const path = input.operation.trim().replace(/^\/?(api\/v1\/)?/, '');
-  const op = (await operationsOf(account)).find((entry) => entry.path === path);
+  const ops = await operationsOf(account);
+  // Aceita também o nome curto do MCP do Stirling (compress-pdf → misc/compress-pdf).
+  const op =
+    ops.find((entry) => entry.path === path) ??
+    ops.find((entry) => entry.path.endsWith(`/${path}`));
   if (!op)
     return `Não há a operação "${input.operation}". Vê a lista com stirling_operations.`;
   const fileParams = op.parameters.filter((param) => param.file);
   const inputs = input.inputs ?? [];
   if (fileParams.length && !inputs.length) {
-    return `${op.path} precisa de ${fileParams.map((param) => param.name).join(', ')}: passa os ficheiros em inputs (paperless_id, nextcloud_path ou result).`;
+    return `${op.path} precisa de ${fileParams.map((param) => param.name).join(', ')}: passa os ficheiros em inputs (chat_file, paperless_id, nextcloud_path ou result).`;
   }
   const files: { field: string; file: StirlingFile }[] = [];
   const from: string[] = [];
@@ -361,7 +383,7 @@ export async function runOperation(
     ) {
       return `${field} só aceita um ficheiro: corre a operação uma vez por ficheiro (ou usa uma que junte, ex.: general/merge-pdfs).`;
     }
-    const loaded = await loadInput(repository, userId, item);
+    const loaded = await loadInput(repository, userId, item, chat);
     files.push({ field, file: loaded.file });
     from.push(loaded.from);
   }
@@ -385,34 +407,65 @@ export async function runOperation(
   const lines = [
     `Feito: ${result.file.name} (${size(result.file.data.length)}${files[0] ? `; antes ${size(files[0].file.data.length)}` : ''}). Guardado como ${id} durante 2 horas (usa-o como input noutra operação).`,
   ];
-  if (input.save?.paperless) {
+  return saveResult(
+    repository,
+    userId,
+    result.file,
+    id,
+    input.save,
+    chat,
+    lines,
+  );
+}
+
+/** Grava um resultado onde ele pediu: no chat, no Paperless (documento novo) ou no Nextcloud. */
+async function saveResult(
+  repository: PrismaConnectedAccountRepository,
+  userId: string,
+  file: StirlingFile,
+  id: string,
+  save: StirlingSave | undefined,
+  chat: StirlingChat | undefined,
+  lines: string[],
+): Promise<string> {
+  if (save?.chat) {
+    const shared = chat ? await chat.share(file) : null;
+    lines.push(
+      shared
+        ? `Juntei ${file.name} à resposta: ele descarrega-o no chat.`
+        : 'Não há uma conversa onde pôr o ficheiro (isto é um disparo): grava-o no Paperless ou no Nextcloud.',
+    );
+  }
+  if (save?.paperless) {
     const target = await paperlessTarget(
       repository,
       userId,
-      input.save.paperless.account,
+      save.paperless.account,
     );
-    if (typeof target === 'string')
-      return `${lines[0]}\nNão guardei no Paperless: ${target}`;
+    if (typeof target === 'string') {
+      lines.push(`Não guardei no Paperless: ${target}`);
+      return lines.join('\n');
+    }
     const task = await createPaperlessClient(
       target.baseUrl ?? '',
       target.accessToken ?? '',
-    ).upload(result.file, input.save.paperless.title);
+    ).upload(file, save.paperless.title);
     lines.push(
       `Enviado para o Paperless como um documento novo (tarefa ${String(task)}); o original ficou como estava.`,
     );
   }
-  if (input.save?.nextcloud) {
+  if (save?.nextcloud) {
     const { files: dav, davUser } = await nextcloudFiles(
       repository,
       userId,
-      input.save.nextcloud.account,
+      save.nextcloud.account,
     );
-    const target = input.save.nextcloud.path.replace(/^\/+/, '');
+    const target = save.nextcloud.path.replace(/^\/+/, '');
     const folder = target.split('/').slice(0, -1).join('/');
     const name = target.split('/').pop() ?? '';
     // Nunca por cima de um ficheiro que já lá está (podia ser o próprio original).
     const taken = (await dav.list(davUser, folder)).some(
-      (file) => file.name === name,
+      (entry) => entry.name === name,
     );
     if (taken) {
       lines.push(
@@ -421,10 +474,74 @@ export async function runOperation(
       return lines.join('\n');
     }
     if (folder) await dav.ensureFolder(davUser, folder);
-    await dav.upload(davUser, target, result.file.data);
+    await dav.upload(davUser, target, file.data);
     lines.push(`Gravado no Nextcloud em /${target}.`);
   }
   return lines.join('\n');
+}
+
+// ── A ponte dos ficheiros para o MCP do Stirling ──────────────────────────
+
+// O nome do último ficheiro que cada um pôs no Stirling: os resultados do MCP vêm com o
+// fileId como nome, e o que volta deve ter o nome do original.
+const lastFileIn = new Map<string, string>();
+
+/** O nome com que um resultado do MCP volta: o pedido, o do original ou o que veio, com a extensão certa. */
+export function mcpResultName(
+  received: string,
+  data: Buffer,
+  wanted?: string,
+  original?: string,
+): string {
+  const name = (wanted?.trim() || original || received).replace(/[\\/]/g, '_');
+  const isPdf = data.subarray(0, 5).toString('latin1') === '%PDF-';
+  if (isPdf && !/\.pdf$/i.test(name)) {
+    return `${name.replace(/\.[a-z0-9]{1,5}$/i, '')}.pdf`;
+  }
+  return name;
+}
+
+/** Põe um ficheiro (chat, Paperless, Nextcloud ou resultado) no Stirling: o fileId para o MCP. */
+export async function mcpFileIn(
+  account: ConnectedAccount,
+  repository: PrismaConnectedAccountRepository,
+  userId: string,
+  input: StirlingInput,
+  chat?: StirlingChat,
+): Promise<string> {
+  const loaded = await loadInput(repository, userId, input, chat);
+  const fileId = await clientOf(account).mcpUpload(loaded.file);
+  lastFileIn.set(userId, loaded.file.name);
+  return `fileId ${fileId} — ${loaded.file.name} (${size(loaded.file.data.length)}, de ${loaded.from}). Passa-o como fileId às ferramentas mcp__stirling__* (e o fileId de cada resultado à seguinte); no fim, stirling_file_out com o último.`;
+}
+
+/** Traz um resultado do MCP do Stirling (o fileId) e grava-o onde ele pediu. */
+export async function mcpFileOut(
+  account: ConnectedAccount,
+  repository: PrismaConnectedAccountRepository,
+  userId: string,
+  input: { fileId: string; name?: string; save?: StirlingSave },
+  chat?: StirlingChat,
+): Promise<string> {
+  const downloaded = await clientOf(account).mcpDownload(input.fileId.trim());
+  const file = {
+    ...downloaded,
+    name: mcpResultName(
+      downloaded.name,
+      downloaded.data,
+      input.name,
+      lastFileIn.get(userId),
+    ),
+  };
+  const id = keep(userId, file, `MCP ${input.fileId.trim()}`);
+  const lines = [
+    `Trouxe ${file.name} (${size(file.data.length)}). Guardado como ${id} durante 2 horas.`,
+  ];
+  if (!input.save)
+    lines.push(
+      'Sem save não foi para lado nenhum: usa save.chat, paperless ou nextcloud.',
+    );
+  return saveResult(repository, userId, file, id, input.save, chat, lines);
 }
 
 // ── Definições do servidor ────────────────────────────────────────────────

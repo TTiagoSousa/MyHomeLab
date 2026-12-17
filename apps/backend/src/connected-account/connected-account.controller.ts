@@ -38,6 +38,7 @@ import { CreateNginxProxyManagerAccountDto } from './dto/create-nginx-proxy-mana
 import { CreateCoolifyAccountDto } from './dto/create-coolify-account.dto';
 import { CreatePbsAccountDto } from './dto/create-pbs-account.dto';
 import { CreateDispatcharrAccountDto } from './dto/create-dispatcharr-account.dto';
+import { CreateFrigateAccountDto } from './dto/create-frigate-account.dto';
 import { CreateJellyfinAccountDto } from './dto/create-jellyfin-account.dto';
 import { CreateTrekAccountDto } from './dto/create-trek-account.dto';
 import { SetTrekMcpDto } from './dto/set-trek-mcp.dto';
@@ -301,6 +302,16 @@ export class ConnectedAccountController {
     return this.connectedAccountService.createCustomApp(dto, req.user.id);
   }
 
+  /** Liga o MCP do Stirling-PDF (mcp.enabled com a chave de API) e reinicia-o. */
+  @UseGuards(JwtAuthGuard)
+  @Post(':id/stirling-mcp')
+  enableStirlingMcp(
+    @Param('id') id: string,
+    @Req() req: Request & { user: JwtPayload },
+  ) {
+    return this.connectedAccountService.enableStirlingMcp(id, req.user.id);
+  }
+
   /** O estado do Stirling-PDF agora (versão, operações, administrador, MCP). */
   @UseGuards(JwtAuthGuard)
   @Get(':id/stirling-status')
@@ -394,6 +405,25 @@ export class ConnectedAccountController {
     @Req() req: Request & { user: JwtPayload },
   ) {
     return this.connectedAccountService.createDispatcharr(dto, req.user.id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('frigate')
+  connectFrigate(
+    @Body() dto: CreateFrigateAccountDto,
+    @Req() req: Request & { user: JwtPayload },
+  ) {
+    return this.connectedAccountService.createFrigate(dto, req.user.id);
+  }
+
+  /** O estado do Frigate agora. */
+  @UseGuards(JwtAuthGuard)
+  @Get(':id/frigate-status')
+  frigateStatus(
+    @Param('id') id: string,
+    @Req() req: Request & { user: JwtPayload },
+  ) {
+    return this.connectedAccountService.frigateStatus(id, req.user.id);
   }
 
   /** O estado do Dispatcharr agora. */

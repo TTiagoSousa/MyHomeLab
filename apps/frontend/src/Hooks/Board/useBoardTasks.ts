@@ -4,6 +4,7 @@ import http from "../../Service/httpService";
 import { useAlert } from "../../Contexts/Alert_Context";
 import i18n from "../../i18n";
 import { boardErrorMessage } from "./useBoardProjects";
+import { useBoardLive } from "./useBoardLive";
 import type { BoardTask, TaskFilters, TaskPayload, TaskPlacement } from "./boardTypes";
 
 export const useBoardTasks = (projectId: string | undefined, filters: TaskFilters) => {
@@ -12,6 +13,7 @@ export const useBoardTasks = (projectId: string | undefined, filters: TaskFilter
   const [error, setError] = useState('');
   const { setAlert } = useAlert();
   const latestFetch = useRef(0);
+  const changes = useBoardLive();
 
   const fetchTasks = async () => {
     if (!projectId) return;
@@ -44,6 +46,10 @@ export const useBoardTasks = (projectId: string | undefined, filters: TaskFilter
     setLoading(true);
     fetchTasks();
   }, [projectId, filters.search, filters.stateId, filters.priority, filters.assignee, filters.label, filters.moduleId, filters.cycleId]);
+
+  useEffect(() => {
+    if (changes) fetchTasks();
+  }, [changes]);
 
   const createTask = async (payload: TaskPayload): Promise<BoardTask | string> => {
     try {

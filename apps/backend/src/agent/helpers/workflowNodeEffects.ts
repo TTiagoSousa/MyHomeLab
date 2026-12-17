@@ -44,10 +44,14 @@ const NODE_AREA: Record<string, string> = {
   dispatcharr: 'dispatcharr',
   gametracker: 'gametracker',
   immich: 'immich',
+  stirling: 'stirling',
   clickhouse: 'clickhouse',
   nginx: 'nginxProxyManager',
   coolify: 'coolify',
   pbs: 'backups',
+  frigate: 'updates',
+  jellyfin: 'jellyfin',
+  giteamirror: 'giteaMirror',
   update: 'updates',
 };
 

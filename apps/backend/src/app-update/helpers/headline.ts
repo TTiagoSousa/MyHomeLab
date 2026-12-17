@@ -16,7 +16,7 @@ export function headline(update: AppUpdate): string {
     case AppUpdateStatus.STUDIED:
       return `${icon} Estudada. Fica em Estudo feito até se decidir o que fazer.`;
     case AppUpdateStatus.READY:
-      return `${icon} Pode atualizar-se${update.updateAfter && update.updateAfter > now() ? ` a partir de ${day(update.updateAfter)}` : ''} — é só pedires ao Jarvis.`;
+      return `${icon} Pronta a instalar${update.updateAfter && update.updateAfter > now() ? ` a partir de ${day(update.updateAfter)}` : ''}: o agente instala-a na próxima volta das instalações.`;
     case AppUpdateStatus.WAITING:
       return `${icon} Preciso de uma resposta tua: ${update.question ?? '(vê o histórico)'}`;
     case AppUpdateStatus.LATER:

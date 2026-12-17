@@ -37,7 +37,12 @@ import {
 import { cachedDirect } from './directCache';
 import { TREK_PROXY_TOOLS, TREK_SERVER, trekDirect } from './trekDirect';
 import { OPENGYM_SERVER, openGymDirect } from './openGymDirect';
-import { STIRLING_SERVER, stirlingDirect } from './stirlingDirect';
+import {
+  STIRLING_MCP_BRIDGE,
+  STIRLING_PROXY_TOOLS,
+  STIRLING_SERVER,
+  stirlingDirect,
+} from './stirlingDirect';
 import { GITEA_MIRROR_SERVER, giteaMirrorDirect } from './giteaMirrorDirect';
 import { COOLIFY_SERVER, coolifyDirect } from './coolifyDirect';
 import { withTurnMessages } from './turnMessages';
@@ -318,7 +323,9 @@ async function runOnce(
   const toolNames = worker.tools.filter(
     (tool) =>
       !(trek && TREK_PROXY_TOOLS.has(tool)) &&
-      !(openGym && tool.startsWith('opengym_')),
+      !(openGym && tool.startsWith('opengym_')) &&
+      !(stirling && STIRLING_PROXY_TOOLS.has(tool)) &&
+      !(!stirling && STIRLING_MCP_BRIDGE.has(tool)),
   );
   const read = context.docsUsed ?? new Map<string, string>();
   const toRead = new Map<string, string>();
@@ -384,7 +391,7 @@ async function runOnce(
       },
       context.source,
       confirm,
-      Boolean(context.workflowInstalls),
+      Boolean(context.installs),
     ),
   );
   // As notas dos MCP ligados diretamente dependem do que está ligado agora (as contas
@@ -408,7 +415,7 @@ O openGym: as ferramentas do próprio openGym estão ligadas diretamente (mcp__$
     (stirling
       ? `
 
-O Stirling-PDF: o MCP do próprio Stirling também está ligado (mcp__${STIRLING_SERVER}__<nome>). Para ficheiros do Paperless ou do Nextcloud, e para guardar o resultado lá, usa as stirling_* do MyHomeLab (stirling_run); o MCP serve para o resto que só ele tenha.`
+O Stirling-PDF: as operações correm pelo MCP do próprio Stirling (mcp__${STIRLING_SERVER}__<nome>); stirling_operations, stirling_describe e stirling_run não estão disponíveis. Os ficheiros entram com stirling_file_in (chat_file, paperless_id, nextcloud_path ou result → fileId) e o resultado sai com stirling_file_out (fileId + save: chat, paperless ou nextcloud).`
       : '') +
     (giteaMirror
       ? `

@@ -15,6 +15,17 @@ import { PROXMOX_OPERATOR_PROMPT } from 'src/assistant/agents/prompts/proxmox-op
 import { NETWORK_PROMPT } from 'src/assistant/agents/prompts/network.prompt';
 import { TOOL_CATALOG, ToolGroup } from './tool-catalog';
 
+/** Mudar os PDF que ele manda no chat (o Stirling-PDF), sem as definições do servidor. */
+const STIRLING_PDF_TOOLS = [
+  'stirling_overview',
+  'stirling_operations',
+  'stirling_describe',
+  'stirling_run',
+  'stirling_results',
+  'stirling_file_in',
+  'stirling_file_out',
+];
+
 export interface AgentTemplate {
   key: string;
   name: string;
@@ -82,6 +93,7 @@ const TEMPLATES: AgentTemplate[] = [
       'structure_get',
       'structure_save',
       'structure_generate',
+      ...STIRLING_PDF_TOOLS,
     ],
     reportsTo: null,
     color: 1,

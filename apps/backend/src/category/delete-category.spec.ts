@@ -5,41 +5,42 @@ import { PrismaCategoryRepository } from './repositories/prisma/prisma-category-
 
 const category = { id: 'c1', userId: 'u1', name: 'Rede', order: 2 };
 
-const repository = (deleted: boolean) =>
-  ({
+const repository = (deleted: boolean) => {
+  const decrementOrderAfter = jest.fn().mockResolvedValue(undefined);
+  const reorder = jest.fn();
+  const repo = {
     findById: jest.fn().mockResolvedValue(category),
     deleteIfEmpty: jest.fn().mockResolvedValue(deleted),
     countServices: jest.fn().mockResolvedValue(3),
-    decrementOrderAfter: jest.fn().mockResolvedValue(undefined),
+    decrementOrderAfter,
     findAllByUser: jest.fn().mockResolvedValue([{ id: 'a' }, { id: 'b' }]),
-    reorder: jest.fn(),
-  }) as unknown as PrismaCategoryRepository & {
-    decrementOrderAfter: jest.Mock;
-    reorder: jest.Mock;
-  };
+    reorder,
+  } as unknown as PrismaCategoryRepository;
+  return { repo, decrementOrderAfter, reorder };
+};
 
 describe('deleteCategory', () => {
   it('apaga uma categoria vazia e acerta a ordem', async () => {
-    const repo = repository(true);
+    const { repo, decrementOrderAfter } = repository(true);
     await deleteCategory('c1', 'u1', repo);
-    expect(repo.decrementOrderAfter).toHaveBeenCalledWith('u1', 2);
+    expect(decrementOrderAfter).toHaveBeenCalledWith('u1', 2);
   });
 
   it('recusa apagar uma categoria com serviços (não os apaga em cascata)', async () => {
-    const repo = repository(false);
+    const { repo, decrementOrderAfter } = repository(false);
     await expect(deleteCategory('c1', 'u1', repo)).rejects.toBeInstanceOf(
       ConflictException,
     );
-    expect(repo.decrementOrderAfter).not.toHaveBeenCalled();
+    expect(decrementOrderAfter).not.toHaveBeenCalled();
   });
 });
 
 describe('reorderCategories', () => {
   it('recusa ids repetidos', async () => {
-    const repo = repository(true);
+    const { repo, reorder } = repository(true);
     await expect(
       reorderCategories({ orderedIds: ['a', 'a'] }, 'u1', repo),
     ).rejects.toThrow('Lista de categorias inválida');
-    expect(repo.reorder).not.toHaveBeenCalled();
+    expect(reorder).not.toHaveBeenCalled();
   });
 });

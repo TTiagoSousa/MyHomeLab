@@ -57,6 +57,7 @@ export { default as ClickHouse } from '../Assets/Icons/ClickHouse/ClickHouse';
 export { default as NginxProxyManager } from '../Assets/Icons/NginxProxyManager/NginxProxyManager';
 export { default as Coolify } from '../Assets/Icons/Coolify/Coolify';
 export { default as Pbs } from '../Assets/Icons/Pbs/Pbs';
+export { default as Frigate } from '../Assets/Icons/Frigate/Frigate';
 export { default as Dispatcharr } from '../Assets/Icons/Dispatcharr/Dispatcharr';
 export { default as Jellyfin } from '../Assets/Icons/Jellyfin/Jellyfin';
 export { default as TplinkRouter } from '../Assets/Icons/TplinkRouter/TplinkRouter';
@@ -64,3 +65,8 @@ export { default as StirlingPdf } from '../Assets/Icons/StirlingPdf/StirlingPdf'
 export { default as Trek } from '../Assets/Icons/Trek/Trek';
 export { default as HomeAssistant } from '../Assets/Icons/HomeAssistant/HomeAssistant';
 export { default as Adguard } from '../Assets/Icons/Adguard/Adguard';
+export { default as Archive } from '../Assets/Icons/Archive/Archive';
+export { default as Trash } from '../Assets/Icons/Trash/Trash';
+export { default as Reply } from '../Assets/Icons/Reply/Reply';
+export { default as Forward } from '../Assets/Icons/Forward/Forward';
+export { default as Inbox } from '../Assets/Icons/Inbox/Inbox';

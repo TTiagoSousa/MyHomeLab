@@ -817,6 +817,9 @@
         "NEXTCLOUD": "Nextcloud",
         "FORGEJO": "Forgejo",
         "DISPATCHARR": "Dispatcharr",
+        "FRIGATE": "Frigate",
+        "JELLYFIN": "Jellyfin",
+        "GITEA_MIRROR": "Gitea Mirror",
         "GAMETRACKER": "GamesTracker",
         "IMMICH": "Immich",
         "CLICKHOUSE": "ClickHouse",
@@ -1114,6 +1117,39 @@
       "onlyOne": "O único ligado",
       "writeWarning": "Este passo abre atualizações em Espera por estudo. Num \"Testar passo\" simulado não corre a sério."
     },
+    "frigate": {
+      "hints": {
+        "status.get": "A versão do Frigate, as câmaras (e as que estão sem imagem), os detetores e há quanto tempo está ligado.",
+        "updates.list": "A versão instalada e a mais recente (as releases no GitHub), lidas agora, tal como no \"Ver atualizações\" da app. Não grava nada.",
+        "updates.open": "Vê se há versão nova e abre-a em Espera por estudo, na sua tarefa. Instalar é dos workflows das atualizações (a imagem do contentor na máquina do Frigate, com snapshot)."
+      },
+      "account": "Frigate",
+      "accountHint": "O Frigate ligado em Apps ligadas.",
+      "onlyOne": "O único ligado",
+      "writeWarning": "Este passo abre atualizações em Espera por estudo. Num \"Testar passo\" simulado não corre a sério."
+    },
+    "jellyfin": {
+      "hints": {
+        "status.get": "A versão do Jellyfin, o nome do servidor, quantas pessoas estão a ver agora e se está à espera de reiniciar.",
+        "updates.list": "A versão instalada e a mais recente (as releases no GitHub), lidas agora, tal como no \"Ver atualizações\" da app. Não grava nada.",
+        "updates.open": "Vê se há versão nova e abre-a em Espera por estudo, na sua tarefa. Instalar é dos workflows das atualizações (na máquina do Jellyfin, com snapshot)."
+      },
+      "account": "Jellyfin",
+      "accountHint": "O Jellyfin ligado em Apps ligadas.",
+      "onlyOne": "O único ligado",
+      "writeWarning": "Este passo abre atualizações em Espera por estudo. Num \"Testar passo\" simulado não corre a sério."
+    },
+    "giteaMirror": {
+      "hints": {
+        "status.get": "A versão do Gitea Mirror, o estado (com a base de dados) e, com a chave, quantos repositórios há e quantos estão a falhar.",
+        "updates.list": "A versão instalada e a mais recente (as releases no GitHub), lidas agora, tal como no \"Ver atualizações\" da app. Não grava nada.",
+        "updates.open": "Vê se há versão nova e abre-a em Espera por estudo, na sua tarefa. Instalar é dos workflows das atualizações (na máquina do Gitea Mirror, com snapshot)."
+      },
+      "account": "Gitea Mirror",
+      "accountHint": "O Gitea Mirror ligado em Apps ligadas.",
+      "onlyOne": "O único ligado",
+      "writeWarning": "Este passo abre atualizações em Espera por estudo. Num \"Testar passo\" simulado não corre a sério."
+    },
     "gametracker": {
       "hints": {
         "status.get": "A versão do GamesTracker, a conta do token (e se é administradora) e quantos jogos tem na prateleira.",
@@ -1133,6 +1169,17 @@
       },
       "account": "Immich",
       "accountHint": "O Immich ligado em Apps ligadas.",
+      "onlyOne": "O único ligado",
+      "writeWarning": "Este passo abre atualizações em Espera por estudo. Num \"Testar passo\" simulado não corre a sério."
+    },
+    "stirling": {
+      "hints": {
+        "status.get": "A versão do Stirling-PDF e se está a responder.",
+        "updates.list": "A versão instalada e a mais recente (as releases no GitHub), lidas agora, tal como no \"Ver atualizações\" da app. Não grava nada.",
+        "updates.open": "Vê se há versão nova e abre-a em Espera por estudo, na sua tarefa. Instalar é dos workflows das atualizações."
+      },
+      "account": "Stirling-PDF",
+      "accountHint": "O Stirling-PDF ligado em Apps ligadas.",
       "onlyOne": "O único ligado",
       "writeWarning": "Este passo abre atualizações em Espera por estudo. Num \"Testar passo\" simulado não corre a sério."
     },
@@ -1355,10 +1402,18 @@
       "forgejoWrite": "Abre a atualização do Forgejo para estudo",
       "dispatcharrRead": "Lê do Dispatcharr, sem mudar nada",
       "dispatcharrWrite": "Abre a atualização do Dispatcharr para estudo",
+      "frigateRead": "Lê do Frigate, sem mudar nada",
+      "jellyfinRead": "Lê do Jellyfin, sem mudar nada",
+      "frigateWrite": "Abre a atualização do Frigate para estudo",
+      "jellyfinWrite": "Abre a atualização do Jellyfin para estudo",
+      "giteaMirrorRead": "Lê do Gitea Mirror, sem mudar nada",
+      "giteaMirrorWrite": "Abre a atualização do Gitea Mirror para estudo",
       "gametrackerRead": "Lê do GamesTracker, sem mudar nada",
       "immichRead": "Lê do Immich, sem mudar nada",
       "gametrackerWrite": "Abre a atualização do GamesTracker para estudo",
       "immichWrite": "Abre a atualização do Immich para estudo",
+      "stirlingRead": "Lê do Stirling-PDF, sem mudar nada",
+      "stirlingWrite": "Abre a atualização do Stirling-PDF para estudo",
       "clickhouseRead": "Lê do ClickHouse, sem mudar nada",
       "clickhouseWrite": "Abre a atualização do ClickHouse para estudo",
       "nginxRead": "Lê do Nginx Proxy Manager, sem mudar nada",
@@ -1377,8 +1432,12 @@
     "nextcloudHint": "{{count}} ações: apps, atualizações…",
     "forgejoHint": "{{count}} ações: versão, atualizações…",
     "dispatcharrHint": "{{count}} ações: versão, atualizações…",
+    "frigateHint": "{{count}} ações: câmaras, versão, atualizações…",
+    "jellyfinHint": "{{count}} ações: sessões, versão, atualizações…",
+    "giteaMirrorHint": "{{count}} ações: estado, versão, atualizações…",
     "gametrackerHint": "{{count}} ações: versão, atualizações…",
     "immichHint": "{{count}} ações: versão, atualizações…",
+    "stirlingHint": "{{count}} ações: versão, atualizações…",
     "clickhouseHint": "{{count}} ações: bases de dados, ping, atualizações…",
     "nginxHint": "{{count}} ações: versão, certificados, atualizações…",
     "coolifyHint": "{{count}} ações: versão, recursos, atualizações…",
@@ -1466,8 +1525,12 @@
     "nextcloud": "Nextcloud",
     "forgejo": "Forgejo",
     "dispatcharr": "Dispatcharr",
+    "frigate": "Frigate",
+    "jellyfin": "Jellyfin",
+    "giteamirror": "Gitea Mirror",
     "gametracker": "GamesTracker",
     "immich": "Immich",
+    "stirling": "Stirling-PDF",
     "clickhouse": "ClickHouse",
     "nginx": "Nginx Proxy Manager",
     "coolify": "Coolify",
@@ -1897,12 +1960,32 @@
     "updates.list": "Ver atualizações",
     "updates.open": "Abrir para estudo"
   },
+  "frigateOps": {
+    "status.get": "Estado e versão",
+    "updates.list": "Ver atualizações",
+    "updates.open": "Abrir para estudo"
+  },
+  "jellyfinOps": {
+    "status.get": "Estado e versão",
+    "updates.list": "Ver atualizações",
+    "updates.open": "Abrir para estudo"
+  },
+  "giteaMirrorOps": {
+    "status.get": "Estado e versão",
+    "updates.list": "Ver atualizações",
+    "updates.open": "Abrir para estudo"
+  },
   "gametrackerOps": {
     "status.get": "Estado e versão",
     "updates.list": "Ver atualizações",
     "updates.open": "Abrir para estudo"
   },
   "immichOps": {
+    "status.get": "Estado e versão",
+    "updates.list": "Ver atualizações",
+    "updates.open": "Abrir para estudo"
+  },
+  "stirlingOps": {
     "status.get": "Estado e versão",
     "updates.list": "Ver atualizações",
     "updates.open": "Abrir para estudo"
@@ -1929,11 +2012,27 @@
     "server": "Servidor",
     "updates": "Atualizações"
   },
+  "frigateGroups": {
+    "server": "Servidor",
+    "updates": "Atualizações"
+  },
+  "jellyfinGroups": {
+    "server": "Servidor",
+    "updates": "Atualizações"
+  },
+  "giteaMirrorGroups": {
+    "server": "Servidor",
+    "updates": "Atualizações"
+  },
   "gametrackerGroups": {
     "server": "Servidor",
     "updates": "Atualizações"
   },
   "immichGroups": {
+    "server": "Servidor",
+    "updates": "Atualizações"
+  },
+  "stirlingGroups": {
     "server": "Servidor",
     "updates": "Atualizações"
   },

@@ -22,6 +22,11 @@ export interface HaUpdateItem {
   releaseSummary: string | null;
   /** Os add-ons: o slug no Supervisor (para lhe pedir a ficha). */
   addonSlug: string | null;
+  /**
+   * O HA consegue instalá-la (bit 1 do supported_features). As que só informam (ex.: o
+   * servidor Frigate, que corre noutro sítio) não se instalam pelo HA.
+   */
+  installable: boolean;
 }
 
 export const HA_UPDATE_GROUPS: Record<HaUpdateGroup, string> = {
@@ -73,6 +78,9 @@ function groupOf(
   return 'other';
 }
 
+/** O bit "INSTALL" das entidades update do HA. */
+const INSTALL_FEATURE = 1;
+
 export function haUpdates(
   states: HaState[],
   entries: HaEntityEntry[],
@@ -105,6 +113,8 @@ export function haUpdates(
           entry?.platform === 'hassio' && entry.unique_id
             ? entry.unique_id.replace(/_version_latest$/, '')
             : null,
+        installable:
+          (Number(attributes.supported_features) & INSTALL_FEATURE) !== 0,
       };
     })
     .sort(

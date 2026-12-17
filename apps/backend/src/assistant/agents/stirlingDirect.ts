@@ -9,10 +9,27 @@ import { directAllowedTools, directMcpMode } from './directMcpAccess';
 export const STIRLING_SERVER = 'stirling';
 
 /**
+ * As ferramentas do MyHomeLab que o MCP substitui (as operações correm pelo MCP, com os
+ * nomes e os parâmetros dele). Os ficheiros entram e saem pela ponte (STIRLING_MCP_BRIDGE).
+ */
+export const STIRLING_PROXY_TOOLS = new Set([
+  'stirling_operations',
+  'stirling_describe',
+  'stirling_run',
+]);
+
+/** A ponte dos ficheiros (chat, Paperless, Nextcloud ⇄ fileId): só existe com o MCP. */
+export const STIRLING_MCP_BRIDGE = new Set([
+  'stirling_file_in',
+  'stirling_file_out',
+]);
+
+/**
  * O MCP do próprio Stirling-PDF ligado diretamente ao agente que tem as ferramentas do
  * Stirling (só no Claude Code e só quando o servidor tem o MCP ligado — mcp.enabled):
- * chegam como mcp__stirling__<nome>, com a mesma chave de API. Junta-se às stirling_* do
- * MyHomeLab (essas é que trazem os ficheiros do Paperless e do Nextcloud). O que pode é o
+ * chegam como mcp__stirling__<nome>, com a mesma chave de API (mcp.auth.mode=apikey).
+ * Substitui as STIRLING_PROXY_TOOLS; os ficheiros entram com stirling_file_in (fileId) e
+ * saem com stirling_file_out. O que pode é o
  * que o acesso dele à app deixa: sem acesso, nada; só ler (ou num disparo, sem ele a
  * acompanhar), só as que leem. Null quando não dá.
  */
@@ -47,7 +64,7 @@ export async function stirlingDirect(
     STIRLING_SERVER,
     tools,
     mode,
-    (tool) => tool.annotations?.readOnlyHint === true,
+    (tool) => tool.readOnly,
   );
   if (!allowedTools.length) return null;
   return {

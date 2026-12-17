@@ -75,6 +75,7 @@
     "giteaMirrorConnected": "Gitea Mirror conectado",
     "jellyfinConnected": "Jellyfin conectado",
     "dispatcharrConnected": "Dispatcharr conectado",
+    "frigateConnected": "Frigate conectado",
     "coolifyConnected": "Coolify conectado",
     "nginxProxyManagerConnected": "Nginx Proxy Manager conectado",
     "tplinkRouterConnected": "TP-Link Archer conectado",
@@ -699,7 +700,8 @@
         "auto": "se actualiza sola",
         "hint": "Solo para ver: MyHomeLab no instala nada desde aquí. El agente ve esta lista con la herramienta \"Ver las actualizaciones\" y la añade al estudio de la actualización de Home Assistant."
       },
-      "credentialsHint": "La dirección y el usuario del token. Para cambiar el token, desconecta y vuelve a conectar.",
+      "credentialsHint": "La dirección y el usuario del token. Para cambiar el token, usa \"Cambiar el token\" y pega uno nuevo.",
+      "replaceToken": "Cambiar el token",
       "connections": {
         "title": "Conexiones",
         "permissionsTitle": "Lo que permite el token",
@@ -1750,7 +1752,7 @@
       "connect": "Conectar Stirling-PDF",
       "agentsNote": "El Archivista usa Stirling-PDF (añádelo en Asistente → Equipo). Para otro agente, elige sus herramientas en la página Equipo.",
       "notFound": "Este Stirling-PDF no existe o ya se desconectó.",
-      "accountDescription": "La conexión a Stirling-PDF, con la clave de API. La clave actúa como la cuenta que la tiene: la de un administrador llega también a los ajustes del servidor. Si el servidor tiene el MCP activado, Claude Code también se conecta a él.",
+      "accountDescription": "La conexión a Stirling-PDF, con la clave de API. La clave actúa como la cuenta que la tiene: la de un administrador llega también a los ajustes del servidor. Con una clave de administrador, el MCP de Stirling se activa enseguida (con la clave de API) y Claude Code usa sus herramientas.",
       "credentialsHint": "La dirección y la clave de API. Para cambiar la clave, conecta otra vez con una nueva.",
       "tools": "Operaciones",
       "operationsValue_one": "{{count}} operación",
@@ -1762,7 +1764,7 @@
       "mcpOff": "Desactivado",
       "mcpHint_one": "{{count}} herramienta; Claude Code se conecta a él",
       "mcpHint_other": "{{count}} herramientas; Claude Code se conecta a él",
-      "mcpOffHint": "Se activa en el servidor (mcp.enabled); es de la parte de pago de Stirling",
+      "mcpOffHint": "Se activa aquí (Activar MCP) o en el servidor: mcp.enabled y mcp.auth.mode=apikey",
       "key": "Clave",
       "keyAdmin": "De un administrador",
       "keyUser": "De un usuario",
@@ -1838,7 +1840,18 @@
           "users": "Las cuentas de Stirling",
           "audit": "El registro de auditoría"
         }
-      }
+      },
+      "mcpReason": {
+        "off": "Desactivado en el servidor (mcp.enabled)",
+        "auth": "Activado, pero pide OAuth: falta mcp.auth.mode=apikey",
+        "down": "No respondió"
+      },
+      "mcpMissing": "El MCP de Stirling no se está usando. Con él, los agentes usan las herramientas del propio Stirling.",
+      "mcpNeedsAdmin": "El MCP de Stirling no se está usando. Para activarlo desde aquí, cambia a una clave de administrador.",
+      "mcpEnable": "Activar MCP",
+      "mcpEnabling": "Activando…",
+      "mcpRestarting": "MCP activado: Stirling-PDF se está reiniciando. Vuelve a comprobar en un minuto.",
+      "mcpRestartNeeded": "MCP activado en los ajustes de Stirling-PDF, pero no se deja reiniciar desde aquí. Reinícialo a mano (el contenedor o el servicio) y luego pulsa Comprobar."
     },
     "googleDrive": {
       "title": "Google Drive",
@@ -1970,6 +1983,28 @@
       "clientsHint_one": "{{count}} cliente",
       "clientsHint_other": "{{count}} clientes",
       "replaceKey": "Cambiar la clave",
+      "updateChip": "Nueva {{version}}"
+    },
+    "frigate": {
+      "title": "Frigate",
+      "description": "Cámaras (NVR): ve la versión, las cámaras y los detectores, y abre las versiones nuevas para estudio e instalación.",
+      "connect": "Conectar Frigate",
+      "agentsNote": "Los workflows de las actualizaciones usan Frigate (Actualizaciones de las apps y Actualizar Frigate).",
+      "notFound": "Este Frigate no existe o ya se desconectó.",
+      "accountDescription": "La conexión a Frigate, con un usuario de Frigate (puerto 8971) o sin login (puerto interno 5000).",
+      "credentialsHint": "La dirección y el login. Para cambiar la contraseña, conéctalo otra vez.",
+      "profile": "Usuario",
+      "noLogin": "Sin login",
+      "cameras": "Cámaras",
+      "camerasStopped": "Sin imagen: {{names}}",
+      "camerasOk": "Todas con imagen",
+      "detectors": "Detectores",
+      "inference": "{{ms}} ms por detección",
+      "uptime": "Encendido hace",
+      "uptimeValue_one": "{{count}} día",
+      "uptimeValue_other": "{{count}} días",
+      "uptimeHours": "menos de 1 día",
+      "replaceLogin": "Cambiar el login",
       "updateChip": "Nueva {{version}}"
     },
     "coolify": {
@@ -2709,6 +2744,18 @@
     "apiKeyHint": "En Dispatcharr (v0.20 o más reciente): Usuarios → tu administrador → pestaña API & XC → Generar. Se guarda cifrada en MyHomeLab.",
     "connect": "Conectar"
   },
+  "frigateModal": {
+    "title": "Conectar Frigate",
+    "name": "Nombre (opcional)",
+    "namePlaceholder": "Ej: Cámaras",
+    "url": "Dirección",
+    "urlPlaceholder": "https://192.168.1.30:8971",
+    "urlHint": "El puerto 8971 pide login (se acepta el certificado self-signed de Frigate). El puerto interno 5000 no: deja el usuario vacío.",
+    "username": "Usuario (opcional)",
+    "password": "Contraseña",
+    "passwordHint": "Un usuario de Frigate (Ajustes → Usuarios). Se guarda cifrada en MyHomeLab.",
+    "connect": "Conectar"
+  },
   "coolifyModal": {
     "title": "Conectar Coolify",
     "name": "Nombre (opcional)",
@@ -2864,11 +2911,7 @@
     },
     "search": "Buscar un MCP",
     "allGroups": "Todos los MCP",
-    "noResults": "Ningún MCP con estos filtros.",
-    "selfHosted": {
-      "nextcloud": "Ejecuta nextcloud-mcp-server en una máquina tuya (por ejemplo un CT) con la dirección de Nextcloud, tu usuario y una contraseña de app (Nextcloud → Ajustes → Seguridad). Pon aquí su dirección, terminada en /mcp, pruébala y actívalo. Al principio solo se permiten las herramientas de lectura.",
-      "forgejo": "Ejecuta forgejo-mcp (codeberg.org/goern/forgejo-mcp) en una máquina tuya en modo HTTP/SSE, con la dirección de tu Forgejo y un token de acceso (Forgejo → Ajustes → Aplicaciones). Pon aquí su dirección, pruébala y actívalo. Al principio solo se permiten las herramientas de lectura."
-    }
+    "noResults": "Ningún MCP con estos filtros."
   },
   "pbsModal": {
     "title": "Conectar Proxmox Backup Server",

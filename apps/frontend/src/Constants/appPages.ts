@@ -22,6 +22,7 @@ export const APP_PAGES: Record<string, string> = {
   NGINX_PROXY_MANAGER: '/MyHomeLab/Apps/NginxProxyManager',
   COOLIFY: '/MyHomeLab/Apps/Coolify',
   PBS: '/MyHomeLab/Apps/PBS',
+  FRIGATE: '/MyHomeLab/Apps/Frigate',
   DISPATCHARR: '/MyHomeLab/Apps/Dispatcharr',
   JELLYFIN: '/MyHomeLab/Apps/Jellyfin',
   TPLINK_ROUTER: '/MyHomeLab/Apps/TplinkRouter',

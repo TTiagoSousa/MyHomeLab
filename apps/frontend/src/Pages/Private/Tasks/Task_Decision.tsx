@@ -26,8 +26,8 @@ const Task_Decision = ({ task, states, saving, onMove, onAnswer, onChanged }: Ta
   const own = proposals.filter((proposal) => proposal.taskId === task.id);
   const options = update?.questionOptions?.length ? update.questionOptions : null;
 
-  const move = (key: string) => {
-    const state = states.find((item) => item.key === key);
+  const move = (...keys: string[]) => {
+    const state = keys.map((key) => states.find((item) => item.key === key)).find(Boolean);
     if (state) void onMove(state.id);
   };
 
@@ -56,7 +56,7 @@ const Task_Decision = ({ task, states, saving, onMove, onAnswer, onChanged }: Ta
               <button type='button' className='primary' disabled={saving} onClick={() => move('ready')}>
                 {t('decision.install')}
               </button>
-              <button type='button' disabled={saving} onClick={() => move('later')}>
+              <button type='button' disabled={saving} onClick={() => move('recheck', 'later')}>
                 {t('decision.later')}
               </button>
               <button type='button' className='danger' disabled={saving} onClick={() => move('cancelled')}>

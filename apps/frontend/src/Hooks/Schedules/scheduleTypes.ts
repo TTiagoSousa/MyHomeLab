@@ -36,6 +36,7 @@ export interface Schedule {
   enabled: boolean;
   notify: boolean;
   toChat: boolean;
+  installs: boolean;
   tags: string[];
   nextRunAt: string | null;
   createdBy: string;
@@ -61,6 +62,7 @@ export interface SchedulePayload {
   enabled?: boolean;
   notify?: boolean;
   toChat?: boolean;
+  installs?: boolean;
   tags?: string[];
   linkType?: DocLinkType | null;
   targetId?: string | null;

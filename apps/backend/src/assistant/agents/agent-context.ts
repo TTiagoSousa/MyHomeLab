@@ -168,10 +168,11 @@ export interface AgentContext {
   source?: string;
 
   /**
-   * Num passo "Agente" de um workflow com "Pode instalar" ligado: o update_run corre as
-   * atualizações estudadas (Estudo feito) sem esperar pelo Ready to update.
+   * "Pode instalar" ligado (num passo "Agente" de um workflow ou num disparo): as
+   * ferramentas de instalar correm sem outro sim. Num workflow, o update_run corre também
+   * as estudadas (Estudo feito); num disparo, só as de Ready to update.
    */
-  workflowInstalls?: boolean;
+  installs?: boolean;
 
   /** Os dados de saúde importados do Huawei Health (só leitura). */
   health: HealthServices;

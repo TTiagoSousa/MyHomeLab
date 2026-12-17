@@ -9,6 +9,7 @@ export type BoardStatus =
   | 'ready'
   | 'waiting'
   | 'later'
+  | 'recheck'
   | 'in_progress'
   | 'verifying'
   | 'done'

@@ -13,6 +13,7 @@ const WITHOUT_READING = new Set([
   'docs_write',
   'docs_decide',
   'update_add_note',
+  'update_queue_first',
   'approval_decide',
   'propose_agent_prompt',
   'discard_agent_prompt',

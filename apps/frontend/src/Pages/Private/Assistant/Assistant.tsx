@@ -109,7 +109,11 @@ const Assistant = () => {
 
   const noKey = !loadingProviders && providers.length === 0;
 
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState(() => sessionStorage.getItem('assistant:ask') ?? '');
+
+  useEffect(() => {
+    sessionStorage.removeItem('assistant:ask');
+  }, []);
   const [attached, setAttached] = useState<File[]>([]);
   const [dragging, setDragging] = useState(false);
   const { setAlert } = useAlert();

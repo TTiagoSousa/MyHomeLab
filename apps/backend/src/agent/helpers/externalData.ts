@@ -67,6 +67,7 @@ export const OWN_DATA_TOOLS = new Set([
   'update_set_status',
   'update_add_note',
   'update_start',
+  'update_queue_first',
 
   'todo_create',
   'todo_update',

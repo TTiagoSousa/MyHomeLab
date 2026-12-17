@@ -78,6 +78,7 @@ export interface ScheduleInput {
   enabled?: boolean;
   notify?: boolean;
   toChat?: boolean;
+  installs?: boolean;
   tags?: string[];
   linkType?: DocLinkType | null;
   targetId?: string | null;
@@ -196,6 +197,7 @@ export class AgentScheduleService implements OnModuleInit {
           nextRunAt: now,
           notify: trigger.notify,
           toChat: trigger.toChat,
+          installs: trigger.installs,
           tags: trigger.tags,
           createdBy: trigger.createdBy,
           sourceId: trigger.id,
@@ -278,6 +280,7 @@ export class AgentScheduleService implements OnModuleInit {
         enabled: data.enabled,
         notify: data.notify,
         toChat: data.toChat,
+        installs: data.installs,
         tags: data.tags,
         nextRunAt: data.enabled ? nextRunAt(data, new Date()) : null,
         createdBy,
@@ -348,6 +351,7 @@ export class AgentScheduleService implements OnModuleInit {
         enabled: data.enabled,
         notify: data.notify,
         toChat: data.toChat,
+        installs: data.installs,
         tags: data.tags,
         nextRunAt: data.enabled ? nextRunAt(data, new Date()) : null,
         triggerStateId: data.triggerStateId,
@@ -648,6 +652,7 @@ export class AgentScheduleService implements OnModuleInit {
     const enabled = pick('enabled', current?.enabled ?? true)!;
     const notify = pick('notify', current?.notify ?? true)!;
     const toChat = pick('toChat', current?.toChat ?? false)!;
+    const installs = pick('installs', current?.installs ?? false)!;
     const tags = cleanScheduleTags(pick('tags', current?.tags ?? []) ?? []);
 
     if (!title || title.length > TITLE_MAX) {
@@ -754,6 +759,7 @@ export class AgentScheduleService implements OnModuleInit {
       enabled,
       notify,
       toChat,
+      installs,
       tags,
       triggerStateId,
       linkType,

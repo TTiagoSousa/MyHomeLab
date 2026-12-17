@@ -142,8 +142,8 @@ import { BOOT_TIME } from 'src/utils/bootTime';
 /**
  * As atualizações das apps ligadas, de ponta a ponta: uma versão nova vira uma
  * tarefa em Projetos, no projeto do servidor (Todo), espera pelo estudo, o agente estuda-a
- * (Study → Estudo feito) e fica Ready to update, Waiting for reply ou Recheck
- * later. Quando o utilizador diz, o agente valida as regras com prova e o
+ * (Study) e fica Ready to update, Waiting for reply ou Voltar a estudar mais
+ * tarde. Quando o utilizador diz, o agente valida as regras com prova e o
  * MyHomeLab faz o snapshot, corre os comandos, confirma a versão nova e, se
  * falhar, volta ao snapshot. O código mede e regista; as regras estão nos
  * documentos.
@@ -1026,34 +1026,37 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
         url: source.url.trim(),
       }))
       .slice(0, 25);
-    // O estudo pára em Estudo feito: o "next" do agente fica só como proposta (com a
-    // pergunta e os dias, se os deu); quem decide o passo seguinte vem depois.
+    // O estudo decide a coluna: install (e recommend) → Ready to update, que o disparo das
+    // instalações leva; waiting → Waiting for reply com a pergunta; later → Voltar a
+    // estudar mais tarde, na data. Os cuidados (salto major, risco alto, passos à mão,
+    // o host) ficam escritos para quem instala.
     const manualSteps = isHostUpdate(update)
       ? []
       : cleanList(input.manualSteps);
-    const blocked =
-      input.next !== 'install'
-        ? null
-        : isMajorJump(update.fromVersion, update.toVersion)
-          ? 'é um salto de versão major'
-          : input.risk === 'high'
-            ? 'o risco é alto'
-            : isHostUpdate(update) && input.risk !== 'low'
-              ? `é o host Proxmox (sem snapshot) e o risco é ${RISK[input.risk]}`
-              : manualSteps.length
-                ? 'tem passos à mão'
-                : null;
-    const proposal =
-      input.next === 'install' && !blocked
-        ? 'instalar (está tudo validado)'
-        : input.next === 'install' ||
-            input.next === 'recommend' ||
-            input.next === 'todo'
-          ? `recomendar-te instalar, com a decisão tua${blocked ? ` (${blocked})` : ''}`
-          : input.next === 'waiting'
-            ? `perguntar-te: ${input.question!.trim()}${cleaned.options?.length ? ` (${cleaned.options.map((option) => option.label).join(' / ')})` : ''}`
-            : `voltar a estudar daqui a ${days} dia(s)`;
-    const status = AppUpdateStatus.STUDIED;
+    const cautions = [
+      isMajorJump(update.fromVersion, update.toVersion)
+        ? 'é um salto de versão major'
+        : null,
+      input.risk === 'high' ? 'o risco é alto' : null,
+      isHostUpdate(update)
+        ? 'é o host Proxmox (sem snapshot; nunca reiniciar o nó sem ele)'
+        : null,
+      manualSteps.length ? 'tem passos à mão' : null,
+    ].filter((item): item is string => item !== null);
+    const status =
+      input.next === 'waiting'
+        ? AppUpdateStatus.WAITING
+        : input.next === 'later'
+          ? AppUpdateStatus.LATER
+          : AppUpdateStatus.READY;
+    const recheckAt =
+      status === AppUpdateStatus.LATER ? addDays(now(), days) : null;
+    const outcome =
+      status === AppUpdateStatus.READY
+        ? `Fica em Ready to update: instala-se na próxima volta das instalações.${cautions.length ? ` Cuidados: ${cautions.join('; ')}.` : ''}`
+        : status === AppUpdateStatus.WAITING
+          ? `Fica à tua espera: ${input.question!.trim()}${cleaned.options?.length ? ` (${cleaned.options.map((option) => option.label).join(' / ')})` : ''}`
+          : `Volta a estudar-se a ${lisbonTime(recheckAt!)}.`;
     const newSteps = manualSteps.filter(
       (step) => !update.manualSteps.includes(step),
     );
@@ -1067,11 +1070,15 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
         study: input.study,
         risk: input.risk,
         recommendation: input.recommendation,
-        question: null,
-        questionOptions: Prisma.DbNull,
+        question:
+          status === AppUpdateStatus.WAITING ? input.question!.trim() : null,
+        questionOptions:
+          status === AppUpdateStatus.WAITING && cleaned.options
+            ? (cleaned.options as unknown as Prisma.InputJsonValue)
+            : Prisma.DbNull,
         manualSteps,
         updateAfter,
-        recheckAt: null,
+        recheckAt,
         sources: [
           ...new Map(
             [...sourcesOf(update), ...sources].map((source) => [
@@ -1087,10 +1094,16 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
       },
       [
         `${HEADLINE_ICON[status]} **Estudo feito — risco ${RISK[input.risk]}.** ${input.recommendation}`,
-        `🧭 Proposta do agente: ${proposal}. Fica em Estudo feito até se decidir.`,
+        `🧭 ${outcome}`,
         input.summary.trim(),
       ].join('\n\n'),
-      { links: true },
+      {
+        links: true,
+        // Adiada depois do estudo é "Voltar a estudar mais tarde" (não a dos 7 dias).
+        ...(status === AppUpdateStatus.LATER
+          ? { columns: ['recheck', 'later'] as BoardStatus[] }
+          : {}),
+      },
     );
     if (newSteps.length) await this.record.createStepTasks(saved, newSteps);
     await this.attempts.finishStudy(
@@ -1098,7 +1111,7 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
       `Estudo feito — risco ${RISK[input.risk]}. ${input.recommendation}`,
     );
 
-    return `Estudo gravado; a atualização ficou em Estudo feito (a tua proposta: ${proposal}). Não a mudes de coluna nem instales: o passo seguinte decide-se depois. O relatório está no registo (Documentos)${saved.boardTaskKey ? ` e na tarefa ${saved.boardTaskKey}` : ''}.`;
+    return `Estudo gravado. ${outcome} Não a mudes de coluna nem a instales agora. O relatório está no registo (Documentos)${saved.boardTaskKey ? ` e na tarefa ${saved.boardTaskKey}` : ''}.`;
   }
 
   async setStatus(
@@ -1356,6 +1369,10 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
         `${HEADLINE_ICON.CANCELLED} A app foi desligada: a atualização ficou cancelada.`,
       );
     }
+  }
+
+  queueFirst(update: UpdateWithAccount, reason: string): Promise<string> {
+    return this.record.queueFirst(update, reason);
   }
 
   async addNote(update: UpdateWithAccount, markdown: string): Promise<string> {

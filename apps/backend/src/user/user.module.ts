@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { UserService } from './user.service';
 import { UserController } from './user.controller';
 import { PrismaUserRepository } from './repositories/prisma/prisma-user-repository';
+import { PrismaUserResetRepository } from './repositories/prisma/prisma-user-reset-repository';
 
 @Module({
   controllers: [UserController],
@@ -11,6 +12,7 @@ import { PrismaUserRepository } from './repositories/prisma/prisma-user-reposito
       provide: PrismaUserRepository,
       useClass: PrismaUserRepository,
     },
+    PrismaUserResetRepository,
   ],
   exports: [PrismaUserRepository],
 })

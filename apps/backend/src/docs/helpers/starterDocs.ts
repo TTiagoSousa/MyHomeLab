@@ -292,6 +292,24 @@ const APP_RULES: Partial<Record<ConnectionProvider, AppRules>> = {
       'Mudar as credenciais dos fornecedores IPTV nem as chaves de API.',
     ],
   },
+  [ConnectionProvider.FRIGATE]: {
+    name: 'Frigate',
+    before: [
+      '🤖 Há uma cópia do config.yml do Frigate (e da base de dados frigate.db) feita agora — prova: o caminho e a data',
+      '🤖 As notas da versão nova não pedem passos à mão (breaking changes na configuração, nos detetores ou na imagem do contentor) — prova: o excerto das notas',
+      '🤖 O Frigate está bem antes de mexer: todas as câmaras com imagem (passo Frigate → Estado e versão) — prova: a lista',
+    ],
+    after: [
+      '🤖 O /api/version responde com a versão nova — prova: a versão',
+      '🤖 Todas as câmaras que tinham imagem antes voltaram a ter (Estado e versão: nenhuma em stopped) e os detetores respondem — prova: a lista',
+      '🤖 Os logs do contentor não mostram erros de configuração nem do detetor — prova: o excerto',
+    ],
+    never: [
+      'Apagar gravações, eventos ou a pasta de media do Frigate.',
+      'Mudar a configuração das câmaras ou dos detetores sem ele pedir.',
+      'Mudar os utilizadores ou as palavras-passe do Frigate.',
+    ],
+  },
   [ConnectionProvider.COOLIFY]: {
     name: 'Coolify',
     before: [

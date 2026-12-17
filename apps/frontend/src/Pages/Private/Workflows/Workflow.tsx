@@ -285,6 +285,8 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
         return t(`gametrackerOps.${configString(config, 'operation') || 'status.get'}`);
       case 'immich':
         return t(`immichOps.${configString(config, 'operation') || 'status.get'}`);
+      case 'stirling':
+        return t(`stirlingOps.${configString(config, 'operation') || 'status.get'}`);
       case 'clickhouse':
         return t(`clickhouseOps.${configString(config, 'operation') || 'status.get'}`);
       case 'nginx':
@@ -293,6 +295,12 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
         return t(`coolifyOps.${configString(config, 'operation') || 'status.get'}`);
       case 'pbs':
         return t(`pbsOps.${configString(config, 'operation') || 'status.get'}`);
+      case 'frigate':
+        return t(`frigateOps.${configString(config, 'operation') || 'status.get'}`);
+      case 'jellyfin':
+        return t(`jellyfinOps.${configString(config, 'operation') || 'status.get'}`);
+      case 'giteamirror':
+        return t(`giteaMirrorOps.${configString(config, 'operation') || 'status.get'}`);
       case 'proxmox':
         return configString(config, 'operation') === 'disk.grow' ? t('subtitle.grow', { count: Number(config.growGb) || 20 }) : t(`proxmoxOps.${configString(config, 'operation') || 'disks.list'}`);
       case 'doc':

@@ -46,6 +46,8 @@ export const CoolifyAccounts = lazy(() => import('../Pages/Private/Apps/Coolify_
 export const CoolifyAccount = lazy(() => import('../Pages/Private/Apps/Coolify_Account'));
 export const PbsAccounts = lazy(() => import('../Pages/Private/Apps/Pbs_Accounts'));
 export const PbsAccount = lazy(() => import('../Pages/Private/Apps/Pbs_Account'));
+export const FrigateAccounts = lazy(() => import('../Pages/Private/Apps/Frigate_Accounts'));
+export const FrigateAccount = lazy(() => import('../Pages/Private/Apps/Frigate_Account'));
 export const DispatcharrAccounts = lazy(() => import('../Pages/Private/Apps/Dispatcharr_Accounts'));
 export const DispatcharrAccount = lazy(() => import('../Pages/Private/Apps/Dispatcharr_Account'));
 export const JellyfinAccounts = lazy(() => import('../Pages/Private/Apps/Jellyfin_Accounts'));
@@ -113,6 +115,7 @@ export const HealthDevices = lazy(() => import('../Pages/Private/Health/Devices/
 export const Docs = lazy(() => import('../Pages/Private/Docs/Docs'));
 export const Todos = lazy(() => import('../Pages/Private/Todos/Todos'));
 export const Calendar = lazy(() => import('../Pages/Private/Calendar/Calendar'));
+export const Mail = lazy(() => import('../Pages/Private/Mail/Mail'));
 export const Tasks = lazy(() => import('../Pages/Private/Tasks/Tasks'));
 export { default as Today } from '../Pages/Private/Today/Today';
 export const SystemStatus = lazy(() => import('../Pages/Private/Admin/Status/Status'));

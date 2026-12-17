@@ -63,7 +63,7 @@ describe('modelo "Estudar as atualizações"', () => {
       mode: 'column',
       stateKey: 'study',
     });
-    expect(target('paraEstudoFeito')).toEqual(['temMais']);
+    expect(target('estudo', 'feito')).toEqual(['temMais']);
     expect(target('estudo', 'cancelada')).toEqual(['temMais']);
     expect(target('falhou')).toEqual(['temMais']);
     expect(target('temMais', 'sim')).toEqual(['recomecar']);

@@ -49,6 +49,7 @@ const Schedule_Modal = ({ existing, agents, link, saving, onSave, onClose }: Sch
   const [monthDay, setMonthDay] = useState(String(existing?.monthDay ?? 1));
   const [notify, setNotify] = useState(existing?.notify ?? true);
   const [toChat, setToChat] = useState(existing?.toChat ?? false);
+  const [installs, setInstalls] = useState(existing?.installs ?? false);
   const [tags, setTags] = useState<string[]>(existing?.tags ?? []);
   const [enabled, setEnabled] = useState(existing?.enabled ?? true);
   const [error, setError] = useState('');
@@ -92,6 +93,7 @@ const Schedule_Modal = ({ existing, agents, link, saving, onSave, onClose }: Sch
           tags,
           notify,
           toChat,
+          installs,
           enabled,
           ...(!existing && link ? link : {}),
         };
@@ -254,6 +256,16 @@ const Schedule_Modal = ({ existing, agents, link, saving, onSave, onClose }: Sch
         </span>
         <input type='checkbox' checked={toChat} onChange={(e) => setToChat(e.target.checked)} />
       </label>
+
+      {!forUpdate && (
+        <label className='Server_Modal_Check'>
+          <span>
+            {t('modal.installs')}
+            <small>{t('modal.installsHint')}</small>
+          </span>
+          <input type='checkbox' checked={installs} onChange={(e) => setInstalls(e.target.checked)} />
+        </label>
+      )}
 
       <label className='Server_Modal_Check'>
         <span>
