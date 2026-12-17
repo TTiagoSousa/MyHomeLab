@@ -7,6 +7,58 @@ Portuguese and Spanish, in [`releases/`](./releases).
 
 <!-- The release script (npm run release -- --prepare) adds new versions below this line. -->
 
+## [2.1.0] — 2026-12-17
+
+### Features
+- **mail**: an Email page to read, search, label, reply, forward and write mail across Gmail accounts, a reset-everything option in Settings, Jellyfin, Gitea Mirror, Frigate and Stirling-PDF workflow steps, a calendar day panel, backup checks that also look at Proxmox, and the self-hosted built-in MCPs removed
+- **calendar**: a Calendar page with events, repetition and reminders, two-way sync with Google Calendar and Nextcloud (tags, colours, guests, video calls, changed occurrences), read-only .ics subscriptions, Jarvis tools and a workflow step
+- **update-workflow**: agent steps can install studied updates on their own, a PBS step and tool check for a recent backup of the CT/VM, and the checks step can stop outside the install window
+- **clickhouse**: the ClickHouse step closes the open notice, task and card of a server or database that answers again
+- **board**: task and column timers that move cards on a date, shown in Disparos and set by workflows or agents, fresh releases wait 7 days before the study, a Proxmox Backup Server app and workflow step, and Immich, ClickHouse, Nginx and Coolify workflow steps
+- **structure**: live ping status on the diagram, house and room frames with an auto layout, and a diagram chat bubble backed by an assistant conversation per house
+- **workflow**: workflow tags with Lucide icons, list filters by project, tag, state, trigger and app, and a wider settings panel with collapsible sections
+- **workflow**: ping workflow owns service-down tasks with a Proxmox manual-stop check, column-entry triggers with linked docs, Nextcloud, Forgejo, Dispatcharr and GameTracker steps, sub-lists in tasks, integrity indexes and app-wide hardening
+- **structure**: structure diagram per house built by AI and editable in Jarvis, house rooms, TP-Link house at connect, collapsible live chat steps, admin-only machine AI login and AdGuard workflow step
+- **mobile**: chat-only app with conversations, live steps, approval cards, permission modes, a side menu and the business theme
+- **mcp-server**: Direct Hotels and OKstays as built-in MyHomeLab MCP servers
+- **ui**: Assistant as the first item of the menu
+- **mcp-server**: MyHomeLab MCP tab in Connected apps with Kiwi.com, Trivago and Blue Pillow built in, custom remote MCP servers per agent, and the MCP in use shown live in the chat
+- **workflow**: TREK step with server, trips, backups and update actions, and a TREK branch in App updates
+- **workflow**: openGym step with profile, routines, weekly plan, workouts, exercise search and update actions, and an openGym branch in App updates
+- **workflow**: Proxmox app with guest, snapshot, backup, storage and disk steps, and the Proxmox VE version and system packages as separate updates with their own branches in App updates
+- **workflow**: Home Assistant step, board columns owned by the user with a Move step in every update phase, a Study done stage, a when-a-task-enters-a-column trigger, and Any more in the column? with Restart to study until the column is empty
+- **app-update**: Proxmox and app update workflows with fixed checks and your decision, past studies and the task conversation kept in the log, and logs filed under each server
+- **workflow**: versions, a daily send limit, more Gmail actions with send and wait for a reply, Proxmox disk and update steps, a log step, agent tools and model per step, templates, and the email rules run and rules doc moved from cron jobs to workflows
+- **cron-job**: run history, run now in the background, pause and resume, backoff after failures and auto-pause, AI budget hard stop for automatic work, and disk notices only on 5% steps
+- **assistant**: one turn per conversation with a stop button, approval cards for tools that delete or cannot be undone, the team actions shown in the reply, and Claude Code read permissions with a safer queue
+- **agent**: network engineer follow-up, tokens and cost on each finished agent log, delete impact of an agent, secrets redacted from the logs, cached direct MCP access by read or write mode and a delegation budget per turn
+- **ui**: business style for the whole site in light and dark, with auto mode, theme-aware charts and an appearance setting
+- **workflow**: workflows page with a canvas editor, node picker, step testing in simulation, live runs, undo and settings
+- **workflow**: n8n-like workflows with a durable engine, Gmail, AI, agent and flow nodes, triggers by schedule, interval or new email, and Jarvis tools to build them
+- **agent**: network engineer agent owns TP-Link, AdGuard and Nginx Proxy Manager, and the agents page is called Team
+- **google-drive**: official Drive, Sheets and Docs MCPs per account with an account page, agents always prefer the MCP over the API, and cleaner sheet formatting
+- **email-rule**: wider fixed-height rule form with multi-value conditions, archive shortcuts, path and sender suggestions, test preview and duplicate warning
+- **assistant**: agents can put an email's attachments under the chat reply to open or download
+- **email**: official Gmail MCP for agents with a connections panel, and the rules document created automatically in alphabetical order
+- **user-memory**: learn from idle conversations, mark said or inferred memories, weekly tidy-up and a clearer memory page
+- **backup**: full mirror backups with the server environment file and the Claude Code session
+- **user-memory**: assistant learns about each user from chat, with a memory page to view, edit and forget it
+
+### Fixes
+- **mcp-server**: keep the MCP modal header inside the modal width
+- **workflow**: start column workflows for tasks that were already waiting when the server comes back or the workflow is switched on
+- **ui**: more space between the appearance options
+- **health**: OpenGym URL placeholder is translated
+- **email-rule**: agent rule input is validated against the DTO, auto names are shared and capped at 80 characters, and sent email headers drop line breaks
+- **email-rule**: rule values are no longer split on commas, only on Enter or one per line when pasting
+- **email-rule**: rules document is created as a rules doc and older ones are moved out of the history tab
+
+### Improvements
+- **service-monitor**: drop the monitor scheduler and its alerts so outages come only from workflows, with the Ping step saving each app's monitor status
+- **email**: Gmail account page follows the shared app page layout
+- **ai**: run only on Claude Code, removing the Anthropic API provider and mixed mode
+
+
 ## [2.0.0] — 2026-12-02
 
 ### Fixes
@@ -274,3 +326,4 @@ First public release of MyHomeLab.
 [1.22.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v1.22.0
 [1.23.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v1.23.0
 [2.0.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.0.0
+[2.1.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.1.0
