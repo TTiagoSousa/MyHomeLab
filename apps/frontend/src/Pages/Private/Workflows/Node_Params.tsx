@@ -50,6 +50,7 @@ import { JELLYFIN_GROUPS, JELLYFIN_OPERATIONS, jellyfinOperation } from './jelly
 import { GITEA_MIRROR_GROUPS, GITEA_MIRROR_OPERATIONS, giteaMirrorOperation } from './giteaMirrorCatalog';
 import { COOLIFY_GROUPS, COOLIFY_OPERATIONS, coolifyOperation } from './coolifyCatalog';
 import Clickhouse_Databases from './Clickhouse_Databases';
+import Rules_Doc_Fields from './Rules_Doc_Fields';
 import { HA_CONFIG_KINDS, HA_GROUPS, HA_OPERATIONS, HA_PERIODS, HA_REGISTRIES, HA_UPDATE_GROUPS, haOperation } from './homeAssistantCatalog';
 import { Account_Picker, Check_Field, Docs_Picker, Field, Segmented, Template_Field, type Data_Source } from './Workflow_Fields';
 
@@ -324,6 +325,14 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
           <Field label={t('panel.gmail.accounts')} hint={t(operation.op === 'rules.run' ? 'panel.gmail.rulesHint' : operation.op === 'rules.doc' ? 'panel.gmail.rulesDocHint' : 'panel.gmail.accountsHint')}>
             <Account_Picker key={field('accountIds')} accounts={accountOptions} selected={configList(config, 'accountIds')} onChange={(accountIds) => set({ accountIds })} />
           </Field>
+        )}
+        {operation.op === 'rules.doc' && (
+          <Rules_Doc_Fields
+            layout={text('docLayout')}
+            sectionId={text('docSectionId')}
+            accountEmails={accountOptions.filter((account) => configList(config, 'accountIds').length === 0 || configList(config, 'accountIds').includes(account.value)).map((account) => account.label)}
+            onChange={set}
+          />
         )}
         {fields.includes('account') && (
           <Field label={t('panel.gmail.from')}>

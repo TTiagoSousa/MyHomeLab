@@ -471,7 +471,24 @@
       "onlyThese": "Só estas",
       "chosenCount": "{{count}} de {{total}} contas",
       "noneChosen": "Nenhuma marcada: assim corre em todas.",
-      "rulesDocHint": "Escreve as regras de cada conta, por ordem alfabética e com o lugar em que cada uma corre, no documento \"Regras do Gmail\" da pasta Apps/Gmail/<email> (a versão anterior fica guardada)."
+      "rulesDocHint": "Escreve as regras, por ordem alfabética e com o lugar em que cada uma corre, nos documentos da forma e na pasta escolhidas abaixo (a versão anterior fica guardada).",
+      "rulesDoc": {
+        "layout": "Como fica",
+        "layouts": {
+          "perAccount": "Um por conta",
+          "single": "Um só documento",
+          "perRule": "Um por regra"
+        },
+        "folder": "Pasta",
+        "folderHint": "Os documentos que já existem passam para a pasta nova. Mudar a forma não apaga os documentos antigos; o de uma regra apagada vai para «Regras apagadas».",
+        "newFolderPlaceholder": "Nova pasta dentro da escolhida",
+        "createFolder": "Criar pasta",
+        "preview": "Fica assim",
+        "docTitle": "Regras do Gmail",
+        "ruleName": "<nome da regra>",
+        "anyAccount": "<email da conta>",
+        "missingFolder": "(pasta apagada)"
+      }
     },
     "agent": {
       "agent": "Agente",
@@ -1324,14 +1341,14 @@
       "duration": "Duração (minutos)",
       "reminder": "Lembrete",
       "reminders": {
-        "none": "Sem lembrete",
         "0": "Na hora",
         "5": "5 min antes",
         "10": "10 min antes",
         "15": "15 min antes",
         "30": "30 min antes",
         "60": "1 h antes",
-        "1440": "1 dia antes"
+        "1440": "1 dia antes",
+        "none": "Sem lembrete"
       },
       "repeat": "Repetição",
       "repeats": {

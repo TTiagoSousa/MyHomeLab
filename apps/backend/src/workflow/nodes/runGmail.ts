@@ -39,6 +39,7 @@ import {
   sendAndWait,
 } from './runGmailMore';
 import { NodeContext, NodeRunner, configList, configText } from './nodeContext';
+import { RULES_DOC_LAYOUTS } from 'src/email-rule/helpers/writeRulesDocs';
 import {
   EmailItem,
   gmailAccounts,
@@ -526,16 +527,21 @@ export const runGmail: NodeRunner = async (context) => {
         context.userId,
         configList(context, 'accountIds'),
       );
-      let written = 0;
-      const perAccount: { account: string; written: number }[] = [];
-      for (const account of all) {
-        const count = await context.deps.emailCron.rulesToDoc(
-          context.userId,
-          account.id,
-        );
-        written += count;
-        perAccount.push({ account: account.email, written: count });
-      }
+      const layout = configText(context, 'docLayout');
+      const results = await context.deps.emailCron.rulesToDoc(
+        context.userId,
+        all.map((account) => account.id),
+        {
+          layout:
+            RULES_DOC_LAYOUTS.find((value) => value === layout) ?? 'perAccount',
+          sectionId: configText(context, 'docSectionId') || null,
+        },
+      );
+      const perAccount = results.map((entry) => ({
+        account: entry.email,
+        written: entry.written,
+      }));
+      const written = perAccount.reduce((sum, entry) => sum + entry.written, 0);
       return {
         output: { written, accounts: perAccount },
         summary: `${written} regras escritas (${perAccount.map((entry) => `${entry.account} ${entry.written}`).join(', ')})`,

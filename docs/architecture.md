@@ -153,8 +153,12 @@ and tools.
   migrations `20261215141500_rules_cron_to_workflow` and `20261215141600_rules_doc_cron_to_workflow`
   turned each enabled `gmail.rules_run` / `gmail.rules_doc` cron job into such a workflow, the
   second one daily at midnight). Writing the rules (`rules.doc`: writes each account's rules, alphabetically and each with its
-  run position, into the "Regras do Gmail" document in the Documents folder Apps/Gmail/<email> (a regular document, not a log),
-  created on its own the first time and kept wherever the user moves it; only rewritten when the
+  run position, into regular documents (not logs) laid out as the step's `docLayout` says: `perAccount` (default,
+  "Regras do Gmail" in <folder>/<email>), `single` (one "Regras do Gmail" with a section per account, in <folder>) or
+  `perRule` (one document per rule, named after it, in <folder>/<email>; a deleted rule's document moves to
+  <folder>/<email>/Regras apagadas). The folder is `docSectionId` (default Apps/Gmail). Documents move when the
+  chosen folder changes and otherwise stay wherever the user put them; changing the layout never deletes the old
+  documents. `Doc.rulesKey` (`all` or `rule:<id>`) and `Doc.placedSectionId` track them. Only rewritten when the
   rules change, keeping the previous version), **Email summary** (`gmail.summary`, an AI
   summary of today's emails left
   in Notifications, one notice per account and day that updates) and **Rule proposals**

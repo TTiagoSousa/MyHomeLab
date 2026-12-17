@@ -1,9 +1,5 @@
-import { PrismaService } from 'src/prisma/prisma.service';
 import { EmailRuleWithLabelPaths } from '../repositories/email-rule-repository';
 import { archiveDelayText } from './inboxRetention';
-
-/** As versões que ficam de um documento (as mesmas que nos outros). */
-const KEEP_VERSIONS = 30;
 
 const days = (count: number) => (count === 1 ? '1 dia' : `${count} dias`);
 
@@ -70,12 +66,49 @@ function actionsOf(rule: EmailRuleWithLabelPaths): string[] {
   return actions;
 }
 
-/** O título do documento das regras de uma conta (na pasta Apps/Gmail/<email>). */
+/** O título do documento das regras de uma conta (e do de todas as contas). */
 export const RULES_DOC_TITLE = 'Regras do Gmail';
-const RULES_DOC_FOLDER = ['Apps', 'Gmail'];
+
+/** A primeira linha depois do título: tem a hora, por isso não conta para "mudou". */
+const stampLine = (at: Date) =>
+  `> **Escrito pelo cron job "Regras para um documento"** a partir das regras de Apps ligadas → Gmail → Regras (atualizado a ${at.toLocaleString('pt-PT', { timeZone: 'Europe/Lisbon' })}). Cada vez que corre reescreve este documento (a versão anterior fica guardada): muda-se a regra na página do Gmail (ou pede-se ao agente), não aqui.`;
+
+/** O texto sem a linha da hora, para comparar duas escritas. */
+export const withoutStamp = (text: string) =>
+  text.replace(/^> \*\*Escrito pelo cron job.*$/m, '');
+
+/** Uma regra em Markdown, com o lugar em que corre (1 = a primeira). */
+export function ruleBlock(
+  rule: EmailRuleWithLabelPaths,
+  position: number,
+  heading = '###',
+): string {
+  const actions = actionsOf(rule);
+  return [
+    `${heading} ${rule.name}${rule.isActive ? '' : ' _(desligada)_'}`,
+    `- **Corre em:** ${position}.º lugar`,
+    `- **Quando:** ${conditionsOf(rule)}`,
+    `- **Faz:** ${actions.length ? actions.join(' · ') : 'nada (só serve para parar as de baixo)'}`,
+  ].join('\n');
+}
+
+/** As regras de uma conta por ordem alfabética (o lugar de cada uma é o da página). */
+function ruleBlocks(rules: EmailRuleWithLabelPaths[]): string {
+  if (!rules.length) return 'Sem regras.';
+  return rules
+    .map((rule, index) => ({ rule, position: index + 1 }))
+    .sort((a, b) =>
+      a.rule.name.localeCompare(b.rule.name, 'pt', { sensitivity: 'base' }),
+    )
+    .map(({ rule, position }) => ruleBlock(rule, position))
+    .join('\n\n');
+}
+
+const ORDER_NOTE =
+  'Correm de cima para baixo pela ordem da página do Gmail: o lugar de cada uma está em "Corre em".';
 
 /**
- * O documento inteiro: as regras da conta por ordem alfabética, cada uma com a posição em
+ * O documento de uma conta: as regras por ordem alfabética, cada uma com a posição em
  * que corre (as regras correm de cima para baixo pela ordem da página do Gmail).
  */
 export function emailRulesContent(
@@ -84,149 +117,40 @@ export function emailRulesContent(
   rules: EmailRuleWithLabelPaths[],
   at: Date,
 ): string {
-  const when = at.toLocaleString('pt-PT', { timeZone: 'Europe/Lisbon' });
-  const ordered = rules
-    .map((rule, index) => ({ rule, position: index + 1 }))
-    .sort((a, b) =>
-      a.rule.name.localeCompare(b.rule.name, 'pt', { sensitivity: 'base' }),
-    );
-  const lines = ordered.map(({ rule, position }) => {
-    const actions = actionsOf(rule);
-    return [
-      `### ${rule.name}${rule.isActive ? '' : ' _(desligada)_'}`,
-      `- **Corre em:** ${position}.º lugar`,
-      `- **Quando:** ${conditionsOf(rule)}`,
-      `- **Faz:** ${actions.length ? actions.join(' · ') : 'nada (só serve para parar as de baixo)'}`,
-    ].join('\n');
-  });
   return [
     `# ${title}`,
-    `> **Escrito pelo cron job "Regras para um documento"** a partir das regras de Apps ligadas → Gmail → Regras (atualizado a ${when}). Cada vez que corre reescreve este documento (a versão anterior fica guardada): muda-se a regra na página do Gmail (ou pede-se ao agente), não aqui.`,
-    `As regras de **${email}** por ordem alfabética. Correm de cima para baixo pela ordem da página do Gmail: o lugar de cada uma está em "Corre em".`,
-    rules.length ? lines.join('\n\n') : 'Sem regras.',
+    stampLine(at),
+    `As regras de **${email}** por ordem alfabética. ${ORDER_NOTE}`,
+    ruleBlocks(rules),
   ].join('\n\n');
 }
 
-/** A pasta Apps/Gmail/<email> dos Documentos (cria as que faltarem). */
-async function rulesFolder(
-  prisma: PrismaService,
-  userId: string,
-  email: string,
-): Promise<string> {
-  let parentId: string | null = null;
-  for (const name of [...RULES_DOC_FOLDER, email]) {
-    const found: { id: string } | null = await prisma.docSection.findFirst({
-      where: { userId, name, parentId },
-      select: { id: true },
-      orderBy: { createdAt: 'asc' },
-    });
-    const section: { id: string } =
-      found ??
-      (await prisma.docSection.create({
-        data: { userId, name, parentId },
-        select: { id: true },
-      }));
-    parentId = section.id;
-  }
-  return parentId!;
+/** O documento de todas as contas: uma secção por conta. */
+export function allAccountsRulesContent(
+  accounts: { email: string; rules: EmailRuleWithLabelPaths[] }[],
+  at: Date,
+): string {
+  return [
+    `# ${RULES_DOC_TITLE}`,
+    stampLine(at),
+    `As regras de cada conta por ordem alfabética. ${ORDER_NOTE}`,
+    ...accounts.map(
+      (account) => `## ${account.email}\n\n${ruleBlocks(account.rules)}`,
+    ),
+  ].join('\n\n');
 }
 
-/**
- * O cron job "Regras para um documento": escreve as regras desta conta no documento dela
- * (`Regras do Gmail`, ligado à conta, na pasta Apps/Gmail/<email>; criado da primeira vez,
- * e outra vez se for apagado), guardando a versão anterior como os outros. Se ele o mudar
- * de pasta, fica onde está. Devolve quantas regras são.
- */
-export async function writeAccountRulesDoc(
-  prisma: PrismaService,
-  userId: string,
-  accountId: string,
-) {
-  const account = await prisma.connectedAccount.findFirst({
-    where: { id: accountId, userId },
-    select: {
-      emailAddress: true,
-      emailRules: {
-        orderBy: { order: 'asc' },
-        include: { labelPaths: { orderBy: { order: 'asc' } } },
-      },
-    },
-  });
-  if (!account) throw new Error('A conta já não existe.');
-  const email = account.emailAddress ?? 'Conta sem email';
-  const content = emailRulesContent(
-    RULES_DOC_TITLE,
-    email,
-    account.emailRules,
-    new Date(),
-  );
-
-  const doc = await prisma.doc.findFirst({
-    where: {
-      userId,
-      title: RULES_DOC_TITLE,
-      links: { some: { type: 'APP', targetId: accountId } },
-    },
-    orderBy: { createdAt: 'asc' },
-  });
-  if (!doc) {
-    await prisma.doc.create({
-      data: {
-        userId,
-        title: RULES_DOC_TITLE,
-        kind: 'RULES',
-        content,
-        summary: `As regras do Gmail de ${email}, por ordem alfabética (escrito pelo cron job).`,
-        tags: ['gmail', 'regras'],
-        updatedBy: 'MyHomeLab',
-        sectionId: await rulesFolder(prisma, userId, email),
-        links: {
-          create: {
-            type: 'APP',
-            targetId: accountId,
-            label: `Gmail · ${email}`,
-          },
-        },
-      },
-    });
-    return account.emailRules.length;
-  }
-
-  // Os primeiros foram criados como registo (iam para o Histórico e não para a pasta).
-  if (doc.kind !== 'RULES')
-    await prisma.doc.update({
-      where: { id: doc.id },
-      data: { kind: 'RULES' },
-    });
-
-  // A linha de cima tem a hora: só se escreve (e guarda versão) quando as regras mudam.
-  const withoutStamp = (text: string) =>
-    text.replace(/^> \*\*Escrito pelo cron job.*$/m, '');
-  if (withoutStamp(content) !== withoutStamp(doc.content)) {
-    await prisma.$transaction([
-      prisma.docVersion.create({
-        data: {
-          docId: doc.id,
-          title: doc.title,
-          content: doc.content,
-          editedBy: doc.updatedBy ?? 'user',
-        },
-      }),
-      prisma.doc.update({
-        where: { id: doc.id },
-        data: { content, updatedBy: 'MyHomeLab' },
-      }),
-    ]);
-    const old = await prisma.docVersion.findMany({
-      where: { docId: doc.id },
-      orderBy: { createdAt: 'desc' },
-      skip: KEEP_VERSIONS,
-      select: { id: true },
-    });
-    if (old.length)
-      await prisma.docVersion.deleteMany({
-        where: { id: { in: old.map((version) => version.id) } },
-      });
-  }
-  return account.emailRules.length;
+/** O documento de uma só regra. */
+export function singleRuleContent(
+  rule: EmailRuleWithLabelPaths,
+  position: number,
+  email: string,
+  at: Date,
+): string {
+  return [
+    `# ${rule.name}`,
+    stampLine(at),
+    `Uma das regras de **${email}**. ${ORDER_NOTE}`,
+    ruleBlock(rule, position, '##'),
+  ].join('\n\n');
 }

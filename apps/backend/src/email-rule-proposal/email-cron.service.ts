@@ -7,7 +7,10 @@ import { AgentActivityService } from 'src/agent-activity/agent-activity.service'
 import { NotificationService } from 'src/notification/notification.service';
 import { NotificationKind } from 'src/generated/prisma/client/client';
 import { summarizeEmailsToday } from 'src/assistant/tools/summarizeEmailsToday';
-import { writeAccountRulesDoc } from 'src/email-rule/helpers/emailRulesDoc';
+import {
+  RulesDocOptions,
+  writeRulesDocs,
+} from 'src/email-rule/helpers/writeRulesDocs';
 import { runEmailRules } from 'src/email-rule/helpers/runEmailRules';
 import { lisbonToday } from 'src/utils/lisbonTime';
 import { EmailRuleProposalService } from './email-rule-proposal.service';
@@ -62,8 +65,8 @@ export class EmailCronService {
   }
 
   /** Escreve as regras da conta no documento escolhido; devolve quantas são. */
-  rulesToDoc(userId: string, accountId: string) {
-    return writeAccountRulesDoc(this.prisma, userId, accountId);
+  rulesToDoc(userId: string, accountIds: string[], options: RulesDocOptions) {
+    return writeRulesDocs(this.prisma, userId, accountIds, options);
   }
 
   /** O resumo dos emails de hoje da conta, nas Notificações (um aviso por dia, que se atualiza). */

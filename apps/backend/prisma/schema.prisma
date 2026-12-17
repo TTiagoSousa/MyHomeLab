@@ -2113,6 +2113,13 @@ model Doc {
   children  Doc[]       @relation("DocTree")
   position  Int         @default(0)
 
+  // Escritos pelo passo "Regras do email para um documento": de que é este documento
+  // ("rule:<EmailRule.id>" num documento por regra, "all" no documento de todas as contas;
+  // vazio no de uma conta, que se acha pela ligação à conta) e a pasta onde o passo o pôs
+  // da última vez (se ele o mudar de sítio e a pasta do passo não mudar, fica onde está).
+  rulesKey        String?
+  placedSectionId String?
+
   links     DocLink[]
   versions  DocVersion[]
   proposals DocProposal[]
@@ -2123,6 +2130,7 @@ model Doc {
   @@index([userId])
   @@index([parentId])
   @@index([sectionId])
+  @@index([userId, rulesKey])
 }
 
 // As secções que o utilizador cria nos Documentos ("Casa", "Casa/Rede"…), em árvore.

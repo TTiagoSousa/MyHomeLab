@@ -471,7 +471,24 @@
       "onlyThese": "Only these",
       "chosenCount": "{{count}} of {{total}} accounts",
       "noneChosen": "None ticked: it will run on all of them.",
-      "rulesDocHint": "Writes each account's rules, alphabetically and with the order each one runs in, to the \"Regras do Gmail\" document in the Apps/Gmail/<email> folder (the previous version is kept)."
+      "rulesDocHint": "Writes the rules, in alphabetical order and with the place where each one runs, into the documents in the layout and folder chosen below (the previous version is kept).",
+      "rulesDoc": {
+        "layout": "Layout",
+        "layouts": {
+          "perAccount": "One per account",
+          "single": "One document",
+          "perRule": "One per rule"
+        },
+        "folder": "Folder",
+        "folderHint": "Documents that already exist move to the new folder. Changing the layout never deletes the old documents; the one of a deleted rule goes to \"Regras apagadas\".",
+        "newFolderPlaceholder": "New folder inside the chosen one",
+        "createFolder": "Create folder",
+        "preview": "Result",
+        "docTitle": "Regras do Gmail",
+        "ruleName": "<rule name>",
+        "anyAccount": "<account email>",
+        "missingFolder": "(deleted folder)"
+      }
     },
     "agent": {
       "agent": "Agent",
@@ -1324,14 +1341,14 @@
       "duration": "Duration (minutes)",
       "reminder": "Reminder",
       "reminders": {
-        "none": "No reminder",
         "0": "At start",
         "5": "5 min before",
         "10": "10 min before",
         "15": "15 min before",
         "30": "30 min before",
         "60": "1 h before",
-        "1440": "1 day before"
+        "1440": "1 day before",
+        "none": "No reminder"
       },
       "repeat": "Repeat",
       "repeats": {

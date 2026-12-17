@@ -471,7 +471,24 @@
       "onlyThese": "Solo estas",
       "chosenCount": "{{count}} de {{total}} cuentas",
       "noneChosen": "Ninguna marcada: así se ejecuta en todas.",
-      "rulesDocHint": "Escribe las reglas de cada cuenta, en orden alfabético y con el lugar en que se ejecuta cada una, en el documento \"Regras do Gmail\" de la carpeta Apps/Gmail/<email> (la versión anterior se guarda)."
+      "rulesDocHint": "Escribe las reglas, en orden alfabético y con el lugar en que se ejecuta cada una, en los documentos con la forma y en la carpeta elegidas abajo (la versión anterior se guarda).",
+      "rulesDoc": {
+        "layout": "Cómo queda",
+        "layouts": {
+          "perAccount": "Uno por cuenta",
+          "single": "Un solo documento",
+          "perRule": "Uno por regla"
+        },
+        "folder": "Carpeta",
+        "folderHint": "Los documentos que ya existen pasan a la carpeta nueva. Cambiar la forma no borra los documentos antiguos; el de una regla borrada va a «Regras apagadas».",
+        "newFolderPlaceholder": "Carpeta nueva dentro de la elegida",
+        "createFolder": "Crear carpeta",
+        "preview": "Queda así",
+        "docTitle": "Regras do Gmail",
+        "ruleName": "<nombre de la regla>",
+        "anyAccount": "<correo de la cuenta>",
+        "missingFolder": "(carpeta borrada)"
+      }
     },
     "agent": {
       "agent": "Agente",
@@ -1324,14 +1341,14 @@
       "duration": "Duración (minutos)",
       "reminder": "Recordatorio",
       "reminders": {
-        "none": "Sin recordatorio",
         "0": "A la hora",
         "5": "5 min antes",
         "10": "10 min antes",
         "15": "15 min antes",
         "30": "30 min antes",
         "60": "1 h antes",
-        "1440": "1 día antes"
+        "1440": "1 día antes",
+        "none": "Sin recordatorio"
       },
       "repeat": "Repetición",
       "repeats": {
