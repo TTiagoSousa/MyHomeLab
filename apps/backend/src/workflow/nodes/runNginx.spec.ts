@@ -123,17 +123,7 @@ describe('Nginx Proxy Manager', () => {
       expect(isWriteNode({ type: 'nginx', config: { operation } })).toBe(false);
   });
 
-  it('os modelos: o ramo nas atualizações e o Atualizar o Nginx Proxy Manager', () => {
-    const updates = WORKFLOW_TEMPLATES.find(
-      (item) => item.key === 'apps-updates',
-    )!;
-    expect(
-      updates.nodes.find((node) => node.id === 'abrirNginx'),
-    ).toMatchObject({
-      type: 'nginx',
-      y: 3300,
-      config: { operation: 'updates.open', accountId: '' },
-    });
+  it('o modelo Atualizar o Nginx Proxy Manager', () => {
     const install = WORKFLOW_TEMPLATES.find(
       (item) => item.key === 'nginx-install',
     )!;

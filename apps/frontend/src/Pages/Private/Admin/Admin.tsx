@@ -9,6 +9,7 @@ import { useNavigate } from 'react-router-dom';
 import * as Icon from '../../../Imports/icons';
 import Page_Help from '../../../Components/Page_Help/Page_Help';
 import Instance_Backup from './Instance_Backup';
+import Instance_Mode from './Instance_Mode';
 
 const Admin = () => {
   const { t } = useTranslation('admin');
@@ -37,6 +38,8 @@ const Admin = () => {
       </header>
 
       <Version_Card />
+
+      <Instance_Mode />
 
       <Instance_Backup />
 

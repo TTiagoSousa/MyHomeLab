@@ -79,9 +79,11 @@ export const renderUntrusted = (context: NodeContext, template: string) =>
     externalData(`passo ${context.names[node] ?? node}`, text),
   );
 
-/** Antes de gastar num passo de IA ou de agente: o travão do limite do mês (não nos testes). */
+/**
+ * Antes de gastar num passo de IA ou de agente: o travão do limite do mês. Vale também nos
+ * testes e nas simulações (correm passos de IA a sério).
+ */
 export const checkBudget = async (context: NodeContext) => {
-  if (context.runId === 'teste') return;
   await assertAutomaticBudget(
     context.deps.prisma,
     context.deps.notifications,
@@ -139,6 +141,7 @@ export const runAgent: NodeRunner = async (context) => {
     tools: configList(context, 'tools'),
     model: configText(context, 'model'),
     installs: context.node.config.installs === true,
+    signal: context.signal,
   });
   const match = DECISION_LINE.exec(result.reply);
   const decision = match

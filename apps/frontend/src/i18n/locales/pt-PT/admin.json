@@ -107,5 +107,48 @@
         "done": "Feito"
       }
     }
+  },
+  "instance": {
+    "title": "Instância",
+    "kicker": "Esta instalação do MyHomeLab",
+    "state": {
+      "active": "Ativa",
+      "standby": "Em espera"
+    },
+    "descriptionActive": "Esta instância corre tudo sozinha: workflows, disparos, regras do email, sincronizações, backups e verificações. Põe-na em espera se outra cópia (um espelho) passar a ser a principal.",
+    "descriptionStandby": "Em espera: nada corre sozinho. Podes ver e mexer nos dados à vontade; ativa-a quando esta passar a ser a principal.",
+    "descriptionStandbyRestored": "Reposta de um backup a {{date}} e em espera: nada corre sozinho, para não fazer tudo a dobrar com o original. Ativa-a quando o original estiver desligado.",
+    "jobs": [
+      "Workflows (e as regras do email)",
+      "Disparos dos agentes",
+      "Instalações e verificações de atualizações",
+      "Sincronizações do calendário e das tarefas",
+      "Lembretes e resumos",
+      "Backups das apps",
+      "Vigilância dos serviços e dos discos",
+      "Estudo da memória"
+    ],
+    "activate": {
+      "open": "Ativar esta instância",
+      "title": "Ativar esta instância",
+      "warning": "A partir de agora esta instância corre tudo sozinha. Se o original ainda estiver ligado, os dois fazem o mesmo a dobrar: emails, instalações, sincronizações e backups.",
+      "check": "O original já está desligado",
+      "checkHint": "Ou em espera, noutra máquina.",
+      "submit": "Ativar"
+    },
+    "standby": {
+      "open": "Pôr em espera",
+      "title": "Pôr esta instância em espera",
+      "warning": "Deixa de correr tudo o que é automático nesta instância, até a voltares a ativar. O site continua a funcionar.",
+      "check": "Outra instância vai ficar como principal",
+      "checkHint": "Ou queres mesmo parar o trabalho automático aqui.",
+      "submit": "Pôr em espera"
+    },
+    "saving": "A guardar…",
+    "banner": {
+      "title": "Instância em espera",
+      "text": "Nada corre sozinho aqui (workflows, disparos, sincronizações, backups) até um admin a ativar.",
+      "open": "Ver em Admin"
+    }
   }
 }

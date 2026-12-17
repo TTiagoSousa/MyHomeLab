@@ -17,6 +17,7 @@ import { ApiTokenModule } from './api-token/api-token.module';
 import { AgentModule } from './agent/agent.module';
 import { AssistantModule } from './assistant/assistant.module';
 import { SystemModule } from './system/system.module';
+import { InstanceModule } from './instance/instance.module';
 import { AiCredentialModule } from './ai-credential/ai-credential.module';
 import { ClaudeCodeModule } from './claude-code/claude-code.module';
 import { ServerConnectionModule } from './server-connection/server-connection.module';
@@ -59,6 +60,7 @@ import { McpServerModule } from './mcp-server/mcp-server.module';
     EmailRuleModule,
     AssistantModule,
     SystemModule,
+    InstanceModule,
     AgentActivityModule,
     ApiTokenModule,
     AgentModule,

@@ -1,5 +1,6 @@
 import { PrismaService } from 'src/prisma/prisma.service';
 import { EmailRuleWithLabelPaths } from '../repositories/email-rule-repository';
+import { archiveDelayText } from './inboxRetention';
 
 /** As versões que ficam de um documento (as mesmas que nos outros). */
 const KEEP_VERSIONS = 30;
@@ -62,7 +63,7 @@ function actionsOf(rule: EmailRuleWithLabelPaths): string[] {
     );
   if (rule.removeFromInbox)
     actions.push(
-      `tira da caixa de entrada${rule.removeFromInboxAfterDays ? ` ao fim de ${days(rule.removeFromInboxAfterDays)}` : ''}${rule.removeOnlyIfRead ? ', só se estiver lido' : ''}${rule.markAsReadOnRemove ? ', e marca como lido' : ''}; a conversa sai inteira se o que lá resta são só respostas tuas`,
+      `tira da caixa de entrada${archiveDelayText(rule) ? ` ${archiveDelayText(rule)}` : ''}${rule.removeOnlyIfRead ? ', só se estiver lido' : ''}${rule.markAsReadOnRemove ? ', e marca como lido' : ''}; a conversa sai inteira se o que lá resta são só respostas tuas`,
     );
   if (rule.stopProcessing)
     actions.push('**pára aqui** (as regras abaixo não correm)');

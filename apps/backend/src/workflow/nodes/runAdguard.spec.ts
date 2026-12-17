@@ -130,11 +130,7 @@ describe('AdGuard', () => {
       );
   });
 
-  it('os modelos: o ramo nas atualizações e as listas todos os dias', () => {
-    const updates = WORKFLOW_TEMPLATES.find(
-      (item) => item.key === 'apps-updates',
-    )!;
-    expect(updates.edges).toContainEqual({ from: 'quando', to: 'verAdguard' });
+  it('os modelos: as listas todos os dias', () => {
     for (const [key, operation] of [
       ['adguard-blocklists', 'blocklists.refresh'],
       ['adguard-allowlists', 'allowlists.refresh'],

@@ -31,7 +31,9 @@ agents. The code lives in `apps/backend/src/app-update/` and the agent tools in
   (study, decision, install, done, failed), each with its own column.
 - **The study.** The *Estudar as atualizações* workflow (`updates-study`) starts when a task
   enters *Waiting for study* (trigger `column`). On the first pass of a run (`{{quando.trigger}}`
-  is not `restart`) an agent step, *Agent: review the list*, sees every open update: it cancels
+  is not `restart`) and only if the column has at least one update (a cheap *Is there any in the
+  column?* check, `update.hasMore`, so an empty column costs no tokens), an agent step, *Agent: review
+  the list*, sees every open update: it cancels
   the ones not worth studying (superseded by a newer version of the same app, duplicated,
   already installed, or not installable from there) and puts the one to go first at the top of
   the column with `update_queue_first`. Then the workflow takes the first update task in that column
@@ -45,7 +47,8 @@ agents. The code lives in `apps/backend/src/app-update/` and the agent tools in
   agent's `next` says: `install` (and `recommend`) → *Ready to update*, `waiting` → *Waiting for
   reply* with the question (only for something extremely urgent), `later` → *Check again
   later* on the date; cautions (major jump, high risk, manual steps, the host) are written down
-  for whoever installs. A release younger than 7 days goes to *Study later* before the study.
+  for whoever installs. A major jump (`isMajorJump`) is a new first number, or before 1.0 a new
+  second number (0.17 → 0.18; 0.18.3 → 0.18.4 is not); an unknown version counts as major. A release younger than 7 days goes to *Study later* before the study.
 - **The install.** A daily **trigger** (Disparo) in the project, *Instalar as atualizações* at
   02:00 with **Can install updates** on, takes the updates in *Ready to update* one at a time and
   follows its linked doc: order (security first), already live → verify only, a PBS backup under
@@ -116,7 +119,7 @@ new version detected ──► available (no task yet)
 ```
 
 1. **Detection.** Version checks create an *available* update with no task. The app's
-   updates cron job (`updates.app`, plus `updates.ha_components` / `updates.nextcloud_apps`; AdGuard, TREK and openGym have no `updates.app`, their branch in the App updates workflow does it; Nextcloud keeps both cron jobs and also has two branches there, one for Nextcloud itself and one for its apps; Forgejo and Dispatcharr likewise keep `updates.app` and have one branch there each). Home Assistant `update.*` entities that HA cannot install (no install bit in `supported_features`, e.g. `update.frigate_server`) are not counted by the Home Assistant step and never opened; an open one that is not installed yet is cancelled with a note (Frigate has its own app for that)
+   updates cron job (`updates.app`, plus `updates.ha_components` / `updates.nextcloud_apps`; AdGuard, TREK and openGym have no `updates.app`, the App updates workflow does it; Nextcloud keeps both cron jobs and the App updates workflow also opens Nextcloud itself and its apps; Forgejo and Dispatcharr likewise keep `updates.app` and are also covered by the App updates workflow). Home Assistant `update.*` entities that HA cannot install (no install bit in `supported_features`, e.g. `update.frigate_server`) are not counted by the Home Assistant step and never opened; an open one that is not installed yet is cancelled with a note (Frigate has its own app for that)
    puts it on the board in code: with "Put in a project" on, each available update goes to
    the chosen updates project, always in Waiting for study (it waits there until an update workflow asks for the study); one whose app or component
    already has an open update waits for the next run. The user turns the cron job on in the
@@ -180,7 +183,9 @@ only by the user in the trigger form) — then only updates in *Ready to update*
 that approval, so the unattended gate also lets that step or trigger prepare, run and verify
 updates and install Home Assistant updates (`ha_update_install`) without asking. `pbs_backups` lists the latest
 Proxmox Backup Server backup of each CT/VM (all datastores, age in hours) so the agent can
-require a recent backup before installing. A study run
+require a recent backup before installing. Given the update, it also checks the backup storages
+of that machine's own Proxmox server only; with several servers and no known owner, a backup
+found there is marked as not confirmed (the same VMID can exist on another server). A study run
 that fails before starting (no agent, no AI) counts as a failed attempt. On
 restart: an install requested but not started goes to *Waiting for reply*, a verification is
 resumed only once, and attempts still validating are stopped.

@@ -26,6 +26,7 @@ export interface EmailRulePayload {
 
   removeFromInbox?: boolean;
   removeFromInboxAfterDays?: number | null;
+  removeFromInboxAfterMinutes?: number | null;
   removeOnlyIfRead?: boolean;
   markAsReadOnRemove?: boolean;
 

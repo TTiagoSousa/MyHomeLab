@@ -550,6 +550,7 @@ const ruleForPrompt = (rule: EmailRuleWithLabelPaths) => ({
   stopProcessing: rule.stopProcessing,
   removeFromInbox: rule.removeFromInbox,
   removeFromInboxAfterDays: rule.removeFromInboxAfterDays,
+  removeFromInboxAfterMinutes: rule.removeFromInboxAfterMinutes,
   removeOnlyIfRead: rule.removeOnlyIfRead,
   markAsReadOnRemove: rule.markAsReadOnRemove,
   starredExpiresAfterDays: rule.starredExpiresAfterDays,

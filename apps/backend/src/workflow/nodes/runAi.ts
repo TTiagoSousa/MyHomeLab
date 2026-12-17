@@ -18,6 +18,7 @@ const ask = async (context: NodeContext, request: string) => {
     userId: context.userId,
     system: TEXT_SYSTEM,
     request,
+    signal: context.signal,
   });
 };
 

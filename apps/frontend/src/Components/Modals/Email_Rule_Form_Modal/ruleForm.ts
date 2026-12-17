@@ -1,4 +1,4 @@
-import { emailRuleAutoName } from '@myhomelab/shared';
+import { EMAIL_RULE_ARCHIVE_MINUTES, emailRuleAutoName, isEmailRuleArchiveMinutes } from '@myhomelab/shared';
 import type { EmailRulePayload } from '../../../Hooks/EmailRule/useEmailRule';
 import type {
   ConditionLogic,
@@ -9,7 +9,19 @@ import type {
 } from '../../../Hooks/EmailRule/useEmailRules';
 
 export type Attachment_Choice = 'any' | 'yes' | 'no';
-export type Inbox_Timing = 'immediate' | 'after_days';
+export type Inbox_Timing = 'immediate' | 'after_days' | `${(typeof EMAIL_RULE_ARCHIVE_MINUTES)[number]}`;
+
+export const INBOX_TIMINGS: Inbox_Timing[] = ['immediate', ...EMAIL_RULE_ARCHIVE_MINUTES.map((minutes) => `${minutes}` as const), 'after_days'];
+
+const timingOf = (rule: EmailRule | null): Inbox_Timing =>
+  isEmailRuleArchiveMinutes(rule?.removeFromInboxAfterMinutes)
+    ? `${rule.removeFromInboxAfterMinutes}`
+    : rule?.removeFromInboxAfterDays != null
+      ? 'after_days'
+      : 'immediate';
+
+export const timingMinutes = (timing: Inbox_Timing): number | null =>
+  timing === 'immediate' || timing === 'after_days' ? null : Number(timing);
 
 export interface Rule_Form {
   name: string;
@@ -62,7 +74,7 @@ export const toRuleForm = (rule: EmailRule | null): Rule_Form => ({
   markAsStarred: rule?.markAsStarred ?? false,
   stopProcessing: rule?.stopProcessing ?? false,
   removeFromInbox: rule?.removeFromInbox ?? false,
-  inboxTiming: rule?.removeFromInboxAfterDays != null ? 'after_days' : 'immediate',
+  inboxTiming: timingOf(rule),
   removeAfterDays: days(rule?.removeFromInboxAfterDays),
   removeOnlyIfRead: rule?.removeOnlyIfRead ?? false,
   markAsReadOnRemove: rule?.markAsReadOnRemove ?? false,
@@ -88,6 +100,7 @@ export const toRulePayload = (form: Rule_Form): EmailRulePayload => ({
   stopProcessing: form.stopProcessing,
   removeFromInbox: form.removeFromInbox,
   removeFromInboxAfterDays: form.removeFromInbox && form.inboxTiming === 'after_days' ? fromDays(form.removeAfterDays) : null,
+  removeFromInboxAfterMinutes: form.removeFromInbox ? timingMinutes(form.inboxTiming) : null,
   removeOnlyIfRead: form.removeOnlyIfRead,
   markAsReadOnRemove: form.markAsReadOnRemove,
   starredExpiresAfterDays: fromDays(form.starredExpiresAfterDays),

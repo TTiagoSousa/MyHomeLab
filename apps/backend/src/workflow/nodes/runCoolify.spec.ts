@@ -115,15 +115,6 @@ describe('Coolify', () => {
       expect(isWriteNode({ type: 'coolify', config: { operation } })).toBe(
         false,
       );
-    const updates = WORKFLOW_TEMPLATES.find(
-      (item) => item.key === 'apps-updates',
-    )!;
-    expect(
-      updates.nodes.find((node) => node.id === 'abrirCoolify'),
-    ).toMatchObject({
-      type: 'coolify',
-      y: 3520,
-    });
     expect(
       WORKFLOW_TEMPLATES.some((item) => item.key === 'coolify-install'),
     ).toBe(true);

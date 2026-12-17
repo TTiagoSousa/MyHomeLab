@@ -147,7 +147,8 @@ and tools.
   rule that fails is logged and the next ones still run; a rule must have at least one action; an
   email that already looks the way the rule wants is not touched or counted as modified; "stop
   here" also keeps the later rules' clean-up (archive, star and important expiry) away from those
-  emails; per-email filters (exact, regex, mail kind) look at up to 500 candidates so non-matching
+  emails; archiving can wait 30 minutes, 1, 4 or 6 hours, or N days (each run archives the matching
+  inbox emails already that old, so it happens on the first run after the delay); per-email filters (exact, regex, mail kind) look at up to 500 candidates so non-matching
   emails cannot hide the matching ones; and
   migrations `20261215141500_rules_cron_to_workflow` and `20261215141600_rules_doc_cron_to_workflow`
   turned each enabled `gmail.rules_run` / `gmail.rules_doc` cron job into such a workflow, the
@@ -293,7 +294,7 @@ validated / not validated / not applicable, with the evidence. See
   (notifications), tentative/free, visibility, guests (with their replies) and a video call link
   (a Google Meet can be requested), and repetition (an RRULE: daily, weekly on chosen days,
   monthly, yearly, with an end date or a count; one occurrence can be changed or deleted on its own).
-  Read-only subscriptions to public `.ics` calendars (e.g. Portuguese holidays) refresh every 6 hours. Repetitions are expanded when read and keep the Lisbon wall-clock time
+  Read-only subscriptions to public `.ics` calendars (e.g. Portuguese holidays) refresh every 6 hours, writing only the events that changed, in one transaction. The address is stored encrypted and shown masked; loopback and link-local addresses are refused, and home-network ones are allowed only for an admin. Repetitions are expanded when read and keep the Lisbon wall-clock time
   across daylight saving changes. It syncs both ways, by groups, with Google Calendar (its own app in
   Connected apps, asking only for calendar access) and Nextcloud
   (CalDAV VEVENT), carrying all of the above both ways plus the calendar colour; guests are only

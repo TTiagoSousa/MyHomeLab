@@ -11,6 +11,7 @@ import {
 } from 'src/email-rule/google/gmail-api.client';
 import { mapWithLimit } from 'src/utils/concurrency/mapWithLimit';
 import { resolveAccount } from './manageEmailRules';
+import { archiveDelayText } from 'src/email-rule/helpers/inboxRetention';
 
 const DEFAULT_DAYS = 30;
 const MAX_DAYS = 90;
@@ -235,8 +236,9 @@ function formatReport(
     const cleanup = [
       rule.markAsRead && 'marca como lido',
       rule.removeFromInbox &&
-        (rule.removeFromInboxAfterDays != null
-          ? `arquiva ao fim de ${rule.removeFromInboxAfterDays} dias${rule.removeOnlyIfRead ? ' (só se lido)' : ''}`
+        (rule.removeFromInboxAfterDays != null ||
+        rule.removeFromInboxAfterMinutes != null
+          ? `arquiva ${archiveDelayText(rule)}${rule.removeOnlyIfRead ? ' (só se lido)' : ''}`
           : 'arquiva logo'),
       rule.markAsReadOnRemove && 'marca como lido ao arquivar',
     ].filter(Boolean);

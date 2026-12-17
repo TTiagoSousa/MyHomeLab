@@ -8,7 +8,11 @@ const ALWAYS_BLOCKED = [
   /^\/backups\/instance(?:\/|$)/,
   /^\/system\/update(?:\/|$)/,
 ];
-const BLOCKED_WRITES = [/^\/auth(?:\/|$)/, /^\/user(?:\/|$)/];
+const BLOCKED_WRITES = [
+  /^\/auth(?:\/|$)/,
+  /^\/user(?:\/|$)/,
+  /^\/instance(?:\/|$)/,
+];
 
 /**
  * O caminho como o router o compara: o Express não distingue maiúsculas e aceita "%xx"

@@ -12,6 +12,8 @@ import { BoardService } from 'src/board/board.service';
 import { WorkflowService } from '../workflow.service';
 import { workflowNextRun } from '../helpers/workflowNextRun';
 import { inQuietHours } from '../helpers/inQuietHours';
+import { missedBy } from '../helpers/missedSchedule';
+import { isTransientDbError } from '../helpers/transientDbError';
 import {
   FOR_EACH_TRIGGER,
   WorkflowNode,
@@ -19,6 +21,7 @@ import {
 } from '../workflow.types';
 import { WorkflowEngine } from './workflow.engine';
 import { GmailTriggerState, pollGmailTrigger } from './pollGmailTrigger';
+import { deferUntilActive, instanceActive } from 'src/instance/instanceMode';
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -29,6 +32,8 @@ const DEFAULT_RETENTION_DAYS = 30;
 const QUEUED_PER_TICK = 200;
 /** No máximo tantas execuções a avançar ao mesmo tempo (as outras esperam pela volta seguinte). */
 const MAX_ACTIVE_RUNS = 20;
+/** Falhas passageiras da base seguidas numa execução antes de ela falhar de vez. */
+const MAX_TRANSIENT_FAILURES = 3;
 
 const triggerDataOf = (run: { triggerData: unknown }) =>
   (run.triggerData ?? {}) as Record<string, unknown>;
@@ -47,6 +52,8 @@ export class WorkflowRunner implements OnApplicationBootstrap {
   private ticking = false;
   private readonly active = new Set<string>();
   private readonly polling = new Set<string>();
+  /** Falhas passageiras da base seguidas, por execução (volta a zero quando avança bem). */
+  private readonly transient = new Map<string, number>();
   private lastCleanup = 0;
 
   constructor(
@@ -59,6 +66,7 @@ export class WorkflowRunner implements OnApplicationBootstrap {
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
+    if (deferUntilActive(() => this.onApplicationBootstrap())) return;
     // "Quando uma tarefa entra numa coluna": o quadro avisa e a execução fica em fila.
     this.board.onTaskEntered((entry) => this.workflows.startColumnRuns(entry));
     await this.engine
@@ -82,6 +90,7 @@ export class WorkflowRunner implements OnApplicationBootstrap {
 
   @Interval('Workflows', 5000)
   async tick(): Promise<void> {
+    if (!instanceActive()) return;
     if (this.ticking) return;
     this.ticking = true;
     try {
@@ -107,10 +116,10 @@ export class WorkflowRunner implements OnApplicationBootstrap {
       const nodes = workflow.nodes as unknown as WorkflowNode[];
       const trigger = nodes.find((node) => node.type === 'trigger');
       const mode = trigger?.config.mode;
+      const scheduledFor = workflow.nextRunAt;
       // "De X em X": conta a partir da hora marcada (não do relógio), para não escorregar
       // (nem um segundo por volta). As horas marcadas são sempre depois de `base`.
-      const base =
-        mode === 'interval' && workflow.nextRunAt ? workflow.nextRunAt : now;
+      const base = mode === 'interval' && scheduledFor ? scheduledFor : now;
       let next = workflowNextRun(nodes, true, base);
       if (next && next <= now) next = workflowNextRun(nodes, true, now);
       // A próxima vez primeiro: um erro a criar a execução não a faz disparar em ciclo.
@@ -124,6 +133,15 @@ export class WorkflowRunner implements OnApplicationBootstrap {
         inQuietHours(settings, now)
       )
         continue;
+      // "A uma hora" que já passou há muito (o MyHomeLab estava parado ou a atualizar):
+      // esta vez salta, para não correr fora de horas (ex.: instalar às 14:00).
+      const late = missedBy(trigger, scheduledFor, now);
+      if (late !== null) {
+        this.logger.warn(
+          `Workflow "${workflow.name}": a hora marcada passou há ${late} min (o MyHomeLab estava parado); salta para a próxima.`,
+        );
+        continue;
+      }
       if (mode === 'gmail' && trigger) {
         // O Gmail pode demorar: corre à parte, para não atrasar os outros workflows.
         if (!this.polling.has(workflow.id)) {
@@ -145,9 +163,7 @@ export class WorkflowRunner implements OnApplicationBootstrap {
           workflow.userId,
           workflow.id,
           mode === 'interval' ? 'interval' : 'schedule',
-          {
-            scheduledFor: workflow.nextRunAt,
-          },
+          { scheduledFor },
         )
         .catch((error: unknown) =>
           this.logger.warn(`Workflow "${workflow.name}": ${errorText(error)}`),
@@ -239,19 +255,26 @@ export class WorkflowRunner implements OnApplicationBootstrap {
   /**
    * Dá a vez às execuções em fila: as de topo (também repetições, "correr de novo" e as
    * chamadas por outro workflow) até ao máximo em paralelo do workflow; as voltas de um
-   * "Para cada" até ao máximo do passo, contadas por execução-mãe.
+   * "Para cada" até ao máximo do passo, contadas por execução-mãe. Com "Uma de cada vez,
+   * mesmo à espera" (`settings.serial`), as que estão à espera (um "Esperar", um estudo,
+   * as voltas) também ocupam a vez.
    */
   private async promoteQueued() {
     const queued = await this.prisma.workflowRun.findMany({
       where: { status: WorkflowRunStatus.QUEUED },
       orderBy: { startedAt: 'asc' },
       take: QUEUED_PER_TICK,
-      include: { workflow: { select: { maxParallel: true } } },
+      include: {
+        workflow: { select: { maxParallel: true, settings: true } },
+      },
     });
     const busy = new Map<string, number>();
     for (const run of queued) {
       const loop = run.trigger === FOR_EACH_TRIGGER && run.parentRunId;
       const key = loop ? `loop:${run.parentRunId}` : run.workflowId;
+      const serial =
+        !loop &&
+        ((run.workflow.settings ?? {}) as WorkflowSettings).serial === true;
       if (!busy.has(key)) {
         busy.set(
           key,
@@ -265,7 +288,14 @@ export class WorkflowRunner implements OnApplicationBootstrap {
               : {
                   workflowId: run.workflowId,
                   NOT: { trigger: FOR_EACH_TRIGGER },
-                  status: WorkflowRunStatus.RUNNING,
+                  status: serial
+                    ? {
+                        in: [
+                          WorkflowRunStatus.RUNNING,
+                          WorkflowRunStatus.WAITING,
+                        ],
+                      }
+                    : WorkflowRunStatus.RUNNING,
                 },
           }),
         );
@@ -273,7 +303,9 @@ export class WorkflowRunner implements OnApplicationBootstrap {
       const running = busy.get(key)!;
       const limit = loop
         ? Math.min(10, Math.max(1, Number(triggerDataOf(run).concurrency) || 2))
-        : run.workflow.maxParallel;
+        : serial
+          ? 1
+          : run.workflow.maxParallel;
       if (running >= limit) continue;
       await this.prisma.workflowRun.updateMany({
         where: { id: run.id, status: WorkflowRunStatus.QUEUED },
@@ -294,18 +326,37 @@ export class WorkflowRunner implements OnApplicationBootstrap {
       this.active.add(id);
       void this.engine
         .advance(id)
-        .catch(async (error: unknown) => {
-          // Um erro fora de um nó (a base, um desenho estragado) não pode repetir de 5 em 5 s:
-          // a execução falha, avisa e corre o workflow de erro, como uma falha num passo.
-          this.logger.warn(`Execução ${id}: ${errorText(error)}`);
-          await this.engine
-            .failOutside(id, errorText(error))
-            .catch((failure: unknown) =>
-              this.logger.warn(`Execução ${id}: ${errorText(failure)}`),
-            );
-        })
+        .then(() => this.transient.delete(id))
+        .catch((error: unknown) => this.onAdvanceError(id, error))
         .finally(() => this.active.delete(id));
     }
+  }
+
+  /**
+   * Um erro fora de um nó. Uma falha passageira da base (sem ligação, transação que passou
+   * do tempo) não falha a execução: fica a correr e a volta seguinte retoma-a (um passo que
+   * ficou "a correr" trata-se como interrompido). Só à 3.ª seguida falha. Os outros erros (um
+   * desenho estragado) não podem repetir de 5 em 5 s: a execução falha, avisa e corre o
+   * workflow de erro, como uma falha num passo.
+   */
+  private async onAdvanceError(id: string, error: unknown) {
+    if (isTransientDbError(error)) {
+      const count = (this.transient.get(id) ?? 0) + 1;
+      this.transient.set(id, count);
+      if (count < MAX_TRANSIENT_FAILURES) {
+        this.logger.warn(
+          `Execução ${id}: a base falhou (${count}.ª vez), tenta de novo: ${errorText(error)}`,
+        );
+        return;
+      }
+    }
+    this.transient.delete(id);
+    this.logger.warn(`Execução ${id}: ${errorText(error)}`);
+    await this.engine
+      .failOutside(id, errorText(error))
+      .catch((failure: unknown) =>
+        this.logger.warn(`Execução ${id}: ${errorText(failure)}`),
+      );
   }
 
   /** As execuções acabadas há mais tempo do que o workflow guarda (por omissão 30 dias). */

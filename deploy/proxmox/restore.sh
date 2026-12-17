@@ -5,6 +5,7 @@
 # substituído pelo que está no backup.
 #
 #   myhomelab-restore <backup.zip>      no CT, como root (pede a password do backup)
+#   myhomelab-restore <backup.zip> --active   o mesmo, mas sem ficar em espera
 #   restore.sh --from-request           pedido pela app (Admin → Backup → Repor): a app já
 #                                       confirmou a password e deixou o .zip e a password em
 #                                       $REQUESTS_DIR/restore/
@@ -16,6 +17,11 @@
 # as da instalação nem as que mudam a shell ou o Node, e só com valores que a shell não
 # expande. O progresso vai para
 # $STATE_DIR/restore-status.json e o output para $STATE_DIR/restore.log.
+#
+# A instância reposta arranca EM ESPERA (INSTANCE_STANDBY_SINCE no .env): nada corre
+# sozinho (workflows, disparos, regras do email, sincronizações, backups…) até um admin
+# a ativar em Admin → Instância — assim um espelho ligado ao mesmo tempo que o original
+# não faz tudo a dobrar. Com --active (só na linha de comandos) arranca já ativa.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
@@ -37,7 +43,7 @@ STARTED_AT="$(date -Is)"
 # um valor inválido numa delas faz falhar a reposição; nas outras, fica a de cá.
 # O .env é lido pela shell como root (load_env), por isso nada de $, `, \ ou aspas no meio.
 CORE_ENV_KEYS="TOKEN_ENCRYPTION_KEY JWT_SECRET GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET"
-SKIP_ENV_KEYS="DATABASE_URL HOST PORT PATH HOME SHELL IFS ENV BASH_ENV PS4 NODE_OPTIONS NODE_PATH APP_DIR SYSTEM_UPDATES_DIR MYHOMELAB_ENV_FILE"
+SKIP_ENV_KEYS="DATABASE_URL HOST PORT INSTANCE_STANDBY_SINCE PATH HOME SHELL IFS ENV BASH_ENV PS4 NODE_OPTIONS NODE_PATH APP_DIR SYSTEM_UPDATES_DIR MYHOMELAB_ENV_FILE"
 SAFE_ENV_VALUE='^("[A-Za-z0-9+/=._:@~,-]*"|[A-Za-z0-9+/=._:@~,-]*)$'
 CLAUDE_STATUS=""
 
@@ -84,6 +90,13 @@ merge_env_keys() {
     fi
     wanted[$key]="$value"
   done <<<"$keys"
+  # Em espera desde agora (ganha à escolha que veio na base de dados do backup); com
+  # --active, a linha sai.
+  if [ "$STANDBY" = 1 ]; then
+    wanted[INSTANCE_STANDBY_SINCE]="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  else
+    wanted[INSTANCE_STANDBY_SINCE]=""
+  fi
 
   tmp="$(mktemp "${ENV_FILE}.XXXXXX")"
   while IFS= read -r line || [ -n "$line" ]; do
@@ -128,6 +141,7 @@ WORK="$(mktemp -d /var/tmp/myhomelab-restore.XXXXXX)"
 chmod 700 "$WORK"
 APP_WORK="$(as_app mktemp -d /tmp/myhomelab-restore.XXXXXX)"
 FROM_REQUEST=0
+STANDBY=1
 cleanup() {
   rm -rf "$WORK"
   as_app rm -rf "$APP_WORK" || true
@@ -159,8 +173,9 @@ if [ "${1:-}" = "--from-request" ]; then
   as_app rm -f "$REQUEST_DIR/password"
 else
   ZIP="${1:-}"
-  if [ -z "$ZIP" ] || [ ! -f "$ZIP" ]; then
-    die "Usage: myhomelab-restore <backup.zip>"
+  if [ "${2:-}" = "--active" ]; then STANDBY=0; fi
+  if [ -z "$ZIP" ] || [ ! -f "$ZIP" ] || { [ -n "${2:-}" ] && [ "$STANDBY" = 1 ]; }; then
+    die "Usage: myhomelab-restore <backup.zip> [--active]"
   fi
   # O backup-tool corre como o utilizador da app, que pode não conseguir ler o ficheiro
   # onde está (ex: /root): vai uma cópia para a pasta dele.
@@ -290,5 +305,12 @@ if command -v claude >/dev/null 2>&1; then
   fi
   msg "${CLAUDE_STATUS# }"
 fi
-status success "done" "Restored the backup from ${BACKUP_CREATED_AT:-an unknown date}.${CLAUDE_STATUS}"
+STANDBY_STATUS=""
+if [ "$STANDBY" = 1 ]; then
+  STANDBY_STATUS=" On standby: nothing runs on its own until an admin turns this instance on in Admin."
+fi
+status success "done" "Restored the backup from ${BACKUP_CREATED_AT:-an unknown date}.${CLAUDE_STATUS}${STANDBY_STATUS}"
 msg "Restored. Sign in again: the sessions belong to the restored data."
+if [ "$STANDBY" = 1 ]; then
+  msg "This instance is on standby: turn it on in Admin → Instance once the original is off."
+fi

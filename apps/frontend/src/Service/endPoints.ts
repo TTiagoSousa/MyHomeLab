@@ -127,6 +127,7 @@ export const End_Points = {
     Agent_Logs_Stream_Endpoint:    () => '/agent/logs/stream',
     Admin_Users_Endpoint:          () => '/user',
     User_Reset_Endpoint:           () => '/user/me/reset',
+    Instance_Endpoint:             () => '/instance',
     System_Version_Endpoint:       () => '/system/version',
     System_Releases_Endpoint:      () => '/system/releases',
     System_Update_Endpoint:        () => '/system/update',

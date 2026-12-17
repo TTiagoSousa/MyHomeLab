@@ -8,7 +8,8 @@ interface RetryStep {
 
 /**
  * Continuar uma execução falhada a partir do passo que falhou: o `seed` leva o que os
- * passos feitos já deram (também os que seguiram pela saída "erro") — esses não voltam a
+ * passos feitos já deram (também os que falharam e seguiram em frente, pela saída "erro"
+ * ou com "Se falhar: continuar") — esses não voltam a
  * correr — e a fila é o passo que falhou mais os ramos que faltavam. Sem passo falhado
  * (parou num «Parar» com falha ou antes de começar): null.
  */
@@ -19,12 +20,12 @@ export function retryPlan(
 ): { pending: string[]; seed: Record<string, unknown> } | null {
   const failed = [...steps]
     .reverse()
-    .find((step) => step.status === 'FAILED' && step.port !== 'erro');
+    .find((step) => step.status === 'FAILED' && !step.port);
   if (!failed) return null;
   const seed: Record<string, unknown> = { ...oldSeed };
   for (const step of steps) {
-    const errorPath = step.status === 'FAILED' && step.port === 'erro';
-    if (step.status === 'DONE' || errorPath)
+    const handledFailure = step.status === 'FAILED' && Boolean(step.port);
+    if (step.status === 'DONE' || handledFailure)
       seed[step.nodeId] = step.output ?? {};
   }
   const pending = [...new Set([failed.nodeId, ...oldPending])].filter(

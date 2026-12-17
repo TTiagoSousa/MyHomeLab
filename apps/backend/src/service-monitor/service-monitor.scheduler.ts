@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
 import { ServiceMonitorService } from './service-monitor.service';
+import { instanceActive } from 'src/instance/instanceMode';
 
 /**
  * De 30 em 30 s acerta os serviços das apps ligadas (servidor/CT); de 5 em 5 min confirma
@@ -17,6 +18,7 @@ export class ServiceMonitorScheduler {
 
   @Interval(30_000)
   async syncApps(): Promise<void> {
+    if (!instanceActive()) return;
     if (this.syncingApps) return;
     this.syncingApps = true;
     try {
@@ -33,6 +35,7 @@ export class ServiceMonitorScheduler {
 
   @Interval(5 * 60_000)
   async checkMachines(): Promise<void> {
+    if (!instanceActive()) return;
     if (this.checkingMachines) return;
     this.checkingMachines = true;
     try {

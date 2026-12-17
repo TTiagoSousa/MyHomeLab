@@ -31,6 +31,7 @@ import {
 } from './dto/mail.dto';
 import { MailService } from './mail.service';
 import { MAIL_MAX_ATTACHMENT_BYTES } from './helpers/sendMail';
+import { MailUploadSizeInterceptor } from './mail-upload-size.interceptor';
 
 type AuthedRequest = Request & { user: JwtPayload };
 
@@ -127,6 +128,7 @@ export class MailController {
   @Post(':accountId/send')
   @HttpCode(200)
   @UseInterceptors(
+    MailUploadSizeInterceptor,
     FilesInterceptor('files', MAX_FILES, {
       limits: { fileSize: MAIL_MAX_ATTACHMENT_BYTES },
     }),

@@ -120,21 +120,7 @@ describe('GamesTracker', () => {
       );
   });
 
-  it('os modelos: o ramo nas atualizações e o Atualizar o GamesTracker', () => {
-    const updates = WORKFLOW_TEMPLATES.find(
-      (item) => item.key === 'apps-updates',
-    )!;
-    expect(updates.edges).toContainEqual({
-      from: 'quando',
-      to: 'verGameTracker',
-    });
-    expect(
-      updates.nodes.find((node) => node.id === 'abrirGameTracker'),
-    ).toMatchObject({
-      type: 'gametracker',
-      y: 2640,
-      config: { operation: 'updates.open', accountId: '' },
-    });
+  it('o modelo Atualizar o GamesTracker', () => {
     const install = WORKFLOW_TEMPLATES.find(
       (item) => item.key === 'gametracker-install',
     )!;

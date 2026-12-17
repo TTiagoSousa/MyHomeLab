@@ -184,17 +184,32 @@ describe('Proxmox · CTs, VMs, storage e snapshots', () => {
 });
 
 describe('modelo "Atualizações das apps"', () => {
-  it('tem um ramo para a versão do Proxmox e outro para os pacotes', () => {
+  it('abre as novas de todas as apps num só passo e depois vê o Proxmox', () => {
     const template = WORKFLOW_TEMPLATES.find(
       (item) => item.key === 'apps-updates',
     )!;
-    const proxmox = template.nodes.filter((node) => node.type === 'proxmox');
-    expect(proxmox.map((node) => node.config)).toEqual([
-      { operation: 'updates.list', serverIds: [], kinds: ['version'] },
-      { operation: 'updates.open', serverIds: [], kinds: ['version'] },
-      { operation: 'updates.list', serverIds: [], kinds: ['packages'] },
-      { operation: 'updates.open', serverIds: [], kinds: ['packages'] },
+    const node = (id: string) => template.nodes.find((item) => item.id === id)!;
+    expect(template.nodes).toHaveLength(5);
+    expect(node('abrirApps')).toMatchObject({
+      type: 'update',
+      config: { operation: 'update.open', target: 'apps', providers: [] },
+    });
+    expect((node('abrirApps').config as { parts: string[] }).parts).toEqual(
+      expect.arrayContaining(['app', 'system', 'addons', 'hacs', 'apps']),
+    );
+    expect(
+      template.nodes
+        .filter((item) => item.type === 'proxmox')
+        .map((item) => item.config),
+    ).toEqual([
+      { operation: 'updates.list', serverIds: [], kinds: [] },
+      { operation: 'updates.open', serverIds: [], kinds: [] },
     ]);
-    expect(template.edges).toContainEqual({ from: 'quando', to: 'verPacotes' });
+    expect(template.edges).toEqual([
+      { from: 'quando', to: 'abrirApps' },
+      { from: 'abrirApps', to: 'verProxmox' },
+      { from: 'verProxmox', to: 'novasProxmox' },
+      { from: 'novasProxmox', port: 'sim', to: 'abrirProxmox' },
+    ]);
   });
 });

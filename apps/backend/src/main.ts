@@ -6,6 +6,7 @@ import cookieParser from 'cookie-parser';
 import { StatusLogger } from './system/helpers/statusLogger';
 import { trustedProxies } from './utils/trustedProxies';
 import { PrismaExceptionFilter } from './prisma/prismaException.filter';
+import { requestRateLimit } from './utils/rateLimit/requestRateLimit';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
@@ -21,6 +22,9 @@ async function bootstrap() {
   // o travão do login bloqueava toda a gente. Ligações diretas de outros IPs
   // continuam a não poder fingir o protocolo nem o endereço.
   app.set('trust proxy', trustedProxies());
+
+  // Antes de ler o corpo e os cookies: quem martela a API leva 429 logo à entrada.
+  app.use(requestRateLimit());
 
   app.use(cookieParser());
 

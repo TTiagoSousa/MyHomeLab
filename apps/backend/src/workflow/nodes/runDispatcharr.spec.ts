@@ -118,21 +118,7 @@ describe('Dispatcharr', () => {
       );
   });
 
-  it('os modelos: o ramo nas atualizações e o Atualizar o Dispatcharr', () => {
-    const updates = WORKFLOW_TEMPLATES.find(
-      (item) => item.key === 'apps-updates',
-    )!;
-    expect(updates.edges).toContainEqual({
-      from: 'quando',
-      to: 'verDispatcharr',
-    });
-    expect(
-      updates.nodes.find((node) => node.id === 'abrirDispatcharr'),
-    ).toMatchObject({
-      type: 'dispatcharr',
-      y: 2420,
-      config: { operation: 'updates.open', accountId: '' },
-    });
+  it('o modelo Atualizar o Dispatcharr', () => {
     const install = WORKFLOW_TEMPLATES.find(
       (item) => item.key === 'dispatcharr-install',
     )!;

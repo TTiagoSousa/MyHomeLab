@@ -70,4 +70,15 @@ describe('modelo "Estudar as atualizações"', () => {
     expect(node('recomecar').config).toMatchObject({ status: 'restart' });
     expect(target('temMais', 'nao')).toEqual(['vazia']);
   });
+
+  it('só chama o agente que revê a lista se houver alguma na coluna', () => {
+    expect(target('primeira', 'sim')).toEqual(['haTrabalho']);
+    expect(node('haTrabalho').config).toEqual({
+      operation: 'update.hasMore',
+      stateKey: 'study',
+    });
+    expect(target('haTrabalho', 'sim')).toEqual(['rever']);
+    expect(target('haTrabalho', 'nao')).toEqual(['nada']);
+    expect(target('rever')).toEqual(['pegar']);
+  });
 });

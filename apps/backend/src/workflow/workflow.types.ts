@@ -228,6 +228,11 @@ export interface WorkflowSettings {
   quietTo?: string;
   retentionDays?: number;
   onError?: WorkflowOnError;
+  /**
+   * "Uma de cada vez, mesmo à espera": as execuções à espera (um "Esperar", um estudo, as
+   * voltas) também ocupam a vez — a seguinte só começa quando a anterior acabar.
+   */
+  serial?: boolean;
 }
 
 /** Uma volta de um "Para cada" (fica dentro da execução-mãe e não aparece nas listas). */

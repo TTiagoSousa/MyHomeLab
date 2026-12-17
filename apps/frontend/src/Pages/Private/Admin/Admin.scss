@@ -203,3 +203,23 @@
     }
   }
 }
+
+.Admin .Admin_Instance{
+  .Admin_Instance_State{
+    padding: 2px 8px;
+    border: 1px solid var(--text-faint);
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-soft);
+  }
+
+  &.standby{
+    border-color: var(--danger-color);
+
+    .Admin_Instance_State{
+      border-color: var(--danger-color);
+      color: var(--danger-color);
+    }
+  }
+}

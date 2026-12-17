@@ -145,6 +145,7 @@ const Workflow_Settings = ({ draft, options, onChange, onDelete, onDuplicate }: 
           </div>
         </div>
         {quietIncomplete(draft) && <span className='Workflow_Field_hint error' role='alert'>{t('settings.quietIncomplete')}</span>}
+        <Check_Field id='workflow-serial' label={t('settings.serial')} hint={t('settings.serialHint')} checked={draft.serial} onChange={(serial) => onChange({ serial })} />
       </Settings_Section>
 
       <Settings_Section {...sectionProps('limits')}>

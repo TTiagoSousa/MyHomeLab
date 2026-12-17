@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { OpenGymService } from './opengym.service';
+import { instanceActive } from 'src/instance/instanceMode';
 
 @Injectable()
 export class OpenGymScheduler {
@@ -15,6 +16,7 @@ export class OpenGymScheduler {
   // escolhida. Um erro fica guardado na ligação.
   @Cron('0 */15 * * * *', { name: 'OpenGym' })
   async handleScheduledRuns() {
+    if (!instanceActive()) return;
     if (this.running) return;
     this.running = true;
     try {

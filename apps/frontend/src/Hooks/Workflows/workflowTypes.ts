@@ -49,6 +49,7 @@ export interface WorkflowSettings {
   quietTo?: string;
   retentionDays?: number;
   onError?: WorkflowOnError;
+  serial?: boolean;
 }
 
 export interface WorkflowSettingsPayload {
@@ -58,6 +59,7 @@ export interface WorkflowSettingsPayload {
   quietTo?: string | null;
   retentionDays?: number | null;
   onError?: WorkflowOnError | null;
+  serial?: boolean | null;
 }
 
 export interface Workflow {

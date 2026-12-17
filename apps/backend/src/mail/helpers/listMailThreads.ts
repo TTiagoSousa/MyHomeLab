@@ -6,7 +6,7 @@ import {
 } from '../gmail/mailbox.client';
 import { MailThreadPage } from '../mail.types';
 import { MailAccount } from './gmailAccountsFor';
-import { mailCursor } from './mailCursor';
+import { MailCursor, mailCursor } from './mailCursor';
 import { AccountThreadPage, mergeThreadPages } from './mergeThreadPages';
 import { toThreadItem } from './toThreadItem';
 
@@ -41,7 +41,7 @@ async function labelIdsFor(
 /**
  * Uma página da lista: de cada conta, a página do Gmail onde ela vai (com o cabeçalho de
  * cada conversa) e depois tudo junto por data. Uma conta que falhe fica de fora desta
- * página, com o erro.
+ * página, com o erro, mas guarda a posição no cursor para o «Carregar mais» a tentar outra vez.
  */
 export async function listMailThreads(
   accounts: MailAccount[],
@@ -51,6 +51,7 @@ export async function listMailThreads(
   const errors: MailThreadPage['errors'] = [];
   const pages: AccountThreadPage[] = [];
   const finished: string[] = [];
+  const retry: MailCursor = {};
 
   await Promise.all(
     accounts.map(async (account) => {
@@ -87,7 +88,7 @@ export async function listMailThreads(
           nextPageToken: listed.nextPageToken,
         });
       } catch (error) {
-        finished.push(account.id);
+        retry[account.id] = { token, skip };
         errors.push({
           accountId: account.id,
           message: error instanceof Error ? error.message : String(error),
@@ -98,6 +99,7 @@ export async function listMailThreads(
 
   const merged = mergeThreadPages(pages, MAIL_PAGE_SIZE);
   for (const id of finished) merged.cursor[id] = 'done';
+  Object.assign(merged.cursor, retry);
   return {
     items: merged.items,
     cursor: mailCursor.encode(merged.cursor),

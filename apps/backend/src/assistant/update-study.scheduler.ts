@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { AppUpdateService } from 'src/app-update/app-update.service';
 import { AssistantService } from './assistant.service';
+import { instanceActive } from 'src/instance/instanceMode';
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -24,6 +25,7 @@ export class UpdateStudyScheduler {
   // por utilizador.
   @Cron('15 * * * * *', { name: 'Instalar atualizações (Ready to update)' })
   async handleInstalls() {
+    if (!instanceActive()) return;
     for (const update of await this.updates.pendingInstalls(this.installing)) {
       this.installing.add(update.userId);
       void this.assistant
@@ -39,6 +41,7 @@ export class UpdateStudyScheduler {
 
   @Cron('0 */10 * * * *', { name: 'Verificar atualizações instaladas' })
   async handleVerifications() {
+    if (!instanceActive()) return;
     await this.updates
       .checkPreparedComponents()
       .catch((error: unknown) =>

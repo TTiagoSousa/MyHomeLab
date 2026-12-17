@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { End_Points } from "../../Service/endPoints";
 import http from "../../Service/httpService";
 import { mailErrorMessage } from "./mailErrorMessage";
@@ -11,6 +11,8 @@ export const useMailThreads = (filter: MailFilter) => {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const [accountErrors, setAccountErrors] = useState<{ accountId: string; message: string }[]>([]);
+  const filterKey = JSON.stringify([filter.accountId, filter.labelId, filter.labelName, filter.q]);
+  const currentKey = useRef(filterKey);
 
   const params = (next?: string | null) => ({
     ...(filter.accountId ? { accountId: filter.accountId } : {}),
@@ -20,38 +22,44 @@ export const useMailThreads = (filter: MailFilter) => {
   });
 
   const fetchThreads = async () => {
+    const requestKey = filterKey;
     setLoading(true);
     try {
       const response = await http.get(End_Points.Mail_Threads_Endpoint(), { params: params(), withCredentials: true });
+      if (requestKey !== currentKey.current) return;
       setThreads(response.data.items);
       setCursor(response.data.cursor);
       setAccountErrors(response.data.errors);
       setError('');
     } catch (error: any) {
+      if (requestKey !== currentKey.current) return;
       setThreads([]);
       setCursor(null);
       setError(mailErrorMessage(error));
     } finally {
-      setLoading(false);
+      if (requestKey === currentKey.current) setLoading(false);
     }
   };
 
   const loadMore = async () => {
     if (!cursor || loadingMore) return;
+    const requestKey = filterKey;
     setLoadingMore(true);
     try {
       const response = await http.get(End_Points.Mail_Threads_Endpoint(), { params: params(cursor), withCredentials: true });
+      if (requestKey !== currentKey.current) return;
       setThreads((current) => [...current, ...response.data.items.filter((item: MailThreadItem) => !current.some((known) => known.id === item.id && known.accountId === item.accountId))]);
       setCursor(response.data.cursor);
       setAccountErrors(response.data.errors);
     } catch (error: any) {
-      setError(mailErrorMessage(error));
+      if (requestKey === currentKey.current) setError(mailErrorMessage(error));
     } finally {
       setLoadingMore(false);
     }
   };
 
   useEffect(() => {
+    currentKey.current = filterKey;
     setThreads([]);
     setCursor(null);
     fetchThreads();

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import Global_Input from '../../Inputs/Global_Input/Global_Input';
 import Global_Dropdown from '../../Inputs/Global_Dropdown/Global_Dropdown';
-import { activeShortcut, applyShortcut, SHORTCUTS, type Inbox_Timing, type Rule_Form } from './ruleForm';
+import { activeShortcut, applyShortcut, INBOX_TIMINGS, SHORTCUTS, type Inbox_Timing, type Rule_Form } from './ruleForm';
 
 type Rule_Flag =
   | 'markAsImportant'
@@ -55,7 +55,7 @@ const Email_Rule_Actions = ({ form, set }: Email_Rule_Actions_Props) => {
           <label>{t('form.inboxTiming')}</label>
           <Global_Dropdown
             value={form.inboxTiming}
-            options={options(['immediate', 'after_days'], 'inboxTimingOptions')}
+            options={options(INBOX_TIMINGS, 'inboxTimingOptions')}
             onChange={(value) => set({ inboxTiming: value as Inbox_Timing })}
             searchable={false}
             disabled={!archiving}

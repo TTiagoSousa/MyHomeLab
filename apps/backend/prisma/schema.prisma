@@ -447,6 +447,8 @@ model EmailRule {
   // --- Retenção no Inbox ---
   removeFromInbox          Boolean @default(false)
   removeFromInboxAfterDays Int?
+  /// Arquivar só depois de o email ter estes minutos (30, 60, 240 ou 360). Ganha aos dias.
+  removeFromInboxAfterMinutes Int?
   removeOnlyIfRead         Boolean @default(false)
   markAsReadOnRemove       Boolean @default(false)
 
@@ -3409,4 +3411,14 @@ model WorkflowRunStep {
 
   @@index([runId, startedAt])
   @@index([status])
+}
+
+/// Se esta instância está em espera (um espelho reposto de um backup): nada corre sozinho
+/// até um admin a ativar. Uma só linha. O INSTANCE_STANDBY_SINCE do .env (escrito pelo
+/// restore.sh) ganha a qualquer mudança feita antes dele.
+model InstanceMode {
+  id        String   @id @default("default")
+  standby   Boolean  @default(false)
+  changedAt DateTime @default(now())
+  changedBy String?
 }

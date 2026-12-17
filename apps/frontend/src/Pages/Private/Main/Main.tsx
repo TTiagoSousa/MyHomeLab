@@ -2,6 +2,7 @@ import { Sidebar_Home } from '../../../Containers/Navigation/Home_Navigation/Sid
 import { useNavs } from '../../../Contexts/Navs_Context';
 import Private_Routes from '../../../Routes/Private_Routes';
 import Error_Boundary from '../../../Components/Error_Boundary/Error_Boundary';
+import Instance_Standby_Banner from '../../../Components/Instance_Standby_Banner/Instance_Standby_Banner';
 import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -57,6 +58,8 @@ const Main = () => {
           </Error_Boundary>
         </div>
       </div>
+
+      <Instance_Standby_Banner />
     </>
   );
 };

@@ -6,6 +6,7 @@ import { NotificationKind } from 'src/generated/prisma/client/client';
 import { estimateCost } from 'src/ai-credential/ai-usage.service';
 import { targetLabel } from 'src/app-update/helpers/updateFields';
 import { classifyCommand } from 'src/server-connection/helpers/commandSafety';
+import { instanceActive } from 'src/instance/instanceMode';
 
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
@@ -53,6 +54,7 @@ export class DailySummaryScheduler {
     name: 'Resumo diário dos agentes',
   })
   async run(): Promise<void> {
+    if (!instanceActive()) return;
     const users = await this.prisma.user.findMany({ select: { id: true } });
     for (const { id } of users) {
       await this.summarize(id).catch((error: unknown) =>

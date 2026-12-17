@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { BoardService } from './board.service';
+import { instanceActive } from 'src/instance/instanceMode';
 
 /** De minuto a minuto: as tarefas com o timer vencido passam para a coluna do timer. */
 @Injectable()
@@ -12,6 +13,7 @@ export class BoardTimerScheduler {
 
   @Cron('40 * * * * *', { name: 'Timers das tarefas' })
   async handleTimers() {
+    if (!instanceActive()) return;
     if (this.running) return;
     this.running = true;
     try {

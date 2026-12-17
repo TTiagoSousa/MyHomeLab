@@ -10,6 +10,7 @@ import { redactSecrets } from './helpers/redactSecrets';
 import { toolAction } from 'src/agent/tool-catalog';
 import { estimateCost } from 'src/ai-credential/helpers/estimateCost';
 import { PrismaAgentRepository } from 'src/agent/repositories/prisma/prisma-agent-repository';
+import { instanceActive } from 'src/instance/instanceMode';
 
 /** A chave do agente na equipa do utilizador ('ceo', 'admin', ou de um criado por ele). */
 export type AgentKey = string;
@@ -355,6 +356,7 @@ export class AgentActivityService {
   /** Limpa o registo com mais de 30 dias, todas as noites. */
   @Cron('0 30 4 * * *', { name: 'Limpar a atividade dos agentes' })
   async pruneLogs(): Promise<void> {
+    if (!instanceActive()) return;
     const limit = new Date(Date.now() - LOG_KEEP_DAYS * 24 * 60 * 60_000);
     await this.logs.deleteOlderThan(limit);
   }

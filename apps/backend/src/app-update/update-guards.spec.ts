@@ -30,7 +30,14 @@ describe('isMajorJump', () => {
   it('os casos de sempre', () => {
     expect(isMajorJump('1.9.0', '2.0.0')).toBe(true);
     expect(isMajorJump('1.9.0', '1.10.0')).toBe(false);
-    expect(isMajorJump('0.107', '0.108')).toBe(false);
+  });
+
+  it('antes da 1.0, um 0.y novo é major e uma correção não', () => {
+    expect(isMajorJump('0.107', '0.108')).toBe(true);
+    expect(isMajorJump('0.9.2', '0.10.0')).toBe(true);
+    expect(isMajorJump('0.18.3', '0.18.4')).toBe(false);
+    expect(isMajorJump('0.18.4', '0.18.4')).toBe(false);
+    expect(isMajorJump('0.18.4', '1.0.0')).toBe(true);
   });
 });
 

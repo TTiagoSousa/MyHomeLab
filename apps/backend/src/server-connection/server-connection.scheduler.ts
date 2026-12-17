@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
 import { ServerConnectionService } from './server-connection.service';
+import { instanceActive } from 'src/instance/instanceMode';
 
 /**
  * De 6 em 6 horas (e dois minutos depois de arrancar) vê se os servidores Proxmox
@@ -20,6 +21,7 @@ export class ServerConnectionScheduler implements OnApplicationBootstrap {
 
   @Interval(6 * 60 * 60_000)
   async checkUpdates(): Promise<void> {
+    if (!instanceActive()) return;
     if (this.checking) return;
     this.checking = true;
     try {

@@ -284,7 +284,12 @@ guardados. Descarrega-se, ou agenda-se para o Nextcloud ou para uma pasta do pr�
 
 ```bash
 myhomelab-restore /root/myhomelab-2026-11-17_030000.zip   # pede a password e RESTORE
+myhomelab-restore <backup.zip> --active                     # o mesmo, sem ficar em espera
 ```
+
+A instância reposta arranca **em espera**: nada corre sozinho (workflows, disparos, regras do
+email, sincronizações, backups…) até a ativares em Admin → Instância. Assim um espelho ligado
+ao mesmo tempo que o original não faz tudo a dobrar.
 
 Para passar para um CT novo: instala-o (`ct-create.sh`) e corre o `myhomelab-restore` com o
 backup. Antes de repor guarda-se um dump da base de dados atual; se algo falhar, volta a ele.

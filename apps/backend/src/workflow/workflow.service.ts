@@ -19,6 +19,7 @@ import { parseGraph } from './helpers/parseGraph';
 import { graphWarnings } from './helpers/graphWarnings';
 import { retryPlan } from './helpers/retryPlan';
 import { cleanSettings } from './helpers/cleanSettings';
+import { abortRuns } from './engine/runAborts';
 import { workflowNextRun } from './helpers/workflowNextRun';
 import type { SimulationResult } from './helpers/simulationTypes';
 import {
@@ -706,7 +707,11 @@ export class WorkflowService {
     };
   }
 
-  /** Põe uma execução na fila; o runner pega nela em segundos (ou quando houver vez). */
+  /**
+   * Põe uma execução na fila; o runner pega nela em segundos (ou quando houver vez). Corrida
+   * à mão com o workflow desligado, um "Recomeçar o workflow" dela segue na mesma
+   * (`manualDrain`): é assim que se esvazia uma coluna sem ligar o workflow.
+   */
   async startRun(
     userId: string,
     id: string,
@@ -714,8 +719,15 @@ export class WorkflowService {
     triggerData: Record<string, unknown> = {},
   ) {
     const workflow = await this.get(userId, id);
+    const manual = trigger === 'manual' || trigger === 'jarvis';
     return this.prisma.workflowRun.create({
-      data: this.runData(workflow, trigger, triggerData),
+      data: this.runData(
+        workflow,
+        trigger,
+        manual && !workflow.enabled
+          ? { ...triggerData, manualDrain: true }
+          : triggerData,
+      ),
     });
   }
 
@@ -1056,6 +1068,8 @@ export class WorkflowService {
         },
       }),
     ]);
+    // O passo que estava a correr pára já (um agente, um pedido à IA).
+    abortRuns(ids);
     return this.run(userId, runId);
   }
 
@@ -1280,6 +1294,7 @@ const nullSettings = () => ({
   quietTo: null,
   retentionDays: null,
   onError: null,
+  serial: null,
 });
 
 /** Um workflow novo começa só com o "Quando", à mão. */

@@ -103,17 +103,7 @@ describe('Forgejo', () => {
       );
   });
 
-  it('os modelos: o ramo nas atualizações e o Atualizar o Forgejo', () => {
-    const updates = WORKFLOW_TEMPLATES.find(
-      (item) => item.key === 'apps-updates',
-    )!;
-    expect(updates.edges).toContainEqual({ from: 'quando', to: 'verForgejo' });
-    expect(
-      updates.nodes.find((node) => node.id === 'abrirForgejo'),
-    ).toMatchObject({
-      type: 'forgejo',
-      config: { operation: 'updates.open', accountId: '' },
-    });
+  it('o modelo Atualizar o Forgejo', () => {
     const install = WORKFLOW_TEMPLATES.find(
       (item) => item.key === 'forgejo-install',
     )!;

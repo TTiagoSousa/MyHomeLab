@@ -107,5 +107,48 @@
         "done": "Done"
       }
     }
+  },
+  "instance": {
+    "title": "Instance",
+    "kicker": "This MyHomeLab installation",
+    "state": {
+      "active": "Active",
+      "standby": "On standby"
+    },
+    "descriptionActive": "This instance runs everything on its own: workflows, agent schedules, email rules, syncs, backups and checks. Put it on standby if another copy (a mirror) becomes the main one.",
+    "descriptionStandby": "On standby: nothing runs on its own. You can look at and change the data freely; turn it on when this one becomes the main one.",
+    "descriptionStandbyRestored": "Restored from a backup on {{date}} and on standby: nothing runs on its own, so it doesn't do everything twice alongside the original. Turn it on once the original is off.",
+    "jobs": [
+      "Workflows (and the email rules)",
+      "Agent schedules",
+      "Update installs and checks",
+      "Calendar and task syncs",
+      "Reminders and summaries",
+      "App backups",
+      "Service and disk monitoring",
+      "Memory study"
+    ],
+    "activate": {
+      "open": "Turn this instance on",
+      "title": "Turn this instance on",
+      "warning": "From now on this instance runs everything on its own. If the original is still on, both do the same things twice: emails, installs, syncs and backups.",
+      "check": "The original is already off",
+      "checkHint": "Or on standby, on another machine.",
+      "submit": "Turn on"
+    },
+    "standby": {
+      "open": "Put on standby",
+      "title": "Put this instance on standby",
+      "warning": "Everything automatic stops on this instance until you turn it on again. The site keeps working.",
+      "check": "Another instance will be the main one",
+      "checkHint": "Or you really want to stop the automatic work here.",
+      "submit": "Put on standby"
+    },
+    "saving": "Saving…",
+    "banner": {
+      "title": "Instance on standby",
+      "text": "Nothing runs on its own here (workflows, agent schedules, syncs, backups) until an admin turns it on.",
+      "open": "Open Admin"
+    }
   }
 }

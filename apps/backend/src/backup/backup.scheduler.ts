@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { BackupService } from './backup.service';
+import { instanceActive } from 'src/instance/instanceMode';
 
 @Injectable()
 export class BackupScheduler {
@@ -15,6 +16,7 @@ export class BackupScheduler {
   // se a volta anterior ainda não acabou (um backup grande), esta fica de fora.
   @Cron('0 */15 * * * *', { name: 'Backups das apps' })
   async handleScheduledRuns() {
+    if (!instanceActive()) return;
     if (this.busy) return;
     this.busy = true;
     try {

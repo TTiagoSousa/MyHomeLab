@@ -50,6 +50,9 @@ import {
   isWriteNode,
 } from '../workflow.types';
 import { WorkflowService } from '../workflow.service';
+import { isRepeatableWrite } from '../helpers/repeatableWrite';
+import { ENGINE_TX, withDbRetry } from '../helpers/transientDbError';
+import { openRunSignal } from './runAborts';
 import type {
   SimulationResult,
   SimulationStep,
@@ -61,7 +64,7 @@ export const INTERRUPTED = 'Interrompido por um reinício do MyHomeLab.';
 const INTERRUPTED_WRITE =
   'Interrompido a meio por um reinício. Este passo muda coisas (envia, apaga, cria…) e pode já ter feito a ação, por isso não o repito sozinho: vê e corre de novo se for preciso.';
 const MAX_INTERRUPTIONS = 1;
-/** Uma simulação nunca corre mais passos do que isto (um desenho tem no máximo 60). */
+/** Uma simulação nunca corre mais passos do que isto (um desenho tem no máximo 100). */
 const MAX_SIMULATED_STEPS = 200;
 const OPEN_STATUSES: WorkflowRunStatus[] = [
   WorkflowRunStatus.QUEUED,
@@ -112,16 +115,22 @@ class StepTimeoutError extends Error {}
 /** O teto de tokens do dia foi atingido (não vale a pena repetir o passo). */
 class TokenCapError extends Error {}
 
+/** A execução foi cancelada enquanto o passo corria. */
+class RunCancelledError extends Error {}
+
 /**
  * Corre o nó com tempo máximo: um passo pendurado não prende o workflow para sempre. No
- * fim do tempo aborta o `signal` do contexto (os nós que o usam param a meio).
+ * fim do tempo aborta o `signal` do contexto (os nós que o usam param a meio). Com
+ * `cancel` (o sinal da execução), cancelar a execução também o aborta e não espera por ele.
  */
 function withTimeout<T>(
   run: (signal: AbortSignal) => Promise<T>,
   ms: number,
+  cancel?: AbortSignal,
 ): Promise<T> {
   const controller = new AbortController();
   let timer: NodeJS.Timeout | undefined;
+  let onCancel: (() => void) | undefined;
   const limit = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
       controller.abort();
@@ -131,11 +140,29 @@ function withTimeout<T>(
         ),
       );
     }, ms);
+    onCancel = () => {
+      controller.abort();
+      reject(new RunCancelledError('Cancelada.'));
+    };
+    if (cancel?.aborted) onCancel();
+    else cancel?.addEventListener('abort', onCancel, { once: true });
   });
-  return Promise.race([run(controller.signal), limit]).finally(() =>
-    clearTimeout(timer),
-  );
+  return Promise.race([
+    Promise.resolve().then(() => run(controller.signal)),
+    limit,
+  ]).finally(() => {
+    clearTimeout(timer);
+    if (onCancel) cancel?.removeEventListener('abort', onCancel);
+  });
 }
+
+/** Um passo que muda coisas e que não se pode repetir sem mal (enviar, apagar, criar…). */
+const fragileWrite = (node: Pick<WorkflowNode, 'type' | 'config'>) =>
+  isWriteNode(node) && !isRepeatableWrite(node);
+
+/** "Se falhar: continuar": o erro fica no passo e a execução segue pela saída normal. */
+const continuesOnFailure = (node: WorkflowNode) =>
+  node.config.onFail === 'continue';
 
 /** Um passo que muda coisas e passou do tempo: pode ter feito a ação, por isso não se repete. */
 const TIMEOUT_WRITE =
@@ -207,17 +234,43 @@ export class WorkflowEngine implements OnModuleInit {
     );
   }
 
+  /**
+   * Avança a execução até parar (acabar, esperar, falhar). Cancelá-la a meio aborta o
+   * passo que está a correr.
+   */
   async advance(runId: string): Promise<void> {
+    const { signal, release } = openRunSignal(runId);
+    try {
+      await this.advanceRun(runId, signal);
+    } finally {
+      release();
+    }
+  }
+
+  private async advanceRun(runId: string, cancel: AbortSignal): Promise<void> {
     const run = await this.prisma.workflowRun.findUnique({
       where: { id: runId },
       include: { workflow: true },
     });
     if (!run || run.status !== WorkflowRunStatus.RUNNING) return;
     const graph = run.graph as unknown as WorkflowGraph;
-    const steps = await this.prisma.workflowRunStep.findMany({
+    let steps = await this.prisma.workflowRunStep.findMany({
       where: { runId },
       orderBy: { startedAt: 'asc' },
     });
+    // Um passo ainda "a correr" de uma volta anterior (a base falhou ao guardá-lo): ninguém
+    // está a tratar dele, por isso trata-se como interrompido antes de seguir.
+    const stale = steps.filter(
+      (step) => step.status === WorkflowStepStatus.RUNNING,
+    );
+    if (stale.length) {
+      for (const step of stale) await this.recoverStep(run, step);
+      if (await this.cancelled(runId)) return;
+      steps = await this.prisma.workflowRunStep.findMany({
+        where: { runId },
+        orderBy: { startedAt: 'asc' },
+      });
+    }
     const state: RunState = {
       run,
       graph,
@@ -233,9 +286,11 @@ export class WorkflowEngine implements OnModuleInit {
       state.names[id] = graph.nodes.find((node) => node.id === id)?.name ?? id;
     }
     for (const step of steps) {
-      const errorPath =
-        step.status === WorkflowStepStatus.FAILED && step.port === ERROR_PORT;
-      if (step.status !== WorkflowStepStatus.DONE && !errorPath) continue;
+      // Um passo falhado com saída seguiu em frente: pela saída "erro" ou, com "Se falhar:
+      // continuar", pela saída normal.
+      const handledFailure =
+        step.status === WorkflowStepStatus.FAILED && Boolean(step.port);
+      if (step.status !== WorkflowStepStatus.DONE && !handledFailure) continue;
       state.outputs[step.nodeId] = (step.output ?? {}) as Record<
         string,
         unknown
@@ -339,10 +394,11 @@ export class WorkflowEngine implements OnModuleInit {
 
       let result: NodeResult;
       try {
-        await this.checkTokenCap(run, node);
+        await this.checkTokenCap(run.workflowId, run.workflow.settings, node);
         result = await withTimeout(
-          (signal) => NODE_RUNNERS[node.type]({ ...context, signal }),
+          (signal) => this.runNode(node, { ...context, signal }),
           timeoutMs(node),
+          cancel,
         );
         if (result.children && run.trigger === FOR_EACH_TRIGGER) {
           throw new Error(
@@ -350,19 +406,18 @@ export class WorkflowEngine implements OnModuleInit {
           );
         }
       } catch (error) {
+        if (error instanceof RunCancelledError) return;
+        const unsafe = error instanceof StepTimeoutError && fragileWrite(node);
         if (
           !(await this.onFailure(
             state,
             node,
             step,
-            error instanceof StepTimeoutError && isWriteNode(node)
-              ? `${errorText(error)} ${TIMEOUT_WRITE}`
-              : errorText(error),
+            unsafe ? `${errorText(error)} ${TIMEOUT_WRITE}` : errorText(error),
             failures.length + 1,
             rest,
             undefined,
-            (error instanceof StepTimeoutError && isWriteNode(node)) ||
-              error instanceof TokenCapError,
+            unsafe || error instanceof TokenCapError,
           ))
         )
           return;
@@ -374,17 +429,33 @@ export class WorkflowEngine implements OnModuleInit {
     await this.finish(run, null, '');
   }
 
+  /** O runner do tipo do nó; um tipo que já não existe (uma execução antiga) explica-se. */
+  private runNode(node: WorkflowNode, context: NodeContext) {
+    const runner = NODE_RUNNERS[node.type];
+    if (!runner) {
+      throw new Error(
+        `Este passo é de um tipo que já não existe («${node.type}»): corre o workflow de novo com o desenho de agora.`,
+      );
+    }
+    return runner(context);
+  }
+
   /**
    * O teto de custo: um passo de IA ou de agente não corre se o workflow já gastou hoje os
-   * tokens do teto (`settings.maxTokensPerDay`; sem valor ou 0 = sem teto).
+   * tokens do teto (`settings.maxTokensPerDay`; sem valor ou 0 = sem teto). Vale também
+   * para os testes e as simulações.
    */
-  private async checkTokenCap(run: RunWithWorkflow, node: WorkflowNode) {
+  private async checkTokenCap(
+    workflowId: string,
+    settings: unknown,
+    node: WorkflowNode,
+  ) {
     if (node.type !== 'ai' && node.type !== 'agent') return;
     const limit = Number(
-      ((run.workflow.settings ?? {}) as WorkflowSettings).maxTokensPerDay,
+      ((settings ?? {}) as WorkflowSettings).maxTokensPerDay,
     );
     if (!Number.isFinite(limit) || limit <= 0) return;
-    const spent = await tokensToday(this.prisma, run.workflowId);
+    const spent = await tokensToday(this.prisma, workflowId);
     if (spent >= limit) {
       throw new TokenCapError(
         `Este workflow já gastou hoje ${spent} tokens (o teto é ${limit}). Muda o teto nas definições do workflow se for preciso.`,
@@ -415,28 +486,51 @@ export class WorkflowEngine implements OnModuleInit {
       tokensOut: { increment: tokens.tokensOut },
     };
     const summary = result.summary.slice(0, 2000);
+    // Cancelada enquanto o passo corria: o passo fica cancelado (só guarda o que gastou) e
+    // a execução não segue.
+    if (await this.cancelled(run.id)) {
+      if (tokens.tokensIn || tokens.tokensOut) {
+        await this.prisma.workflowRunStep.updateMany({
+          where: { id: stepId },
+          data: tokens,
+        });
+      }
+      return false;
+    }
+    const openStep = {
+      id: stepId,
+      status: {
+        in: [WorkflowStepStatus.RUNNING, WorkflowStepStatus.WAITING],
+      },
+    };
 
     if (result.waitUntil) {
-      await this.prisma.$transaction([
-        this.prisma.workflowRunStep.update({
-          where: { id: stepId },
-          data: {
-            status: WorkflowStepStatus.WAITING,
-            output: output as Prisma.InputJsonValue,
-            summary,
-            waitUntil: result.waitUntil,
-            ...tokens,
-          },
-        }),
-        this.prisma.workflowRun.updateMany({
-          where: { id: run.id, status: WorkflowRunStatus.RUNNING },
-          data: {
-            status: WorkflowRunStatus.WAITING,
-            waitUntil: result.waitUntil,
-            ...runTokens,
-          },
-        }),
-      ]);
+      const waitUntil = result.waitUntil;
+      await withDbRetry(() =>
+        this.prisma.$transaction(
+          [
+            this.prisma.workflowRunStep.updateMany({
+              where: openStep,
+              data: {
+                status: WorkflowStepStatus.WAITING,
+                output: output as Prisma.InputJsonValue,
+                summary,
+                waitUntil,
+                ...tokens,
+              },
+            }),
+            this.prisma.workflowRun.updateMany({
+              where: { id: run.id, status: WorkflowRunStatus.RUNNING },
+              data: {
+                status: WorkflowRunStatus.WAITING,
+                waitUntil,
+                ...runTokens,
+              },
+            }),
+          ],
+          ENGINE_TX,
+        ),
+      );
       return false;
     }
 
@@ -511,24 +605,30 @@ export class WorkflowEngine implements OnModuleInit {
       ? []
       : this.next(graph, node.id, port, state.done, rest);
     const pending = [...rest, ...next];
-    const [, saved] = await this.prisma.$transaction([
-      this.prisma.workflowRunStep.update({
-        where: { id: stepId },
-        data: {
-          status: WorkflowStepStatus.DONE,
-          port,
-          output: output as Prisma.InputJsonValue,
-          summary,
-          finishedAt: new Date(),
-          waitUntil: null,
-          ...tokens,
-        },
-      }),
-      this.prisma.workflowRun.updateMany({
-        where: { id: run.id, status: WorkflowRunStatus.RUNNING },
-        data: { pending, ...runTokens },
-      }),
-    ]);
+    const doneOutput = output;
+    const [, saved] = await withDbRetry(() =>
+      this.prisma.$transaction(
+        [
+          this.prisma.workflowRunStep.updateMany({
+            where: openStep,
+            data: {
+              status: WorkflowStepStatus.DONE,
+              port,
+              output: doneOutput as Prisma.InputJsonValue,
+              summary,
+              finishedAt: new Date(),
+              waitUntil: null,
+              ...tokens,
+            },
+          }),
+          this.prisma.workflowRun.updateMany({
+            where: { id: run.id, status: WorkflowRunStatus.RUNNING },
+            data: { pending, ...runTokens },
+          }),
+        ],
+        ENGINE_TX,
+      ),
+    );
     state.outputs[node.id] = output;
     state.names[node.id] = node.name;
     state.done.add(node.id);
@@ -555,7 +655,8 @@ export class WorkflowEngine implements OnModuleInit {
    * Cada nova tentativa espera o dobro da anterior (5, 10, 20… min, no máximo 1 dia). Com
    * `resumeFrom` (falhou ao retomar uma espera), a nova tentativa volta a esperar com o que
    * o passo já tinha feito, em vez de o correr de novo. `noRetry`: não repete (um passo
-   * que muda coisas e passou do tempo pode ter feito a ação).
+   * que muda coisas e passou do tempo pode ter feito a ação). Sem saída "erro" e com "Se
+   * falhar: continuar", o erro fica no passo e a execução segue pela saída normal.
    */
   private async onFailure(
     state: RunState,
@@ -568,6 +669,8 @@ export class WorkflowEngine implements OnModuleInit {
     noRetry = false,
   ): Promise<boolean> {
     const { run, graph } = state;
+    // Cancelada enquanto o passo corria: o passo fica cancelado e nada segue.
+    if (await this.cancelled(run.id)) return false;
     // Lido antes de mudar o passo (a espera que estava a ser retomada).
     const resumedWait = resumeFrom?.waitUntil ?? null;
     const resumed = resumeFrom
@@ -584,33 +687,45 @@ export class WorkflowEngine implements OnModuleInit {
       rest,
     );
     const retrying = attempt <= retries;
+    const continuing =
+      !retrying && !errorTargets.length && continuesOnFailure(node);
+    const continueTargets = continuing
+      ? this.next(graph, node.id, 'out', state.done, rest)
+      : [];
     const minutes = Math.min(
       1440,
       Math.max(1, Number(node.config.retryMinutes) || 5) *
         2 ** Math.max(0, attempt - 1),
     );
     const until = new Date(Date.now() + minutes * 60_000);
-    const handled = !retrying && errorTargets.length > 0;
-    const pending = [...rest, ...errorTargets];
-    const stepUpdate = this.prisma.workflowRunStep.update({
-      where: { id: step.id },
-      data: {
-        status: WorkflowStepStatus.FAILED,
-        error: message.slice(0, 4000),
-        summary: (retrying
-          ? `${message} · nova tentativa daqui a ${minutes} min`
-          : message
-        ).slice(0, 300),
-        finishedAt: new Date(),
-        waitUntil: retrying ? until : null,
-        ...(handled ? { port: ERROR_PORT, output: { error: message } } : {}),
-      },
-    });
+    const handled = !retrying && (errorTargets.length > 0 || continuing);
+    const handledPort = errorTargets.length ? ERROR_PORT : 'out';
+    const pending = [
+      ...rest,
+      ...(errorTargets.length ? errorTargets : continueTargets),
+    ];
+    const stepUpdate = () =>
+      this.prisma.workflowRunStep.update({
+        where: { id: step.id },
+        data: {
+          status: WorkflowStepStatus.FAILED,
+          error: message.slice(0, 4000),
+          summary: (retrying
+            ? `${message} · nova tentativa daqui a ${minutes} min`
+            : continuing
+              ? `${message} · continua (Se falhar: continuar)`
+              : message
+          ).slice(0, 300),
+          finishedAt: new Date(),
+          waitUntil: retrying ? until : null,
+          ...(handled ? { port: handledPort, output: { error: message } } : {}),
+        },
+      });
     const childRetry =
       retrying && resumed && !resumedWait && node.type === 'subworkflow'
         ? await this.childRetry(run, node, until)
         : null;
-    const resumeStep =
+    const resumeStep = () =>
       retrying && resumed && (resumedWait || childRetry)
         ? [
             this.prisma.workflowRunStep.create({
@@ -631,29 +746,34 @@ export class WorkflowEngine implements OnModuleInit {
               : []),
           ]
         : [];
-    const [updated] = await this.prisma.$transaction([
-      stepUpdate,
-      ...resumeStep,
-      this.prisma.workflowRun.updateMany({
-        where: { id: run.id, status: WorkflowRunStatus.RUNNING },
-        data: retrying
-          ? {
-              status: WorkflowRunStatus.WAITING,
-              // À espera da execução chamada (que só recomeça à hora), sem hora própria.
-              waitUntil: childRetry ? null : until,
-            }
-          : handled
-            ? { pending }
-            : {},
-      }),
-    ]);
+    const [updated] = await withDbRetry(() =>
+      this.prisma.$transaction(
+        [
+          stepUpdate(),
+          ...resumeStep(),
+          this.prisma.workflowRun.updateMany({
+            where: { id: run.id, status: WorkflowRunStatus.RUNNING },
+            data: retrying
+              ? {
+                  status: WorkflowRunStatus.WAITING,
+                  // À espera da execução chamada (que só recomeça à hora), sem hora própria.
+                  waitUntil: childRetry ? null : until,
+                }
+              : handled
+                ? { pending }
+                : {},
+          }),
+        ],
+        ENGINE_TX,
+      ),
+    );
     state.steps.push(updated);
     if (retrying) return false;
     if (handled) {
       state.outputs[node.id] = { error: message };
       state.names[node.id] = node.name;
       state.done.add(node.id);
-      state.ports.set(node.id, ERROR_PORT);
+      state.ports.set(node.id, handledPort);
       state.pending = pending;
       return !(await this.cancelled(run.id));
     }
@@ -713,31 +833,33 @@ export class WorkflowEngine implements OnModuleInit {
     tokens: { tokensIn: number; tokensOut: number },
     children: Prisma.WorkflowRunUncheckedCreateInput[],
   ) {
-    await this.prisma.$transaction(async (tx) => {
-      const changed = await tx.workflowRun.updateMany({
-        where: { id: run.id, status: WorkflowRunStatus.RUNNING },
-        data: {
-          status: WorkflowRunStatus.WAITING,
-          waitUntil: null,
-          tokensIn: { increment: tokens.tokensIn },
-          tokensOut: { increment: tokens.tokensOut },
-        },
-      });
-      await tx.workflowRunStep.update({
-        where: { id: stepId },
-        data: {
-          status: changed.count
-            ? WorkflowStepStatus.WAITING
-            : WorkflowStepStatus.SKIPPED,
-          output: output as Prisma.InputJsonValue,
-          summary,
-          waitUntil: null,
-          ...tokens,
-        },
-      });
-      if (!changed.count) return;
-      for (const data of children) await tx.workflowRun.create({ data });
-    });
+    await withDbRetry(() =>
+      this.prisma.$transaction(async (tx) => {
+        const changed = await tx.workflowRun.updateMany({
+          where: { id: run.id, status: WorkflowRunStatus.RUNNING },
+          data: {
+            status: WorkflowRunStatus.WAITING,
+            waitUntil: null,
+            tokensIn: { increment: tokens.tokensIn },
+            tokensOut: { increment: tokens.tokensOut },
+          },
+        });
+        await tx.workflowRunStep.update({
+          where: { id: stepId },
+          data: {
+            status: changed.count
+              ? WorkflowStepStatus.WAITING
+              : WorkflowStepStatus.SKIPPED,
+            output: output as Prisma.InputJsonValue,
+            summary,
+            waitUntil: null,
+            ...tokens,
+          },
+        });
+        if (!changed.count) return;
+        await tx.workflowRun.createMany({ data: children });
+      }, ENGINE_TX),
+    );
   }
 
   /**
@@ -1013,10 +1135,12 @@ export class WorkflowEngine implements OnModuleInit {
       outputs,
       triggerData,
     );
+    if (!simulated)
+      await this.checkTokenCap(workflow.id, workflow.settings, node);
     const result = simulated
       ? dryRunResult(node, outputs)
       : await withTimeout(
-          (signal) => NODE_RUNNERS[node.type]({ ...context, signal }),
+          (signal) => this.runNode(node, { ...context, signal }),
           timeoutMs(node),
         );
     let output = capOutput(result.output);
@@ -1177,27 +1301,36 @@ export class WorkflowEngine implements OnModuleInit {
       );
       let result: NodeResult;
       try {
+        if (!simulated)
+          await this.checkTokenCap(workflow.id, workflow.settings, node);
         result = simulated
           ? dryRunResult(node, outputs)
           : await withTimeout(
-              (signal) => NODE_RUNNERS[node.type]({ ...context, signal }),
+              (signal) => this.runNode(node, { ...context, signal }),
               timeoutMs(node),
             );
       } catch (error) {
         const message = errorText(error);
-        const targets = this.next(graph, nodeId, ERROR_PORT, done, rest);
+        const errorTargets = this.next(graph, nodeId, ERROR_PORT, done, rest);
+        const continues = !errorTargets.length && continuesOnFailure(node);
+        const targets = errorTargets.length
+          ? errorTargets
+          : continues
+            ? this.next(graph, nodeId, 'out', done, rest)
+            : [];
         steps.push({
           nodeId,
           nodeName: node.name,
           status: 'FAILED',
-          port: targets.length ? ERROR_PORT : null,
+          port: errorTargets.length ? ERROR_PORT : continues ? 'out' : null,
           output: { error: message },
           summary: message.slice(0, 300),
           error: message,
           dryRun: false,
           tokens: 0,
         });
-        if (!targets.length) return { status: 'failed', error: message, last };
+        if (!errorTargets.length && !continues)
+          return { status: 'failed', error: message, last };
         outputs[nodeId] = { error: message };
         done.add(nodeId);
         pending = [...rest, ...targets];
@@ -1355,7 +1488,10 @@ export class WorkflowEngine implements OnModuleInit {
    * correu bem) ou mal (um "Parar" com falha). As voltas de um "Para cada" não avisam: a
    * mãe, no fim, avisa se alguma falhou. Com `restart` (um "Recomeçar o workflow"), começa
    * logo outra execução igual, com o desenho de agora (se já houver uma dele em fila, é essa
-   * que segue: não se juntam duas). Uma cancelada nunca chega aqui.
+   * que segue: não se juntam duas). Desligar o workflow pára a cadeia; uma cadeia que
+   * começou à mão com o workflow já desligado (`manualDrain`) segue até ao máximo, para
+   * esvaziar a coluna. Quando não recomeça, o resumo do último passo diz porquê. Uma
+   * cancelada nunca chega aqui.
    */
   private async finish(
     run: RunWithWorkflow,
@@ -1375,34 +1511,7 @@ export class WorkflowEngine implements OnModuleInit {
       ...(message ? { error: null } : {}),
     });
     if (!finished || run.trigger === FOR_EACH_TRIGGER) return;
-    // Desligado entretanto: o "Recomeçar o workflow" pára aqui (desligar pára a cadeia).
-    const current = restart
-      ? await this.prisma.workflow.findUnique({ where: { id: run.workflowId } })
-      : null;
-    const queued = current?.enabled
-      ? await this.prisma.workflowRun.count({
-          where: {
-            workflowId: run.workflowId,
-            status: WorkflowRunStatus.QUEUED,
-            parentRunId: null,
-          },
-        })
-      : 0;
-    if (restart && current?.enabled && !queued) {
-      await this.prisma.workflowRun
-        .create({
-          data: this.workflows.runData(current, RESTART_TRIGGER, {
-            restarts: restart,
-            restartedFrom: run.id,
-            callChain: callChainOf(triggerDataOf(run)),
-          }),
-        })
-        .catch((error: unknown) =>
-          this.logger.warn(
-            `Recomeçar «${run.workflow.name}»: ${errorText(error)}`,
-          ),
-        );
-    }
+    if (restart) await this.restartAfter(run, restart);
     const failedLoops = await this.prisma.workflowRun.count({
       where: {
         parentRunId: run.id,
@@ -1422,6 +1531,30 @@ export class WorkflowEngine implements OnModuleInit {
         .catch(() => undefined);
       return;
     }
+    // Passos com "Se falhar: continuar" que falharam: a execução acabou, mas avisa.
+    const continued = await this.prisma.workflowRunStep.findMany({
+      where: {
+        runId: run.id,
+        status: WorkflowStepStatus.FAILED,
+        port: 'out',
+      },
+      select: { nodeName: true, error: true },
+    });
+    if (continued.length) {
+      await this.notifications
+        .openUserSubject({
+          userId: run.userId,
+          subject: `workflow-failed:${run.workflowId}`,
+          kind: NotificationKind.AGENT_NOTICE,
+          title: `Workflow «${run.workflow.name}»: acabou com ${continued.length} passo(s) falhado(s)`,
+          message: continued
+            .map((step) => `«${step.nodeName}»: ${step.error ?? ''}`)
+            .join('\n')
+            .slice(0, 4000),
+        })
+        .catch(() => undefined);
+      return;
+    }
     await this.notifications
       .resolveUserSubject(
         run.userId,
@@ -1429,6 +1562,71 @@ export class WorkflowEngine implements OnModuleInit {
         NotificationKind.AGENT_NOTICE,
       )
       .catch(() => undefined);
+  }
+
+  /**
+   * O "Recomeçar o workflow" no fim de uma execução: outra igual na fila (com o desenho de
+   * agora), salvo se o workflow foi desligado (e a cadeia não é das de esvaziar à mão) ou
+   * se já há uma dele em fila. Quando não recomeça, diz porquê no último passo.
+   */
+  private async restartAfter(run: RunWithWorkflow, restart: number) {
+    const current = await this.prisma.workflow.findUnique({
+      where: { id: run.workflowId },
+    });
+    const manualDrain = triggerDataOf(run).manualDrain === true;
+    let skipped: string | null = null;
+    if (!current) skipped = 'o workflow já não existe';
+    else if (!current.enabled && !manualDrain)
+      skipped = 'o workflow está desligado';
+    else {
+      const queued = await this.prisma.workflowRun.count({
+        where: {
+          workflowId: run.workflowId,
+          status: WorkflowRunStatus.QUEUED,
+          parentRunId: null,
+        },
+      });
+      if (queued)
+        skipped = 'já há uma execução dele na fila (é essa que segue)';
+    }
+    if (skipped || !current) {
+      await this.noteLastStep(run.id, `não recomeçou: ${skipped}`);
+      return;
+    }
+    await this.prisma.workflowRun
+      .create({
+        data: this.workflows.runData(current, RESTART_TRIGGER, {
+          restarts: restart,
+          restartedFrom: run.id,
+          callChain: callChainOf(triggerDataOf(run)),
+          ...(manualDrain ? { manualDrain: true } : {}),
+        }),
+      })
+      .catch((error: unknown) =>
+        this.logger.warn(
+          `Recomeçar «${run.workflow.name}»: ${errorText(error)}`,
+        ),
+      );
+  }
+
+  /** Junta uma nota ao resumo do último passo feito da execução. */
+  private async noteLastStep(runId: string, note: string) {
+    const steps = await this.prisma.workflowRunStep.findMany({
+      where: { runId, status: WorkflowStepStatus.DONE },
+      orderBy: { startedAt: 'asc' },
+      select: { id: true, summary: true },
+    });
+    const last = steps[steps.length - 1];
+    if (!last) return;
+    await this.prisma.workflowRunStep.update({
+      where: { id: last.id },
+      data: {
+        summary: `${last.summary ? `${last.summary} · ` : ''}${note}`.slice(
+          0,
+          2000,
+        ),
+      },
+    });
   }
 
   /**
@@ -1442,6 +1640,16 @@ export class WorkflowEngine implements OnModuleInit {
     });
     if (!run) return;
     await this.fail(run, null, message);
+    // Nenhum passo fica "a correr" numa execução que já acabou.
+    await this.prisma.workflowRunStep.updateMany({
+      where: { runId, status: WorkflowStepStatus.RUNNING },
+      data: {
+        status: WorkflowStepStatus.FAILED,
+        error: message.slice(0, 4000),
+        summary: message.slice(0, 300),
+        finishedAt: new Date(),
+      },
+    });
   }
 
   /**
@@ -1511,9 +1719,11 @@ export class WorkflowEngine implements OnModuleInit {
   }
 
   /**
-   * No arranque: os passos que estavam a correr ficam falhados. Um que só lê volta a
-   * correr (uma vez; à segunda interrupção falha). Um que muda coisas (envia, apaga, cria)
-   * não se repete: pode já ter feito a ação — a execução falha e avisa.
+   * No arranque: os passos que estavam a correr ficam falhados. Um que só lê, ou que muda
+   * coisas mas se pode repetir sem mal (etiquetas, arquivar, correr as regras, abrir para
+   * estudo), volta a correr (uma vez; à segunda interrupção falha). Um que muda coisas e
+   * não se pode repetir (envia, apaga, cria) não volta: pode já ter feito a ação — a
+   * execução falha e avisa.
    */
   async recoverInterrupted(): Promise<void> {
     const stuck = await this.prisma.workflowRunStep.findMany({
@@ -1525,29 +1735,37 @@ export class WorkflowEngine implements OnModuleInit {
         where: { id: step.runId },
         include: { workflow: true },
       });
-      const node = (
-        run?.graph as unknown as WorkflowGraph | undefined
-      )?.nodes.find((item) => item.id === step.nodeId);
-      const write = node ? isWriteNode(node) : false;
-      await this.prisma.workflowRunStep.update({
-        where: { id: step.id },
-        data: {
-          status: WorkflowStepStatus.FAILED,
-          error: write ? INTERRUPTED_WRITE : INTERRUPTED,
-          summary: (write ? INTERRUPTED_WRITE : INTERRUPTED).slice(0, 300),
-          finishedAt: new Date(),
-        },
-      });
-      if (!run || !node) continue;
-      if (write) {
-        await this.fail(run, node, INTERRUPTED_WRITE);
-        continue;
-      }
-      const interruptions = await this.prisma.workflowRunStep.count({
-        where: { runId: step.runId, nodeId: step.nodeId, error: INTERRUPTED },
-      });
-      if (interruptions > MAX_INTERRUPTIONS)
-        await this.fail(run, node, INTERRUPTED);
+      await this.recoverStep(run, step);
     }
+  }
+
+  /** Um passo interrompido (ver `recoverInterrupted`). */
+  private async recoverStep(
+    run: RunWithWorkflow | null,
+    step: Pick<WorkflowRunStep, 'id' | 'runId' | 'nodeId'>,
+  ) {
+    const node = (
+      run?.graph as unknown as WorkflowGraph | undefined
+    )?.nodes.find((item) => item.id === step.nodeId);
+    const unsafe = node ? fragileWrite(node) : false;
+    await this.prisma.workflowRunStep.update({
+      where: { id: step.id },
+      data: {
+        status: WorkflowStepStatus.FAILED,
+        error: unsafe ? INTERRUPTED_WRITE : INTERRUPTED,
+        summary: (unsafe ? INTERRUPTED_WRITE : INTERRUPTED).slice(0, 300),
+        finishedAt: new Date(),
+      },
+    });
+    if (!run || !node) return;
+    if (unsafe) {
+      await this.fail(run, node, INTERRUPTED_WRITE);
+      return;
+    }
+    const interruptions = await this.prisma.workflowRunStep.count({
+      where: { runId: step.runId, nodeId: step.nodeId, error: INTERRUPTED },
+    });
+    if (interruptions > MAX_INTERRUPTIONS)
+      await this.fail(run, node, INTERRUPTED);
   }
 }

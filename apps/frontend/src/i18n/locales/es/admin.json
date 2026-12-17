@@ -107,5 +107,48 @@
         "done": "Hecho"
       }
     }
+  },
+  "instance": {
+    "title": "Instancia",
+    "kicker": "Esta instalación de MyHomeLab",
+    "state": {
+      "active": "Activa",
+      "standby": "En espera"
+    },
+    "descriptionActive": "Esta instancia lo ejecuta todo sola: workflows, disparos, reglas del correo, sincronizaciones, backups y comprobaciones. Ponla en espera si otra copia (un espejo) pasa a ser la principal.",
+    "descriptionStandby": "En espera: nada se ejecuta solo. Puedes ver y cambiar los datos sin problema; actívala cuando esta pase a ser la principal.",
+    "descriptionStandbyRestored": "Restaurada de un backup el {{date}} y en espera: nada se ejecuta solo, para no hacerlo todo por duplicado con el original. Actívala cuando el original esté apagado.",
+    "jobs": [
+      "Workflows (y las reglas del correo)",
+      "Disparos de los agentes",
+      "Instalaciones y comprobaciones de actualizaciones",
+      "Sincronizaciones del calendario y de las tareas",
+      "Recordatorios y resúmenes",
+      "Backups de las apps",
+      "Vigilancia de los servicios y los discos",
+      "Estudio de la memoria"
+    ],
+    "activate": {
+      "open": "Activar esta instancia",
+      "title": "Activar esta instancia",
+      "warning": "A partir de ahora esta instancia lo ejecuta todo sola. Si el original sigue encendido, los dos hacen lo mismo por duplicado: correos, instalaciones, sincronizaciones y backups.",
+      "check": "El original ya está apagado",
+      "checkHint": "O en espera, en otra máquina.",
+      "submit": "Activar"
+    },
+    "standby": {
+      "open": "Poner en espera",
+      "title": "Poner esta instancia en espera",
+      "warning": "Deja de ejecutarse todo lo automático en esta instancia hasta que la vuelvas a activar. El sitio sigue funcionando.",
+      "check": "Otra instancia será la principal",
+      "checkHint": "O de verdad quieres parar el trabajo automático aquí.",
+      "submit": "Poner en espera"
+    },
+    "saving": "Guardando…",
+    "banner": {
+      "title": "Instancia en espera",
+      "text": "Aquí nada se ejecuta solo (workflows, disparos, sincronizaciones, backups) hasta que un admin la active.",
+      "open": "Ver en Admin"
+    }
   }
 }

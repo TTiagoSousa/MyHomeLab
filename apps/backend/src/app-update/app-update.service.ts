@@ -138,6 +138,7 @@ export type {
   StudyInput,
 } from './app-update.types';
 import { BOOT_TIME } from 'src/utils/bootTime';
+import { deferUntilActive } from 'src/instance/instanceMode';
 
 /**
  * As atualizações das apps ligadas, de ponta a ponta: uma versão nova vira uma
@@ -214,6 +215,7 @@ export class AppUpdateService implements OnModuleInit, OnApplicationBootstrap {
    * atualizações em aberto sem tarefa no quadro ganham uma. Em segundo plano.
    */
   onApplicationBootstrap() {
+    if (deferUntilActive(() => this.onApplicationBootstrap())) return;
     void (async () => {
       const interrupted = await this.prisma.appUpdate.findMany({
         where: { status: AppUpdateStatus.STUDYING, studiedAt: null },

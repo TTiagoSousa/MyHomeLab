@@ -327,14 +327,18 @@ export function buildUpdatesTools(context: AgentContext): AgentTool[] {
     {
       name: 'pbs_backups',
       description:
-        'O backup mais recente de cada CT/VM no Proxmox Backup Server ligado (todos os datastores) e, com guest, também nos storages de backup do Proxmox: o VMID, a data, há quantas horas e se foi verificado. Usa-o antes de instalar, sempre com o guest da máquina, para confirmar que tem um backup recente.',
+        'O backup mais recente de cada CT/VM no Proxmox Backup Server ligado (todos os datastores) e, com guest, também nos storages de backup do Proxmox: o VMID, a data, há quantas horas e se foi verificado. Antes de instalar, passa sempre update (dá a máquina e o Proxmox certos); senão o guest da máquina.',
       inputSchema: {
         type: 'object',
         properties: {
+          update: {
+            ...UPDATE,
+            description: `${UPDATE.description} Dá o VMID e o servidor Proxmox da máquina.`,
+          },
           guest: {
             type: 'string',
             description:
-              'Só este VMID (ex.: "105"). Vazio: todos os CT/VM com backup.',
+              'Só este VMID (ex.: "105"). Vazio: o da atualização, ou todos os CT/VM com backup.',
           },
           max_age_hours: {
             type: 'number',
@@ -343,7 +347,23 @@ export function buildUpdatesTools(context: AgentContext): AgentTool[] {
           },
         },
       },
-      handler: async (input: { guest?: string; max_age_hours?: number }) => {
+      handler: async (input: {
+        update?: string;
+        guest?: string;
+        max_age_hours?: number;
+      }) => {
+        let serverId: string | null = null;
+        let updateGuest: number | null = null;
+        if (input.update?.trim()) {
+          const update = await context.updates.findForAgent(
+            context.userId,
+            input.update,
+          );
+          if (typeof update === 'string') return update;
+          serverId =
+            update.account?.serverConnectionId ?? update.hostServerId ?? null;
+          updateGuest = update.guestVmid ?? update.account?.guestVmid ?? null;
+        }
         const accounts = (
           await context.connectedAccountRepository.findAllByUser(
             context.userId,
@@ -360,7 +380,9 @@ export function buildUpdatesTools(context: AgentContext): AgentTool[] {
           input.max_age_hours && input.max_age_hours > 0
             ? input.max_age_hours
             : 48;
-        const guest = input.guest?.trim();
+        const guest =
+          input.guest?.trim() ||
+          (updateGuest != null ? String(updateGuest) : undefined);
         const lines: string[] = [];
         if (!accounts.length) {
           lines.push('Não há nenhum PBS ligado (Apps ligadas → PBS).');
@@ -400,9 +422,22 @@ export function buildUpdatesTools(context: AgentContext): AgentTool[] {
         if (guest && /^\d+$/.test(guest)) {
           // O PBS pode não mostrar (token sem permissões): o Proxmox vê os backups nos storages
           // das tarefas de backup automático que apanham a máquina, como o passo «Backup recente?».
-          for (const connection of await context.serverConnections.connectionsFor(
+          // Cada Proxmox tem os seus números: só conta o servidor da máquina. Sem saber qual
+          // é, com mais de um, um backup do mesmo número pode ser de outra máquina.
+          const all = await context.serverConnections.connectionsFor(
             context.userId,
-          )) {
+          );
+          const owner = serverId
+            ? all.filter((connection) => connection.id === serverId)
+            : [];
+          const connections = owner.length ? owner : all;
+          const unsure = !owner.length && all.length > 1;
+          if (unsure) {
+            lines.push(
+              `Há ${all.length} Proxmox ligados e não sei em qual está a máquina ${guest} (passa update, ou liga a app ao servidor em Apps ligadas): um backup abaixo pode ser de outra máquina com o mesmo número e não conta como confirmação.`,
+            );
+          }
+          for (const connection of connections) {
             const found = await guestBackupJobs(
               createProxmoxClient(connection),
               Number(guest),
@@ -417,7 +452,7 @@ export function buildUpdatesTools(context: AgentContext): AgentTool[] {
             lines.push(
               `Proxmox «${connection.name}»:`,
               found.latest && age != null
-                ? `- ${found.type ?? 'CT/VM'} ${guest}: ${lisbon(found.latest.at)} (há ${age} h, ${age <= maxAge ? 'recente' : 'antigo'}) no storage ${found.latest.storage}${jobs ? `; backup automático ${jobs}` : ''}`
+                ? `- ${found.type ?? 'CT/VM'} ${guest}: ${lisbon(found.latest.at)} (há ${age} h, ${unsure ? 'não confirmado' : age <= maxAge ? 'recente' : 'antigo'}) no storage ${found.latest.storage}${jobs ? `; backup automático ${jobs}` : ''}`
                 : `- ${guest}: nenhum backup nos storages de backup${jobs ? ` (backup automático ${jobs})` : ''}.`,
             );
           }

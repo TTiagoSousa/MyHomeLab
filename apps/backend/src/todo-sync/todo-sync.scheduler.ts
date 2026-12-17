@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
 import { TodoSyncService } from './todo-sync.service';
+import { instanceActive } from 'src/instance/instanceMode';
 
 /**
  * Todos os minutos vê quem tem a sincronização ligada e já passou o intervalo que
@@ -15,6 +16,7 @@ export class TodoSyncScheduler {
 
   @Interval(60_000)
   async syncAll(): Promise<void> {
+    if (!instanceActive()) return;
     if (this.syncing) return;
     this.syncing = true;
     try {

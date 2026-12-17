@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { UserMemoryService } from './user-memory.service';
+import { instanceActive } from 'src/instance/instanceMode';
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -15,6 +16,7 @@ export class UserMemoryScheduler {
   // De minuto a minuto: as conversas paradas há 10 minutos com mensagens por ler.
   @Cron('45 * * * * *', { name: 'Memória: estudar as conversas paradas' })
   async learnIdle() {
+    if (!instanceActive()) return;
     if (this.learning) return;
     this.learning = true;
     try {
@@ -32,6 +34,7 @@ export class UserMemoryScheduler {
     timeZone: 'Europe/Lisbon',
   })
   async tidy() {
+    if (!instanceActive()) return;
     await this.memory
       .tidyAll()
       .catch((error: unknown) =>

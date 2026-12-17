@@ -1749,6 +1749,8 @@ ${recent}`
     userId: string;
     system: string;
     request: string;
+    /** Cancelar a execução do workflow corta o pedido. */
+    signal?: AbortSignal;
   }): Promise<{ reply: string; tokensIn: number; tokensOut: number }> {
     const ai = await this.aiCredentials.requireClient(input.userId);
     const response = await ai.messages.create({
@@ -1756,6 +1758,7 @@ ${recent}`
       output_config: { effort: 'low' },
       system: input.system,
       messages: [{ role: 'user', content: input.request }],
+      signal: input.signal,
     });
     const reply = response.content
       .flatMap((block) => (block.type === 'text' ? [block.text] : []))
@@ -1794,6 +1797,8 @@ ${recent}`
     model?: string;
     /** "Pode instalar": o update_run corre as atualizações em Estudo feito. */
     installs?: boolean;
+    /** Cancelar a execução do workflow pára o agente. */
+    signal?: AbortSignal;
   }): Promise<{
     reply: string;
     tokensIn: number;
@@ -1836,6 +1841,7 @@ ${recent}`
         'workflow',
       ),
       installs: Boolean(input.installs),
+      signal: input.signal,
       onUsage: (used) => {
         usage.input += newInputTokens(used);
         usage.output += used.output;

@@ -18,6 +18,7 @@ import {
   lateNote,
 } from './agent-schedule.service';
 import { scheduleNotice } from './helpers/scheduleNotice';
+import { deferUntilActive, instanceActive } from 'src/instance/instanceMode';
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -45,6 +46,7 @@ export class AgentScheduleRunner implements OnApplicationBootstrap {
   // Ao arrancar: o que estava a correr ficou interrompido. Avisa-se sempre (mesmo os que
   // estão sem avisos); os de uma vez só voltam à fila uma vez.
   async onApplicationBootstrap(): Promise<void> {
+    if (deferUntilActive(() => this.onApplicationBootstrap())) return;
     const interrupted = await this.schedules
       .failInterrupted()
       .catch((error: unknown) => {
@@ -64,6 +66,7 @@ export class AgentScheduleRunner implements OnApplicationBootstrap {
   /** Todas as noites: tira os disparos de uma vez só que já correram há muito. */
   @Cron('0 40 4 * * *', { name: 'Limpar disparos antigos' })
   async pruneOnce(): Promise<void> {
+    if (!instanceActive()) return;
     await this.schedules
       .pruneFinishedOnce()
       .catch((error: unknown) =>
@@ -75,6 +78,7 @@ export class AgentScheduleRunner implements OnApplicationBootstrap {
   // que já devia ter corrido. Cada um corre em segundo plano.
   @Cron('0 * * * * *', { name: 'Disparos' })
   async tick(): Promise<void> {
+    if (!instanceActive()) return;
     if (this.ticking) return;
     this.ticking = true;
     try {

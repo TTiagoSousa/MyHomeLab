@@ -15,6 +15,12 @@ const REMOTE = /^(https?:)?\/\//i;
 const QUOTES = '.gmail_quote, .gmail_quote_container, blockquote[type="cite"], .yahoo_quoted, .moz-cite-prefix, #divRplyFwdMsg, #divRplyFwdMsg ~ *, #appendonsend ~ *';
 const OUTLOOK_HEADER = /^(from|de|von|da|enviado por)\s*:/i;
 const REINVERT = 'img, video, picture, canvas, svg image, [style*="background-image"], [background]';
+const IMPORT_RULE = /@import[^;]*;?/gi;
+
+const contentPolicy = (showImages: boolean) => {
+  const remote = showImages ? ' https: http:' : '';
+  return `default-src 'none'; style-src 'unsafe-inline'; img-src data: blob: cid:${remote}; media-src data: blob:${remote}; font-src data:${remote}`;
+};
 
 const sanitize = (html: string, showImages: boolean) => {
   let blocked = false;
@@ -39,10 +45,13 @@ const sanitize = (html: string, showImages: boolean) => {
     }
   });
   purify.addHook('uponSanitizeElement', (node, data) => {
-    if (showImages || data.tagName !== 'style') return;
+    if (data.tagName !== 'style') return;
     const css = node.textContent ?? '';
-    if (/url\(\s*['"]?(https?:)?\/\//i.test(css)) {
-      node.textContent = css.replace(/url\([^)]*\)/gi, 'none');
+    if (/@import/i.test(css)) node.textContent = css.replace(IMPORT_RULE, '');
+    if (showImages) return;
+    const rest = node.textContent ?? '';
+    if (/url\(\s*['"]?(https?:)?\/\//i.test(rest) || /image-set\(/i.test(rest)) {
+      node.textContent = rest.replace(/url\([^)]*\)/gi, 'none');
       blocked = true;
     }
   });
@@ -86,7 +95,7 @@ const outlookQuotes = (doc: Document) => {
   return nodes;
 };
 
-const buildDocument = (clean: string, palette: Frame_Palette | null, showQuotes: boolean) => {
+const buildDocument = (clean: string, palette: Frame_Palette | null, showQuotes: boolean, showImages: boolean) => {
   const doc = new DOMParser().parseFromString(clean, 'text/html');
   const quotes = [...doc.querySelectorAll(QUOTES), ...outlookQuotes(doc)];
   quotes.forEach((node) => node.classList.add('mhl-quote'));
@@ -97,6 +106,10 @@ const buildDocument = (clean: string, palette: Frame_Palette | null, showQuotes:
   const base = doc.createElement('style');
   base.textContent = baseCss(palette);
   doc.head.prepend(base);
+  const policy = doc.createElement('meta');
+  policy.setAttribute('http-equiv', 'Content-Security-Policy');
+  policy.setAttribute('content', contentPolicy(showImages));
+  doc.head.prepend(policy);
   if (palette) {
     const invert = doc.createElement('style');
     invert.textContent = darkCss;
@@ -110,7 +123,7 @@ const Mail_Html_Frame = ({ html, showImages, dark, showQuotes, onBlockedImages, 
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(120);
   const { clean, blocked } = useMemo(() => sanitize(html, showImages), [html, showImages]);
-  const { srcDoc, found } = useMemo(() => buildDocument(clean, dark ? darkPalette() : null, showQuotes), [clean, dark, showQuotes]);
+  const { srcDoc, found } = useMemo(() => buildDocument(clean, dark ? darkPalette() : null, showQuotes, showImages), [clean, dark, showQuotes, showImages]);
 
   useEffect(() => {
     onBlockedImages(blocked);

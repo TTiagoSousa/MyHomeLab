@@ -32,6 +32,7 @@ import { projectIdentifier, taskKey } from './helpers/projectIdentifier';
 import { isInstallApproval } from './helpers/isInstallApproval';
 import { placeTask, type TaskAnchor } from './helpers/placeTask';
 import { effectiveTimer, timerOnEntry } from './helpers/columnTimer';
+import { dueDateTimerLoop } from './helpers/dueDateTimerLoop';
 import { updatesAgentKey } from 'src/agent/helpers/updatesAgentKey';
 
 export interface ProjectInput {
@@ -156,6 +157,9 @@ const moment = (date: Date) =>
 
 /** Quantas tarefas o verificador dos timers move de cada vez (o resto fica para o minuto seguinte). */
 const TIMER_BATCH = 50;
+const TIMER_MOVED_TEXT = '⏱ Chegou a hora do timer.';
+/** Uma tarefa movida por um timer há menos disto não volta a ser movida por outro. */
+const TIMER_REST_MS = 10 * 60_000;
 
 const day = (date: Date | null) =>
   date
@@ -590,6 +594,20 @@ export class BoardService {
         throw new BadRequestException('O timer da coluna é de 1 a 365 dias.');
       }
       data.timerDays = days;
+    }
+    if (input.timerStateId !== undefined || input.timerDays !== undefined) {
+      await this.refuseTimerLoop(stateId, state.projectId, {
+        timerStateId:
+          input.timerStateId !== undefined
+            ? input.timerStateId || null
+            : undefined,
+        timerDays:
+          input.timerDays !== undefined
+            ? (data.timerDays as number | null)
+            : input.timerStateId === null || input.timerStateId === ''
+              ? null
+              : undefined,
+      });
     }
     // A ligação às atualizações: é ele que a escolhe, e cada uma fica numa só coluna.
     if (input.key !== undefined && (input.key || null) !== state.key) {
@@ -1280,6 +1298,55 @@ export class BoardService {
       .sort((a, b) => a.at.getTime() - b.at.getTime());
   }
 
+  /** As tarefas que um timer moveu há pouco: um ciclo de timers não as faz saltar a cada minuto. */
+  private async recentlyMovedByTimer(taskIds: string[], now: Date) {
+    if (!taskIds.length) return new Set<string>();
+    const recent = await this.prisma.boardTaskActivity.findMany({
+      where: {
+        taskId: { in: taskIds },
+        text: TIMER_MOVED_TEXT,
+        createdAt: { gt: new Date(now.getTime() - TIMER_REST_MS) },
+      },
+      select: { taskId: true },
+    });
+    return new Set(recent.map((activity) => activity.taskId));
+  }
+
+  /** Recusa um timer de coluna que feche um ciclo na data de fim (A → B → A). */
+  private async refuseTimerLoop(
+    stateId: string,
+    projectId: string,
+    next: { timerStateId?: string | null; timerDays?: number | null },
+  ) {
+    const states = await this.prisma.boardState.findMany({
+      where: { projectId },
+      select: { id: true, name: true, timerStateId: true, timerDays: true },
+    });
+    const rules = new Map(
+      states.map((column) => [
+        column.id,
+        { timerStateId: column.timerStateId, timerDays: column.timerDays },
+      ]),
+    );
+    const own = rules.get(stateId);
+    rules.set(stateId, {
+      timerStateId:
+        next.timerStateId !== undefined
+          ? next.timerStateId
+          : (own?.timerStateId ?? null),
+      timerDays:
+        next.timerDays !== undefined ? next.timerDays : (own?.timerDays ?? null),
+    });
+    const loop = dueDateTimerLoop(stateId, rules);
+    if (!loop) return;
+    const names = new Map(states.map((column) => [column.id, column.name]));
+    throw new BadRequestException(
+      `Os timers na data de fim fazem um ciclo (${loop
+        .map((id) => names.get(id) ?? id)
+        .join(' → ')}): uma tarefa atrasada ficava a saltar de coluna a cada minuto. Muda um dos timers ou põe-lhe dias.`,
+    );
+  }
+
   async runTimers(now = new Date()) {
     const byTask = await this.prisma.boardTask.findMany({
       where: { timerAt: { lte: now }, timerStateId: { not: null } },
@@ -1309,8 +1376,13 @@ export class BoardService {
         target: task.state.timerStateId!,
       })),
     ];
+    const resting = await this.recentlyMovedByTimer(
+      due.map((task) => task.id),
+      now,
+    );
     let moved = 0;
     for (const task of due) {
+      if (resting.has(task.id)) continue;
       try {
         if (task.target === task.stateId) {
           await this.prisma.boardTask.update({
@@ -1323,7 +1395,7 @@ export class BoardService {
           data: {
             taskId: task.id,
             actor: 'MyHomeLab',
-            text: '⏱ Chegou a hora do timer.',
+            text: TIMER_MOVED_TEXT,
           },
         });
         await this.updateTask(

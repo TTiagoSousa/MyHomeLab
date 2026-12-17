@@ -354,8 +354,17 @@ password a backup cannot be restored.
 - **Restore from the console** (also how you move to a new CT: install, then restore):
 
 ```bash
-myhomelab-restore /root/myhomelab-2026-11-17_030000.zip   # asks for the password
+myhomelab-restore /root/myhomelab-2026-11-17_030000.zip            # asks for the password
+myhomelab-restore /root/myhomelab-2026-11-17_030000.zip --active   # same, without standby
 ```
+
+**A restored instance starts on standby.** `restore.sh` writes
+`INSTANCE_STANDBY_SINCE=<now>` into the environment file (the backup's own value, if any, is
+ignored, and backups never carry it): until an admin turns it on in Admin → Instance, no
+scheduler runs — workflows, agent schedules, email rules, syncs, update installs, backups —, so a
+mirror started while the original is still running does not do everything twice. A banner at the
+bottom of the site says so. The choice made in Admin is stored in the `InstanceMode` table; a
+restore newer than that choice wins. `--active` (console only) skips the standby.
 
 `restore.sh` checks the zip, dumps the current database (`…-before-restore.sql.gz`) and copies
 the environment file, stops the backend, and loads the data with

@@ -3,6 +3,7 @@ import {
   IsArray,
   IsBoolean,
   IsEnum,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -18,6 +19,7 @@ import {
   MailKind,
   MatchType,
 } from 'src/generated/prisma/client/client';
+import { EMAIL_RULE_ARCHIVE_MINUTES } from '@myhomelab/shared';
 
 export class EmailRuleLabelPathDto {
   @IsString()
@@ -109,6 +111,11 @@ export class CreateEmailRuleDto {
   @IsInt()
   @Min(1)
   removeFromInboxAfterDays?: number | null;
+
+  /** Arquivar só quando o email já tem estes minutos: 30, 60, 240 ou 360. Ganha aos dias. */
+  @IsOptional()
+  @IsIn([...EMAIL_RULE_ARCHIVE_MINUTES])
+  removeFromInboxAfterMinutes?: number | null;
 
   @IsOptional()
   @IsBoolean()

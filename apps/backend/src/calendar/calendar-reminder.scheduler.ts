@@ -6,6 +6,7 @@ import { NotificationService } from 'src/notification/notification.service';
 import { lisbonStamp } from 'src/utils/lisbonTime';
 import { occurrencesBetween } from './helpers/recurrence';
 import { CalendarService } from './calendar.service';
+import { instanceActive } from 'src/instance/instanceMode';
 
 /** Até quanto tempo depois da hora do lembrete ainda se avisa (o backend esteve parado). */
 const LATE_MS = 60 * 60_000;
@@ -29,6 +30,7 @@ export class CalendarReminderScheduler {
 
   @Interval(60_000)
   async remind(): Promise<void> {
+    if (!instanceActive()) return;
     if (this.running) return;
     this.running = true;
     try {

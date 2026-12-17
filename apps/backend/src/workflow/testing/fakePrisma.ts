@@ -118,6 +118,10 @@ export function fakePrisma() {
       db.runs.push(run);
       return run;
     },
+    createMany: async ({ data }: Row) => {
+      for (const item of data) await workflowRun.create({ data: item });
+      return { count: data.length };
+    },
     update: async ({ where, data }: Row) =>
       apply(
         db.runs.find((item) => item.id === where.id)!,
@@ -177,6 +181,11 @@ export function fakePrisma() {
       db.workflows.find((item) => item.id === where.id) ?? null,
     findMany: async ({ where }: Row = {}) =>
       db.workflows.filter((item) => matches(item, where)),
+    update: async ({ where, data }: Row) =>
+      apply(
+        db.workflows.find((item) => item.id === where.id)!,
+        data,
+      ),
   };
 
   const client: any = {

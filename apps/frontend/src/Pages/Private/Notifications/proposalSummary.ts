@@ -11,13 +11,16 @@ export const proposalConditions = (rule: EmailRulePayload, t: TFunction) =>
 
 export const proposalActions = (rule: EmailRulePayload, t: TFunction) => {
   const afterDays = rule.removeFromInboxAfterDays ?? null;
+  const afterMinutes = rule.removeFromInboxAfterMinutes ?? null;
   return [
     ...(rule.labelPaths ?? []).map((entry) => t('email:proposals.actions.label', { path: entry.path })),
     rule.markAsRead ? t('email:proposals.actions.markAsRead') : null,
     rule.markAsImportant ? t('email:proposals.actions.markAsImportant') : null,
     rule.markAsStarred ? t('email:proposals.actions.markAsStarred') : null,
     rule.removeFromInbox
-      ? afterDays != null
+      ? afterMinutes != null
+        ? t('email:proposals.actions.archiveAfterTime', { time: t(`email:summary.archiveTimes.${afterMinutes}`) })
+        : afterDays != null
         ? t('email:proposals.actions.archiveAfter', { count: afterDays })
         : t('email:proposals.actions.archiveNow')
       : null,

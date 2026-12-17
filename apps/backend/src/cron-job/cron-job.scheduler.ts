@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { CronJobService } from './cron-job.service';
+import { instanceActive } from 'src/instance/instanceMode';
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -24,6 +25,7 @@ export class CronJobScheduler implements OnApplicationBootstrap {
   // segundo plano; a volta só as marca e lança).
   @Cron('20 * * * * *', { name: 'Cron jobs das apps' })
   async tick() {
+    if (!instanceActive()) return;
     if (this.ticking) return;
     this.ticking = true;
     try {

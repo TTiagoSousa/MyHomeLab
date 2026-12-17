@@ -43,6 +43,7 @@ export function cleanSettings(
     settings.quietFrom = time(input.quietFrom);
     settings.quietTo = time(input.quietTo);
   }
+  if (input.serial === true) settings.serial = true;
   if (given(input.onError)) {
     const onError = asRecord(input.onError);
     const workflowId =

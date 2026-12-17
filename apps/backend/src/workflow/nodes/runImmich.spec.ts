@@ -125,21 +125,7 @@ describe('Immich', () => {
       );
   });
 
-  it('os modelos: o ramo nas atualizações e o Atualizar o Immich', () => {
-    const updates = WORKFLOW_TEMPLATES.find(
-      (item) => item.key === 'apps-updates',
-    )!;
-    expect(updates.edges).toContainEqual({
-      from: 'quando',
-      to: 'verImmich',
-    });
-    expect(
-      updates.nodes.find((node) => node.id === 'abrirImmich'),
-    ).toMatchObject({
-      type: 'immich',
-      y: 2860,
-      config: { operation: 'updates.open', accountId: '' },
-    });
+  it('o modelo Atualizar o Immich', () => {
     const install = WORKFLOW_TEMPLATES.find(
       (item) => item.key === 'immich-install',
     )!;

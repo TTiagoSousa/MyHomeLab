@@ -3,6 +3,7 @@ import { Cron } from '@nestjs/schedule';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { NotificationService } from 'src/notification/notification.service';
 import { syncBackupNotices } from './helpers/syncBackupNotices';
+import { instanceActive } from 'src/instance/instanceMode';
 
 /**
  * Vigia os dumps diários da base de dados (deploy/proxmox/backup.sh): um backup que
@@ -25,6 +26,7 @@ export class BackupWatchScheduler implements OnApplicationBootstrap {
 
   @Cron('0 5,35 * * * *', { name: 'Vigiar os backups da base de dados' })
   async check(): Promise<void> {
+    if (!instanceActive()) return;
     try {
       await syncBackupNotices(this.prisma, this.notifications);
     } catch (error) {

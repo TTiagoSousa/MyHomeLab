@@ -104,6 +104,10 @@
     "inboxTiming": "When to remove",
     "inboxTimingOptions": {
       "immediate": "Immediately",
+      "30": "After 30 minutes",
+      "60": "After 1 hour",
+      "240": "After 4 hours",
+      "360": "After 6 hours",
       "after_days": "X days after it was received"
     },
     "inboxDays": "Days after receiving",
@@ -206,6 +210,7 @@
       "archiveNow": "archives now",
       "archiveAfter_one": "archives after {{count}} day",
       "archiveAfter_other": "archives after {{count}} days",
+      "archiveAfterTime": "archives after {{time}}",
       "onlyIfRead": "only if read",
       "readOnArchive": "marks as read when archiving",
       "starExpires_one": "removes the star after {{count}} day",
@@ -318,6 +323,8 @@
     "labels_other": "labels {{values}}",
     "archive": "archives",
     "archiveAfter": "archives after {{days}} days",
+    "archiveAfterTime": "archives after {{time}}",
+    "archiveTimes": { "30": "30 min", "60": "1 h", "240": "4 h", "360": "6 h" },
     "read": "marks as read",
     "important": "marks as important",
     "star": "stars it",

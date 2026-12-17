@@ -195,22 +195,33 @@ does not hold the others), wakes runs whose **Wait** has ended and parents whose
 have all finished (`WorkflowEngine.wakeFinishedParents`), promotes queued runs and hands running
 ones to `WorkflowEngine` — at most 20 advancing at once. Top-level runs (also retries, reruns and
 runs called by another workflow) are promoted up to the workflow's `maxParallel` (runs in a Wait
-do not take a slot); the rounds of a **For each** (trigger `forEach`) up to the node's
+do not take a slot, unless `settings.serial` — "one at a time, even while waiting" — is on: then
+waiting runs count too and only one is open at a time); the rounds of a **For each** (trigger `forEach`) up to the node's
 `concurrency`, counted per parent. Once an hour it deletes finished runs older than
-`settings.retentionDays` (default 30).
+`settings.retentionDays` (default 30). A schedule trigger whose time passed more than
+`config.maxLateMinutes` ago (default 30; 0 = always run; "once" never skips) — the backend was
+down — skips that time instead of running at an odd hour (`helpers/missedSchedule.ts`). A
+transient database error (`helpers/transientDbError.ts`: connection lost, transaction timeout)
+does not fail the run: the engine's transactions retry (15 s timeout) and the runner leaves the run
+running and fails it only on the third error in a row.
 
 A run carries a snapshot of the graph and its pending node queue; the engine runs node by node
 and saves every step (`WorkflowRunStep`) together with the new queue in one transaction, so a
 restart never skips the rest (and a node already done whose queue was not saved continues on its
-saved port). `recoverInterrupted` on boot: a read-only node runs again, a node that writes is
-marked interrupted and the run fails, so an email is never sent twice. A node can retry
+saved port). `recoverInterrupted` on boot (and `advance`, for a step left running by an earlier
+round): a read-only node runs again, and so does a write that is safe to repeat
+(`helpers/repeatableWrite.ts`: labels, archive, mark read, run the rules, open updates for study);
+any other node that writes is marked interrupted and the run fails, so an email is never sent
+twice. A node can retry
 (`config.retries` / `retryMinutes`; each try waits twice as long as the previous one, at most a
 day; a node that failed while resuming a wait — the reply poll of a send-and-wait, an update
 phase — waits again instead of redoing its action), has a time limit (`config.timeoutMinutes`,
 default 15 min for agents and 5 for the rest; on timeout the context's `signal` is aborted and a
 node that writes is not retried, since it may have done its action) and an `erro` port whose output keeps the error (`{{node.error}}`); an
 unhandled failure fails the run and, unless `settings.onError.notify` is `false`, sends a
-`workflow-failed:<id>` notification. With `settings.onError.workflowId` (a workflow of the same
+`workflow-failed:<id>` notification. With `config.onFail: "continue"` and no `erro` port, a failed
+step keeps its error and the run follows the normal `out` port; the run ends done and the
+notification lists the failed steps. With `settings.onError.workflowId` (a workflow of the same
 user, not itself) it also starts that workflow with trigger `error` and
 `data: { failedRun, workflow, error, node }` and the `callChain` — never from a run that is
 itself an error run, nor towards a workflow already in the chain (no error loops through a
@@ -222,7 +233,11 @@ outputs are capped at 200 000 characters (`helpers/capOutput.ts`): each field is
 changing its shape (lists keep their first items, `cortado` and `listasCortadas` say so), and
 the engine keeps that same capped object in memory, so the data is identical after a Wait,
 restart or retry. Cancelling is final and cascades to the open child runs: the engine only writes
-to runs still running.
+to runs still running, and the running step is aborted (`engine/runAborts.ts`: agents and AI
+calls stop) and stays cancelled. "Restart the workflow" stops when the workflow is disabled,
+except for a chain started by hand while it was already disabled (`triggerData.manualDrain`),
+which keeps going to empty the column; when it does not restart, the last step says why. Step
+tests and simulations go through the monthly AI budget and the daily token cap too.
 
 Node types (`workflow.types.ts`): `trigger`, `gmail`, `ai`, `agent`, `if`, `wait`, `notify`,
 `chat`, `todo`, `board`, `forEach`, `filter`, `switch`, `stop`, `set`, `merge`, `subworkflow`.
@@ -323,10 +338,13 @@ and spaces, so `{{set.Ação}}` reads the `Acao` that **Set values** writes.
   an object; long lists and texts are capped. Write operations only run for real outside a
   simulated test. The **Atualizar o Home Assistant** and **Atualizar as apps do Home Assistant**
   templates start with *Check updates* → any new? → *Open for study*, like the Proxmox one.
-  **Atualizações das apps** (`apps-updates`) only detects: every 6 hours, one branch per HA update
-  group (system, apps/add-ons, HACS, firmware, other integrations) and two Proxmox branches (the
-  Proxmox VE version and the system packages) and one openGym and one TREK branch check and open the new
-  versions in *Waiting for study*, one task per update (also one AdGuard branch and two Nextcloud branches: Nextcloud itself and its apps, each app in its own task, one Forgejo branch, one Dispatcharr branch, one GamesTracker branch, one Immich branch and one ClickHouse branch); nothing is installed. Branches end without a `stop`, which would end the whole run.
+  **Atualizações das apps** (`apps-updates`) only detects, in five steps: every 6 hours one *Update →
+  Open the new ones* step (`update.open`, every part: the app, the HA system, add-ons, HACS, firmware
+  and other integrations, the Nextcloud apps) checks every connected app and opens the new versions in
+  *Waiting for study*, one task per update. An app that fails (disconnected, token refused, no answer)
+  does not stop the others: its error goes to the step summary. Then the Proxmox steps check and open the
+  Proxmox VE version and the system packages, each on its own. Apps connected later are covered without
+  changing the design. Nothing is installed.
 - `opengym` (`nodes/runOpenGym.ts`, operations in `openGymOperations.ts`, no AI): the paired openGym
   profile (`accountId`; empty when only one is connected). Server and profile (`health.get`,
   `profile.get`), routines and the weekly plan (`routines.list`, `week.get`, `exercises.search` in the
@@ -345,7 +363,7 @@ and spaces, so `{{set.Ação}}` reads the `Acao` that **Set values** writes.
   AdGuard Home (`accountId`; empty when only one is connected). `status.get` (version, running,
   protection), `filters.list` (blocklists and allowlists with rules and last update), the writes
   `blocklists.refresh` and `allowlists.refresh` (download the enabled lists now; `updated`) and
-  updates (`updates.list`, `updates.open`, as in openGym). It has a branch in App updates, and the
+  updates (`updates.list`, `updates.open`, as in openGym). App updates opens its new versions (generic step), and the
   `adguard-blocklists` / `adguard-allowlists` templates run the refreshes every day (4:00 and 4:30).
 - `nextcloud` (`nodes/runNextcloud.ts`, operations in `nextcloudOperations.ts`, no AI): the connected
   Nextcloud (`accountId`; empty when only one is connected), with the stored app password.
@@ -357,7 +375,7 @@ and spaces, so `{{set.Ação}}` reads the `Acao` that **Set values** writes.
   Store, one item each, built by `helpers/nextcloudUpdateItems.ts`; without an admin account the apps
   are skipped with a `note`) and `updates.open` (runs the `app` and/or `components` check and
   opens them in *Waiting for study* with parts `app` / `apps`, one task per item). It has two
-  branches in App updates (the server and the apps), and the **Atualizar o Nextcloud**
+  App updates opens both (the server and the apps), and the **Atualizar o Nextcloud**
   (`nextcloud-install`, every 6 hours, 02:00–06:00 window) and **Atualizar as apps do Nextcloud**
   (`nextcloud-apps-install`, every hour) templates take them through study, decision, checks and the
   usual install: the agent runs `occ upgrade` / `occ app:update <id>` on the Nextcloud machine
@@ -369,7 +387,7 @@ and spaces, so `{{set.Ação}}` reads the `Acao` that **Set values** writes.
   installed and latest versions through the Forgejo entry of `VERSION_SOURCES` (the Forgejo API and
   the stable releases of `forgejo/forgejo` on Codeberg), the same source as the version check, so
   the step and the app's "See updates" agree; `updates.open` runs the `app` check and opens the new
-  version in *Waiting for study*, in its own task. It has a branch in App updates, and the
+  version in *Waiting for study*, in its own task. App updates opens its new versions (generic step), and the
   **Atualizar o Forgejo** template (`forgejo-install`, every 6 hours, 02:00–06:00 window: Forgejo
   restarts and migrates its database) takes it through study, decision, checks and the usual
   install on the Forgejo machine ("Where it runs") with `update_prepare` / `update_run`, a snapshot
@@ -393,7 +411,7 @@ and spaces, so `{{set.Ação}}` reads the `Acao` that **Set values** writes.
   `/api/version`, the cameras from `/api/stats` and the ones without image in `stopped`, the
   detectors and the uptime) and updates: `updates.list` / `updates.open` through the Frigate entry
   of `VERSION_SOURCES` (`/api/version` without the commit, and the GitHub releases of
-  `blakeblackshear/frigate`). It has a branch in App updates (new workflows only) and the
+  `blakeblackshear/frigate`). App updates opens its new versions (generic step), and the
   **Atualizar o Frigate** template (`frigate-install`, every 6 hours, 02:00–06:00 window: the
   container restarts and the cameras stop recording for a few minutes), installing with
   `docker compose pull` and `up -d` on the Frigate machine with a snapshot, following the Frigate
@@ -403,7 +421,7 @@ and spaces, so `{{set.Ação}}` reads the `Acao` that **Set values** writes.
   `status.get` (the version and server name from `/System/Info`, how many sessions are playing from
   `/Sessions`, and `pendingRestart`) and updates: `updates.list` / `updates.open` through the
   Jellyfin entry of `VERSION_SOURCES` (the public info and the GitHub releases of `jellyfin/jellyfin`).
-  It has a branch in App updates and the **Atualizar o Jellyfin** template (`jellyfin-install`,
+  App updates opens its new versions (generic step), and the **Atualizar o Jellyfin** template (`jellyfin-install`,
   every 6 hours, 02:00–06:00 window: the server restarts and playback stops), installing the way it
   is installed on the Jellyfin machine with a snapshot (a copy of the data folder before, nobody
   watching; afterwards the version, libraries and plugins match).
@@ -412,7 +430,7 @@ and spaces, so `{{set.Ação}}` reads the `Acao` that **Set values** writes.
   status and database from `/api/health`, which needs no key, and, with the API key, how many
   repositories there are and how many failed) and updates: `updates.list` / `updates.open` through
   the Gitea Mirror entry of `VERSION_SOURCES` (`/api/health` and the GitHub releases of
-  `RayLabsHQ/gitea-mirror`). It has a branch in App updates and the **Atualizar o Gitea Mirror**
+  `RayLabsHQ/gitea-mirror`). App updates opens its new versions (generic step), and the **Atualizar o Gitea Mirror**
   template (`gitea-mirror-install`, every 6 hours, 02:00–06:00 window), installing the way it is
   installed on its machine with a snapshot.
 - `gametracker` (`nodes/runGameTracker.ts`, operations in `gametrackerOperations.ts`, no AI): the
@@ -421,7 +439,7 @@ and spaces, so `{{set.Ação}}` reads the `Acao` that **Set values** writes.
   number of games on the shelf) and updates: `updates.list` reads the installed and latest versions
   through the GamesTracker entry of `VERSION_SOURCES` (`/api/health` and the GitHub releases), the
   same source as the version check; `updates.open` runs the `app` check and opens the new version in
-  *Waiting for study*, in its own task. It has a branch in App updates, and the **Atualizar o
+  *Waiting for study*, in its own task. App updates opens its new versions (generic step), and the **Atualizar o
   GamesTracker** template (`gametracker-install`, every 6 hours, 02:00–06:00 window: the app
   restarts) takes it through study, decision, checks and the usual install on the GamesTracker
   machine ("Where it runs") with `update_prepare` / `update_run`, a snapshot before and a rollback
@@ -464,15 +482,15 @@ and spaces, so `{{set.Ação}}` reads the `Acao` that **Set values** writes.
   Proxy Manager (`accountId`, empty when there is only one). `status.get` gives the version, the
   account, the proxy host and certificate counts and the certificates that expire within 14 days
   (`expiring`); `updates.list` and `updates.open` work like Immich's, through the Nginx Proxy Manager
-  entry of `VERSION_SOURCES`. It has a branch in App updates and the **Atualizar o Nginx Proxy
+  entry of `VERSION_SOURCES`. App updates opens its new versions (generic step), and the **Atualizar o Nginx Proxy
   Manager** template (`nginx-install`, every 6 hours, 02:00–06:00 window).
 - `coolify` (`nodes/runCoolify.ts`, operations in `coolifyOperations.ts`, no AI): the connected
   Coolify (`accountId`, empty when there is only one). `status.get` gives the version, the server
   and resource counts and the resources that are down; `resources.list` lists the applications,
   services and databases with their state (`running` and not `unhealthy` counts as up), with
   `down`, `downCount`, `ok`, `items` and `text` for If → For each → Notify / Tasks; `updates.list`
-  and `updates.open` work like the other apps, through the Coolify entry of `VERSION_SOURCES`. It
-  has a branch in App updates and the **Atualizar o Coolify** template (`coolify-install`, every 6
+  and `updates.open` work like the other apps, through the Coolify entry of `VERSION_SOURCES`. App
+  updates opens its new versions (generic step), and the **Atualizar o Coolify** template (`coolify-install`, every 6
   hours, 02:00–06:00 window).
 - `pbs` (`nodes/runPbs.ts`, operations in `pbsOperations.ts`, no AI): the connected Proxmox Backup
   Server (`accountId`, empty when there is only one; API token, certificate pinned by fingerprint in
@@ -631,6 +649,9 @@ Release lookups are cached for an hour and failures for 15 minutes; an optional
 ## Bootstrap notes
 
 - No global route prefix; nginx owns `/api` in production.
+- `requestRateLimit()` (`utils/rateLimit`) runs first, before the body is read: fixed
+  one-minute windows per client IP, in memory (1200 requests, 20 on login and register,
+  `/internal/` skipped), 429 with `Retry-After` above that.
 - CORS uses `FRONTEND_URL` with `credentials: true` — without it the session cookie and SSE
   fail.
 - `enableShutdownHooks()` so systemd's SIGTERM closes database connections cleanly.

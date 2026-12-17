@@ -1,19 +1,33 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
-import { Calendar } from 'src/generated/prisma/client/client';
+import {
+  Calendar,
+  CalendarEvent,
+  Prisma,
+  Role,
+} from 'src/generated/prisma/client/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { eventsFromFeed } from 'src/calendar-sync/nextcloud/nextcloudEvents';
+import { remoteToEvent } from 'src/calendar-sync/helpers/eventFields';
+import { RemoteOverride } from 'src/calendar-sync/remote/eventRemote';
+import { downloadIcs } from './helpers/downloadIcs';
 import {
-  applyOverrides,
-  remoteToEvent,
-} from 'src/calendar-sync/helpers/eventFields';
+  DETAIL_FIELDS,
+  EVENT_FIELDS,
+  eventFingerprint,
+} from './helpers/subscriptionDiff';
+import {
+  isPlainSourceUrl,
+  maskSourceUrl,
+  openSourceUrl,
+  sealSourceUrl,
+} from './helpers/subscriptionSource';
 import { CalendarService, subscriptionUrl } from './calendar.service';
 import { SubscribeCalendarDto } from './dto/calendar.dto';
+import { instanceActive } from 'src/instance/instanceMode';
 
 /** De quanto em quanto tempo se volta a buscar cada subscrição. */
 const REFRESH_MS = 6 * 60 * 60_000;
-const FETCH_TIMEOUT_MS = 30_000;
-const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_EVENTS = 5000;
 
 /**
@@ -39,7 +53,7 @@ export class CalendarSubscriptionService {
     });
     const calendar = await this.prisma.calendar.update({
       where: { id: created.id },
-      data: { sourceUrl: url },
+      data: { sourceUrl: sealSourceUrl(url) },
     });
     return this.refreshCalendar(calendar);
   }
@@ -53,9 +67,11 @@ export class CalendarSubscriptionService {
 
   @Interval(15 * 60_000)
   async refreshDue(): Promise<void> {
+    if (!instanceActive()) return;
     if (this.running) return;
     this.running = true;
     try {
+      await this.sealPlainUrls();
       const due = await this.prisma.calendar.findMany({
         where: {
           sourceUrl: { not: null },
@@ -76,11 +92,36 @@ export class CalendarSubscriptionService {
     }
   }
 
-  /** Vai buscar o ficheiro e põe os eventos iguais; o erro fica no calendário. */
+  /** Os endereços de antes da cifra passam a cifrados (uma vez, na primeira volta). */
+  private async sealPlainUrls() {
+    const plain = await this.prisma.calendar.findMany({
+      where: { sourceUrl: { startsWith: 'http' } },
+      select: { id: true, sourceUrl: true },
+    });
+    for (const calendar of plain) {
+      await this.prisma.calendar.update({
+        where: { id: calendar.id },
+        data: { sourceUrl: sealSourceUrl(calendar.sourceUrl!) },
+      });
+    }
+  }
+
+  /**
+   * Vai buscar o ficheiro e põe os eventos iguais; o erro fica no calendário. Só o admin
+   * (quem gere a máquina) pode subscrever endereços da rede de casa.
+   */
   private async refreshCalendar(calendar: Calendar) {
     let fetchError: string | null = null;
+    const stored = calendar.sourceUrl!;
     try {
-      const ics = await download(calendar.sourceUrl!);
+      const owner = await this.prisma.user.findUnique({
+        where: { id: calendar.userId },
+        select: { role: true },
+      });
+      const ics = await downloadIcs(
+        openSourceUrl(stored),
+        owner?.role === Role.ADMIN,
+      );
       await this.importEvents(calendar, ics);
     } catch (error) {
       fetchError = (
@@ -89,9 +130,19 @@ export class CalendarSubscriptionService {
     }
     const saved = await this.prisma.calendar.update({
       where: { id: calendar.id },
-      data: { fetchedAt: new Date(), fetchError },
+      data: {
+        fetchedAt: new Date(),
+        fetchError,
+        ...(isPlainSourceUrl(stored)
+          ? { sourceUrl: sealSourceUrl(openSourceUrl(stored)) }
+          : {}),
+      },
     });
-    return { ...saved, readOnly: true };
+    return {
+      ...saved,
+      sourceUrl: maskSourceUrl(saved.sourceUrl),
+      readOnly: true,
+    };
   }
 
   private async importEvents(calendar: Calendar, ics: string) {
@@ -100,59 +151,140 @@ export class CalendarSubscriptionService {
       throw new Error('O endereço não devolveu um calendário (.ics).');
     if (events.length > MAX_EVENTS)
       throw new Error(`O calendário tem mais de ${MAX_EVENTS} eventos.`);
-    const existing = await this.prisma.calendarEvent.findMany({
-      where: { calendarId: calendar.id, seriesId: null },
-      select: { id: true, sourceUid: true },
+    const stored = await this.prisma.calendarEvent.findMany({
+      where: { calendarId: calendar.id },
     });
-    const byUid = new Map(existing.map((event) => [event.sourceUid, event.id]));
-    for (const remote of events) {
-      const { remindedAt: _reset, ...data } = remoteToEvent(remote);
-      const id = byUid.get(remote.id);
-      const saved = id
-        ? await this.prisma.calendarEvent.update({ where: { id }, data })
-        : await this.prisma.calendarEvent.create({
-            data: {
-              ...data,
-              userId: calendar.userId,
-              calendarId: calendar.id,
-              sourceUid: remote.id,
-            },
-          });
-      await applyOverrides(this.prisma, saved, remote.overrides);
+    const mains = stored.filter((event) => !event.seriesId);
+    const overridesOf = new Map<string, CalendarEvent[]>();
+    for (const event of stored) {
+      if (!event.seriesId) continue;
+      overridesOf.set(event.seriesId, [
+        ...(overridesOf.get(event.seriesId) ?? []),
+        event,
+      ]);
     }
+    const byUid = new Map(
+      mains
+        .filter((event) => event.sourceUid)
+        .map((event) => [event.sourceUid!, event]),
+    );
     const kept = new Set(events.map((event) => event.id));
-    await this.prisma.calendarEvent.deleteMany({
-      where: {
-        calendarId: calendar.id,
-        seriesId: null,
-        id: {
-          in: existing
-            .filter((event) => !event.sourceUid || !kept.has(event.sourceUid))
-            .map((event) => event.id),
-        },
+    // Tudo ou nada: uma falha a meio deixa o calendário como estava.
+    await this.prisma.$transaction(
+      async (tx) => {
+        for (const remote of events) {
+          const { remindedAt: _reset, ...data } = remoteToEvent(remote);
+          const current = byUid.get(remote.id);
+          let seriesId: string;
+          if (!current) {
+            const created = await tx.calendarEvent.create({
+              data: {
+                ...data,
+                userId: calendar.userId,
+                calendarId: calendar.id,
+                sourceUid: remote.id,
+              },
+            });
+            seriesId = created.id;
+          } else {
+            seriesId = current.id;
+            if (
+              eventFingerprint(current, EVENT_FIELDS) !==
+              eventFingerprint(data, EVENT_FIELDS)
+            ) {
+              await tx.calendarEvent.update({
+                where: { id: current.id },
+                data,
+              });
+            }
+          }
+          await syncOverrides(
+            tx,
+            { id: seriesId, userId: calendar.userId, calendarId: calendar.id },
+            overridesOf.get(seriesId) ?? [],
+            remote.overrides,
+          );
+        }
+        const removed = mains
+          .filter((event) => !event.sourceUid || !kept.has(event.sourceUid))
+          .map((event) => event.id);
+        if (removed.length)
+          await tx.calendarEvent.deleteMany({
+            where: { calendarId: calendar.id, id: { in: removed } },
+          });
       },
-    });
+      { maxWait: 10_000, timeout: 120_000 },
+    );
   }
 }
 
-async function download(url: string): Promise<string> {
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      headers: { Accept: 'text/calendar, */*' },
-    });
-  } catch (error) {
-    throw new Error(
-      `Não foi possível ir buscar o calendário: ${error instanceof Error ? error.message : String(error)}`,
-    );
+/** Os campos de uma ocorrência mudada como se guardam (os mesmos de um evento). */
+const overrideData = (override: RemoteOverride) => {
+  const fields = remoteToEvent({
+    ...override,
+    id: '',
+    updated: override.start,
+    recurrence: null,
+    exdates: [],
+    overrides: [],
+    meetRequested: false,
+    notifyGuests: false,
+    organizer: null,
+    conferenceUrl: null,
+  });
+  return Object.fromEntries(
+    DETAIL_FIELDS.map((key) => [key, fields[key]]),
+  ) as Pick<typeof fields, (typeof DETAIL_FIELDS)[number]>;
+};
+
+/**
+ * As ocorrências mudadas de uma série ficam como as do ficheiro, só com as escritas que
+ * mudam alguma coisa; o lembrete só recomeça na ocorrência que mudou.
+ */
+async function syncOverrides(
+  tx: Prisma.TransactionClient,
+  series: { id: string; userId: string; calendarId: string },
+  existing: CalendarEvent[],
+  overrides: RemoteOverride[],
+) {
+  const byStart = new Map(
+    existing
+      .filter((event) => event.originalStart)
+      .map((event) => [event.originalStart!.toISOString(), event]),
+  );
+  const wanted = new Set(
+    overrides.map((override) => override.originalStart.toISOString()),
+  );
+  const gone = existing
+    .filter(
+      (event) =>
+        !event.originalStart || !wanted.has(event.originalStart.toISOString()),
+    )
+    .map((event) => event.id);
+  if (gone.length)
+    await tx.calendarEvent.deleteMany({ where: { id: { in: gone } } });
+  for (const override of overrides) {
+    const data = overrideData(override);
+    const current = byStart.get(override.originalStart.toISOString());
+    if (!current) {
+      await tx.calendarEvent.create({
+        data: {
+          ...data,
+          remindedAt: null,
+          userId: series.userId,
+          calendarId: series.calendarId,
+          seriesId: series.id,
+          originalStart: override.originalStart,
+        },
+      });
+    } else if (
+      eventFingerprint(current, DETAIL_FIELDS) !==
+      eventFingerprint(data, DETAIL_FIELDS)
+    ) {
+      await tx.calendarEvent.update({
+        where: { id: current.id },
+        data: { ...data, remindedAt: null },
+      });
+    }
   }
-  if (!response.ok) throw new Error(`O endereço respondeu ${response.status}.`);
-  const length = Number(response.headers.get('content-length') ?? 0);
-  if (length > MAX_BYTES)
-    throw new Error('O calendário é grande demais (>5 MB).');
-  const text = await response.text();
-  if (text.length > MAX_BYTES)
-    throw new Error('O calendário é grande demais (>5 MB).');
-  return text;
 }

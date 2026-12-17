@@ -44,6 +44,7 @@ const SYSTEM_PROMPT =
   'rejeitou. Devolves as alterações às propostas com a ferramenta submit_rule_proposals.\n' +
   'O mais importante: as regras que ele já tem mostram como ele gosta de tratar cada tipo de email. ' +
   'Antes de propores, lê as ações de cada uma (markAsRead, removeFromInbox, removeFromInboxAfterDays, ' +
+  'removeFromInboxAfterMinutes, ' +
   'removeOnlyIfRead, markAsReadOnRemove, prazos da estrela e do importante, stopProcessing, ' +
   'marcadores) e percebe o padrão: o que marca como lido logo e o que só marca ao arquivar, quanto ' +
   'tempo deixa cada tipo na caixa, onde exige que já tenha lido. Para um email parecido com o de uma ' +
@@ -64,7 +65,7 @@ const SYSTEM_PROMPT =
   '- comment: uma ou duas frases em português europeu a resumir o que decidiste e porquê — sobretudo ' +
   'quando não propões nada (ex: "os 19 emails vêm de 17 remetentes diferentes, nenhum se repete").\n' +
   '- Pensa em todas as ações, não só nos marcadores: marcar como lido, arquivar já ou ao fim de N ' +
-  'dias (removeFromInboxAfterDays), só se lido (removeOnlyIfRead), marcar como lido ao arquivar, ' +
+  'dias (removeFromInboxAfterDays) ou de 30, 60, 240 ou 360 minutos (removeFromInboxAfterMinutes), só se lido (removeOnlyIfRead), marcar como lido ao arquivar, ' +
   'mailKind BULK para a publicidade quando o mesmo remetente também manda emails da conta, e tirar ' +
   'a estrela ou o importante ao fim de N dias — sempre pelo padrão das regras dele.\n' +
   '- Condições: usa os mesmos tipos que ele usa nas regras dele — remetente (fromContains), assunto ' +

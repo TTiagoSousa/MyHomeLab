@@ -1153,198 +1153,6 @@ const appInstall = WORKFLOW_TEMPLATES.find(
   (template) => template.key === 'app-install',
 )!;
 
-/** Um ramo do "Atualizações das apps": ver → há novas? → abrir para estudo. */
-function haOpenBranch(id: string, name: string, y: number, groups: string[]) {
-  return openBranch(id, name, y, 'homeassistant', { accountId: '', groups });
-}
-
-/** O mesmo ramo no Proxmox: a versão do Proxmox VE ou os pacotes do sistema, à parte. */
-function proxmoxOpenBranch(
-  id: string,
-  name: string,
-  y: number,
-  kinds: string[],
-) {
-  return openBranch(id, name, y, 'proxmox', { serverIds: [], kinds });
-}
-
-/** O mesmo ramo no openGym: a versão nova da app. */
-function openGymOpenBranch(id: string, name: string, y: number) {
-  return openBranch(id, name, y, 'opengym', { accountId: '' });
-}
-
-/** O mesmo ramo no TREK: a versão nova da app. */
-function trekOpenBranch(id: string, name: string, y: number) {
-  return openBranch(id, name, y, 'trek', { accountId: '' });
-}
-
-/** O mesmo ramo no AdGuard: a versão nova do AdGuard Home. */
-function adguardOpenBranch(id: string, name: string, y: number) {
-  return openBranch(id, name, y, 'adguard', { accountId: '' });
-}
-
-/**
- * O mesmo ramo no Nextcloud: o próprio Nextcloud ("server") ou as apps dele ("apps"),
- * cada uma das apps na sua tarefa.
- */
-function nextcloudOpenBranch(
-  id: string,
-  name: string,
-  y: number,
-  groups: string[],
-) {
-  return openBranch(id, name, y, 'nextcloud', { accountId: '', groups });
-}
-
-/** O mesmo ramo no Forgejo: a versão nova do Forgejo. */
-function forgejoOpenBranch(id: string, name: string, y: number) {
-  return openBranch(id, name, y, 'forgejo', { accountId: '' });
-}
-
-/** O mesmo ramo no Dispatcharr: a versão nova do Dispatcharr. */
-function dispatcharrOpenBranch(id: string, name: string, y: number) {
-  return openBranch(id, name, y, 'dispatcharr', { accountId: '' });
-}
-
-/** O mesmo ramo no GamesTracker: a versão nova do GamesTracker. */
-function gameTrackerOpenBranch(id: string, name: string, y: number) {
-  return openBranch(id, name, y, 'gametracker', { accountId: '' });
-}
-
-/** O mesmo ramo no Immich: a versão nova do Immich. */
-function immichOpenBranch(id: string, name: string, y: number) {
-  return openBranch(id, name, y, 'immich', { accountId: '' });
-}
-
-/** O mesmo ramo no Stirling-PDF: a versão nova do Stirling-PDF. */
-function stirlingOpenBranch(id: string, name: string, y: number) {
-  return openBranch(id, name, y, 'stirling', { accountId: '' });
-}
-
-/** O mesmo ramo no ClickHouse: a correção nova da linha instalada. */
-function clickhouseOpenBranch(id: string, name: string, y: number) {
-  return openBranch(id, name, y, 'clickhouse', { accountId: '' });
-}
-
-/** O mesmo ramo no Nginx Proxy Manager: a versão nova do NPM. */
-function nginxOpenBranch(id: string, name: string, y: number) {
-  return openBranch(id, name, y, 'nginx', { accountId: '' });
-}
-
-/** O mesmo ramo no Coolify: a versão nova do Coolify. */
-function coolifyOpenBranch(id: string, name: string, y: number) {
-  return openBranch(id, name, y, 'coolify', { accountId: '' });
-}
-
-/** O mesmo ramo no PBS: a versão nova do Proxmox Backup Server. */
-function pbsOpenBranch(id: string, name: string, y: number) {
-  return openBranch(id, name, y, 'pbs', { accountId: '' });
-}
-
-/** O mesmo ramo no Frigate: a versão nova do Frigate. */
-function frigateOpenBranch(id: string, name: string, y: number) {
-  return openBranch(id, name, y, 'frigate', { accountId: '' });
-}
-
-/** O mesmo ramo no Jellyfin: a versão nova do Jellyfin. */
-function jellyfinOpenBranch(id: string, name: string, y: number) {
-  return openBranch(id, name, y, 'jellyfin', { accountId: '' });
-}
-
-/** O mesmo ramo no Gitea Mirror: a versão nova do Gitea Mirror. */
-function giteaMirrorOpenBranch(id: string, name: string, y: number) {
-  return openBranch(id, name, y, 'giteamirror', { accountId: '' });
-}
-
-/** Um ramo "Ver atualizações → Há novas? → Abrir para estudo" de uma app. */
-function openBranch(
-  id: string,
-  name: string,
-  y: number,
-  type:
-    | 'homeassistant'
-    | 'proxmox'
-    | 'opengym'
-    | 'trek'
-    | 'adguard'
-    | 'nextcloud'
-    | 'forgejo'
-    | 'dispatcharr'
-    | 'gametracker'
-    | 'immich'
-    | 'stirling'
-    | 'clickhouse'
-    | 'nginx'
-    | 'coolify'
-    | 'pbs'
-    | 'frigate'
-    | 'jellyfin'
-    | 'giteamirror',
-  filter: Record<string, unknown>,
-) {
-  return {
-    nodes: [
-      {
-        id: `ver${id}`,
-        x: 300,
-        y,
-        type,
-        name: `Ver atualizações · ${name}`,
-        config: { operation: 'updates.list', ...filter },
-      },
-      {
-        id: `novas${id}`,
-        x: 620,
-        y,
-        type: 'if',
-        name: `Há novas · ${name}?`,
-        config: { value: `{{ver${id}.pending}}`, op: 'gt', compare: '0' },
-      },
-      {
-        id: `abrir${id}`,
-        x: 940,
-        y,
-        type,
-        name: `Abrir para estudo · ${name}`,
-        config: { operation: 'updates.open', ...filter },
-      },
-    ],
-    edges: [
-      { from: 'quando', to: `ver${id}` },
-      { from: `ver${id}`, to: `novas${id}` },
-      { from: `novas${id}`, port: 'sim', to: `abrir${id}` },
-    ],
-  };
-}
-
-/** Um ramo por grupo das atualizações do HA e do Proxmox, cada um com as suas tarefas. */
-const haBranches = [
-  haOpenBranch('Sistema', 'sistema do HA', -440, ['system']),
-  haOpenBranch('Apps', 'apps do HA', -220, ['addons']),
-  haOpenBranch('Hacs', 'HACS', 0, ['hacs']),
-  haOpenBranch('Firmware', 'firmware', 220, ['firmware']),
-  haOpenBranch('Outras', 'outras integrações', 440, ['other']),
-  proxmoxOpenBranch('Pve', 'versão do Proxmox', 660, ['version']),
-  proxmoxOpenBranch('Pacotes', 'pacotes do Proxmox', 880, ['packages']),
-  openGymOpenBranch('OpenGym', 'openGym', 1100),
-  trekOpenBranch('Trek', 'TREK', 1320),
-  adguardOpenBranch('Adguard', 'AdGuard', 1540),
-  nextcloudOpenBranch('Nextcloud', 'Nextcloud', 1760, ['server']),
-  nextcloudOpenBranch('NextcloudApps', 'apps do Nextcloud', 1980, ['apps']),
-  forgejoOpenBranch('Forgejo', 'Forgejo', 2200),
-  dispatcharrOpenBranch('Dispatcharr', 'Dispatcharr', 2420),
-  gameTrackerOpenBranch('GameTracker', 'GamesTracker', 2640),
-  immichOpenBranch('Immich', 'Immich', 2860),
-  clickhouseOpenBranch('Clickhouse', 'ClickHouse', 3080),
-  nginxOpenBranch('Nginx', 'Nginx Proxy Manager', 3300),
-  coolifyOpenBranch('Coolify', 'Coolify', 3520),
-  pbsOpenBranch('Pbs', 'PBS', 3740),
-  stirlingOpenBranch('Stirling', 'Stirling-PDF', 3960),
-  frigateOpenBranch('Frigate', 'Frigate', 4180),
-  jellyfinOpenBranch('Jellyfin', 'Jellyfin', 4400),
-  giteaMirrorOpenBranch('GiteaMirror', 'Gitea Mirror', 4620),
-];
-
 WORKFLOW_TEMPLATES.splice(
   WORKFLOW_TEMPLATES.indexOf(appInstall) + 1,
   0,
@@ -1353,7 +1161,7 @@ WORKFLOW_TEMPLATES.splice(
     serverProject: true,
     name: 'Atualizações das apps',
     description:
-      'De 6 em 6 horas vê se há versão nova nas apps do homelab e abre as novas em Espera por estudo, no projeto do servidor, cada uma na sua tarefa, com um ramo por grupo. No Home Assistant: o sistema (Core, Supervisor e OS), as apps (add-ons), o HACS, o firmware dos dispositivos e as outras integrações. No Proxmox: a versão nova do Proxmox VE e os pacotes do sistema (o kernel e o resto do Debian), cada um à parte. No openGym, no TREK e no AdGuard: a versão nova da app. No Nextcloud: a versão nova do próprio Nextcloud e, à parte, cada app dele (Calendar, Tasks…) com versão nova na App Store, cada uma na sua tarefa. No Forgejo: a versão nova do Forgejo. No Dispatcharr: a versão nova do Dispatcharr. No GamesTracker: a versão nova do GamesTracker. No Immich: a versão nova do Immich. No ClickHouse: a correção nova da linha instalada (mudar de linha fica para o estudo). No Nginx Proxy Manager: a versão nova do NPM. No Coolify: a versão nova do Coolify. No PBS: a versão nova do Proxmox Backup Server. No Stirling-PDF: a versão nova do Stirling-PDF. No Frigate: a versão nova do Frigate. No Jellyfin: a versão nova do Jellyfin. No Gitea Mirror: a versão nova do Gitea Mirror. Não instala nada: o estudo é do workflow "Estudar as atualizações".',
+      'De 6 em 6 horas vê se há versão nova em todas as apps ligadas (no Home Assistant também o sistema, os add-ons, o HACS, o firmware e as integrações; no Nextcloud também as apps dele) e abre as novas em Espera por estudo, no projeto do servidor, cada uma na sua tarefa. Uma app que falhe (desligada, token recusado, sem resposta) não pára as outras: o erro fica no resumo do passo. Depois vê o Proxmox: a versão nova do Proxmox VE e os pacotes do sistema, cada um à parte. As apps que ligares depois entram sozinhas, sem mexer no desenho. Não instala nada: o estudo é do workflow "Estudar as atualizações".',
     nodes: [
       {
         id: 'quando',
@@ -1363,9 +1171,53 @@ WORKFLOW_TEMPLATES.splice(
         name: 'De 6 em 6 horas',
         config: { mode: 'interval', everyMinutes: 360 },
       },
-      ...haBranches.flatMap((branch) => branch.nodes),
+      {
+        id: 'abrirApps',
+        x: 320,
+        y: 0,
+        type: 'update',
+        name: 'Abrir as novas · todas as apps',
+        config: {
+          operation: 'update.open',
+          target: 'apps',
+          serverIds: [],
+          accountIds: [],
+          providers: [],
+          parts: ['app', 'system', 'addons', 'hacs', 'firmware', 'other', 'apps'],
+        },
+      },
+      {
+        id: 'verProxmox',
+        x: 640,
+        y: 0,
+        type: 'proxmox',
+        name: 'Ver atualizações · Proxmox',
+        config: { operation: 'updates.list', serverIds: [], kinds: [] },
+      },
+      {
+        id: 'novasProxmox',
+        x: 960,
+        y: 0,
+        type: 'if',
+        name: 'Há novas no Proxmox?',
+        config: { value: '{{verProxmox.pending}}', op: 'gt', compare: '0' },
+      },
+      {
+        id: 'abrirProxmox',
+        x: 1280,
+        y: 0,
+        type: 'proxmox',
+        name: 'Abrir para estudo · Proxmox',
+        config: { operation: 'updates.open', serverIds: [], kinds: [] },
+      },
     ],
-    edges: haBranches.flatMap((branch) => branch.edges),
+    edges: [
+      // As apps primeiro: o passo não falha por uma app, por isso o Proxmox corre sempre.
+      { from: 'quando', to: 'abrirApps' },
+      { from: 'abrirApps', to: 'verProxmox' },
+      { from: 'verProxmox', to: 'novasProxmox' },
+      { from: 'novasProxmox', port: 'sim', to: 'abrirProxmox' },
+    ],
   },
   {
     key: 'updates-study',
@@ -1395,9 +1247,17 @@ WORKFLOW_TEMPLATES.splice(
         },
       },
       {
+        id: 'haTrabalho',
+        x: 440,
+        y: -160,
+        type: 'update',
+        name: 'Há alguma na coluna?',
+        config: { operation: 'update.hasMore', stateKey: 'study' },
+      },
+      {
         id: 'rever',
         x: 580,
-        y: -160,
+        y: -320,
         type: 'agent',
         name: 'Agente: rever a lista',
         config: {
@@ -1484,9 +1344,11 @@ WORKFLOW_TEMPLATES.splice(
       },
     ],
     edges: [
-      // Na primeira volta o agente vê a lista inteira: cancela as que não vale a pena estudar e põe no topo a primeira.
+      // Na primeira volta, se houver alguma na coluna, o agente vê a lista inteira: cancela as que não vale a pena estudar e põe no topo a primeira.
       { from: 'quando', to: 'primeira' },
-      { from: 'primeira', port: 'sim', to: 'rever' },
+      { from: 'primeira', port: 'sim', to: 'haTrabalho' },
+      { from: 'haTrabalho', port: 'sim', to: 'rever' },
+      { from: 'haTrabalho', port: 'nao', to: 'nada' },
       { from: 'primeira', port: 'nao', to: 'pegar' },
       { from: 'rever', to: 'pegar' },
       { from: 'pegar', port: 'nada', to: 'nada' },

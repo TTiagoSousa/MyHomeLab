@@ -127,6 +127,12 @@ export const RULE_FIELDS_SCHEMA = {
     type: 'integer' as const,
     description: 'Arquivar só ao fim de N dias. Omite para arquivar já.',
   },
+  removeFromInboxAfterMinutes: {
+    type: 'integer' as const,
+    enum: [30, 60, 240, 360],
+    description:
+      'Arquivar só quando o email já tem 30 min, 1 h (60), 4 h (240) ou 6 h (360). Ganha aos dias; omite para arquivar já.',
+  },
   removeOnlyIfRead: {
     type: 'boolean' as const,
     description: 'Só arquivar se o email já estiver lido.',

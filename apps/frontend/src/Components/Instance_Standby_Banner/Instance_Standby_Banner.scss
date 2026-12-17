@@ -1,0 +1,65 @@
+.Instance_Standby_Banner{
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  z-index: 900;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 10px 12px 10px 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--danger-color);
+  border-radius: var(--border-radius);
+  background-color: var(--cards-background);
+  box-shadow: var(--card-box-shadow);
+  color: var(--text-main);
+
+  .Instance_Standby_Banner_Dot{
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--danger-color);
+  }
+
+  .Instance_Standby_Banner_Text{
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    font-size: 12.5px;
+    line-height: 1.4;
+
+    strong{
+      font-size: 13px;
+      color: var(--danger-color);
+    }
+  }
+
+  button{
+    flex: none;
+    padding: 6px 12px;
+    border: 1px solid var(--danger-color);
+    border-radius: var(--ctrl-radius);
+    background: transparent;
+    color: var(--text-main);
+    font: inherit;
+    font-size: 12.5px;
+    cursor: pointer;
+  }
+
+  button:hover{
+    background: var(--danger-color);
+    color: #fff;
+  }
+}
+
+@media (max-width: 700px){
+  .Instance_Standby_Banner{
+    bottom: 8px;
+    flex-wrap: wrap;
+  }
+}

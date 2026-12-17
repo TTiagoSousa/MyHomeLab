@@ -1,4 +1,3 @@
-import { WORKFLOW_TEMPLATES } from '../workflow.templates';
 import { isWriteNode } from '../workflow.types';
 import { NodeContext } from './nodeContext';
 import { runOpenGym } from './runOpenGym';
@@ -147,20 +146,5 @@ describe('openGym', () => {
       expect(isWriteNode({ type: 'opengym', config: { operation } })).toBe(
         false,
       );
-  });
-
-  it('o modelo "Atualizações das apps" tem um ramo do openGym', () => {
-    const template = WORKFLOW_TEMPLATES.find(
-      (item) => item.key === 'apps-updates',
-    )!;
-    expect(
-      template.nodes
-        .filter((node) => node.type === 'opengym')
-        .map((node) => node.config),
-    ).toEqual([
-      { operation: 'updates.list', accountId: '' },
-      { operation: 'updates.open', accountId: '' },
-    ]);
-    expect(template.edges).toContainEqual({ from: 'quando', to: 'verOpenGym' });
   });
 });

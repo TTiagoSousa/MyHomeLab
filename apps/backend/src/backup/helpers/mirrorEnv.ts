@@ -2,8 +2,14 @@
  * O .env que vai no backup (espelho): tudo menos a ligação desta máquina (base de
  * dados, host e porta) e as variáveis que mudam a forma como a shell ou o Node correm
  * (o restore.sh, como root, lê o .env com `source`). A mesma lista está no restore.sh.
+ * O INSTANCE_STANDBY_SINCE também fica: é desta máquina (o restore.sh escreve o seu).
  */
-export const INSTALL_ENV_KEYS = ['DATABASE_URL', 'HOST', 'PORT'] as const;
+export const INSTALL_ENV_KEYS = [
+  'DATABASE_URL',
+  'HOST',
+  'PORT',
+  'INSTANCE_STANDBY_SINCE',
+] as const;
 
 const UNSAFE_KEYS = new Set([
   'PATH',

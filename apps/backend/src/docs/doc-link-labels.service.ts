@@ -3,6 +3,7 @@ import { Cron } from '@nestjs/schedule';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { DocLinkType } from 'src/generated/prisma/client/client';
 import { accountLinkLabel } from './docs.service';
+import { instanceActive } from 'src/instance/instanceMode';
 
 /**
  * O nome de uma ligação fica o do momento em que se ligou: de hora a hora acerta-se com
@@ -17,6 +18,7 @@ export class DocLinkLabelsService {
 
   @Cron('0 7 * * * *', { name: 'Nomes das ligações dos documentos' })
   async relabelAll() {
+    if (!instanceActive()) return;
     try {
       const users = await this.prisma.user.findMany({ select: { id: true } });
       for (const user of users) await this.relabel(user.id);

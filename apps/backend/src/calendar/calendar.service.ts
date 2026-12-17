@@ -23,6 +23,7 @@ import {
 } from './dto/calendar.dto';
 import { cleanRecurrence, occurrencesBetween } from './helpers/recurrence';
 import { eventTimes } from './helpers/eventTimes';
+import { maskSourceUrl, sealSourceUrl } from './helpers/subscriptionSource';
 import { CalendarSyncService } from 'src/calendar-sync/calendar-sync.service';
 import type { CalendarEventColor } from '@myhomelab/shared';
 
@@ -83,6 +84,7 @@ export class CalendarService {
       ...calendar,
       eventCount: _count.events,
       synced: _count.syncLinks > 0,
+      sourceUrl: maskSourceUrl(calendar.sourceUrl),
       readOnly: Boolean(calendar.sourceUrl),
     }));
   }
@@ -111,7 +113,7 @@ export class CalendarService {
         ? (await this.parentFor(userId, input.parentId, id)).id
         : null;
     }
-    return this.prisma.calendar.update({
+    const saved = await this.prisma.calendar.update({
       where: { id },
       data: {
         name,
@@ -119,10 +121,14 @@ export class CalendarService {
         position: input.position,
         parentId,
         ...(input.sourceUrl !== undefined && calendar.sourceUrl
-          ? { sourceUrl: subscriptionUrl(input.sourceUrl), fetchedAt: null }
+          ? {
+              sourceUrl: sealSourceUrl(subscriptionUrl(input.sourceUrl)),
+              fetchedAt: null,
+            }
           : {}),
       },
     });
+    return { ...saved, sourceUrl: maskSourceUrl(saved.sourceUrl) };
   }
 
   /** Apaga o calendário e os eventos; se está sincronizado, apaga-o também nas contas. */

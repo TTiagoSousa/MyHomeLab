@@ -238,17 +238,7 @@ describe('ClickHouse', () => {
     });
   });
 
-  it('os modelos: o ramo nas atualizações e o Atualizar o ClickHouse', () => {
-    const updates = WORKFLOW_TEMPLATES.find(
-      (item) => item.key === 'apps-updates',
-    )!;
-    expect(
-      updates.nodes.find((node) => node.id === 'abrirClickhouse'),
-    ).toMatchObject({
-      type: 'clickhouse',
-      y: 3080,
-      config: { operation: 'updates.open', accountId: '' },
-    });
+  it('o modelo Atualizar o ClickHouse', () => {
     const install = WORKFLOW_TEMPLATES.find(
       (item) => item.key === 'clickhouse-install',
     )!;

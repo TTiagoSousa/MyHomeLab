@@ -1,4 +1,3 @@
-import { WORKFLOW_TEMPLATES } from '../workflow.templates';
 import { isWriteNode } from '../workflow.types';
 import { NodeContext } from './nodeContext';
 import { runTrek } from './runTrek';
@@ -114,20 +113,5 @@ describe('TREK', () => {
       expect(isWriteNode({ type: 'trek', config: { operation } })).toBe(true);
     for (const operation of ['trips.list', 'tool.read', 'updates.list'])
       expect(isWriteNode({ type: 'trek', config: { operation } })).toBe(false);
-  });
-
-  it('o modelo "Atualizações das apps" tem um ramo do TREK', () => {
-    const template = WORKFLOW_TEMPLATES.find(
-      (item) => item.key === 'apps-updates',
-    )!;
-    expect(
-      template.nodes
-        .filter((node) => node.type === 'trek')
-        .map((node) => node.config),
-    ).toEqual([
-      { operation: 'updates.list', accountId: '' },
-      { operation: 'updates.open', accountId: '' },
-    ]);
-    expect(template.edges).toContainEqual({ from: 'quando', to: 'verTrek' });
   });
 });

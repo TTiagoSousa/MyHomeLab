@@ -1,0 +1,47 @@
+.Server_Modal_Overlay .Server_Modal.Instance_Activate_Modal{
+  width: 520px;
+  height: min(520px, calc(100vh - 32px));
+  overflow: hidden;
+
+  .Server_Modal_Mark.danger{
+    border-color: var(--danger-color);
+    background: var(--danger-color);
+    color: #fff;
+  }
+
+  .Instance_Activate_Body{
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+  }
+
+  .Instance_Activate_Warning{
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--danger-color);
+    border-radius: var(--ctrl-radius);
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--danger-color);
+  }
+
+  .Instance_Activate_List{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 16px;
+    margin: 0;
+    padding-left: 18px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--text-soft);
+  }
+}
+
+@media (max-width: 560px){
+  .Server_Modal_Overlay .Server_Modal.Instance_Activate_Modal .Instance_Activate_List{
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

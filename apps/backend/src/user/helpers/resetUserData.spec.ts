@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpStatus,
 } from '@nestjs/common';
 import { resetUserData, type ResetDeps } from './resetUserData';
 import type { PrismaUserResetRepository } from '../repositories/prisma/prisma-user-reset-repository';
@@ -24,10 +25,14 @@ const repository = (running: string[] = []) => {
   };
 };
 
-const deps = (ok = true): ResetDeps & { dropped: string[] } => {
+const deps = (
+  ok = true,
+  live: string[] = [],
+): ResetDeps & { dropped: string[] } => {
   const dropped: string[] = [];
   return {
     dropped,
+    liveWork: () => Promise.resolve(live),
     compare: () => Promise.resolve(ok),
     dropSession: (id) => {
       dropped.push(id);
@@ -69,6 +74,42 @@ describe('resetUserData', () => {
         'Ainda está a correr: o workflow "Ping". Espera que acabe e tenta outra vez.',
       ),
     );
+    expect(raw.wipe).not.toHaveBeenCalled();
+  });
+
+  it('com uma conversa ou um backup a correr também recusa', async () => {
+    const { repo, raw } = repository();
+    await expect(
+      resetUserData(
+        'u',
+        { confirm: 'APAGAR', password: 'x' },
+        repo,
+        deps(true, ['uma conversa do Jarvis', 'um backup']),
+      ),
+    ).rejects.toThrow('uma conversa do Jarvis, um backup');
+    expect(raw.wipe).not.toHaveBeenCalled();
+  });
+
+  it('5 palavras-passe erradas bloqueiam o reset, mesmo com a certa', async () => {
+    const { repo, raw } = repository();
+    for (let i = 0; i < 5; i += 1) {
+      await expect(
+        resetUserData(
+          'guess',
+          { confirm: 'APAGAR', password: 'x' },
+          repo,
+          deps(false),
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    }
+    await expect(
+      resetUserData(
+        'guess',
+        { confirm: 'APAGAR', password: 'x' },
+        repo,
+        deps(true),
+      ),
+    ).rejects.toMatchObject({ status: HttpStatus.TOO_MANY_REQUESTS });
     expect(raw.wipe).not.toHaveBeenCalled();
   });
 

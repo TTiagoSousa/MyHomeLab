@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
 import { DiskHealthService } from './disk-health.service';
+import { instanceActive } from 'src/instance/instanceMode';
 
 /**
  * De hora a hora lê os discos de todos os servidores. A leitura do dia vai
@@ -20,6 +21,7 @@ export class DiskHealthScheduler implements OnApplicationBootstrap {
 
   @Interval(60 * 60_000)
   async checkDisks(): Promise<void> {
+    if (!instanceActive()) return;
     if (this.checking) return;
     this.checking = true;
     try {

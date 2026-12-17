@@ -3,6 +3,7 @@ import { BoardService } from './board.service';
 const setup = (
   byTask: Record<string, unknown>[],
   byDueDate: Record<string, unknown>[],
+  recentTimerMoves: string[] = [],
 ) => {
   const prisma = {
     boardTask: {
@@ -13,7 +14,13 @@ const setup = (
       update: jest.fn().mockResolvedValue({}),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
-    boardTaskActivity: { create: jest.fn().mockResolvedValue({}) },
+    boardTaskActivity: {
+      create: jest.fn().mockResolvedValue({}),
+      findMany: jest
+        .fn()
+        .mockResolvedValue(recentTimerMoves.map((taskId) => ({ taskId }))),
+    },
+    boardState: { findMany: jest.fn() },
   };
   const board = new BoardService(prisma as never, {} as never, {} as never);
   const updateTask = jest
@@ -62,6 +69,51 @@ describe('Timers das tarefas', () => {
       where: { id: 't1' },
       data: { timerAt: null, timerStateId: null, timerBy: null },
     });
+  });
+
+  it('uma tarefa movida por um timer há pouco não volta a ser movida', async () => {
+    const { board, updateTask } = setup(
+      [],
+      [
+        { id: 't1', userId: 'u1', stateId: 'b', state: { timerStateId: 'a' } },
+        { id: 't2', userId: 'u1', stateId: 'b', state: { timerStateId: 'a' } },
+      ],
+      ['t1'],
+    );
+    await expect(board.runTimers(new Date())).resolves.toBe(1);
+    expect(updateTask).toHaveBeenCalledTimes(1);
+    expect(updateTask).toHaveBeenCalledWith(
+      'u1',
+      't2',
+      { stateId: 'a' },
+      'MyHomeLab',
+    );
+  });
+
+  it('recusa um timer de coluna que feche um ciclo na data de fim', async () => {
+    const { board, prisma } = setup([], []);
+    prisma.boardState.findMany.mockResolvedValue([
+      { id: 'a', name: 'A', timerStateId: null, timerDays: null },
+      { id: 'b', name: 'B', timerStateId: 'a', timerDays: null },
+    ]);
+    const internal = board as unknown as {
+      refuseTimerLoop: (
+        stateId: string,
+        projectId: string,
+        next: { timerStateId?: string | null; timerDays?: number | null },
+      ) => Promise<void>;
+    };
+    const refuse = (
+      stateId: string,
+      projectId: string,
+      next: { timerStateId?: string | null; timerDays?: number | null },
+    ) => internal.refuseTimerLoop(stateId, projectId, next);
+    await expect(
+      refuse('a', 'p1', { timerStateId: 'b', timerDays: null }),
+    ).rejects.toThrow('A → B → A');
+    await expect(
+      refuse('a', 'p1', { timerStateId: 'b', timerDays: 3 }),
+    ).resolves.toBeUndefined();
   });
 
   it('se a mudança falha, o timer cai e as outras seguem', async () => {

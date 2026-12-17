@@ -209,13 +209,9 @@ describe('PBS', () => {
     });
   });
 
-  it('o modelo de instalação e o ramo nas atualizações das apps', () => {
+  it('o modelo de instalação', () => {
     expect(WORKFLOW_TEMPLATES.some((item) => item.key === 'pbs-install')).toBe(
       true,
     );
-    const apps = WORKFLOW_TEMPLATES.find((item) =>
-      item.nodes.some((node) => node.id === 'verPbs'),
-    );
-    expect(apps).toBeDefined();
   });
 });

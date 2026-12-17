@@ -66,6 +66,14 @@ const REPEATS = ['DAILY', 'WEEKLY', 'MONTHLY', 'ONCE'];
 const WEEKDAYS = ['1', '2', '3', '4', '5', '6', '7'];
 const SCOPES = ['today', 'unread', 'inbox', 'query'];
 const UNITS = ['minutes', 'hours', 'days'];
+const LATE_LIMITS = [
+  { value: '30', key: 'm30' },
+  { value: '60', key: 'm60' },
+  { value: '180', key: 'm180' },
+  { value: '720', key: 'm720' },
+  { value: '0', key: 'always' },
+];
+const ON_FAIL = ['stop', 'continue'];
 const BOARD_OPS = ['task.create', 'task.move', 'task.timer'];
 const CALENDAR_OPS = ['event.create', 'events.list', 'event.delete'];
 const CALENDAR_REPEATS = ['', 'DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'];
@@ -270,6 +278,11 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
           {config.repeat === 'MONTHLY' && (
             <Field label={t('panel.trigger.monthDay')} id={field('monthDay')}>
               {numberInput('monthDay', 1, 1, 31)}
+            </Field>
+          )}
+          {config.repeat !== 'ONCE' && (
+            <Field label={t('panel.trigger.maxLate')} hint={t('panel.trigger.maxLateHint')}>
+              <Global_Dropdown value={config.maxLateMinutes === undefined ? '30' : String(config.maxLateMinutes)} onChange={(value) => set({ maxLateMinutes: Number(value) })} options={LATE_LIMITS.map((limit) => ({ value: limit.value, label: t(`panel.trigger.maxLateOptions.${limit.key}`) }))} />
             </Field>
           )}
         </>
@@ -1452,6 +1465,11 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
             {numberInput('timeoutMinutes', defaultTimeout(node.type), 1, 120)}
           </Field>
         </div>
+      )}
+      {node.type !== 'trigger' && node.type !== 'stop' && (
+        <Field label={t('panel.onFail')} hint={t('panel.onFailHint')}>
+          <Global_Dropdown value={text('onFail') || 'stop'} onChange={(onFail) => set({ onFail })} options={ON_FAIL.map((value) => ({ value, label: t(value === 'continue' ? 'panel.onFailContinue' : 'panel.onFailStop') }))} />
+        </Field>
       )}
       <Field label={t('panel.note')} hint={t('panel.noteHint')} id={field('note')}>
         <textarea id={field('note')} className='Workflow_Text' rows={2} value={node.note} onChange={(event) => onChange({ ...node, note: event.target.value })} />

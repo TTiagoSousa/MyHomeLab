@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
 import { ConnectedAccountService } from './connected-account.service';
+import { instanceActive } from 'src/instance/instanceMode';
 
 /**
  * De 6 em 6 horas (e um minuto depois de arrancar) vê se as apps ligadas que
@@ -22,6 +23,7 @@ export class ConnectedAccountScheduler implements OnApplicationBootstrap {
   /** Os routers TP-Link desligados voltam a ligar sozinhos (cada um de 5 em 5 minutos). */
   @Interval(60_000)
   async reconnectRouters(): Promise<void> {
+    if (!instanceActive()) return;
     // Um router lento a responder não deixa a volta seguinte começar por cima.
     if (this.reconnecting) return;
     this.reconnecting = true;
@@ -38,6 +40,7 @@ export class ConnectedAccountScheduler implements OnApplicationBootstrap {
 
   @Interval(6 * 60 * 60_000)
   async checkVersions(): Promise<void> {
+    if (!instanceActive()) return;
     if (this.checking) return;
     this.checking = true;
     try {

@@ -60,6 +60,14 @@ export function runningTurn(conversationId: string): ChatTurn | null {
   return running.get(conversationId) ?? null;
 }
 
+/** Se ele tem alguma volta do chat a correr, em qualquer conversa. */
+export function userHasRunningTurn(userId: string): boolean {
+  for (const turn of running.values()) {
+    if (turn.userId === userId) return true;
+  }
+  return false;
+}
+
 /**
  * Começa uma volta na conversa. Null quando já há uma a correr (a mensagem nova não
  * entra). O fim é com `finishTurn`, sempre.

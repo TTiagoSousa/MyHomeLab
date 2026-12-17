@@ -11,7 +11,9 @@ export function describeStatus(update: UpdateWithAccount): string {
   return [
     `${updateLabel(update)} ${update.fromVersion} → ${update.toVersion}: ${update.status}` +
       (update.boardTaskKey ? ` (tarefa ${update.boardTaskKey})` : ''),
-    vmid != null ? `Máquina: CT/VM ${vmid} (o guest do pbs_backups).` : null,
+    vmid != null
+      ? `Máquina: CT/VM ${vmid} (chama o pbs_backups com update, que dá também o servidor certo).`
+      : null,
     update.risk
       ? `Risco: ${RISK[update.risk as keyof typeof RISK] ?? update.risk}. ${update.recommendation ?? ''}`
       : null,

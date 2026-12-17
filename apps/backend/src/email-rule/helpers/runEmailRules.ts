@@ -22,6 +22,7 @@ import { RunScope } from '../dto/run-email-rule.dto';
 import { EmailRuleWithLabelPaths } from '../repositories/email-rule-repository';
 import { isSafePattern, MAX_INPUT_LENGTH } from './assertSafePatterns';
 import { ruleHasAction } from './ruleHasAction';
+import { inboxRetentionQuery } from './inboxRetention';
 
 const MAX_MESSAGES_PER_RULE = 200;
 
@@ -442,11 +443,7 @@ async function runEmailRulesNow(
       const sweep = { halted: haltedMessageIds, stopRules: [...stopRules] };
 
       if (rule.removeFromInbox) {
-        let extra = 'in:inbox';
-        if (rule.removeFromInboxAfterDays != null) {
-          extra += ` older_than:${rule.removeFromInboxAfterDays}d`;
-        }
-        if (rule.removeOnlyIfRead) extra += ' is:read';
+        const extra = inboxRetentionQuery(rule);
 
         // Arquivar e marcar como lido são a mesma modificação na mensagem, por isso
         // vão na mesma chamada em vez de uma segunda passagem pelo Gmail.

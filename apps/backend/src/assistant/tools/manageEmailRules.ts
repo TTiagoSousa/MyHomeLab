@@ -8,6 +8,7 @@ import { parseEmailRuleInput } from 'src/email-rule/helpers/parseEmailRuleInput'
 import { CreateEmailRuleDto } from 'src/email-rule/dto/create-email-rule.dto';
 import { UpdateEmailRuleDto } from 'src/email-rule/dto/update-email-rule.dto';
 import { ConnectionProvider } from 'src/generated/prisma/client/client';
+import { archiveDelayText } from 'src/email-rule/helpers/inboxRetention';
 
 /**
  * As ferramentas de regras falam por email da conta, não por id — o agente nunca vê
@@ -58,6 +59,8 @@ export function describeRule(rule: {
   markAsImportant: boolean;
   markAsStarred: boolean;
   removeFromInbox: boolean;
+  removeFromInboxAfterDays?: number | null;
+  removeFromInboxAfterMinutes?: number | null;
   labelPaths: { path: string; labelMode: string }[];
 }): string {
   const conditions: string[] = [];
@@ -81,7 +84,13 @@ export function describeRule(rule: {
   if (rule.markAsRead) actions.push('marcar como lido');
   if (rule.markAsImportant) actions.push('marcar importante');
   if (rule.markAsStarred) actions.push('marcar com estrela');
-  if (rule.removeFromInbox) actions.push('arquivar');
+  if (rule.removeFromInbox)
+    actions.push(
+      `arquivar ${archiveDelayText({
+        removeFromInboxAfterDays: rule.removeFromInboxAfterDays ?? null,
+        removeFromInboxAfterMinutes: rule.removeFromInboxAfterMinutes ?? null,
+      })}`.trim(),
+    );
 
   return (
     `"${rule.name}"${rule.isActive ? '' : ' (inativa)'} — ` +

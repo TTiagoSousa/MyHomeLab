@@ -22,11 +22,14 @@ under `/api/…` and strips the prefix before proxying.
   SHA-256 hash is stored; the token is shown once. A `READ` token only passes `GET`/`HEAD`;
   a `FULL` token does what the user does on the site, except `/api-tokens`, `/backups/instance`
   and `/system/update` (always refused, whatever the case or encoding of the path) and writes
-  under `/auth` and `/user`. Tokens may expire (1–365 days) and are
+  under `/auth`, `/user` and `/instance`. Tokens may expire (1–365 days) and are
   revoked from the same card. Routes marked **JWT** accept either.
 - **Login throttle**: 5 failed logins per client IP and username in 15 minutes, or 30 per
   username from any IP in 5 minutes, return **429**. Behind a reverse proxy set
   `TRUSTED_PROXIES` so the client IP is the real one (see [deployment](deployment.md)).
+- **Request rate limit**: every client IP gets 1200 requests per minute, and 20 per minute on
+  `/auth/login` and `/auth/register`; above that the API answers **429** with `Retry-After`.
+  `/internal/*` (the local Claude Code bridge) is not counted.
 - **Guards**: unless noted, every route requires a valid session (**JWT**). Routes marked
   **ADMIN** also require the admin role. Routes marked **public** need no session.
 - **Ownership**: resources belong to a user; another user's resource returns **404**.
@@ -103,7 +106,7 @@ Nodes: `{ id, kind (internet|router|extender|switch|server|guest|app|device|cust
 | GET | `/user` | ADMIN | List users |
 | POST | `/user` | ADMIN | Create a user (public registration is closed after the first) |
 | GET | `/user/me/reset` | JWT | What "Reset everything" would delete (counts) |
-| POST | `/user/me/reset` | JWT (session only) | "Reset everything": `{ confirm: "APAGAR", password }` deletes all of the caller's data and keeps only the account (same id, password and session); 403 on a wrong password, 409 while one of their updates, schedules or workflows is running. External services are not touched |
+| POST | `/user/me/reset` | JWT (session only) | "Reset everything": `{ confirm: "APAGAR", password }` deletes all of the caller's data and keeps only the account (same id, password and session); 403 on a wrong password, 429 after 5 wrong passwords in 15 minutes, 409 while one of their updates, schedules, workflows, backups, chat turns or calendar/task syncs is running. External services are not touched |
 
 ## Service catalogue · `/category`, `/service`
 
@@ -213,7 +216,7 @@ Nodes: `{ id, kind (internet|router|extender|switch|server|guest|app|device|cust
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `…/email-rule` | Create a rule (conditions + actions) |
+| POST | `…/email-rule` | Create a rule (conditions + actions). Archiving can wait: `removeFromInboxAfterMinutes` (30, 60, 240 or 360; wins over `removeFromInboxAfterDays`) only archives emails already that old, checked on every run with Gmail `before:<epoch seconds>` |
 | GET | `…/email-rule` | List the account's rules |
 | POST | `…/email-rule/run` | Run the rules now (`scope` `INBOX` or `ALL`); to run them on a schedule, a workflow with a Gmail **Run the rules** step (`rules.run`; there is a ready-made template) |
 | POST | `…/email-rule/preview` | Test conditions without saving (body = a rule): how many emails from the last 90 days match (`count`, `capped` at 100, `matchesEverything`) and three `samples` (`from`, `subject`, `receivedAt`, `inInbox`); changes nothing |
@@ -545,7 +548,7 @@ reads: without it, every account.
 | GET | `/mail/:accountId/threads/:threadId` | The whole conversation: each message with headers, text, HTML and attachments. Opening marks it read (`?markRead=false` does not) |
 | GET | `/mail/:accountId/messages/:messageId/attachments/:attachmentId` | An attachment (`?filename=&mimeType=`); images and PDF open inline, anything else downloads (`nosniff`) |
 | POST | `/mail/modify` | `{ threads: [{ accountId, threadId }], action, addLabelIds?, removeLabelIds? }` — `archive`, `inbox`, `read`, `unread`, `star`, `unstar`, `trash`, `untrash` (Gmail trash, 30 days, never deleted for good), `spam`, `notSpam`, `labels`. Returns `{ changed, failed }` |
-| POST | `/mail/:accountId/send` | Multipart: `to`, `cc?`, `bcc?`, `subject`, `text`, `replyToMessageId?` (same conversation, with `In-Reply-To`/`References`), `forwardMessageId?` + `forwardAttachments?`, and the files in `files` (up to 20, 25 MB in total). Sent with Gmail's multipart upload; `From` is always the account |
+| POST | `/mail/:accountId/send` | Multipart: `to`, `cc?`, `bcc?`, `subject`, `text`, `replyToMessageId?` (same conversation, with `In-Reply-To`/`References`), `forwardMessageId?` + `forwardAttachments?`, and the files in `files` (up to 20, 25 MB in total; a larger request is refused with 413 before the files are read). Sent with Gmail's multipart upload; `From` is always the account |
 | POST | `/mail/:accountId/labels` | Create a label (`name`, `color?` from Gmail's palette) |
 | PATCH | `/mail/:accountId/labels/:labelId` | Rename or recolour a label |
 | DELETE | `/mail/:accountId/labels/:labelId` | Delete a label (the emails stay) |
@@ -605,6 +608,19 @@ send data to Anthropic using the user's own AI session and return 412 without on
 | GET | `/system/update/status` | Progress of the running/last update, with the log tail |
 
 There is no route to downgrade: database migrations are not reversible.
+
+## Instance mode · `/instance`
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| GET | `/instance` | JWT | `{ standby, restoredAt }` — whether this instance is on standby (the banner at the bottom of the site) |
+| PATCH | `/instance` | ADMIN (session only) | `{ standby: boolean, confirm?: boolean }` — put on standby, or turn on (`confirm: true` required, 400 without it) |
+
+On standby nothing runs on its own: every scheduler (workflows and their Gmail triggers, agent
+schedules, update installs and checks, calendar/.ics/task syncs, reminders, summaries, app
+backups, service/disk monitoring, memory jobs, …) skips its turn, and the start-up recovery of
+interrupted workflows, schedules and updates waits until the instance is turned on. A restored
+backup starts on standby (see [deployment](./deployment.md)).
 
 ## Android app · `/app`
 

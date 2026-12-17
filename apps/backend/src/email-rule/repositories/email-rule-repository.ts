@@ -33,6 +33,7 @@ export interface EmailRuleFields {
   stopProcessing: boolean;
   removeFromInbox: boolean;
   removeFromInboxAfterDays: number | null;
+  removeFromInboxAfterMinutes: number | null;
   removeOnlyIfRead: boolean;
   markAsReadOnRemove: boolean;
   starredExpiresAfterDays: number | null;

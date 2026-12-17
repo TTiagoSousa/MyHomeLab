@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import type { Rule_Form } from './ruleForm';
+import { timingMinutes, type Rule_Form } from './ruleForm';
 
 const quoted = (values: string[]) => values.map((value) => `"${value}"`).join(', ');
 
@@ -22,9 +22,11 @@ export const ruleSummary = (form: Rule_Form, t: TFunction): string => {
   const actions = [
     paths.length ? t('summary.labels', { count: paths.length, values: paths.join(', ') }) : null,
     form.removeFromInbox
-      ? form.inboxTiming === 'after_days' && form.removeAfterDays.trim()
-        ? t('summary.archiveAfter', { days: form.removeAfterDays.trim() })
-        : t('summary.archive')
+      ? timingMinutes(form.inboxTiming) !== null
+        ? t('summary.archiveAfterTime', { time: t(`summary.archiveTimes.${form.inboxTiming}`) })
+        : form.inboxTiming === 'after_days' && form.removeAfterDays.trim()
+          ? t('summary.archiveAfter', { days: form.removeAfterDays.trim() })
+          : t('summary.archive')
       : null,
     form.markAsRead ? t('summary.read') : null,
     form.markAsImportant ? t('summary.important') : null,

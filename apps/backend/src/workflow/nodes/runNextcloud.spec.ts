@@ -180,23 +180,7 @@ describe('Nextcloud', () => {
       );
   });
 
-  it('os modelos: o servidor e as apps em ramos à parte, e a instalação de cada parte', () => {
-    const updates = WORKFLOW_TEMPLATES.find(
-      (item) => item.key === 'apps-updates',
-    )!;
-    const node = (id: string) => updates.nodes.find((item) => item.id === id)!;
-    expect(updates.edges).toContainEqual({
-      from: 'quando',
-      to: 'verNextcloud',
-    });
-    expect(node('abrirNextcloud')).toMatchObject({
-      type: 'nextcloud',
-      config: { operation: 'updates.open', groups: ['server'] },
-    });
-    expect(node('abrirNextcloudApps')).toMatchObject({
-      type: 'nextcloud',
-      config: { operation: 'updates.open', groups: ['apps'] },
-    });
+  it('os modelos: a instalação do servidor e das apps, cada parte à parte', () => {
     for (const [key, parts] of [
       ['nextcloud-install', ['app']],
       ['nextcloud-apps-install', ['apps']],

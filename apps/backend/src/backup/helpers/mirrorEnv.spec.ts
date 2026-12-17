@@ -13,6 +13,7 @@ describe('espelho do backup', () => {
         'PORT=3100',
         'HOST=127.0.0.1',
         'DATABASE_URL="postgresql://a:b@localhost/x"',
+        'INSTANCE_STANDBY_SINCE=2026-12-17T18:00:00Z',
         'JWT_SECRET="abc"',
         'FRONTEND_URL=https://lab.example.org',
         'PATH=/tmp',

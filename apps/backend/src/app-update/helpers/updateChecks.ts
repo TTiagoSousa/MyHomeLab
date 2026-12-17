@@ -13,9 +13,10 @@ export const majorOf = (version: string) =>
   parseInt(cleanVersion(version).split('.')[0], 10) || 0;
 
 /**
- * Muda o primeiro número (1.x → 2.x)? Dentro do "0." não conta (0.107 → 0.108 não
- * é major). Com uma versão desconhecida ("?") não se sabe o salto: conta como major,
- * para pedir a aprovação dele (o lado seguro).
+ * Muda o primeiro número (1.x → 2.x)? Dentro do "0." é o segundo que conta: no semver,
+ * antes da 1.0 cada 0.y novo pode partir coisas (0.17 → 0.18 é major; 0.18.3 → 0.18.4
+ * não). Com uma versão desconhecida ("?") não se sabe o salto: conta como major, para
+ * pedir a aprovação dele (o lado seguro).
  */
 export function isMajorJump(from: string, to: string): boolean {
   const known = (version: string) => /^\d/.test(cleanVersion(version));
@@ -26,7 +27,7 @@ export function isMajorJump(from: string, to: string): boolean {
   const b = cleanVersion(to)
     .split('.')
     .map((part) => parseInt(part, 10) || 0);
-  if ((a[0] ?? 0) === 0 && (b[0] ?? 0) === 0) return false;
+  if ((a[0] ?? 0) === 0 && (b[0] ?? 0) === 0) return (b[1] ?? 0) > (a[1] ?? 0);
   return (b[0] ?? 0) > (a[0] ?? 0);
 }
 

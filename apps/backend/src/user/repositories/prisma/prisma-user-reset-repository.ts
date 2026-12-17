@@ -39,6 +39,14 @@ export class PrismaUserResetRepository {
     return user?.hashedPassword ?? null;
   }
 
+  async backupJobIds(userId: string): Promise<string[]> {
+    const jobs = await this.prisma.backupJob.findMany({
+      where: { userId },
+      select: { id: true },
+    });
+    return jobs.map((job) => job.id);
+  }
+
   /** O que um reset cortava a meio: instalações, disparos e execuções de workflows dele. */
   async runningWork(userId: string): Promise<string[]> {
     const [updates, runs, workflowRuns] = await Promise.all([

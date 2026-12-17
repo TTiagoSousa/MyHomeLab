@@ -8,6 +8,7 @@ import {
   REMINDER_TIME_ZONE,
   ReminderMoment,
 } from './health-reminders.service';
+import { instanceActive } from 'src/instance/instanceMode';
 
 /**
  * Os lembretes de saúde nas notificações (o site e a app), às 9h (o dia) e às 20h
@@ -28,6 +29,7 @@ export class HealthReminderScheduler {
     name: 'Lembretes de saúde (manhã)',
   })
   morning(): Promise<void> {
+    if (!instanceActive()) return Promise.resolve();
     return this.send('morning');
   }
 
@@ -36,6 +38,7 @@ export class HealthReminderScheduler {
     name: 'Lembretes de saúde (noite)',
   })
   evening(): Promise<void> {
+    if (!instanceActive()) return Promise.resolve();
     return this.send('evening');
   }
 

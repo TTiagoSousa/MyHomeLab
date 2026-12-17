@@ -128,6 +128,14 @@ const describeProposedRule = (rule: Record<string, unknown>) =>
     markAsImportant: rule.markAsImportant === true,
     markAsStarred: rule.markAsStarred === true,
     removeFromInbox: rule.removeFromInbox === true,
+    removeFromInboxAfterDays:
+      typeof rule.removeFromInboxAfterDays === 'number'
+        ? rule.removeFromInboxAfterDays
+        : null,
+    removeFromInboxAfterMinutes:
+      typeof rule.removeFromInboxAfterMinutes === 'number'
+        ? rule.removeFromInboxAfterMinutes
+        : null,
     labelPaths:
       (
         rule.labelPaths as { path: string; labelMode?: string }[] | undefined

@@ -1,4 +1,3 @@
-import { WORKFLOW_TEMPLATES } from '../workflow.templates';
 import { isWriteNode } from '../workflow.types';
 import { NodeContext } from './nodeContext';
 import { runStirling } from './runStirling';
@@ -87,21 +86,5 @@ describe('Stirling-PDF', () => {
     await expect(
       runStirling(context({ operation: 'updates.list' })),
     ).rejects.toThrow('Apps ligadas → Stirling-PDF');
-  });
-
-  it('as atualizações das apps têm o ramo do Stirling-PDF', () => {
-    const updates = WORKFLOW_TEMPLATES.find(
-      (item) => item.key === 'apps-updates',
-    )!;
-    expect(updates.edges).toContainEqual({
-      from: 'quando',
-      to: 'verStirling',
-    });
-    expect(
-      updates.nodes.find((node) => node.id === 'abrirStirling'),
-    ).toMatchObject({
-      type: 'stirling',
-      config: { operation: 'updates.open', accountId: '' },
-    });
   });
 });
