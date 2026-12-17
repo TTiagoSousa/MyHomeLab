@@ -7,6 +7,12 @@ Portuguese and Spanish, in [`releases/`](./releases).
 
 <!-- The release script (npm run release -- --prepare) adds new versions below this line. -->
 
+## [2.2.0] — 2026-12-17
+
+### Features
+- **mobile**: bottom tabs with Chat, Conversations and two shortcuts, a top sidebar, and the updater trusting root's repository copy
+
+
 ## [2.1.1] — 2026-12-17
 
 ### Fixes
@@ -334,3 +340,4 @@ First public release of MyHomeLab.
 [2.0.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.0.0
 [2.1.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.1.0
 [2.1.1]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.1.1
+[2.2.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.2.0
