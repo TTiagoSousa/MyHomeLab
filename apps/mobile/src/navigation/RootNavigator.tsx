@@ -4,11 +4,12 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext';
 import { ConversationsProvider } from '../context/ConversationsContext';
 import { MenuProvider } from '../context/MenuContext';
+import { TabProvider } from '../context/TabContext';
 import { UpdateProvider } from '../context/UpdateContext';
 import LoginScreen from '../screens/login/LoginScreen';
-import AssistantScreen from '../screens/assistant/AssistantScreen';
 import { useColors } from '../theme/useColors';
 import { navigationRef, type RootStackParams } from './routes';
+import MainTabs from './MainTabs';
 import SideMenu from './SideMenu';
 
 const Stack = createNativeStackNavigator<RootStackParams>();
@@ -45,12 +46,14 @@ const RootNavigator = () => {
     <UpdateProvider>
       <ConversationsProvider>
         <MenuProvider>
-          <NavigationContainer ref={navigationRef} theme={theme}>
-            <Stack.Navigator screenOptions={{ headerShown: false }}>
-              <Stack.Screen name='Assistant' component={AssistantScreen} />
-            </Stack.Navigator>
-          </NavigationContainer>
-          <SideMenu />
+          <TabProvider>
+            <NavigationContainer ref={navigationRef} theme={theme}>
+              <Stack.Navigator screenOptions={{ headerShown: false }}>
+                <Stack.Screen name='Main' component={MainTabs} />
+              </Stack.Navigator>
+            </NavigationContainer>
+            <SideMenu />
+          </TabProvider>
         </MenuProvider>
       </ConversationsProvider>
     </UpdateProvider>

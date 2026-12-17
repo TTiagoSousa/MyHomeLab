@@ -238,7 +238,7 @@ valid_repo_url() {
 # tinha a cópia: confia-se nele uma vez, como na instalação).
 ensure_mirror() {
   local url="${1:-${MYHOMELAB_REPO_URL:-}}"
-  if [ -d "$MIRROR_DIR" ] && [ ! -L "$MIRROR_DIR" ]; then return 0; fi
+  if [ -d "$MIRROR_DIR" ] && [ ! -L "$MIRROR_DIR" ]; then trust_mirror; return 0; fi
   [ -n "$url" ] || url="$(as_app git -C "$APP_DIR" remote get-url origin 2>/dev/null || true)"
   url="${url%.git}.git"
   valid_repo_url "$url" || { warn "Invalid repository address: '$url' (set MYHOMELAB_REPO_URL to the https address)."; return 1; }
@@ -248,6 +248,16 @@ ensure_mirror() {
   mirror_git remote add origin "$url"
   chown -R root:root "$MIRROR_DIR"
   chmod -R go-w,a+rX "$MIRROR_DIR"
+  trust_mirror
+}
+
+# trust_mirror — o utilizador da app lê a cópia do root. O git (2.45.1+) recusa um repo
+# de outro dono e o -c safe.directory não chega ao upload-pack do fetch local: fica na
+# configuração do sistema, só para esta pasta.
+trust_mirror() {
+  git config --system --get-all safe.directory 2>/dev/null | grep -qxF "$MIRROR_DIR" \
+    || git config --system --add safe.directory "$MIRROR_DIR" \
+    || warn "Could not trust $MIRROR_DIR in the system git config."
 }
 
 # fetch_mirror — as branches e as tags do origin, como root (só https).

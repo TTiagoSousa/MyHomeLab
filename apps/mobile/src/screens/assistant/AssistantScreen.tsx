@@ -106,11 +106,15 @@ const AssistantScreen = () => {
   );
 
   return (
-    <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
+    <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]} edges={['top']}>
       <KeyboardAvoidingView style={styles.screen} behavior='padding'>
         <AppHeader
-          title={activeConversation?.title ?? t('conversation.new')}
-          subtitle={activeConversation?.taskKey ?? undefined}
+          title={t('tabs.assistantTitle')}
+          subtitle={
+            activeConversation
+              ? [activeConversation.taskKey, activeConversation.title].filter(Boolean).join(' · ')
+              : t('conversation.new')
+          }
           right={
             <>
               {activeConversation && (

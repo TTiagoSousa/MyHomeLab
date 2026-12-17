@@ -166,5 +166,21 @@
         "projects": "Projetos"
       }
     }
+  },
+  "tabs": {
+    "assistantTitle": "Jarvis",
+    "chat": "Chat",
+    "conversations": "Conversas",
+    "shortcutOne": "Atalho",
+    "shortcutTwo": "Atalho"
+  },
+  "conversations": {
+    "search": "Procurar conversas",
+    "clear": "Limpar a pesquisa",
+    "noMatch": "Nenhuma conversa com «{{query}}»."
+  },
+  "shortcuts": {
+    "soon": "Em breve",
+    "soonText": "Este atalho ainda não faz nada. Fica aqui para as ações rápidas que vierem."
   }
 }
