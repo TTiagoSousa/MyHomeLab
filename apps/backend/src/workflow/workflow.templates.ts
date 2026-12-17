@@ -1183,7 +1183,15 @@ WORKFLOW_TEMPLATES.splice(
           serverIds: [],
           accountIds: [],
           providers: [],
-          parts: ['app', 'system', 'addons', 'hacs', 'firmware', 'other', 'apps'],
+          parts: [
+            'app',
+            'system',
+            'addons',
+            'hacs',
+            'firmware',
+            'other',
+            'apps',
+          ],
         },
       },
       {

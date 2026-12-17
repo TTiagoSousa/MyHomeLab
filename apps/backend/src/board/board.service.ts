@@ -1335,7 +1335,9 @@ export class BoardService {
           ? next.timerStateId
           : (own?.timerStateId ?? null),
       timerDays:
-        next.timerDays !== undefined ? next.timerDays : (own?.timerDays ?? null),
+        next.timerDays !== undefined
+          ? next.timerDays
+          : (own?.timerDays ?? null),
     });
     const loop = dueDateTimerLoop(stateId, rules);
     if (!loop) return;
@@ -1343,7 +1345,9 @@ export class BoardService {
     throw new BadRequestException(
       `Os timers na data de fim fazem um ciclo (${loop
         .map((id) => names.get(id) ?? id)
-        .join(' → ')}): uma tarefa atrasada ficava a saltar de coluna a cada minuto. Muda um dos timers ou põe-lhe dias.`,
+        .join(
+          ' → ',
+        )}): uma tarefa atrasada ficava a saltar de coluna a cada minuto. Muda um dos timers ou põe-lhe dias.`,
     );
   }
 

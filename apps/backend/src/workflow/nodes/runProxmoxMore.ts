@@ -246,7 +246,7 @@ async function guestConfig(context: NodeContext): Promise<NodeResult> {
       config,
       text: Object.entries(config)
         .filter(([key]) => key !== 'digest')
-        .map(([key, value]) => `${key}: ${String(value as string)}`)
+        .map(([key, value]) => `${key}: ${String(value)}`)
         .join('\n'),
     },
     summary: `${label(ref)}: ${Object.keys(config).length} campos`,

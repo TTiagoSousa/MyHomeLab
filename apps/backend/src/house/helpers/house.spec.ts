@@ -91,7 +91,7 @@ describe('casas', () => {
     const repository = repo();
     repository.findById.mockResolvedValue(null);
     await expect(
-      deleteHouse('house-1', 'user-1', repository as never),
+      deleteHouse('house-1', 'user-1', repository),
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(repository.delete).not.toHaveBeenCalled();
 

@@ -391,7 +391,7 @@ export function report(
         .sort((a, b) => b.seconds - a.seconds)
         .flatMap((child) => [
           `${indent}- ${label(node.grouped_type, child.key)}: ${hours(child.seconds)}${child.cost ? ` · ${(child.cost / 100).toFixed(2)}` : ''}`,
-          ...lines(child as SolidtimeAggregate, `${indent}  `),
+          ...lines(child, `${indent}  `),
         ]);
     return [
       `De ${localTime(from.toISOString(), timeZone).slice(0, 10)} a ${localTime(to.toISOString(), timeZone).slice(0, 10)}: ${hours(result.seconds)}${result.cost ? ` · custo ${(result.cost / 100).toFixed(2)}` : ''}`,

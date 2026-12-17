@@ -697,17 +697,17 @@ describe('aviso de ligado sem próxima vez', () => {
     ];
     const base = { edges: [], enabled: true, nextRunAt: null };
     expect(
-      service.warnings({ ...base, nodes: nodes('schedule') } as any),
+      service.warnings({ ...base, nodes: nodes('schedule') }),
     ).toHaveLength(1);
-    expect(
-      service.warnings({ ...base, nodes: nodes('manual') } as any),
-    ).toHaveLength(0);
+    expect(service.warnings({ ...base, nodes: nodes('manual') })).toHaveLength(
+      0,
+    );
     expect(
       service.warnings({
         ...base,
         nodes: nodes('schedule'),
         nextRunAt: new Date(),
-      } as any),
+      }),
     ).toHaveLength(0);
   });
 });
