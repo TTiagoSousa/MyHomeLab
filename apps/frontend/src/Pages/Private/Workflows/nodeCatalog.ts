@@ -409,7 +409,8 @@ export const isWriteNode = (node: Pick<WorkflowNode, 'type' | 'config'>) =>
   (node.type === 'calendar' && node.config.operation !== 'events.list') ||
   ['notify', 'chat', 'todo', 'board', 'agent', 'subworkflow', 'doc'].includes(node.type);
 
-export const defaultTimeout = (type: WorkflowNodeType) => (type === 'agent' ? 15 : 5);
+export const defaultTimeout = (type: WorkflowNodeType, operation?: unknown) =>
+  type === 'agent' ? 15 : type === 'gmail' && operation === 'rules.run' ? 30 : 5;
 
 const ID_BASE: Record<string, string> = {
   trigger: 'quando',

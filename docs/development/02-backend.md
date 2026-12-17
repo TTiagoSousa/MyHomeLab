@@ -216,7 +216,9 @@ twice. A node can retry
 (`config.retries` / `retryMinutes`; each try waits twice as long as the previous one, at most a
 day; a node that failed while resuming a wait — the reply poll of a send-and-wait, an update
 phase — waits again instead of redoing its action), has a time limit (`config.timeoutMinutes`,
-default 15 min for agents and 5 for the rest; on timeout the context's `signal` is aborted and a
+default 15 min for agents, 30 for the Gmail "Run the rules" step and 5 for the rest; on timeout the
+context's `signal` is aborted (the rules stop between rules and emails instead of carrying on behind),
+the error says where the step was (`context.progress.at`, e.g. the account and rule) and a
 node that writes is not retried, since it may have done its action) and an `erro` port whose output keeps the error (`{{node.error}}`); an
 unhandled failure fails the run and, unless `settings.onError.notify` is `false`, sends a
 `workflow-failed:<id>` notification. With `config.onFail: "continue"` and no `erro` port, a failed

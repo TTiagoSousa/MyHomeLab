@@ -11,7 +11,10 @@ import {
   RulesDocOptions,
   writeRulesDocs,
 } from 'src/email-rule/helpers/writeRulesDocs';
-import { runEmailRules } from 'src/email-rule/helpers/runEmailRules';
+import {
+  RunEmailRulesOptions,
+  runEmailRules,
+} from 'src/email-rule/helpers/runEmailRules';
 import { lisbonToday } from 'src/utils/lisbonTime';
 import { EmailRuleProposalService } from './email-rule-proposal.service';
 import { RuleProposalsOptions } from './emailCronOptions';
@@ -38,19 +41,28 @@ export class EmailCronService {
   /**
    * Corre as regras na caixa de entrada; devolve quantos emails mudaram. Conta como
    * trabalho de quem trata do email na equipa (a página Equipa mostra-o ao longo do dia).
-   * Uma de cada vez por conta: se já estão a correr, junta-se a essa volta.
+   * Uma de cada vez por conta: se já estão a correr, junta-se a essa volta. Com `signal`
+   * (o tempo máximo do passo), as regras param a meio em vez de continuarem por trás.
    */
-  rulesRun(userId: string, accountId: string): Promise<number> {
+  rulesRun(
+    userId: string,
+    accountId: string,
+    options: RunEmailRulesOptions = {},
+  ): Promise<number> {
     const current = this.rulesRunning.get(accountId);
     if (current) return current;
-    const run = this.runRules(userId, accountId).finally(() =>
+    const run = this.runRules(userId, accountId, options).finally(() =>
       this.rulesRunning.delete(accountId),
     );
     this.rulesRunning.set(accountId, run);
     return run;
   }
 
-  private async runRules(userId: string, accountId: string) {
+  private async runRules(
+    userId: string,
+    accountId: string,
+    options: RunEmailRulesOptions,
+  ) {
     const account = await this.prisma.connectedAccount.findFirst({
       where: { id: accountId, userId },
       select: { emailAddress: true },
@@ -59,7 +71,14 @@ export class EmailCronService {
       userId,
       'list_email_rules',
       `a correr as regras de ${account?.emailAddress ?? 'uma conta'}`,
-      () => runEmailRules(accountId, 'INBOX', this.emailRules, this.accounts),
+      () =>
+        runEmailRules(
+          accountId,
+          'INBOX',
+          this.emailRules,
+          this.accounts,
+          options,
+        ),
     );
     return result.messagesModified;
   }

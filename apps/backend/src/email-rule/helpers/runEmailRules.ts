@@ -49,6 +49,12 @@ interface RuleRunResult {
   error?: string;
 }
 
+/** Para parar a meio (o tempo máximo de um passo) e saber em que regra vai. */
+export interface RunEmailRulesOptions {
+  signal?: AbortSignal;
+  onRule?: (ruleName: string) => void;
+}
+
 export interface RunEmailRulesResult {
   scope: RunScope;
   rulesEvaluated: number;
@@ -293,6 +299,7 @@ export async function runEmailRules(
   scope: RunScope,
   emailRuleRepository: PrismaEmailRuleRepository,
   connectedAccountRepository: PrismaConnectedAccountRepository,
+  options: RunEmailRulesOptions = {},
 ): Promise<RunEmailRulesResult> {
   const previous = accountRuns.get(accountId) ?? Promise.resolve();
   const run = previous
@@ -303,6 +310,7 @@ export async function runEmailRules(
         scope,
         emailRuleRepository,
         connectedAccountRepository,
+        options,
       ),
     );
   accountRuns.set(accountId, run);
@@ -352,7 +360,9 @@ async function runEmailRulesNow(
   scope: RunScope,
   emailRuleRepository: PrismaEmailRuleRepository,
   connectedAccountRepository: PrismaConnectedAccountRepository,
+  { signal, onRule }: RunEmailRulesOptions,
 ): Promise<RunEmailRulesResult> {
+  signal?.throwIfAborted();
   const accessToken = await ensureFreshAccessToken(
     accountId,
     connectedAccountRepository,
@@ -376,6 +386,9 @@ async function runEmailRulesNow(
   const perRule: RuleRunResult[] = [];
 
   for (const rule of activeRules) {
+    // Fora do try: parar a meio não é uma regra que falha.
+    signal?.throwIfAborted();
+    onRule?.(rule.name);
     let ruleMatched = 0;
     let ruleModified = 0;
     // Uma regra que falha (ex.: uma label que o Gmail recusa) não impede as seguintes.
@@ -413,6 +426,7 @@ async function runEmailRulesNow(
           : [];
 
       for (const [index, messageId] of matchedIds.entries()) {
+        if (signal?.aborted) break;
         ruleMatched += 1;
         messagesMatched += 1;
 

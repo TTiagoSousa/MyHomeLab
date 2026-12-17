@@ -509,9 +509,17 @@ export const runGmail: NodeRunner = async (context) => {
       let changed = 0;
       const perAccount: { account: string; changed: number }[] = [];
       for (const account of all) {
+        context.signal?.throwIfAborted();
         const count = await context.deps.emailCron.rulesRun(
           context.userId,
           account.id,
+          {
+            signal: context.signal,
+            onRule: (rule) => {
+              if (context.progress)
+                context.progress.at = `${account.email}, regra «${rule}»`;
+            },
+          },
         );
         changed += count;
         perAccount.push({ account: account.email, changed: count });

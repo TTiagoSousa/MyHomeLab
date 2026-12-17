@@ -32,7 +32,7 @@ import { NODE_RUNNERS, resumeNode } from '../nodes/nodeRunners';
 import { ServerConnectionService } from 'src/server-connection/server-connection.service';
 import { AppUpdateService } from 'src/app-update/app-update.service';
 import { UpdateWorkflowService } from 'src/app-update/update-workflow.service';
-import { NodeContext } from '../nodes/nodeContext';
+import { NodeContext, StepProgress } from '../nodes/nodeContext';
 import { gmailAccounts, tokenCache } from '../nodes/gmailAccess';
 import { callChainOf } from '../nodes/runSubworkflow';
 import {
@@ -97,10 +97,18 @@ interface BranchResult {
   last: Record<string, unknown> | null;
 }
 
-/** O tempo máximo de um passo (min): o da config, ou 15 num agente e 5 nos outros. */
+/**
+ * O tempo máximo de um passo (min): o da config, ou 15 num agente, 30 no "Correr as regras"
+ * (com muitas contas e o Gmail lento, 5 não chegavam) e 5 nos outros.
+ */
 const timeoutMs = (node: WorkflowNode) => {
   const minutes = Number(node.config.timeoutMinutes);
-  const fallback = node.type === 'agent' ? 15 : 5;
+  const fallback =
+    node.type === 'agent'
+      ? 15
+      : node.type === 'gmail' && node.config.operation === 'rules.run'
+        ? 30
+        : 5;
   return (
     Math.min(
       120,
@@ -120,15 +128,17 @@ class RunCancelledError extends Error {}
 
 /**
  * Corre o nó com tempo máximo: um passo pendurado não prende o workflow para sempre. No
- * fim do tempo aborta o `signal` do contexto (os nós que o usam param a meio). Com
- * `cancel` (o sinal da execução), cancelar a execução também o aborta e não espera por ele.
+ * fim do tempo aborta o `signal` do contexto (os nós que o usam param a meio) e o erro diz
+ * onde o passo ia (`progress.at`, se o nó o escreve). Com `cancel` (o sinal da execução),
+ * cancelar a execução também o aborta e não espera por ele.
  */
 function withTimeout<T>(
-  run: (signal: AbortSignal) => Promise<T>,
+  run: (signal: AbortSignal, progress: StepProgress) => Promise<T>,
   ms: number,
   cancel?: AbortSignal,
 ): Promise<T> {
   const controller = new AbortController();
+  const progress: StepProgress = {};
   let timer: NodeJS.Timeout | undefined;
   let onCancel: (() => void) | undefined;
   const limit = new Promise<never>((_, reject) => {
@@ -136,7 +146,8 @@ function withTimeout<T>(
       controller.abort();
       reject(
         new StepTimeoutError(
-          `Passou do tempo máximo (${Math.round(ms / 60_000)} min).`,
+          `Passou do tempo máximo (${Math.round(ms / 60_000)} min).` +
+            (progress.at ? ` Ia em: ${progress.at}.` : ''),
         ),
       );
     }, ms);
@@ -148,7 +159,7 @@ function withTimeout<T>(
     else cancel?.addEventListener('abort', onCancel, { once: true });
   });
   return Promise.race([
-    Promise.resolve().then(() => run(controller.signal)),
+    Promise.resolve().then(() => run(controller.signal, progress)),
     limit,
   ]).finally(() => {
     clearTimeout(timer);
@@ -396,7 +407,8 @@ export class WorkflowEngine implements OnModuleInit {
       try {
         await this.checkTokenCap(run.workflowId, run.workflow.settings, node);
         result = await withTimeout(
-          (signal) => this.runNode(node, { ...context, signal }),
+          (signal, progress) =>
+            this.runNode(node, { ...context, signal, progress }),
           timeoutMs(node),
           cancel,
         );
@@ -1140,7 +1152,8 @@ export class WorkflowEngine implements OnModuleInit {
     const result = simulated
       ? dryRunResult(node, outputs)
       : await withTimeout(
-          (signal) => this.runNode(node, { ...context, signal }),
+          (signal, progress) =>
+            this.runNode(node, { ...context, signal, progress }),
           timeoutMs(node),
         );
     let output = capOutput(result.output);
@@ -1306,7 +1319,8 @@ export class WorkflowEngine implements OnModuleInit {
         result = simulated
           ? dryRunResult(node, outputs)
           : await withTimeout(
-              (signal) => this.runNode(node, { ...context, signal }),
+              (signal, progress) =>
+                this.runNode(node, { ...context, signal, progress }),
               timeoutMs(node),
             );
       } catch (error) {

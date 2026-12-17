@@ -1471,7 +1471,7 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
             {numberInput('retryMinutes', 5, 1)}
           </Field>
           <Field label={t('panel.timeout')} hint={t('panel.timeoutHint')} id={field('timeoutMinutes')}>
-            {numberInput('timeoutMinutes', defaultTimeout(node.type), 1, 120)}
+            {numberInput('timeoutMinutes', defaultTimeout(node.type, node.config.operation), 1, 120)}
           </Field>
         </div>
       )}

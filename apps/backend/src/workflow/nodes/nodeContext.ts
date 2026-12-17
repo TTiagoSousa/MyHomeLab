@@ -18,6 +18,11 @@ import {
   WorkflowSettings,
 } from '../workflow.types';
 
+/** Onde um passo vai (o nó escreve; o erro de tempo máximo mostra-o). */
+export interface StepProgress {
+  at?: string;
+}
+
 /** O que o motor dá a cada nó quando o corre. */
 export interface NodeContext {
   userId: string;
@@ -39,6 +44,7 @@ export interface NodeContext {
   triggerData: Record<string, unknown>;
   /** Abortado quando o passo passa do tempo máximo (os nós que o usam param a meio). */
   signal?: AbortSignal;
+  progress?: StepProgress;
   deps: {
     prisma: PrismaService;
     assistant: AssistantService;
