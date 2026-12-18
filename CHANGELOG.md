@@ -7,6 +7,13 @@ Portuguese and Spanish, in [`releases/`](./releases).
 
 <!-- The release script (npm run release -- --prepare) adds new versions below this line. -->
 
+## [2.3.1] — 2026-12-18
+
+### Fixes
+- **agent**: an agent can have up to 300 tools, so the site's infrastructure agent (134) can be created and edited
+- **workflow**: the run-rules step gets 30 minutes by default, stops for real on timeout and says which account and rule it was on
+
+
 ## [2.3.0] — 2026-12-17
 
 ### Features
@@ -348,3 +355,4 @@ First public release of MyHomeLab.
 [2.1.1]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.1.1
 [2.2.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.2.0
 [2.3.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.3.0
+[2.3.1]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.3.1
