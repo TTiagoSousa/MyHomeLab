@@ -52,7 +52,7 @@ export class CreateAgentDto {
   effort!: AgentEffort;
 
   @IsArray()
-  @ArrayMaxSize(100)
+  @ArrayMaxSize(300)
   @IsString({ each: true })
   tools!: string[];
 
