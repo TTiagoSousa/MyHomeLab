@@ -171,7 +171,7 @@
     "assistantTitle": "Jarvis",
     "chat": "Chat",
     "conversations": "Conversas",
-    "shortcutOne": "Atalho",
+    "mail": "Email",
     "shortcutTwo": "Atalho"
   },
   "conversations": {
@@ -182,5 +182,123 @@
   "shortcuts": {
     "soon": "Em breve",
     "soonText": "Este atalho ainda não faz nada. Fica aqui para as ações rápidas que vierem."
+  },
+  "mail": {
+    "allAccounts": "Todas as contas",
+    "yesterday": "ontem",
+    "close": "Fechar",
+    "retry": "Tentar outra vez",
+    "unreadCount": "{{count}} por ler",
+    "partial": "{{count}} conversas não mudaram. Tenta outra vez.",
+    "actions": {
+      "read": "Lido",
+      "unread": "Por ler",
+      "archive": "Arquivar",
+      "inbox": "Para a entrada",
+      "trash": "Lixo",
+      "untrash": "Tirar do lixo",
+      "star": "Pôr estrela",
+      "unstar": "Tirar estrela"
+    },
+    "done": {
+      "archive": "Arquivado.",
+      "inbox": "Movido para a entrada.",
+      "trash": "Movido para o lixo.",
+      "untrash": "Tirado do lixo.",
+      "labels": "Etiquetas atualizadas.",
+      "star": "Estrela posta.",
+      "unstar": "Estrela tirada.",
+      "read": "Marcado como lido.",
+      "unread": "Marcado como por ler."
+    },
+    "bulk": {
+      "clear": "Limpar a seleção",
+      "selectedOne": "{{count}} selecionada",
+      "selectedMany": "{{count}} selecionadas"
+    },
+    "search": {
+      "open": "Procurar no email",
+      "close": "Fechar a pesquisa",
+      "clear": "Limpar",
+      "placeholder": "Procurar (ex.: from:ana fatura)",
+      "unread": "Por ler",
+      "attachments": "Com anexos",
+      "hint": "Escreve o que procuras. Procura em todo o correio, também com from:, to: e has:attachment."
+    },
+    "folders": {
+      "INBOX": "Caixa de entrada",
+      "STARRED": "Com estrela",
+      "IMPORTANT": "Importante",
+      "SENT": "Enviados",
+      "DRAFT": "Rascunhos",
+      "ALL": "Todo o correio",
+      "SPAM": "Spam",
+      "TRASH": "Lixo",
+      "accounts": "Contas",
+      "label": "Pastas",
+      "open": "Escolher a conta e a pasta"
+    },
+    "labels": {
+      "label": "Etiquetas",
+      "none": "Ainda não há etiquetas.",
+      "expand": "Abrir {{name}}",
+      "collapse": "Fechar {{name}}",
+      "apply": "Etiquetas",
+      "applyTitle": "Pôr ou tirar etiquetas",
+      "applyDone": "Aplicar",
+      "filterPlaceholder": "Procurar etiqueta"
+    },
+    "list": {
+      "to": "Para: {{to}}",
+      "empty": "Nada aqui.",
+      "emptyInbox": "A caixa de entrada está vazia.",
+      "emptySearch": "Nenhum email encontrado. Experimenta outras palavras.",
+      "accountError": "A conta {{email}} não respondeu: {{message}}"
+    },
+    "reader": {
+      "back": "Voltar à lista",
+      "noSubject": "(sem assunto)",
+      "me": "Eu",
+      "to": "Para",
+      "cc": "Cc",
+      "reply": "Responder",
+      "replyAll": "Responder a todos",
+      "forward": "Reencaminhar",
+      "emptyBody": "(mensagem sem texto)",
+      "open": "Abrir {{name}}"
+    },
+    "compose": {
+      "new": "Escrever",
+      "title": {
+        "new": "Novo email",
+        "reply": "Responder",
+        "replyAll": "Responder a todos",
+        "forward": "Reencaminhar"
+      },
+      "discard": "Fechar sem enviar",
+      "attach": "Anexar ficheiros",
+      "send": "Enviar",
+      "sending": "A enviar…",
+      "sent": "Email enviado.",
+      "from": "De",
+      "to": "Para",
+      "cc": "Cc",
+      "bcc": "Bcc",
+      "ccBcc": "Cc/Bcc",
+      "subject": "Assunto",
+      "body": "Escreve a mensagem",
+      "removeFile": "Tirar {{name}}",
+      "keepAttachments": "Levar os anexos originais: {{list}}",
+      "total": "Total: {{size}}",
+      "tooBig": "Os anexos passam dos 25 MB que o Gmail aceita.",
+      "noRecipient": "Falta para quem é o email.",
+      "invalid": "Estes endereços não estão certos: {{list}}",
+      "quoteHeader": "Em {{date}}, {{from}} escreveu:",
+      "forwardHeader": "---------- Mensagem reencaminhada ----------",
+      "forwardFrom": "De: {{value}}",
+      "forwardDate": "Data: {{value}}",
+      "forwardSubject": "Assunto: {{value}}",
+      "forwardTo": "Para: {{value}}"
+    }
   }
 }

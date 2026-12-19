@@ -1,8 +1,8 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 
-export type TabName = 'chat' | 'conversations' | 'shortcutOne' | 'shortcutTwo';
+export type TabName = 'chat' | 'conversations' | 'mail' | 'shortcutTwo';
 
-export const TABS: TabName[] = ['chat', 'conversations', 'shortcutOne', 'shortcutTwo'];
+export const TABS: TabName[] = ['chat', 'conversations', 'mail', 'shortcutTwo'];
 
 interface TabValue {
   tab: TabName;

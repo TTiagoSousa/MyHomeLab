@@ -171,7 +171,7 @@
     "assistantTitle": "Jarvis",
     "chat": "Chat",
     "conversations": "Chats",
-    "shortcutOne": "Shortcut",
+    "mail": "Email",
     "shortcutTwo": "Shortcut"
   },
   "conversations": {
@@ -182,5 +182,123 @@
   "shortcuts": {
     "soon": "Coming soon",
     "soonText": "This shortcut does nothing yet. It is kept for the quick actions to come."
+  },
+  "mail": {
+    "allAccounts": "All accounts",
+    "yesterday": "yesterday",
+    "close": "Close",
+    "retry": "Try again",
+    "unreadCount": "{{count}} unread",
+    "partial": "{{count}} conversations didn't change. Try again.",
+    "actions": {
+      "read": "Read",
+      "unread": "Unread",
+      "archive": "Archive",
+      "inbox": "Move to inbox",
+      "trash": "Trash",
+      "untrash": "Remove from trash",
+      "star": "Star",
+      "unstar": "Remove star"
+    },
+    "done": {
+      "archive": "Archived.",
+      "inbox": "Moved to inbox.",
+      "trash": "Moved to trash.",
+      "untrash": "Removed from trash.",
+      "labels": "Labels updated.",
+      "star": "Starred.",
+      "unstar": "Star removed.",
+      "read": "Marked as read.",
+      "unread": "Marked as unread."
+    },
+    "bulk": {
+      "clear": "Clear selection",
+      "selectedOne": "{{count}} selected",
+      "selectedMany": "{{count}} selected"
+    },
+    "search": {
+      "open": "Search email",
+      "close": "Close search",
+      "clear": "Clear",
+      "placeholder": "Search (e.g. from:ana invoice)",
+      "unread": "Unread",
+      "attachments": "With attachments",
+      "hint": "Type what you're looking for. It searches all mail, and also understands from:, to: and has:attachment."
+    },
+    "folders": {
+      "INBOX": "Inbox",
+      "STARRED": "Starred",
+      "IMPORTANT": "Important",
+      "SENT": "Sent",
+      "DRAFT": "Drafts",
+      "ALL": "All mail",
+      "SPAM": "Spam",
+      "TRASH": "Trash",
+      "accounts": "Accounts",
+      "label": "Folders",
+      "open": "Choose account and folder"
+    },
+    "labels": {
+      "label": "Labels",
+      "none": "No labels yet.",
+      "expand": "Open {{name}}",
+      "collapse": "Close {{name}}",
+      "apply": "Labels",
+      "applyTitle": "Add or remove labels",
+      "applyDone": "Apply",
+      "filterPlaceholder": "Find a label"
+    },
+    "list": {
+      "to": "To: {{to}}",
+      "empty": "Nothing here.",
+      "emptyInbox": "Your inbox is empty.",
+      "emptySearch": "No emails found. Try other words.",
+      "accountError": "The account {{email}} didn't respond: {{message}}"
+    },
+    "reader": {
+      "back": "Back to the list",
+      "noSubject": "(no subject)",
+      "me": "Me",
+      "to": "To",
+      "cc": "Cc",
+      "reply": "Reply",
+      "replyAll": "Reply all",
+      "forward": "Forward",
+      "emptyBody": "(no text in this message)",
+      "open": "Open {{name}}"
+    },
+    "compose": {
+      "new": "Compose",
+      "title": {
+        "new": "New email",
+        "reply": "Reply",
+        "replyAll": "Reply all",
+        "forward": "Forward"
+      },
+      "discard": "Close without sending",
+      "attach": "Attach files",
+      "send": "Send",
+      "sending": "Sending…",
+      "sent": "Email sent.",
+      "from": "From",
+      "to": "To",
+      "cc": "Cc",
+      "bcc": "Bcc",
+      "ccBcc": "Cc/Bcc",
+      "subject": "Subject",
+      "body": "Write your message",
+      "removeFile": "Remove {{name}}",
+      "keepAttachments": "Include the original attachments: {{list}}",
+      "total": "Total: {{size}}",
+      "tooBig": "The attachments go over the 25 MB Gmail accepts.",
+      "noRecipient": "Add who the email is for.",
+      "invalid": "These addresses aren't right: {{list}}",
+      "quoteHeader": "On {{date}}, {{from}} wrote:",
+      "forwardHeader": "---------- Forwarded message ----------",
+      "forwardFrom": "From: {{value}}",
+      "forwardDate": "Date: {{value}}",
+      "forwardSubject": "Subject: {{value}}",
+      "forwardTo": "To: {{value}}"
+    }
   }
 }

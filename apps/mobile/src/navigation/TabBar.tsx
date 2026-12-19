@@ -9,7 +9,7 @@ import { useColors } from '../theme/useColors';
 const TAB_ICONS: Record<TabName, IconName> = {
   chat: 'chat',
   conversations: 'history',
-  shortcutOne: 'bolt',
+  mail: 'mail',
   shortcutTwo: 'bolt',
 };
 

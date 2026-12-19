@@ -171,7 +171,7 @@
     "assistantTitle": "Jarvis",
     "chat": "Chat",
     "conversations": "Conversaciones",
-    "shortcutOne": "Atajo",
+    "mail": "Correo",
     "shortcutTwo": "Atajo"
   },
   "conversations": {
@@ -182,5 +182,123 @@
   "shortcuts": {
     "soon": "Próximamente",
     "soonText": "Este atajo aún no hace nada. Queda aquí para las acciones rápidas que vendrán."
+  },
+  "mail": {
+    "allAccounts": "Todas las cuentas",
+    "yesterday": "ayer",
+    "close": "Cerrar",
+    "retry": "Intentar de nuevo",
+    "unreadCount": "{{count}} sin leer",
+    "partial": "{{count}} conversaciones no cambiaron. Inténtalo de nuevo.",
+    "actions": {
+      "read": "Leído",
+      "unread": "Sin leer",
+      "archive": "Archivar",
+      "inbox": "Mover a recibidos",
+      "trash": "Papelera",
+      "untrash": "Sacar de la papelera",
+      "star": "Destacar",
+      "unstar": "Quitar destacado"
+    },
+    "done": {
+      "archive": "Archivado.",
+      "inbox": "Movido a recibidos.",
+      "trash": "Movido a la papelera.",
+      "untrash": "Sacado de la papelera.",
+      "labels": "Etiquetas actualizadas.",
+      "star": "Destacado.",
+      "unstar": "Destacado quitado.",
+      "read": "Marcado como leído.",
+      "unread": "Marcado como sin leer."
+    },
+    "bulk": {
+      "clear": "Quitar la selección",
+      "selectedOne": "{{count}} seleccionada",
+      "selectedMany": "{{count}} seleccionadas"
+    },
+    "search": {
+      "open": "Buscar en el correo",
+      "close": "Cerrar la búsqueda",
+      "clear": "Borrar",
+      "placeholder": "Buscar (p. ej.: from:ana factura)",
+      "unread": "Sin leer",
+      "attachments": "Con adjuntos",
+      "hint": "Escribe lo que buscas. Busca en todo el correo y también entiende from:, to: y has:attachment."
+    },
+    "folders": {
+      "INBOX": "Recibidos",
+      "STARRED": "Destacados",
+      "IMPORTANT": "Importantes",
+      "SENT": "Enviados",
+      "DRAFT": "Borradores",
+      "ALL": "Todo el correo",
+      "SPAM": "Spam",
+      "TRASH": "Papelera",
+      "accounts": "Cuentas",
+      "label": "Carpetas",
+      "open": "Elegir la cuenta y la carpeta"
+    },
+    "labels": {
+      "label": "Etiquetas",
+      "none": "Todavía no hay etiquetas.",
+      "expand": "Abrir {{name}}",
+      "collapse": "Cerrar {{name}}",
+      "apply": "Etiquetas",
+      "applyTitle": "Poner o quitar etiquetas",
+      "applyDone": "Aplicar",
+      "filterPlaceholder": "Buscar etiqueta"
+    },
+    "list": {
+      "to": "Para: {{to}}",
+      "empty": "Nada por aquí.",
+      "emptyInbox": "La bandeja de entrada está vacía.",
+      "emptySearch": "No se encontró ningún correo. Prueba con otras palabras.",
+      "accountError": "La cuenta {{email}} no respondió: {{message}}"
+    },
+    "reader": {
+      "back": "Volver a la lista",
+      "noSubject": "(sin asunto)",
+      "me": "Yo",
+      "to": "Para",
+      "cc": "Cc",
+      "reply": "Responder",
+      "replyAll": "Responder a todos",
+      "forward": "Reenviar",
+      "emptyBody": "(mensaje sin texto)",
+      "open": "Abrir {{name}}"
+    },
+    "compose": {
+      "new": "Redactar",
+      "title": {
+        "new": "Correo nuevo",
+        "reply": "Responder",
+        "replyAll": "Responder a todos",
+        "forward": "Reenviar"
+      },
+      "discard": "Cerrar sin enviar",
+      "attach": "Adjuntar archivos",
+      "send": "Enviar",
+      "sending": "Enviando…",
+      "sent": "Correo enviado.",
+      "from": "De",
+      "to": "Para",
+      "cc": "Cc",
+      "bcc": "Cco",
+      "ccBcc": "Cc/Cco",
+      "subject": "Asunto",
+      "body": "Escribe el mensaje",
+      "removeFile": "Quitar {{name}}",
+      "keepAttachments": "Incluir los adjuntos originales: {{list}}",
+      "total": "Total: {{size}}",
+      "tooBig": "Los adjuntos superan los 25 MB que acepta Gmail.",
+      "noRecipient": "Falta para quién es el correo.",
+      "invalid": "Estas direcciones no son correctas: {{list}}",
+      "quoteHeader": "El {{date}}, {{from}} escribió:",
+      "forwardHeader": "---------- Mensaje reenviado ----------",
+      "forwardFrom": "De: {{value}}",
+      "forwardDate": "Fecha: {{value}}",
+      "forwardSubject": "Asunto: {{value}}",
+      "forwardTo": "Para: {{value}}"
+    }
   }
 }

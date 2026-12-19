@@ -3,6 +3,7 @@ import { BackHandler, StyleSheet, View } from 'react-native';
 import { useTab } from '../context/TabContext';
 import AssistantScreen from '../screens/assistant/AssistantScreen';
 import ConversationsScreen from '../screens/conversations/ConversationsScreen';
+import MailScreen from '../screens/mail/MailScreen';
 import ShortcutScreen from '../screens/shortcuts/ShortcutScreen';
 import { useColors } from '../theme/useColors';
 import TabBar from './TabBar';
@@ -30,7 +31,12 @@ const MainTabs = () => {
           <ConversationsScreen />
         </View>
       )}
-      {(tab === 'shortcutOne' || tab === 'shortcutTwo') && (
+      {tab === 'mail' && (
+        <View style={styles.page}>
+          <MailScreen />
+        </View>
+      )}
+      {tab === 'shortcutTwo' && (
         <View style={styles.page}>
           <ShortcutScreen tab={tab} />
         </View>
