@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { MailAccountLabels, MailFilter } from '../../api/mail';
 import Icon, { type IconName } from '../../components/Icon';
 import { useColors } from '../../theme/useColors';
-import { SYSTEM_FOLDERS, accountTone, ancestorsOf, systemUnread, userLabelTree } from './mailFormat';
+import { SYSTEM_FOLDERS, accountNodeKey, accountTone, accountUnreadInLabels, labelTree, systemUnread, type LabelNode } from './mailFormat';
 
 const FOLDER_ICONS: Record<(typeof SYSTEM_FOLDERS)[number], IconName> = {
   INBOX: 'inbox',
@@ -73,16 +73,38 @@ const MailFolders = ({ visible, accounts, filter, onPick, onClose }: MailFolders
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const [collapsed, setCollapsed] = useState<string[]>([]);
-  const tree = userLabelTree(accounts, filter.accountId);
-  const shown = tree.filter((node) => !ancestorsOf(node).some((key) => collapsed.includes(key)));
+  const [expanded, setExpanded] = useState<string[]>([]);
+  const byAccount = !filter.accountId && accounts.length > 1;
+  const single = accounts.find((account) => account.accountId === filter.accountId) ?? (accounts.length === 1 ? accounts[0] : undefined);
+  const nodes: (LabelNode & { accountId: string; isAccount?: boolean })[] = byAccount
+    ? accounts.flatMap((account) => [
+        {
+          key: accountNodeKey(account.accountId),
+          id: null,
+          name: account.email,
+          depth: 0,
+          color: accountTone(accounts, account.accountId),
+          unread: accountUnreadInLabels(account),
+          parents: [],
+          hasChildren: account.labels.some((label) => label.type === 'user'),
+          accountId: account.accountId,
+          isAccount: true,
+        },
+        ...labelTree(account, 1).map((node) => ({ ...node, accountId: account.accountId })),
+      ])
+    : single
+      ? labelTree(single).map((node) => ({ ...node, accountId: single.accountId }))
+      : [];
+  const shown = nodes.filter((node) => node.parents.every((key) => expanded.includes(key)));
+  const keepFolder = (accountId: string) =>
+    onPick({ accountId, labelName: '', labelId: SYSTEM_FOLDERS.some((folder) => folder === filter.labelId) ? filter.labelId : 'INBOX' });
 
   const pick = (change: Partial<MailFilter>) => {
     onPick(change);
     onClose();
   };
 
-  const toggle = (key: string) => setCollapsed((current) => (current.includes(key) ? current.filter((item) => item !== key) : [...current, key]));
+  const toggle = (key: string) => setExpanded((current) => (current.includes(key) ? current.filter((item) => item !== key) : [...current, key]));
 
   return (
     <Modal visible={visible} transparent animationType='fade' onRequestClose={onClose} statusBarTranslucent>
@@ -95,7 +117,7 @@ const MailFolders = ({ visible, accounts, filter, onPick, onClose }: MailFolders
         >
           <ScrollView contentContainerStyle={styles.content}>
             <Text style={[styles.section, { color: colors.textFaint }]}>{t('mail.folders.accounts')}</Text>
-            <Row icon='allMail' label={t('mail.allAccounts')} active={!filter.accountId} onPress={() => onPick({ accountId: '', labelName: filter.labelName })} />
+            <Row icon='allMail' label={t('mail.allAccounts')} active={!filter.accountId} onPress={() => keepFolder('')} />
             {accounts.map((account) => (
               <Row
                 key={account.accountId}
@@ -103,7 +125,7 @@ const MailFolders = ({ visible, accounts, filter, onPick, onClose }: MailFolders
                 iconColor={accountTone(accounts, account.accountId)}
                 label={account.email}
                 active={filter.accountId === account.accountId}
-                onPress={() => onPick({ accountId: account.accountId })}
+                onPress={() => keepFolder(account.accountId)}
                 trailing={account.error ? <Icon name='info' color={colors.danger} size={16} /> : undefined}
               />
             ))}
@@ -122,31 +144,35 @@ const MailFolders = ({ visible, accounts, filter, onPick, onClose }: MailFolders
             <View style={[styles.divider, { backgroundColor: colors.border }]} />
             <Text style={[styles.section, { color: colors.textFaint }]}>{t('mail.labels.label')}</Text>
             {!shown.length && <Text style={[styles.empty, { color: colors.textFaint }]}>{t('mail.labels.none')}</Text>}
-            {shown.map((node) => (
-              <Row
-                key={node.key}
-                icon='label'
-                iconColor={node.color ?? colors.textSoft}
-                label={node.name}
-                count={node.unread || undefined}
-                depth={node.depth}
-                active={filter.labelName.toLowerCase() === node.key}
-                onPress={() => pick({ labelName: node.path, labelId: '' })}
-                trailing={
-                  node.hasChildren ? (
-                    <Pressable
-                      accessibilityRole='button'
-                      accessibilityLabel={t(collapsed.includes(node.key) ? 'mail.labels.expand' : 'mail.labels.collapse', { name: node.name })}
-                      onPress={() => toggle(node.key)}
-                      hitSlop={8}
-                      style={styles.chevron}
-                    >
-                      <Icon name={collapsed.includes(node.key) ? 'chevronRight' : 'chevronDown'} color={colors.textFaint} size={18} />
-                    </Pressable>
-                  ) : undefined
-                }
-              />
-            ))}
+            {shown.map((node) => {
+              const open = expanded.includes(node.key);
+              return (
+                <Row
+                  key={node.key}
+                  icon={node.isAccount ? 'mail' : 'label'}
+                  iconColor={node.color ?? colors.textSoft}
+                  label={node.name}
+                  count={node.unread || undefined}
+                  depth={node.depth}
+                  active={Boolean(node.id) && filter.accountId === node.accountId && filter.labelId === node.id}
+                  onPress={() => (node.id ? pick({ accountId: node.accountId, labelId: node.id, labelName: '' }) : toggle(node.key))}
+                  trailing={
+                    node.hasChildren ? (
+                      <Pressable
+                        accessibilityRole='button'
+                        accessibilityState={{ expanded: open }}
+                        accessibilityLabel={t(open ? 'mail.labels.collapse' : 'mail.labels.expand', { name: node.name })}
+                        onPress={() => toggle(node.key)}
+                        hitSlop={8}
+                        style={styles.chevron}
+                      >
+                        <Icon name={open ? 'chevronDown' : 'chevronRight'} color={colors.textFaint} size={18} />
+                      </Pressable>
+                    ) : undefined
+                  }
+                />
+              );
+            })}
           </ScrollView>
         </View>
         <Pressable accessibilityRole='button' accessibilityLabel={t('mail.close')} onPress={onClose} style={[styles.scrim, { backgroundColor: colors.overlay }]} />

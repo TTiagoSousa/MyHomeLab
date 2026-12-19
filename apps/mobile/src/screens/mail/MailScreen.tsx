@@ -14,7 +14,7 @@ import MailComposer from './MailComposer';
 import MailFolders from './MailFolders';
 import MailReader from './MailReader';
 import MailRow from './MailRow';
-import { accountEmail, accountTone, emptyDraft, systemUnread, type ComposeDraft } from './mailFormat';
+import { SYSTEM_FOLDERS, accountEmail, accountTone, emptyDraft, systemUnread, type ComposeDraft } from './mailFormat';
 import { threadKey, useMailThreads } from './useMailThreads';
 
 const INBOX_FILTER: MailFilter = { accountId: '', labelId: 'INBOX', labelName: '', q: '' };
@@ -146,7 +146,13 @@ const MailScreen = () => {
           .filter((section) => section.data.length)
       : [{ key: 'all', title: '', data: threads }];
 
-  const folderTitle = browse.labelName ? (browse.labelName.split('/').pop() ?? browse.labelName) : t(`mail.folders.${browse.labelId}`);
+  const labelTitle = (name: string) => name.split('/').pop() ?? name;
+  const userLabel = accounts.find((account) => account.accountId === browse.accountId)?.labels.find((label) => label.id === browse.labelId);
+  const folderTitle = browse.labelName
+    ? labelTitle(browse.labelName)
+    : SYSTEM_FOLDERS.some((folder) => folder === browse.labelId)
+      ? t(`mail.folders.${browse.labelId}`)
+      : labelTitle(userLabel?.name ?? browse.labelId);
   const unread = browse.labelName ? 0 : systemUnread(accounts, browse.accountId, browse.labelId);
   const accountTitle = browse.accountId ? accountEmail(accounts, browse.accountId) : t('mail.allAccounts');
 

@@ -37,7 +37,8 @@ once (`vite:preloadError` in `main.tsx`, at most once every 10 seconds).
 **Email** (`Pages/Private/Mail/`, route `/MyHomeLab/Email`, namespace `mail`, hooks in
 `Hooks/Mail/`) is a Gmail client in the Daily group of the menu, with the inbox unread count as
 a badge (`useMailUnread`, every 2 minutes and on `mail:changed`). Three columns: folders and labels
-(a collapsible tree by `/`, with a filter box; only the labels shown get their unread numbers, from
+(a collapsible tree by `/`, starting at each account's email when all accounts are shown —
+opening a label switches the view to that account; with a filter box; only the labels shown get their unread numbers, from
 `/mail/labels/counts`; create, rename, recolour, delete), the conversation list (multi-select bulk bar, infinite
 loading, one inbox for every account with an account filter) and the reading panel. HTML emails
 are sanitised with DOMPurify and shown in a sandboxed iframe without scripts, sized to their content;

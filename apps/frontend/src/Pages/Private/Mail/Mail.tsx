@@ -100,7 +100,19 @@ const Mail = () => {
   const addUnread = (left: number | null, right: number | null) => (left === null && right === null ? null : (left ?? 0) + (right ?? 0));
 
   const sidebarLabels: Sidebar_Label[] = multiAccount
-    ? []
+    ? accountLabels.flatMap((item) =>
+        item.labels
+          .filter((label) => label.type === 'user')
+          .map((label) => ({
+            key: `label:${item.accountId}:${label.id}`,
+            name: `${item.email || accountEmail(item.accountId)}/${label.name}`,
+            color: label.color,
+            unread: label.threadsUnread,
+            label,
+            accountId: item.accountId,
+            targets: [{ accountId: item.accountId, id: label.id }],
+          })),
+      )
     : singleAccount
     ? labelsFor(singleAccount)
         .filter((label) => label.type === 'user')
@@ -133,7 +145,11 @@ const Mail = () => {
     void fetchCounts(visibleTargets.current);
   };
 
-  const openLabel = (item: Sidebar_Label) => (item.label ? update({ folder: item.label.id, name: '', q: '', open: '' }) : update({ folder: '', name: item.name, q: '', open: '' }));
+  const openLabel = (item: Sidebar_Label) => {
+    if (item.label && multiAccount && item.accountId) update({ account: item.accountId, folder: item.label.id, name: '', q: '', open: '' });
+    else if (item.label) update({ folder: item.label.id, name: '', q: '', open: '' });
+    else update({ folder: '', name: item.name, q: '', open: '' });
+  };
 
   const activeKey = labelName ? `name:${labelName.toLowerCase()}` : FOLDERS.includes(folder) ? `folder:${folder}` : `label:${folder}`;
   const listFolder = FOLDERS.includes(folder) ? folder : 'LABEL';

@@ -179,50 +179,63 @@ export const accountEmail = (accounts: MailAccountLabels[], accountId: string) =
 
 export interface LabelNode {
   key: string;
+  id: string | null;
   name: string;
-  path: string;
   depth: number;
   color: string | null;
   unread: number;
+  parents: string[];
   hasChildren: boolean;
 }
 
-export const userLabelTree = (accounts: MailAccountLabels[], accountId: string): LabelNode[] => {
-  const merged = new Map<string, { path: string; color: string | null; unread: number }>();
-  accounts
-    .filter((account) => !accountId || account.accountId === accountId)
-    .forEach((account) =>
-      account.labels
-        .filter((label) => label.type === 'user')
-        .forEach((label) => {
-          const key = label.name.toLowerCase();
-          const known = merged.get(key);
-          merged.set(key, {
-            path: known?.path ?? label.name,
-            color: known?.color ?? label.color,
-            unread: (known?.unread ?? 0) + (label.threadsUnread ?? 0),
-          });
-        }),
-    );
-  const paths = [...merged.values()].sort((left, right) => left.path.localeCompare(right.path, dateLocale()));
-  return paths.map((item) => {
-    const parts = item.path.split('/');
-    return {
-      key: item.path.toLowerCase(),
-      name: parts[parts.length - 1],
-      path: item.path,
-      depth: parts.length - 1,
-      color: item.color,
-      unread: item.unread,
-      hasChildren: paths.some((other) => other.path.toLowerCase().startsWith(`${item.path.toLowerCase()}/`)),
-    };
+export const accountNodeKey = (accountId: string) => `account:${accountId}`;
+
+export const labelTree = (account: MailAccountLabels, depthOffset = 0): LabelNode[] => {
+  const byKey = new Map<string, LabelNode>();
+  const base = accountNodeKey(account.accountId);
+  account.labels
+    .filter((label) => label.type === 'user')
+    .sort((left, right) => left.name.localeCompare(right.name, dateLocale()))
+    .forEach((label) => {
+      const parts = label.name.split('/').filter(Boolean);
+      parts.forEach((segment, index) => {
+        const key = `${base}/${parts.slice(0, index + 1).join('/').toLowerCase()}`;
+        const parents = [
+          ...(depthOffset ? [base] : []),
+          ...parts.slice(0, index).map((_, position) => `${base}/${parts.slice(0, position + 1).join('/').toLowerCase()}`),
+        ];
+        const known = byKey.get(key);
+        const node: LabelNode = known ?? {
+          key,
+          id: null,
+          name: segment,
+          depth: index + depthOffset,
+          color: null,
+          unread: 0,
+          parents,
+          hasChildren: false,
+        };
+        if (index === parts.length - 1) {
+          node.id = label.id;
+          node.color = label.color;
+          node.unread = label.threadsUnread ?? 0;
+        } else node.hasChildren = true;
+        byKey.set(key, node);
+      });
+    });
+  return [...byKey.values()].sort((left, right) => {
+    const leftParts = left.key.split('/');
+    const rightParts = right.key.split('/');
+    for (let index = 0; index < Math.min(leftParts.length, rightParts.length); index += 1) {
+      const order = leftParts[index].localeCompare(rightParts[index], dateLocale());
+      if (order) return order;
+    }
+    return leftParts.length - rightParts.length;
   });
 };
 
-export const ancestorsOf = (node: LabelNode) => {
-  const parts = node.key.split('/');
-  return parts.slice(0, -1).map((_, index) => parts.slice(0, index + 1).join('/'));
-};
+export const accountUnreadInLabels = (account: MailAccountLabels) =>
+  account.labels.filter((label) => label.type === 'user').reduce((sum, label) => sum + (label.threadsUnread ?? 0), 0);
 
 export const systemUnread = (accounts: MailAccountLabels[], accountId: string, labelId: string) =>
   accounts
