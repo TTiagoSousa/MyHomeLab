@@ -7,6 +7,12 @@ Portuguese and Spanish, in [`releases/`](./releases).
 
 <!-- The release script (npm run release -- --prepare) adds new versions below this line. -->
 
+## [2.4.1] — 2026-12-19
+
+### Fixes
+- **mail**: with all accounts the labels are grouped under each email, start closed, and opening one switches to that account, on the site and in the app
+
+
 ## [2.4.0] — 2026-12-19
 
 ### Features
@@ -363,3 +369,4 @@ First public release of MyHomeLab.
 [2.3.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.3.0
 [2.3.1]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.3.1
 [2.4.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.4.0
+[2.4.1]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.4.1
