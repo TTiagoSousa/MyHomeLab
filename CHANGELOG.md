@@ -7,6 +7,12 @@ Portuguese and Spanish, in [`releases/`](./releases).
 
 <!-- The release script (npm run release -- --prepare) adds new versions below this line. -->
 
+## [2.4.0] — 2026-12-19
+
+### Features
+- **mobile**: an Email tab with all accounts or one, folders and labels, search, reading with attachments, and compose, reply and forward
+
+
 ## [2.3.1] — 2026-12-18
 
 ### Fixes
@@ -356,3 +362,4 @@ First public release of MyHomeLab.
 [2.2.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.2.0
 [2.3.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.3.0
 [2.3.1]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.3.1
+[2.4.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.4.0
