@@ -34,6 +34,7 @@ const Row = ({
   active,
   depth = 0,
   onPress,
+  leading,
   trailing,
 }: {
   icon: IconName;
@@ -43,6 +44,7 @@ const Row = ({
   active: boolean;
   depth?: number;
   onPress: () => void;
+  leading?: ReactNode;
   trailing?: ReactNode;
 }) => {
   const colors = useColors();
@@ -53,11 +55,12 @@ const Row = ({
       onPress={onPress}
       style={({ pressed }) => [
         styles.row,
-        { paddingLeft: 14 + depth * 18 },
+        { paddingLeft: leading === undefined ? 14 : 2 + depth * 18 },
         active && { backgroundColor: colors.accentSoft },
         pressed && !active && { backgroundColor: colors.surfaceHigh },
       ]}
     >
+      {leading}
       <Icon name={icon} color={iconColor ?? (active ? colors.accent : colors.textSoft)} size={20} />
       <Text style={[styles.rowText, { color: active ? colors.accent : colors.text, fontWeight: active ? '600' : '400' }]} numberOfLines={1}>
         {label}
@@ -156,19 +159,20 @@ const MailFolders = ({ visible, accounts, filter, onPick, onClose }: MailFolders
                   depth={node.depth}
                   active={Boolean(node.id) && filter.accountId === node.accountId && filter.labelId === node.id}
                   onPress={() => (node.id ? pick({ accountId: node.accountId, labelId: node.id, labelName: '' }) : toggle(node.key))}
-                  trailing={
+                  leading={
                     node.hasChildren ? (
                       <Pressable
                         accessibilityRole='button'
                         accessibilityState={{ expanded: open }}
                         accessibilityLabel={t(open ? 'mail.labels.collapse' : 'mail.labels.expand', { name: node.name })}
                         onPress={() => toggle(node.key)}
-                        hitSlop={8}
-                        style={styles.chevron}
+                        style={({ pressed }) => [styles.chevron, pressed && { backgroundColor: colors.surfaceHigh }]}
                       >
-                        <Icon name={open ? 'chevronDown' : 'chevronRight'} color={colors.textFaint} size={18} />
+                        <Icon name={open ? 'chevronDown' : 'chevronRight'} color={colors.textSoft} size={22} />
                       </Pressable>
-                    ) : undefined
+                    ) : (
+                      <View style={styles.chevronSpace} />
+                    )
                   }
                 />
               );
@@ -190,7 +194,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 44, paddingRight: 10, borderRadius: 10 },
   rowText: { flex: 1, fontSize: 15 },
   count: { fontSize: 13, fontWeight: '600' },
-  chevron: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
+  chevron: { width: 44, alignSelf: 'stretch', marginRight: -8, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
+  chevronSpace: { width: 44, marginRight: -8 },
   divider: { height: StyleSheet.hairlineWidth, marginVertical: 8, marginHorizontal: 14 },
   empty: { fontSize: 13, paddingHorizontal: 14, paddingVertical: 6 },
 });
