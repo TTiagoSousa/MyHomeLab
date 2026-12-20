@@ -7,6 +7,15 @@ Portuguese and Spanish, in [`releases/`](./releases).
 
 <!-- The release script (npm run release -- --prepare) adds new versions below this line. -->
 
+## [2.5.0] — 2026-12-20
+
+### Features
+- **mail**: a local copy of every Gmail message in the database, kept in sync from the Gmail history, so lists, threads, counts and search read from it
+
+### Fixes
+- **mobile**: the label arrow in the email folders gets its own full-height tap area on the left
+
+
 ## [2.4.1] — 2026-12-19
 
 ### Fixes
@@ -370,3 +379,4 @@ First public release of MyHomeLab.
 [2.3.1]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.3.1
 [2.4.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.4.0
 [2.4.1]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.4.1
+[2.5.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.5.0
