@@ -541,10 +541,13 @@ reads: without it, every account.
 **Local copy.** Every minute the backend copies each active Gmail account into the database
 (`MailboxSync`, `MailboxMessage`, `MailboxThread`): first every message, whole (headers, text and HTML,
 spam and trash included; attachments are only listed and still come from Gmail when opened), newest first,
-20 per Gmail batch request and resuming where it stopped; then only the changes since the last `historyId`
+20 per Gmail batch request every 4 seconds (Gmail's per-minute quota is per account and shared with the list,
+the rules and any other instance using the same account; after a quota error the account waits 3 minutes)
+and resuming where it stopped; then only the changes since the last `historyId`
 (Gmail's history), every minute and right after each action taken here. Once an account's first copy is
 done (`ready`), the list, the conversations, the folder and label numbers, the overview and the search are
-read from the database; accounts still copying keep asking Gmail. Search runs locally for words, phrases,
+read from the database; accounts still copying keep asking Gmail for the list, but conversations already
+copied (the newest come first) are taken from the database, so a page costs a single Gmail request. Search runs locally for words, phrases,
 `from:`, `to:`, `subject:`, `in:`, `label:`, `is:unread|read|starred|important` and `has:attachment`;
 anything else (`OR`, `-`, dates, sizes…) goes to Gmail. Actions always go to Gmail first. If Gmail's
 history no longer reaches the saved point (about a week offline), the account is copied again.

@@ -38,7 +38,7 @@ export const storedCursor = {
   },
 };
 
-const toItem = (row: MailboxThreadRow): MailThreadItem => ({
+export const storedThreadItem = (row: MailboxThreadRow): MailThreadItem => ({
   accountId: row.accountId,
   id: row.id,
   subject: row.subject,
@@ -97,7 +97,7 @@ export async function listStoredThreads(
   });
   const page = rows.slice(0, MAIL_PAGE_SIZE);
   return {
-    items: page.map(toItem),
+    items: page.map(storedThreadItem),
     cursor:
       rows.length > MAIL_PAGE_SIZE
         ? storedCursor.encode(page[page.length - 1])

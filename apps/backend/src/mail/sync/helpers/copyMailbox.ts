@@ -10,11 +10,12 @@ import { PrismaMailboxRepository } from '../../repositories/prisma/prisma-mailbo
 
 /**
  * O tempo mínimo entre lotes: um lote de 20 mensagens gasta 100 unidades da quota do
- * Gmail por utilizador (por minuto, e as regras e o resto também gastam): a 1,5 s fica
- * em ~4000 por minuto, com folga. Se mesmo assim passar, a volta pára com o erro e a
- * seguinte retoma onde ficou.
+ * Gmail por utilizador e por minuto, que é partilhada com tudo o resto que usa essa conta
+ * (a lista do Email, as regras, outra instância do MyHomeLab ligada à mesma conta). A 4 s
+ * fica em ~1500 por minuto (cerca de 300 mensagens), com muita folga. Se mesmo assim
+ * passar, a volta pára com o erro e a conta espera uns minutos (MailboxSyncService).
  */
-const BATCH_INTERVAL_MS = 1_500;
+const BATCH_INTERVAL_MS = 4_000;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 

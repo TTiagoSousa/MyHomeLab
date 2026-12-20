@@ -5,17 +5,25 @@ import { copyMailbox } from './helpers/copyMailbox';
 import { applyMailHistory } from './helpers/applyMailHistory';
 import { MailHistoryExpiredError } from '../gmail/mailbox-sync.client';
 
+/** Quanto tempo uma conta fica parada depois de o Gmail dizer que passou a quota. */
+const QUOTA_PAUSE_MS = 3 * 60_000;
+
+const isQuotaError = (message: string) =>
+  /quota|rate ?limit|too many|\b429\b/i.test(message);
+
 /**
  * A cópia do Gmail na base. Cada conta tem uma fila só (nunca correm duas voltas da mesma
  * conta ao mesmo tempo): a primeira cópia, que pode levar muito tempo e retoma onde ficou,
  * e depois as mudanças desde o último historyId (de minuto a minuto, e logo a seguir a
- * cada ação feita daqui).
+ * cada ação feita daqui). Quando o Gmail recusa por quota, a conta pára uns minutos (a
+ * quota por minuto é partilhada com a lista do Email e as regras dessa conta).
  */
 @Injectable()
 export class MailboxSyncService implements OnModuleDestroy {
   private readonly logger = new Logger(MailboxSyncService.name);
   private readonly queues = new Map<string, Promise<void>>();
   private readonly copying = new Set<string>();
+  private readonly pausedUntil = new Map<string, number>();
   private stopping = false;
 
   constructor(private readonly mailbox: PrismaMailboxRepository) {}
@@ -44,6 +52,9 @@ export class MailboxSyncService implements OnModuleDestroy {
 
   private async fail(accountId: string, error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
+    if (isQuotaError(message)) {
+      this.pausedUntil.set(accountId, Date.now() + QUOTA_PAUSE_MS);
+    }
     this.logger.warn(`Cópia do email (${accountId}): ${message}`);
     await this.mailbox.saveSync(accountId, { error: message.slice(0, 500) });
   }
@@ -54,6 +65,7 @@ export class MailboxSyncService implements OnModuleDestroy {
    */
   async tick(account: MailAccount): Promise<void> {
     if (this.stopping || this.copying.has(account.id)) return;
+    if ((this.pausedUntil.get(account.id) ?? 0) > Date.now()) return;
     const sync = await this.mailbox.findSync(account.id);
     if (sync?.ready) {
       await this.refresh(account);

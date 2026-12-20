@@ -224,6 +224,14 @@ export class PrismaMailboxRepository {
     ]);
   }
 
+  /** As linhas da lista destas conversas (as que já estão na base). */
+  threadsByIds(accountId: string, ids: string[]): Promise<MailboxThreadRow[]> {
+    if (!ids.length) return Promise.resolve([]);
+    return this.prisma.mailboxThread.findMany({
+      where: { accountId, id: { in: ids } },
+    });
+  }
+
   async threadMessages(
     accountId: string,
     threadId: string,

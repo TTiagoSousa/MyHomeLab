@@ -24,7 +24,11 @@ import { mailOverview, mailTodayStart } from './helpers/mailOverview';
 import { saveMailLabel } from './helpers/saveMailLabel';
 import { mailUnread } from './helpers/mailUnread';
 import { countMailLabels } from './helpers/countMailLabels';
-import { listStoredThreads, storedCursor } from './helpers/listStoredThreads';
+import {
+  listStoredThreads,
+  storedCursor,
+  storedThreadItem,
+} from './helpers/listStoredThreads';
 import { fromMailboxMessage } from './helpers/mailboxRows';
 import { PrismaMailboxRepository } from './repositories/prisma/prisma-mailbox-repository';
 import { MailboxSyncService } from './sync/mailbox-sync.service';
@@ -273,7 +277,10 @@ export class MailService {
       );
       if (page) return page;
     }
-    return listMailThreads(accounts, query);
+    return listMailThreads(accounts, query, async (accountId, ids) => {
+      const rows = await this.mailbox.threadsByIds(accountId, ids);
+      return new Map(rows.map((row) => [row.id, storedThreadItem(row)]));
+    });
   }
 
   /** O id da etiqueta dele com aquele nome em cada conta (das etiquetas já lidas). */

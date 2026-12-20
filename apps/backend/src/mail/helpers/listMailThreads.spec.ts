@@ -61,4 +61,42 @@ describe('listMailThreads', () => {
     );
     expect(page.cursor).toBeNull();
   });
+
+  it('as conversas que já estão na base não pedem nada ao Gmail', async () => {
+    listIds.mockResolvedValue({ ids: ['t1', 't2'], nextPageToken: null });
+    const stored = jest.fn((accountId: string) =>
+      Promise.resolve(
+        new Map([
+          [
+            't1',
+            {
+              accountId,
+              id: 't1',
+              subject: 'Guardada',
+              from: '',
+              fromEmail: '',
+              to: '',
+              snippet: '',
+              date: new Date(5000).toISOString(),
+              unread: false,
+              starred: false,
+              important: false,
+              hasAttachments: false,
+              labelIds: ['INBOX'],
+              messageCount: 1,
+            },
+          ],
+        ]),
+      ),
+    );
+    const page = await listMailThreads(
+      [account('a')],
+      { labelId: 'INBOX' },
+      stored,
+    );
+    expect(stored).toHaveBeenCalledWith('a', ['t1', 't2']);
+    expect(thread).toHaveBeenCalledTimes(1);
+    expect(thread).toHaveBeenCalledWith('token-a', 't2', 'metadata');
+    expect(page.items.map((item) => item.subject)).toEqual(['Guardada', '']);
+  });
 });

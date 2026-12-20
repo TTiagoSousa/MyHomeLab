@@ -4,7 +4,7 @@ import {
   listLabelsFull,
   listThreadIds,
 } from '../gmail/mailbox.client';
-import { MailThreadPage } from '../mail.types';
+import { MailThreadItem, MailThreadPage } from '../mail.types';
 import { MailAccount } from './gmailAccountsFor';
 import { MailCursor, mailCursor } from './mailCursor';
 import { AccountThreadPage, mergeThreadPages } from './mergeThreadPages';
@@ -21,6 +21,12 @@ export interface MailThreadQuery {
   q?: string;
   cursor?: string;
 }
+
+/** As conversas já copiadas para a base, pelos ids (as que lá não estão ficam de fora). */
+export type StoredThreadLookup = (
+  accountId: string,
+  ids: string[],
+) => Promise<Map<string, MailThreadItem>>;
 
 /** As etiquetas a pedir ao Gmail nesta conta; null quando a conta não tem a etiqueta. */
 async function labelIdsFor(
@@ -40,12 +46,15 @@ async function labelIdsFor(
 
 /**
  * Uma página da lista: de cada conta, a página do Gmail onde ela vai (com o cabeçalho de
- * cada conversa) e depois tudo junto por data. Uma conta que falhe fica de fora desta
- * página, com o erro, mas guarda a posição no cursor para o «Carregar mais» a tentar outra vez.
+ * cada conversa) e depois tudo junto por data. As conversas que já estão copiadas na base
+ * ("stored", enquanto a primeira cópia não acaba) vêm de lá; só as outras custam um
+ * pedido cada. Uma conta que falhe fica de fora desta página, com o erro, mas guarda a
+ * posição no cursor para o «Carregar mais» a tentar outra vez.
  */
 export async function listMailThreads(
   accounts: MailAccount[],
   query: MailThreadQuery,
+  stored?: StoredThreadLookup,
 ): Promise<MailThreadPage> {
   const cursor = mailCursor.decode(query.cursor);
   const errors: MailThreadPage['errors'] = [];
@@ -75,14 +84,22 @@ export async function listMailThreads(
           pageToken: token,
           max: MAIL_PAGE_SIZE,
         });
-        const threads = await mapWithLimit(listed.ids.slice(skip), 6, (id) =>
-          getThread(access, id, 'metadata'),
+        const ids = listed.ids.slice(skip);
+        const known = stored
+          ? await stored(account.id, ids)
+          : new Map<string, MailThreadItem>();
+        const items = await mapWithLimit(
+          ids,
+          6,
+          async (id) =>
+            known.get(id) ??
+            toThreadItem(account.id, await getThread(access, id, 'metadata')),
         );
         pages.push({
           accountId: account.id,
-          items: threads
-            .map((thread) => toThreadItem(account.id, thread))
-            .sort((left, right) => right.date.localeCompare(left.date)),
+          items: items.sort((left, right) =>
+            right.date.localeCompare(left.date),
+          ),
           token,
           skip,
           nextPageToken: listed.nextPageToken,
