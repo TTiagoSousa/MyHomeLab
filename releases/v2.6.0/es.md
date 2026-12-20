@@ -1,0 +1,4 @@
+v2.6.0 — Cuota de Gmail planificada
+
+### Novedades
+- **Cuota de Gmail planificada**: Google da a cada cuenta de Gmail un límite por minuto y, hasta ahora, MyHomeLab solo frenaba después de que Gmail se negara. Ahora cada petición cuenta primero para ese límite, repartida por igual a lo largo del minuto, y el límite no llega a alcanzarse. Lo que haces en Correo (abrir, leer, archivar, enviar) siempre va primero; las reglas del correo, las actualizaciones de cada minuto y el asistente van después; la primera copia del correo solo usa lo que sobra, así que nunca te estorba. MyHomeLab usa solo la mitad del límite de cada cuenta y deja la otra mitad para lo demás que esté conectado a las mismas cuentas. Si aun así Gmail se niega, la copia espera tres minutos y lo demás un minuto, y Correo sigue funcionando.

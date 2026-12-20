@@ -7,6 +7,12 @@ Portuguese and Spanish, in [`releases/`](./releases).
 
 <!-- The release script (npm run release -- --prepare) adds new versions below this line. -->
 
+## [2.6.0] — 2026-12-20
+
+### Features
+- **gmail**: a per-account Gmail quota budget that every request draws from before it is sent, with the Email page first, rules next and the first mail copy last
+
+
 ## [2.5.1] — 2026-12-20
 
 ### Fixes
@@ -387,3 +393,4 @@ First public release of MyHomeLab.
 [2.4.1]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.4.1
 [2.5.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.5.0
 [2.5.1]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.5.1
+[2.6.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.6.0
