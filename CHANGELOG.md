@@ -7,6 +7,12 @@ Portuguese and Spanish, in [`releases/`](./releases).
 
 <!-- The release script (npm run release -- --prepare) adds new versions below this line. -->
 
+## [2.5.1] — 2026-12-20
+
+### Fixes
+- **mail**: while the first copy runs the list takes copied conversations from the database, and the copy goes slower and pauses after a Gmail quota error
+
+
 ## [2.5.0] — 2026-12-20
 
 ### Features
@@ -380,3 +386,4 @@ First public release of MyHomeLab.
 [2.4.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.4.0
 [2.4.1]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.4.1
 [2.5.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.5.0
+[2.5.1]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.5.1
