@@ -32,6 +32,7 @@ import {
 import { MailService } from './mail.service';
 import { MAIL_MAX_ATTACHMENT_BYTES } from './helpers/sendMail';
 import { MailUploadSizeInterceptor } from './mail-upload-size.interceptor';
+import { GmailInteractiveInterceptor } from './gmail-interactive.interceptor';
 
 type AuthedRequest = Request & { user: JwtPayload };
 
@@ -41,6 +42,7 @@ const MAX_FILES = 20;
 /** O Email: a caixa das contas Gmail ligadas de quem tem a sessão aberta. */
 @Controller('mail')
 @UseGuards(JwtAuthGuard)
+@UseInterceptors(GmailInteractiveInterceptor)
 export class MailController {
   constructor(private readonly mail: MailService) {}
 

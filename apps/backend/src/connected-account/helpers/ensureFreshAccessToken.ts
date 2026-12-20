@@ -9,6 +9,7 @@ import {
   toHttpError,
 } from 'src/integrations/app-integration.error';
 import { singleFlight } from 'src/integrations/singleFlight';
+import { rememberGmailToken } from 'src/email-rule/google/gmailQuota';
 
 const REFRESH_BUFFER_MS = 2 * 60 * 1000;
 
@@ -30,6 +31,7 @@ export async function ensureFreshAccessToken(
     account.tokenExpiresAt.getTime() - Date.now() < REFRESH_BUFFER_MS;
 
   if (!isExpiringSoon && account.accessToken) {
+    rememberGmailToken(account.accessToken, accountId);
     return account.accessToken;
   }
 
@@ -57,6 +59,7 @@ export async function ensureFreshAccessToken(
       tokenExpiresAt: new Date(Date.now() + refreshed.expires_in * 1000),
     });
 
+    rememberGmailToken(refreshed.access_token, accountId);
     return refreshed.access_token;
   });
 }

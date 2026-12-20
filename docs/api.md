@@ -541,9 +541,7 @@ reads: without it, every account.
 **Local copy.** Every minute the backend copies each active Gmail account into the database
 (`MailboxSync`, `MailboxMessage`, `MailboxThread`): first every message, whole (headers, text and HTML,
 spam and trash included; attachments are only listed and still come from Gmail when opened), newest first,
-20 per Gmail batch request every 4 seconds (Gmail's per-minute quota is per account and shared with the list,
-the rules and any other instance using the same account; after a quota error the account waits 3 minutes)
-and resuming where it stopped; then only the changes since the last `historyId`
+20 per Gmail batch request and resuming where it stopped, at the lowest priority of the Gmail quota (below); then only the changes since the last `historyId`
 (Gmail's history), every minute and right after each action taken here. Once an account's first copy is
 done (`ready`), the list, the conversations, the folder and label numbers, the overview and the search are
 read from the database; accounts still copying keep asking Gmail for the list, but conversations already
@@ -551,6 +549,17 @@ copied (the newest come first) are taken from the database, so a page costs a si
 `from:`, `to:`, `subject:`, `in:`, `label:`, `is:unread|read|starred|important` and `has:attachment`;
 anything else (`OR`, `-`, dates, sizes…) goes to Gmail. Actions always go to Gmail first. If Gmail's
 history no longer reaches the saved point (about a week offline), the account is copied again.
+
+**Gmail quota.** Gmail gives each account 15,000 units per minute, every request has a published cost (a
+message 5, a conversation 10, sending 100…), Gmail does not say how much is left, and the quota is shared by
+everything using the account. So every Gmail request the backend makes (Email, rules, workflows, the
+assistant, the copy) first takes its cost from a per-account budget of `GMAIL_QUOTA_PER_MINUTE` (default
+7,500, half of Gmail's, leaving the rest to another instance on the same accounts). The budget refills
+continuously (at most 10 seconds' worth at once, so there are no bursts) with three priorities: requests
+from the Email page come first and never wait more than a few seconds; rules, the minute-by-minute history
+and the assistant leave a quarter of the budget to them; the first copy only uses what is left, never more
+than 60% of the budget. If Gmail still refuses for quota, the budget empties, background work pauses for
+three minutes and normal work for one; the Email page carries on.
 
 | Method | Path | Purpose |
 |---|---|---|

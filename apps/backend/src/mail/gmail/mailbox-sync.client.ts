@@ -3,6 +3,7 @@ import {
   gmailFetch,
 } from 'src/email-rule/google/gmail-api.client';
 import { GmailThreadMessage } from './mailbox.client';
+import { gmailQuota, gmailQuotaKey } from 'src/email-rule/google/gmailQuota';
 
 /**
  * As chamadas ao Gmail da cópia do Email na base: o perfil (historyId e quantas
@@ -186,6 +187,9 @@ export async function batchGetMessages(
         retry.push(id);
       }
     });
+    if (/^(429|403)\b/.test(lastRefusal) && retry.length) {
+      gmailQuota.exceeded(gmailQuotaKey(auth(accessToken)));
+    }
     pending = retry;
   }
   return { messages, missing };

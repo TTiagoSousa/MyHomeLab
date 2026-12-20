@@ -1,6 +1,7 @@
 import { EmailRule, LabelMode } from 'src/generated/prisma/client/client';
 import { RunScope } from '../dto/run-email-rule.dto';
 import { GOOGLE_TIMEOUT_MS } from 'src/connected-account/google/google-oauth.client';
+import { gmailQuota, gmailQuotaKey, gmailRequestCost } from './gmailQuota';
 
 export const GMAIL_API_BASE = 'https://gmail.googleapis.com/gmail/v1/users/me';
 
@@ -22,23 +23,34 @@ async function isRateLimited(response: Response): Promise<boolean> {
     .clone()
     .text()
     .catch(() => '');
-  return /rateLimitExceeded|userRateLimitExceeded|quotaExceeded/i.test(body);
+  return /rateLimitExceeded|userRateLimitExceeded|quotaExceeded|Quota exceeded/i.test(
+    body,
+  );
 }
 
+/**
+ * Todos os pedidos ao Gmail passam por aqui: cada um tira primeiro o seu custo da quota
+ * da conta (gmailQuota, com a prioridade de quem pede) e, se o Gmail recusar por quota
+ * mesmo assim, o balde dessa conta esvazia antes de se tentar outra vez.
+ */
 export async function gmailFetch(
   url: string,
   init?: RequestInit,
 ): Promise<Response> {
+  const key = gmailQuotaKey(init?.headers);
+  const cost = gmailRequestCost(url, init?.method, init?.body);
   for (let attempt = 0; ; attempt += 1) {
+    await gmailQuota.take(key, cost);
     const response = await fetch(url, {
       ...init,
       signal: AbortSignal.timeout(GOOGLE_TIMEOUT_MS),
     });
 
-    const retryable =
+    const limited =
       response.status === 429 ||
-      response.status >= 500 ||
       (response.status === 403 && (await isRateLimited(response)));
+    if (limited) gmailQuota.exceeded(key);
+    const retryable = limited || response.status >= 500;
     if (!retryable || attempt >= MAX_RETRIES) return response;
 
     // Um Retry-After enorme (minutos, horas) prendia as regras esse tempo todo: acima do
