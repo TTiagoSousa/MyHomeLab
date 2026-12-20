@@ -388,6 +388,10 @@ model ConnectedAccount {
   driveLinks         DriveLink[]
   // O MCP oficial da app (hoje só o do Gmail): o acesso próprio dos agentes, à parte da API.
   mcp                AppMcpConnection?
+  // O Email guardado na base: o estado da cópia, as mensagens e as conversas.
+  mailboxSync        MailboxSync?
+  mailboxMessages    MailboxMessage[]
+  mailboxThreads     MailboxThread[]
 
   /// A mesma conta Google/Microsoft só se liga uma vez por utilizador (ligar duas vezes
   /// seguidas não a duplica). As outras apps podem repetir o email (ex.: vários Forgejo).
@@ -3429,4 +3433,85 @@ model InstanceMode {
   standby   Boolean  @default(false)
   changedAt DateTime @default(now())
   changedBy String?
+}
+
+/// A cópia do Gmail de uma conta na base (o Email lê daqui em vez de perguntar ao Gmail).
+/// A primeira cópia vai página a página (pageToken) e retoma onde ficou; quando acaba (ready),
+/// as mudanças pedem-se ao Gmail a partir do historyId, de minuto a minuto.
+model MailboxSync {
+  accountId String           @id
+  account   ConnectedAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  /// O historyId do Gmail até onde a cópia está em dia.
+  historyId String?
+  /// A página da lista de mensagens do Gmail onde vai a primeira cópia (null: no início).
+  pageToken String?
+  /// A primeira cópia acabou: o Email passa a ler da base.
+  ready     Boolean          @default(false)
+  /// Quantas mensagens já se copiaram e quantas o Gmail dizia ter quando começou.
+  copied    Int              @default(0)
+  total     Int              @default(0)
+  /// A última volta que correu bem, e o erro da última que falhou.
+  syncedAt  DateTime?
+  error     String?
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+}
+
+/// Uma mensagem do Gmail guardada inteira (cabeçalhos, texto e HTML); os anexos ficam só
+/// listados (nome, tipo, tamanho, id) e vão-se buscar ao Gmail quando se abrem.
+model MailboxMessage {
+  accountId   String
+  account     ConnectedAccount         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  /// O id da mensagem no Gmail.
+  id          String
+  threadId    String
+  labelIds    String[]
+  date        DateTime
+  from        String                   @default("")
+  to          String                   @default("") @db.Text
+  cc          String                   @default("") @db.Text
+  bcc         String                   @default("") @db.Text
+  replyTo     String                   @default("")
+  subject     String                   @default("") @db.Text
+  messageId   String                   @default("") @db.Text
+  references  String                   @default("") @db.Text
+  snippet     String                   @default("") @db.Text
+  text        String                   @default("") @db.Text
+  html        String?                  @db.Text
+  /// [{ attachmentId, filename, mimeType, size }]
+  attachments Json                     @default("[]")
+  /// A pesquisa: assunto, remetente, destinatários e texto (coluna gerada pelo Postgres).
+  search      Unsupported("tsvector")? @default(dbgenerated())
+
+  @@id([accountId, id])
+  @@index([accountId, threadId])
+  @@index([search], type: Gin)
+}
+
+/// Uma conversa como aparece na lista, refeita a partir das mensagens sempre que mudam:
+/// o assunto da primeira, o remetente, o excerto e a data da última, e as etiquetas todas.
+model MailboxThread {
+  accountId      String
+  account        ConnectedAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  /// O id da conversa no Gmail.
+  id             String
+  subject        String           @default("") @db.Text
+  from           String           @default("")
+  fromEmail      String           @default("")
+  to             String           @default("") @db.Text
+  snippet        String           @default("") @db.Text
+  date           DateTime
+  unread         Boolean          @default(false)
+  starred        Boolean          @default(false)
+  important      Boolean          @default(false)
+  hasAttachments Boolean          @default(false)
+  /// As etiquetas das mensagens fora do lixo e do spam, mais TRASH/SPAM se alguma lá estiver.
+  labelIds       String[]
+  /// Tem alguma mensagem fora do lixo e do spam (aparece em "Todo o correio" e nas etiquetas).
+  live           Boolean          @default(true)
+  messageCount   Int              @default(0)
+
+  @@id([accountId, id])
+  @@index([accountId, date(sort: Desc)])
+  @@index([labelIds], type: Gin)
 }

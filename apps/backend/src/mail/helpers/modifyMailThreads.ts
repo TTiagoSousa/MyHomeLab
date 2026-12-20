@@ -8,7 +8,8 @@ import { mapWithLimit } from 'src/utils/concurrency/mapWithLimit';
 import { MailAction } from '../mail.types';
 import { MailAccount } from './gmailAccountsFor';
 
-const CHANGES: Partial<
+/** O que cada ação muda nas etiquetas (o lixo e o spam também, para a cópia na base). */
+export const MAIL_ACTION_LABELS: Partial<
   Record<MailAction, { addLabelIds?: string[]; removeLabelIds?: string[] }>
 > = {
   archive: { removeLabelIds: ['INBOX'] },
@@ -19,6 +20,8 @@ const CHANGES: Partial<
   unstar: { removeLabelIds: ['STARRED'] },
   spam: { addLabelIds: ['SPAM'], removeLabelIds: ['INBOX'] },
   notSpam: { addLabelIds: ['INBOX'], removeLabelIds: ['SPAM'] },
+  trash: { addLabelIds: ['TRASH'] },
+  untrash: { removeLabelIds: ['TRASH'] },
 };
 
 /**
@@ -33,13 +36,14 @@ export async function modifyMailThreads(
 ): Promise<{
   changed: number;
   failed: { threadId: string; message: string }[];
+  done: { accountId: string; threadId: string }[];
 }> {
   if (action === 'labels' && !labels.add?.length && !labels.remove?.length) {
     throw new BadRequestException('Escolhe as etiquetas a pôr ou a tirar.');
   }
   const byId = new Map(accounts.map((account) => [account.id, account]));
   const failed: { threadId: string; message: string }[] = [];
-  let changed = 0;
+  const done: { accountId: string; threadId: string }[] = [];
   await mapWithLimit(threads, 5, async ({ accountId, threadId }) => {
     const account = byId.get(accountId);
     if (!account) {
@@ -56,10 +60,10 @@ export async function modifyMailThreads(
           threadId,
           action === 'labels'
             ? { addLabelIds: labels.add, removeLabelIds: labels.remove }
-            : (CHANGES[action] ?? {}),
+            : (MAIL_ACTION_LABELS[action] ?? {}),
         );
       }
-      changed += 1;
+      done.push({ accountId, threadId });
     } catch (error) {
       failed.push({
         threadId,
@@ -67,5 +71,5 @@ export async function modifyMailThreads(
       });
     }
   });
-  return { changed, failed };
+  return { changed: done.length, failed, done };
 }

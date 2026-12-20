@@ -31,11 +31,13 @@ const toLabel = (label: GmailLabelFull): MailLabel => ({
 /**
  * As etiquetas de cada conta. A lista do Gmail não traz os números: só se leem os das
  * pastas (sete pedidos por conta); os das etiquetas dele vêm sem números e contam-se à
- * parte (countMailLabels), só as que ele vê. Uma conta que falhe vem com o erro e sem
- * etiquetas.
+ * parte (countMailLabels), só as que ele vê. As contas copiadas para a base ("stored")
+ * não pedem os números ao Gmail: contam-se na base. Uma conta que falhe vem com o erro e
+ * sem etiquetas.
  */
 export async function listMailLabels(
   accounts: MailAccount[],
+  stored: Set<string> = new Set(),
 ): Promise<MailAccountLabels[]> {
   return Promise.all(
     accounts.map(async (account) => {
@@ -45,7 +47,7 @@ export async function listMailLabels(
           (label) => label.type !== 'system' || MAIL_FOLDERS.includes(label.id),
         );
         const detailed = await mapWithLimit(all, 8, (label) =>
-          label.type === 'system'
+          label.type === 'system' && !stored.has(account.id)
             ? getLabelFull(token, label.id).catch(() => label)
             : Promise.resolve(label),
         );

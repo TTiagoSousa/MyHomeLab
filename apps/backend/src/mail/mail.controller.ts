@@ -58,6 +58,12 @@ export class MailController {
     return this.mail.labelCounts(req.user.id, query.items);
   }
 
+  /** O estado da cópia do email na base, de cada conta. */
+  @Get('sync')
+  syncStatus(@Req() req: AuthedRequest) {
+    return this.mail.syncStatus(req.user.id);
+  }
+
   @Get('unread')
   unread(@Req() req: AuthedRequest) {
     return this.mail.unread(req.user.id);

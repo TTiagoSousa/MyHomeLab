@@ -538,8 +538,20 @@ The **Email** page reads and changes the Gmail mailbox of the user's connected G
 ones only; another user's or a disconnected account answers 404). `accountId` is optional on the
 reads: without it, every account.
 
+**Local copy.** Every minute the backend copies each active Gmail account into the database
+(`MailboxSync`, `MailboxMessage`, `MailboxThread`): first every message, whole (headers, text and HTML,
+spam and trash included; attachments are only listed and still come from Gmail when opened), newest first,
+20 per Gmail batch request and resuming where it stopped; then only the changes since the last `historyId`
+(Gmail's history), every minute and right after each action taken here. Once an account's first copy is
+done (`ready`), the list, the conversations, the folder and label numbers, the overview and the search are
+read from the database; accounts still copying keep asking Gmail. Search runs locally for words, phrases,
+`from:`, `to:`, `subject:`, `in:`, `label:`, `is:unread|read|starred|important` and `has:attachment`;
+anything else (`OR`, `-`, dates, sizes…) goes to Gmail. Actions always go to Gmail first. If Gmail's
+history no longer reaches the saved point (about a week offline), the account is copied again.
+
 | Method | Path | Purpose |
 |---|---|---|
+| GET | `/mail/sync` | Per account: the local copy's state (`ready`, `copied`, `total`, `syncedAt`, `error`) |
 | GET | `/mail/unread` | Unread conversations in the inbox, summed (`{ unread, accounts }`, one request per account — the menu badge) |
 | GET | `/mail/labels` | Per account: folders (`INBOX`, `STARRED`, `IMPORTANT`, `SENT`, `DRAFT`, `SPAM`, `TRASH`) with `threadsUnread` / `threadsTotal`, and user labels with colour; a user label's numbers are `null` until counted (cached for a minute; any change made here drops the cache) |
 | GET | `/mail/labels/counts?items=<accountId>:<labelId>,…` | `threadsUnread` / `threadsTotal` of up to 150 user labels (the ones shown), 8 at a time, cached for 3 minutes |
