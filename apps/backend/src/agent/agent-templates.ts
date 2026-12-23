@@ -126,7 +126,6 @@ const TEMPLATES: AgentTemplate[] = [
     tools: [
       ...toolsOf(
         'servers',
-        'backups',
         'forgejo',
         'giteaMirror',
         'infisical',

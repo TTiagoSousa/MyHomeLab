@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useInstanceMode } from '../../../Hooks/Instance/useInstanceMode';
 import Instance_Activate_Modal from '../../../Components/Modals/Instance_Activate_Modal/Instance_Activate_Modal';
-import { dateLocale } from '../../../i18n';
 import * as Icon from '../../../Imports/icons';
 
 const Instance_Mode = () => {
@@ -26,11 +25,7 @@ const Instance_Mode = () => {
             <span className='Admin_Instance_State'>{t(mode.standby ? 'instance.state.standby' : 'instance.state.active')}</span>
           </span>
           <p>
-            {mode.standby
-              ? mode.restoredAt
-                ? t('instance.descriptionStandbyRestored', { date: new Date(mode.restoredAt).toLocaleString(dateLocale()) })
-                : t('instance.descriptionStandby')
-              : t('instance.descriptionActive')}
+            {mode.standby ? t('instance.descriptionStandby') : t('instance.descriptionActive')}
           </p>
         </div>
         <div className='Admin_Backup_Actions'>

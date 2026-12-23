@@ -45,69 +45,6 @@
     "problems": "Recent warnings and errors",
     "noProblems": "No warnings or errors since startup."
   },
-  "backup": {
-    "title": "MyHomeLab backup",
-    "description": "A copy of everything in a password-protected .zip: it opens as a folder with one subfolder per area — agents, documents (also as Markdown), projects, tasks, connected apps with their logins, AI, servers, services, email, health, … — plus the keys that read the logins. Open it with 7-Zip, WinRAR or a Mac, using the backup password.",
-    "download": "Create and download",
-    "creating": "Creating the backup…",
-    "downloaded": "Backup downloaded. Keep it off this server.",
-    "password": {
-      "title": "Backup password",
-      "changeTitle": "Change the backup password",
-      "hint": "Encrypts the MyHomeLab backups. Without it no backup can be restored — keep it in a password manager.",
-      "changeHint": "Backups made before still open with the old password.",
-      "label": "Password",
-      "repeat": "Repeat the password",
-      "placeholder": "At least {{count}} characters",
-      "mismatch": "The passwords do not match.",
-      "save": "Save",
-      "saved": "Backup password saved.",
-      "set": "Set password",
-      "change": "Change password",
-      "missing": "Set the backup password to be able to create backups.",
-      "setOn": "Password set on {{date}}."
-    },
-    "jobs": {
-      "description": "Automatic MyHomeLab backups to a destination (Nextcloud or this server), with a frequency and how many to keep.",
-      "included": "Everything goes, to make a mirror: every database table in a .jsonl, in its area folder (conversations, Jarvis memory, logs, agents, documents, projects, tasks, connected apps with their logins, AI, servers, health, …), the documents and agent prompts also in Markdown and, in _restauro/, the server .env and the Claude Code session.",
-      "notIncluded": "Only the database connection, the host and the port stay out: they belong to this machine. Outside the server (in development) only the TOKEN_ENCRYPTION_KEY, JWT_SECRET and Google keys go.",
-      "restore": "To restore: Admin → Backup → Restore a backup, or myhomelab-restore <file> in the CT."
-    },
-    "restore": {
-      "open": "Restore a backup",
-      "title": "Restore a backup",
-      "warning": "This deletes everything in this MyHomeLab and puts the backup in its place, as a mirror: the data, conversations, memory, logs, the .env and the Claude Code session. Connected apps (Gmail, Health, …) come back connected. Do not run both servers at the same time: sessions renew and the other copy stops working. It cannot be undone from the app.",
-      "safety": "Before restoring, the server saves a dump of the current database in /var/backups/myhomelab; if anything fails, it goes back to it on its own.",
-      "file": "Backup file (.zip)",
-      "password": "Backup password",
-      "confirm": "Type {{word}} to confirm",
-      "uploading": "Uploading… {{progress}}%",
-      "checking": "Checking…",
-      "start": "Restore",
-      "from": "Backup from {{date}}",
-      "waiting": "MyHomeLab is restarting…",
-      "signIn": "Sign in again",
-      "disabled": "Restoring from the app only works on the server install; here, use myhomelab-restore.",
-      "states": {
-        "idle": "Nothing to restore",
-        "queued": "Waiting to start…",
-        "running": "Restoring…",
-        "success": "Restored. Sign in again.",
-        "failed": "The restore failed"
-      },
-      "steps": {
-        "check": "Checking the backup",
-        "dump": "Saving the current database",
-        "database": "Restoring the data",
-        "keys": "Restoring the keys",
-        "claude": "Restoring the Claude Code session",
-        "migrate": "Applying migrations",
-        "start": "Starting MyHomeLab",
-        "rollback": "Going back to the previous data",
-        "done": "Done"
-      }
-    }
-  },
   "instance": {
     "title": "Instance",
     "kicker": "This MyHomeLab installation",
@@ -115,9 +52,8 @@
       "active": "Active",
       "standby": "On standby"
     },
-    "descriptionActive": "This instance runs everything on its own: workflows, agent schedules, email rules, syncs, backups and checks. Put it on standby if another copy (a mirror) becomes the main one.",
+    "descriptionActive": "This instance runs everything on its own: workflows, agent schedules, email rules, syncs and checks. Put it on standby if another copy (a mirror) becomes the main one.",
     "descriptionStandby": "On standby: nothing runs on its own. You can look at and change the data freely; turn it on when this one becomes the main one.",
-    "descriptionStandbyRestored": "Restored from a backup on {{date}} and on standby: nothing runs on its own, so it doesn't do everything twice alongside the original. Turn it on once the original is off.",
     "jobs": [
       "Workflows (and the email rules)",
       "Agent schedules",
@@ -147,7 +83,7 @@
     "saving": "Saving…",
     "banner": {
       "title": "Instance on standby",
-      "text": "Nothing runs on its own here (workflows, agent schedules, syncs, backups) until an admin turns it on.",
+      "text": "Nothing runs on its own here (workflows, agent schedules, syncs) until an admin turns it on.",
       "open": "Open Admin"
     }
   }

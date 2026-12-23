@@ -2,12 +2,8 @@ import { ApiTokenScope } from 'src/generated/prisma/client/client';
 
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-/** O que nunca se faz com um token: criar tokens, a cópia completa da instância e atualizar o sistema. */
-const ALWAYS_BLOCKED = [
-  /^\/api-tokens(?:\/|$)/,
-  /^\/backups\/instance(?:\/|$)/,
-  /^\/system\/update(?:\/|$)/,
-];
+/** O que nunca se faz com um token: criar tokens e atualizar o sistema. */
+const ALWAYS_BLOCKED = [/^\/api-tokens(?:\/|$)/, /^\/system\/update(?:\/|$)/];
 const BLOCKED_WRITES = [
   /^\/auth(?:\/|$)/,
   /^\/user(?:\/|$)/,

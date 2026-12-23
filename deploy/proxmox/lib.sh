@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Funções partilhadas pelo install.sh, update.sh, restore.sh, backup.sh e config.sh.
+# Funções partilhadas pelo install.sh, update.sh e config.sh.
 # Corre dentro do CT, como root. Não se executa sozinho: faz-se `source`.
 
 # Usadas pelos scripts que fazem source deste ficheiro.
@@ -25,7 +25,7 @@ BACKUP_DIR="/var/backups/myhomelab"
 DB_NAME="myhomelab"
 DB_USER="myhomelab"
 BACKEND_PORT=3000
-# Where the app asks for updates and restores and reads their progress (see
+# Where the app asks for updates and reads their progress (see
 # configure_updater). The parent belongs to root: the app user owns $APP_HOME and could
 # swap a folder in there for one of its own.
 #   requests/  the app user writes the requests here, and nothing else
@@ -39,7 +39,7 @@ LEGACY_UPDATES_DIR="$APP_HOME/updates"
 # root — never the files in $APP_DIR, which the app user (and whatever runs as it, the
 # backend or an npm postinstall) can change.
 ROOT_LIB="/usr/local/lib/myhomelab"
-ROOT_SCRIPTS=(lib.sh update.sh restore.sh backup.sh config.sh)
+ROOT_SCRIPTS=(lib.sh update.sh config.sh)
 # A cópia do repositório que só o root mexe: é daqui que a atualização escolhe a versão,
 # verifica a assinatura da tag e tira os scripts que corre. O repo em $APP_DIR é do
 # utilizador da app (pode mudar o remote, criar tags ou trocar ficheiros).
@@ -47,9 +47,6 @@ MIRROR_DIR="$UPDATES_DIR/repo.git"
 # Com este ficheiro (formato allowed_signers do ssh-keygen), só se instalam tags
 # assinadas por uma das chaves lá postas.
 ALLOWED_SIGNERS="/etc/myhomelab/allowed_signers"
-# Cópia offsite dos dumps diários (BACKUP_OFFSITE_DIR no ficheiro de ambiente) e o
-# resultado do último backup, que o backend lê para avisar.
-BACKUP_STATUS="backup-status.json"
 # O build que estava a correr, posto de lado durante uma atualização: o rollback volta
 # a ele sem rede nem compilar.
 PREVIOUS_BUILD_DIR="$APP_DIR/.previous-build"
@@ -69,16 +66,19 @@ SYSTEM_PATHS=(
   "/etc/systemd/system/${SERVICE}.service"
   /etc/systemd/system/myhomelab-updater.path
   /etc/systemd/system/myhomelab-updater.service
-  /etc/systemd/system/myhomelab-restore.path
-  /etc/systemd/system/myhomelab-restore.service
   /etc/systemd/system/postgresql@.service.d/myhomelab.conf
   /etc/nginx/sites-available/myhomelab
   /etc/nginx/snippets/myhomelab-headers.conf
-  /etc/cron.d/myhomelab-backup
+  /etc/cron.d/myhomelab-watch
   /usr/bin/myhomelab-update
   /usr/bin/myhomelab-config
-  /usr/bin/myhomelab-restore
   "$ROOT_LIB"
+  # From versions with the backups of MyHomeLab itself (the restore from the app and
+  # the daily dump): retire_backups removes them, and a rollback puts them back.
+  /etc/systemd/system/myhomelab-restore.path
+  /etc/systemd/system/myhomelab-restore.service
+  /etc/cron.d/myhomelab-backup
+  /usr/bin/myhomelab-restore
 )
 
 msg()  { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
@@ -335,7 +335,11 @@ restore_system() {
   rm -rf "${SYSTEM_PATHS[@]}"
   tar -xPpf "$1" || return 1
   systemctl daemon-reload
-  systemctl restart myhomelab-updater.path myhomelab-restore.path 2>/dev/null || true
+  systemctl restart myhomelab-updater.path 2>/dev/null || true
+  # Um rollback para antes do retire_backups traz de volta a unit da reposição.
+  if [ -e /etc/systemd/system/myhomelab-restore.path ]; then
+    systemctl restart myhomelab-restore.path 2>/dev/null || true
+  fi
   if nginx -t >/dev/null 2>&1; then systemctl reload nginx; else warn "nginx -t fails after the rollback."; return 1; fi
 }
 
@@ -410,8 +414,9 @@ require_free_space() {
 }
 
 # Dump da base de dados antes de uma atualização (as migrações podem apagar dados e o
-# rollback do código não os traz de volta). Fica em $BACKUP_DIR com os dumps do cron,
-# e é apagado com eles ao fim de 14 dias. Deixa o caminho em DB_DUMP.
+# rollback do código não os traz de volta). Fica em $BACKUP_DIR e é apagado ao fim de
+# 14 dias (os backups a sério do MyHomeLab são os do CT, no PBS). Deixa o caminho em
+# DB_DUMP.
 # O argumento opcional dá o fim do nome (por omissão before-update). Um dump que falha
 # (ex: disco cheio) não deixa o .tmp para trás.
 dump_db() {
@@ -424,6 +429,8 @@ dump_db() {
     warn "Could not save the database (disk full?)."
     return 1
   fi
+  find "$BACKUP_DIR" -maxdepth 1 -name "$DB_NAME-*.sql.gz" -mtime +14 -delete || true
+  find "$BACKUP_DIR" -maxdepth 1 -name '*.sql.gz.tmp' -mmin +60 -delete || true
 }
 
 # dump_to FILE — pg_dump comprimido para FILE, por um .tmp que sai se falhar.
@@ -437,8 +444,7 @@ dump_to() {
   chmod 600 "$file"
 }
 
-# load_dump DB FILE — cria a base DB vazia (do $DB_USER) e carrega o dump. Para a
-# reposição e para o teste dos backups.
+# load_dump DB FILE — cria a base DB vazia (do $DB_USER) e carrega o dump (restore_db).
 load_dump() {
   local db="$1" dump="$2"
   runuser -u postgres -- dropdb --if-exists --force "$db" || return 1
@@ -447,21 +453,6 @@ load_dump() {
     runuser -u postgres -- dropdb --if-exists --force "$db" || true
     return 1
   fi
-}
-
-# verify_dump FILE — repõe o dump numa base à parte, confirma que tem as tabelas da app
-# (e utilizadores) e apaga-a. Um backup que nunca se experimentou repor não conta.
-verify_dump() {
-  local db="${DB_NAME}_verify" users
-  msg "Testing the dump: restoring it into $db…"
-  load_dump "$db" "$1" || { warn "The dump $1 could not be restored."; return 1; }
-  users="$(runuser -u postgres -- psql -d "$db" -tAc 'SELECT count(*) FROM "User"' 2>/dev/null || true)"
-  runuser -u postgres -- dropdb --if-exists --force "$db" || true
-  if ! [[ "$users" =~ ^[0-9]+$ ]] || [ "$users" -eq 0 ]; then
-    warn "The restored dump has no users — it is not a usable backup."
-    return 1
-  fi
-  msg "Dump OK: restored and read back ($users users)."
 }
 
 # Garante que o PostgreSQL aceita ligações. Se o OOM killer o matou, o cluster fica
@@ -483,7 +474,7 @@ ensure_postgres() {
 
 # Sem memória, o kernel deve matar o backend (ou o Claude Code que ele lança) e não o
 # PostgreSQL; e se mesmo assim o matar, o systemd volta a arrancá-lo. Sem isto ficava
-# parado até alguém reparar, e os dumps do cron e das atualizações falhavam.
+# parado até alguém reparar, e os dumps das atualizações falhavam.
 configure_postgres() {
   mkdir -p /etc/systemd/system/postgresql@.service.d
   cat > /etc/systemd/system/postgresql@.service.d/myhomelab.conf <<'EOF'
@@ -793,9 +784,8 @@ server {
     include /etc/nginx/snippets/myhomelab-headers.conf;
 
     location /api/ {
-        # Uploads grandes (exports de dados, um backup para repor) passam pelo backend:
-        # o mesmo limite que a app (5 GB, instance-backup.controller), e sem os guardar
-        # primeiro num ficheiro temporário do nginx.
+        # Uploads grandes (ex.: os exports de dados da Saúde) passam pelo backend, sem os
+        # guardar primeiro num ficheiro temporário do nginx.
         client_max_body_size 5g;
         proxy_request_buffering off;
         proxy_pass http://127.0.0.1:${BACKEND_PORT}/;
@@ -857,7 +847,7 @@ configure_updater() {
   ensure_update_dirs
 
   # O script apaga sempre o pedido; se mesmo assim a unit disparar em ciclo e o systemd a
-  # travar (trigger-limit-hit), o cron de vigia (configure_backup_cron) volta a ligá-la.
+  # travar (trigger-limit-hit), o cron de vigia (configure_watch_cron) volta a ligá-la.
   cat > /etc/systemd/system/myhomelab-updater.path <<EOF
 [Unit]
 Description=MyHomeLab — watch for update requests from the app
@@ -885,62 +875,44 @@ OOMPolicy=continue
 ExecStart=/usr/bin/bash ${ROOT_LIB}/update.sh --from-request
 EOF
 
-  # A reposição de um backup pedida pela app (Admin → Backup): o mesmo mecanismo.
-  cat > /etc/systemd/system/myhomelab-restore.path <<EOF
-[Unit]
-Description=MyHomeLab — watch for backup restore requests from the app
-
-[Path]
-PathExists=${REQUESTS_DIR}/restore-request
-Unit=myhomelab-restore.service
-
-[Install]
-WantedBy=multi-user.target
-EOF
-
-  cat > /etc/systemd/system/myhomelab-restore.service <<EOF
-[Unit]
-Description=MyHomeLab — backup restore requested from the app
-StartLimitIntervalSec=0
-
-[Service]
-Type=oneshot
-Environment=LANG=C.UTF-8 LC_ALL=C.UTF-8
-OOMScoreAdjust=-900
-OOMPolicy=continue
-ExecStart=/usr/bin/bash ${ROOT_LIB}/restore.sh --from-request
-EOF
-
   systemctl daemon-reload
   systemctl enable myhomelab-updater.path >/dev/null 2>&1
-  systemctl enable myhomelab-restore.path >/dev/null 2>&1
   # restart and not just --now: an existing unit has to start watching the new path.
-  systemctl reset-failed myhomelab-updater.path myhomelab-restore.path >/dev/null 2>&1 || true
-  systemctl restart myhomelab-updater.path myhomelab-restore.path >/dev/null 2>&1
+  systemctl reset-failed myhomelab-updater.path >/dev/null 2>&1 || true
+  systemctl restart myhomelab-updater.path >/dev/null 2>&1
 }
 
-# Dump diário da base de dados às 03:30 (guarda 14 dias), pela cópia do root do backup.sh;
-# ao domingo o dump é também reposto numa base à parte para confirmar que serve. E, de
-# 10 em 10 minutos, as units que vigiam os pedidos da app voltam a ser ligadas se o
-# systemd as tiver travado.
-configure_backup_cron() {
-  mkdir -p "$BACKUP_DIR"
-  chmod 700 "$BACKUP_DIR"
-  cat > /etc/cron.d/myhomelab-backup <<EOF
-# Dump diário da base de dados às 03:30 (guarda 14 dias). Um snapshot do container
-# com o Postgres a correr nem sempre é consistente; o dump é.
-30 3 * * * root ${ROOT_LIB}/backup.sh >/var/log/myhomelab-backup.log 2>&1
-# Os pedidos de atualização e de reposição da app: a vigia não pode ficar desligada.
-*/10 * * * * root for u in myhomelab-updater.path myhomelab-restore.path; do systemctl is-active --quiet "\$u" || { systemctl reset-failed "\$u"; systemctl start "\$u"; }; done >/dev/null 2>&1
+# Os backups do próprio MyHomeLab saíram (passam a ser os do CT, no PBS): tira o que as
+# versões antigas deixaram — a reposição pedida pela app, o cron do dump diário, o
+# comando myhomelab-restore e os ficheiros de estado deles. Os dumps que já estão em
+# $BACKUP_DIR saem com a limpeza dos 14 dias do dump_db.
+retire_backups() {
+  if [ -e /etc/systemd/system/myhomelab-restore.path ] || [ -e /etc/systemd/system/myhomelab-restore.service ]; then
+    msg "Removing the backup restore of older versions…"
+    systemctl disable --now myhomelab-restore.path >/dev/null 2>&1 || true
+    rm -f /etc/systemd/system/myhomelab-restore.path /etc/systemd/system/myhomelab-restore.service
+    systemctl daemon-reload
+  fi
+  rm -f /etc/cron.d/myhomelab-backup /usr/bin/myhomelab-restore /var/log/myhomelab-backup.log
+  rm -f "$STATE_DIR/backup-status.json" "$STATE_DIR/restore-status.json" "$STATE_DIR/restore.log"
+  rm -f "$REQUESTS_DIR/restore-request"
+  rm -rf "${REQUESTS_DIR:?}/restore"
+}
+
+# De 10 em 10 minutos, a unit que vigia os pedidos de atualização da app volta a ser
+# ligada se o systemd a tiver travado.
+configure_watch_cron() {
+  cat > /etc/cron.d/myhomelab-watch <<EOF
+# Os pedidos de atualização da app: a vigia não pode ficar desligada.
+*/10 * * * * root systemctl is-active --quiet myhomelab-updater.path || { systemctl reset-failed myhomelab-updater.path; systemctl start myhomelab-updater.path; } >/dev/null 2>&1
 EOF
 }
 
-# myhomelab-update / myhomelab-config / myhomelab-restore, pointing at the root copy.
+# myhomelab-update / myhomelab-config, pointing at the root copy.
 # In /usr/bin and not /usr/local/bin: the shell opened by `pct enter` / `pct exec` does
 # not always have /usr/local/bin in its PATH.
 install_commands() {
   ln -sfn "$ROOT_LIB/update.sh" /usr/bin/myhomelab-update
   ln -sfn "$ROOT_LIB/config.sh" /usr/bin/myhomelab-config
-  ln -sfn "$ROOT_LIB/restore.sh" /usr/bin/myhomelab-restore
   rm -f /usr/local/bin/myhomelab-update /usr/local/bin/myhomelab-config
 }

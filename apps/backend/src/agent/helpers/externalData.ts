@@ -39,7 +39,6 @@ export const OWN_DATA_TOOLS = new Set([
   'list_proxmox_guests',
   'get_guest_status',
   'disk_health',
-  'list_backups',
   'list_service_monitors',
   'check_service_monitor',
   'check_service_status',
@@ -48,7 +47,6 @@ export const OWN_DATA_TOOLS = new Set([
   'pve_create_snapshot',
   'pve_backup_now',
   'pve_set_resources',
-  'run_backup',
 
   'docs_projects',
   'docs_layout',

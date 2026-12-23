@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import '../Server_Modal/Server_Modal.scss';
-import '../Backup_Job_Modal/Backup_Job_Modal.scss';
 import './Schedule_Modal.scss';
 import Global_Input from '../../Inputs/Global_Input/Global_Input';
 import Global_Dropdown from '../../Inputs/Global_Dropdown/Global_Dropdown';
@@ -103,7 +102,7 @@ const Schedule_Modal = ({ existing, agents, link, saving, onSave, onClose }: Sch
   };
 
   return (
-    <Modal_Shell overlayClassName='Server_Modal_Overlay' className='Server_Modal Backup_Job_Modal Schedule_Modal' onClose={onClose} busy={saving}>
+    <Modal_Shell overlayClassName='Server_Modal_Overlay' className='Server_Modal Schedule_Modal' onClose={onClose} busy={saving}>
       <div className='Server_Modal_Head'>
         <span className='Server_Modal_Mark'>A</span>
         <div>
@@ -163,7 +162,7 @@ const Schedule_Modal = ({ existing, agents, link, saving, onSave, onClose }: Sch
 
           <div className='Server_Modal_Field'>
             <label>{t('modal.when')}</label>
-            <div className='Backup_Job_Modal_Retentions Schedule_Modal_Repeats'>
+            <div className='Schedule_Modal_Repeats'>
               {SCHEDULE_REPEATS.map((option) => (
                 <button
                   key={option}

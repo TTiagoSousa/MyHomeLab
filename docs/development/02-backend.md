@@ -31,7 +31,6 @@ apps/backend/
 │   ├── server-connection/   Proxmox servers, SSH commands
 │   ├── service-monitor/     HTTP/TCP monitors
 │   ├── disk-health/         SMART and ZFS readings
-│   ├── backup/              backup destinations and jobs
 │   ├── health/              health data
 │   ├── notification/        notifications
 │   ├── ai-credential/       AI provider settings and usage

@@ -14,7 +14,6 @@ import { DiskAlertModule } from 'src/disk-alert/disk-alert.module';
 import { NotificationModule } from 'src/notification/notification.module';
 import { HealthModule } from 'src/health/health.module';
 import { EmailRuleProposalModule } from 'src/email-rule-proposal/email-rule-proposal.module';
-import { BackupModule } from 'src/backup/backup.module';
 import { DocsModule } from 'src/docs/docs.module';
 import { TodoModule } from 'src/todo/todo.module';
 import { CalendarModule } from 'src/calendar/calendar.module';
@@ -42,7 +41,6 @@ import { UserMemoryModule } from 'src/user-memory/user-memory.module';
     NotificationModule,
     HealthModule,
     EmailRuleProposalModule,
-    BackupModule,
     DocsModule,
     AppUpdateModule,
     AgentScheduleModule,

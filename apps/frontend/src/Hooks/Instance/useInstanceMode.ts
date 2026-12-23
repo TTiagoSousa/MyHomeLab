@@ -5,7 +5,6 @@ import i18n from '../../i18n';
 
 export interface InstanceMode {
   standby: boolean;
-  restoredAt: string | null;
 }
 
 const CHANGED_EVENT = 'instance-mode-changed';

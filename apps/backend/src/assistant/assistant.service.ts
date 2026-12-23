@@ -20,7 +20,6 @@ import { AgentPromptProposalService } from 'src/agent/agent-prompt-proposal.serv
 import { ServerConnectionService } from 'src/server-connection/server-connection.service';
 import { ServerCommandService } from 'src/server-connection/server-command.service';
 import { ServiceMonitorService } from 'src/service-monitor/service-monitor.service';
-import { BackupService } from 'src/backup/backup.service';
 import { DiskHealthService } from 'src/disk-health/disk-health.service';
 import { DiskAlertService } from 'src/disk-alert/disk-alert.service';
 import { NotificationService } from 'src/notification/notification.service';
@@ -329,7 +328,6 @@ export class AssistantService implements OnModuleInit {
     private readonly diskHealth: DiskHealthService,
     private readonly diskAlerts: DiskAlertService,
     private readonly notifications: NotificationService,
-    private readonly backups: BackupService,
     private readonly aiCredentials: AiCredentialService,
     private readonly sleep: HealthService,
     private readonly heartRate: HeartRateService,
@@ -405,7 +403,6 @@ export class AssistantService implements OnModuleInit {
       diskHealth: this.diskHealth,
       diskAlerts: this.diskAlerts,
       notifications: this.notifications,
-      backups: this.backups,
       docs: this.docs,
       projects: this.projects,
       updates: this.updates,

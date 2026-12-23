@@ -1,12 +1,10 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
 import '../Server_Modal/Server_Modal.scss';
 import './Account_Reset_Modal.scss';
 import Global_Input from '../../Inputs/Global_Input/Global_Input';
 import Modal_Shell from '../Modal_Shell/Modal_Shell';
 import { useAccountReset, type ResetSummary } from '../../../Hooks/Settings/useAccountReset';
-import { useAuth } from '../../../Contexts/Auth_Context';
 
 const CONFIRM_WORD = 'APAGAR';
 
@@ -33,8 +31,6 @@ interface Account_Reset_Modal_Props {
 
 const Account_Reset_Modal = ({ onClose }: Account_Reset_Modal_Props) => {
   const { t } = useTranslation('settings');
-  const navigate = useNavigate();
-  const { role } = useAuth();
   const { summary, loading, resetting, error, reset } = useAccountReset();
   const [confirm, setConfirm] = useState('');
   const [password, setPassword] = useState('');
@@ -72,15 +68,6 @@ const Account_Reset_Modal = ({ onClose }: Account_Reset_Modal_Props) => {
         </div>
 
         <p className='Server_Modal_Hint'>{t('reset.external')}</p>
-
-        {role === 'ADMIN' && (
-          <div className='Account_Reset_Backup'>
-            <span>{t('reset.backupHint')}</span>
-            <button type='button' className='Cancel_Button' onClick={() => navigate('/MyHomeLab/Admin')} disabled={resetting}>
-              {t('reset.backup')}
-            </button>
-          </div>
-        )}
 
         <div className='Server_Modal_Field'>
           <label htmlFor='account-reset-confirm'>{t('reset.confirm', { word: CONFIRM_WORD })}</label>

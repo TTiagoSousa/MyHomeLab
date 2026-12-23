@@ -1,7 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { userHasRunningTurn } from 'src/assistant/chatTurns';
-import { BackupService } from 'src/backup/backup.service';
 import { CalendarSyncService } from 'src/calendar-sync/calendar-sync.service';
 import { TodoSyncService } from 'src/todo-sync/todo-sync.service';
 import { PrismaUserRepository } from './repositories/prisma/prisma-user-repository';
@@ -51,17 +50,12 @@ export class UserService {
 
   /**
    * O trabalho dele que só existe em memória (não há linha na base a dizer "a correr"):
-   * uma volta do chat, um backup, a sincronização do Calendário ou das Tarefas. Os
+   * uma volta do chat, a sincronização do Calendário ou das Tarefas. Os
    * serviços vêm pelo ModuleRef para o módulo do utilizador não ter de os importar.
    */
   private async liveWork(userId: string): Promise<string[]> {
     const found: string[] = [];
     if (userHasRunningTurn(userId)) found.push('uma conversa do Jarvis');
-    const backups = this.optional(BackupService);
-    if (backups) {
-      const jobs = await this.resetRepository.backupJobIds(userId);
-      if (jobs.some((id) => backups.isRunning(id))) found.push('um backup');
-    }
     const calendar = this.optional(CalendarSyncService);
     if (calendar && (await calendar.overview(userId)).running) {
       found.push('a sincronização do Calendário');

@@ -1,7 +1,7 @@
 import { BadRequestException, Logger } from '@nestjs/common';
 import { PrismaConnectedAccountRepository } from '../repositories/prisma/prisma-connected-account-repository';
 import { CreateNextcloudAccountDto } from '../dto/create-nextcloud-account.dto';
-import { createNextcloudFiles } from 'src/backup/helpers/nextcloudFiles';
+import { createNextcloudFiles } from 'src/nextcloud/nextcloudFiles';
 import { ConnectionProvider } from 'src/generated/prisma/client/client';
 import { nextcloudRoot } from 'src/nextcloud/nextcloud.client';
 

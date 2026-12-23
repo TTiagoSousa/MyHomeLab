@@ -51,13 +51,7 @@ describe('os tokens pessoais', () => {
     );
   });
 
-  it('a cópia da instância e a atualização do sistema ficam fora dos tokens', () => {
-    expect(
-      apiTokenRefusal(ApiTokenScope.FULL, 'POST', '/backups/instance/download'),
-    ).toMatch(/site/);
-    expect(
-      apiTokenRefusal(ApiTokenScope.FULL, 'PUT', '/Backups/Instance/password'),
-    ).toMatch(/site/);
+  it('a atualização do sistema fica fora dos tokens', () => {
     expect(
       apiTokenRefusal(ApiTokenScope.FULL, 'POST', '/system/UPDATE'),
     ).toMatch(/site/);

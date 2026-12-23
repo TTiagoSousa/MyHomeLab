@@ -244,8 +244,6 @@
     "counting": "Counting…",
     "nothing": "There is nothing left to delete.",
     "external": "Your services (Gmail, Google Calendar, Nextcloud, Proxmox…) are not touched: MyHomeLab just forgets them. To use them again, connect them again.",
-    "backupHint": "Make a full backup first so you can go back.",
-    "backup": "Make a backup",
     "confirm": "Type {{word}} to confirm",
     "password": "Your password",
     "submit": "Delete everything",

@@ -13,7 +13,6 @@ import {
   listServiceMonitors,
 } from '../tools/serviceMonitorTools';
 import { diskHealth } from '../tools/diskHealthTools';
-import { listBackups, runBackup } from '../tools/backupTools';
 
 const SERVER_SCHEMA = {
   type: 'string' as const,
@@ -77,33 +76,6 @@ export function buildServerTools(
           userId,
           Boolean(input?.include_resolved),
         ),
-    },
-    {
-      name: 'list_backups',
-      description:
-        'Lista os destinos de backups (Nextcloud) e os backups automáticos do próprio MyHomeLab: ' +
-        'destino e pasta, frequência, retenção e como correu o último. As apps ligadas já não têm backups aqui.',
-      inputSchema: { type: 'object', properties: {} },
-      handler: () => listBackups(context.backups, userId),
-    },
-    {
-      name: 'run_backup',
-      description:
-        'Faz agora o backup do próprio MyHomeLab para o destino configurado e aplica a retenção. ' +
-        'Devolve o ficheiro gravado ou o erro. Para uma app ligada, usa o backup do CT/VM no Proxmox.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          name: {
-            type: 'string',
-            description:
-              'Nome (ou parte do nome) da app ligada, ex: "Forgejo".',
-          },
-        },
-        required: ['name'],
-      },
-      handler: (input: { name: string }) =>
-        runBackup(context.backups, userId, input.name),
     },
     {
       name: 'disk_health',

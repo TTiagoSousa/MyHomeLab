@@ -1,7 +1,7 @@
 /**
- * Instância em espera: um espelho reposto de um backup arranca assim, para não fazer
- * nada lá fora (workflows, disparos, regras do email, sincronizações, backups,
- * verificações…) enquanto o original ainda corre. Os agendadores perguntam
+ * Instância em espera: uma cópia posta a correr ao lado do original (ex.: reposta do
+ * PBS) fica assim, para não fazer nada lá fora (workflows, disparos, regras do email,
+ * sincronizações, verificações…) enquanto o original ainda corre. Os agendadores perguntam
  * `instanceActive()` antes de cada volta; o que se faz uma vez ao arrancar (retomar o que
  * ficou a meio) espera pela ativação com `deferUntilActive()`.
  *
@@ -15,30 +15,12 @@ export interface InstanceModeRow {
   changedAt: Date;
 }
 
-/** A hora do INSTANCE_STANDBY_SINCE do .env (escrita pelo restore.sh), ou null. */
-export function standbySinceFromEnv(
-  value = process.env.INSTANCE_STANDBY_SINCE,
-): Date | null {
-  const text = value?.trim().replace(/^"(.*)"$/, '$1');
-  if (!text) return null;
-  const date = new Date(text);
-  return Number.isNaN(date.getTime()) ? null : date;
-}
-
-/**
- * Em espera? Uma reposição (INSTANCE_STANDBY_SINCE) ganha a qualquer mudança anterior a
- * ela — a linha da base veio do backup, com a escolha do original. Depois disso, vale a
- * última escolha feita em Admin.
- */
-export function decideStandby(
-  since: Date | null,
-  row: InstanceModeRow | null,
-): boolean {
-  if (since && (!row || row.changedAt.getTime() < since.getTime())) return true;
+/** Em espera? Vale a última escolha feita em Admin (sem linha, ativa). */
+export function decideStandby(row: InstanceModeRow | null): boolean {
   return row?.standby ?? false;
 }
 
-let standby = standbySinceFromEnv() !== null;
+let standby = false;
 const waiting: Array<() => unknown> = [];
 
 /** Pode correr trabalho sozinho? (false = em espera) */

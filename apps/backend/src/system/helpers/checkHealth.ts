@@ -3,13 +3,10 @@ import { promises as fs } from 'fs';
 import { join } from 'path';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { claudeBin } from 'src/claude-code/claudeCode.runner';
-import { backupProblems } from './backupProblems';
 import { repoDir } from './git';
-import { readBackupStatus } from './readBackupStatus';
-import { updatesDir } from './updateFiles';
 
 export interface HealthCheck {
-  name: 'database' | 'migrations' | 'backup' | 'disk' | 'claudeCode';
+  name: 'database' | 'migrations' | 'disk' | 'claudeCode';
   ok: boolean;
   detail: string;
 }
@@ -91,34 +88,6 @@ async function checkMigrations(prisma: PrismaService): Promise<HealthCheck> {
   }
 }
 
-async function checkBackup(): Promise<HealthCheck> {
-  if (!updatesDir()) {
-    return {
-      name: 'backup',
-      ok: true,
-      detail: 'Sem backups automáticos (só na instalação do servidor).',
-    };
-  }
-  const status = await readBackupStatus();
-  if (!status) {
-    return {
-      name: 'backup',
-      ok: true,
-      detail: 'Ainda não correu nenhum backup diário desde a atualização.',
-    };
-  }
-  const problems = backupProblems(status);
-  if (problems.failed) {
-    return { name: 'backup', ok: false, detail: problems.failed };
-  }
-  const parts = [
-    `Último: ${status.finishedAt ?? '?'}`,
-    status.offsite ? `cópia em ${status.offsite}` : 'só no container',
-  ];
-  if (status.verified) parts.push('reposição testada');
-  return { name: 'backup', ok: !problems.noOffsite, detail: parts.join(' · ') };
-}
-
 async function checkDisk(): Promise<HealthCheck> {
   try {
     const info = await fs.statfs(repoDir());
@@ -174,8 +143,7 @@ async function checkClaudeCode(): Promise<HealthCheck> {
 
 /**
  * A verificação completa do próprio MyHomeLab: base de dados, migrações aplicadas,
- * idade do último backup (e se tem cópia fora do container), espaço em disco e o
- * Claude Code.
+ * espaço em disco e o Claude Code.
  */
 export async function checkHealth(
   prisma: PrismaService,
@@ -183,7 +151,6 @@ export async function checkHealth(
   const checks = await Promise.all([
     checkDatabase(prisma),
     checkMigrations(prisma),
-    checkBackup(),
     checkDisk(),
     checkClaudeCode(),
   ]);

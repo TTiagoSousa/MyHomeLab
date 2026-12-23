@@ -9,7 +9,6 @@ import {
   decideStandby,
   instanceActive,
   setInstanceStandby,
-  standbySinceFromEnv,
 } from './instanceMode';
 import { SetInstanceModeDto } from './dto/set-instance-mode.dto';
 
@@ -26,7 +25,7 @@ export class InstanceService implements OnModuleInit {
     const row = await this.prisma.instanceMode
       .findUnique({ where: { id: ROW_ID } })
       .catch(() => null);
-    const standby = decideStandby(standbySinceFromEnv(), row);
+    const standby = decideStandby(row);
     setInstanceStandby(standby);
     if (standby) {
       this.logger.warn(
@@ -36,10 +35,7 @@ export class InstanceService implements OnModuleInit {
   }
 
   status() {
-    return {
-      standby: !instanceActive(),
-      restoredAt: standbySinceFromEnv()?.toISOString() ?? null,
-    };
+    return { standby: !instanceActive() };
   }
 
   async setMode(userId: string, dto: SetInstanceModeDto) {

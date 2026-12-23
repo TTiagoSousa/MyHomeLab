@@ -20,8 +20,8 @@ under `/api/…` and strips the prefix before proxying.
 - **Personal API tokens**: instead of the cookie, a client can send
   `Authorization: Bearer mhl_…` with a token created in Settings → API access. Only its
   SHA-256 hash is stored; the token is shown once. A `READ` token only passes `GET`/`HEAD`;
-  a `FULL` token does what the user does on the site, except `/api-tokens`, `/backups/instance`
-  and `/system/update` (always refused, whatever the case or encoding of the path) and writes
+  a `FULL` token does what the user does on the site, except `/api-tokens` and
+  `/system/update` (always refused, whatever the case or encoding of the path) and writes
   under `/auth`, `/user` and `/instance`. Tokens may expire (1–365 days) and are
   revoked from the same card. Routes marked **JWT** accept either.
 - **Login throttle**: 5 failed logins per client IP and username in 15 minutes, or 30 per
@@ -350,26 +350,6 @@ SSH uses trust on first use: the first connection stores the server's host key f
 | DELETE | `/service-monitors/:id` | Delete a monitor and its notifications |
 | POST | `/service-monitors/:id/check` | Check now (saves the status, no notification) |
 
-## Backups · `/backups`
-
-| Method | Path | Purpose |
-|---|---|---|
-| GET | `/backups/destinations` | List backup destinations (Nextcloud / WebDAV, or `LOCAL` — a folder on the server) |
-| POST | `/backups/destinations` | Add a destination (tested) |
-| PATCH | `/backups/destinations/:id` | Update a destination |
-| DELETE | `/backups/destinations/:id` | Delete (409 while backups use it) |
-| GET | `/backups/destinations/:id/check` | Test a destination; reports free space |
-| GET | `/backups/jobs` | List MyHomeLab's own backup jobs with recent runs (connected apps no longer have backups here) |
-| POST | `/backups/jobs` | Create a MyHomeLab backup job (admin); an `accountId` is rejected with 400; 409 when another job already writes to the same folder of the same destination (their retention would delete each other's copies) — the same on PATCH. Jobs only run while their owner is an admin |
-| PATCH | `/backups/jobs/:id` | Update a job (frequency, retention, options) |
-| DELETE | `/backups/jobs/:id` | Delete a job (files already written stay) |
-| POST | `/backups/jobs/:id/run` | Run a backup now |
-| GET | `/backups/instance` | MyHomeLab backup settings: password set, restore available (admin) |
-| PUT | `/backups/instance/password` | Set the backup password (min. 10 characters; admin) |
-| POST | `/backups/instance/download` | Create a full backup and download it (password-protected `.zip`, one folder per area; admin) |
-| POST | `/backups/instance/restore` | Upload a backup (`file`, `password`); checks it and asks the server to restore it (202; admin) |
-| GET | `/backups/instance/restore/status` | Restore progress and log (admin); a restore still `running` after 3 hours was cut off and shows as `failed` |
-
 ## Documents · `/docs`
 
 | Method | Path | Purpose |
@@ -637,14 +617,14 @@ There is no route to downgrade: database migrations are not reversible.
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| GET | `/instance` | JWT | `{ standby, restoredAt }` — whether this instance is on standby (the banner at the bottom of the site) |
+| GET | `/instance` | JWT | `{ standby }` — whether this instance is on standby (the banner at the bottom of the site) |
 | PATCH | `/instance` | ADMIN (session only) | `{ standby: boolean, confirm?: boolean }` — put on standby, or turn on (`confirm: true` required, 400 without it) |
 
 On standby nothing runs on its own: every scheduler (workflows and their Gmail triggers, agent
-schedules, update installs and checks, calendar/.ics/task syncs, reminders, summaries, app
-backups, service/disk monitoring, memory jobs, …) skips its turn, and the start-up recovery of
-interrupted workflows, schedules and updates waits until the instance is turned on. A restored
-backup starts on standby (see [deployment](./deployment.md)).
+schedules, update installs and checks, calendar/.ics/task syncs, reminders, summaries, service/disk
+monitoring, memory jobs, …) skips its turn, and the start-up recovery of
+interrupted workflows, schedules and updates waits until the instance is turned on. Use it on a
+copy of the CT restored next to the original (see [deployment](./deployment.md)).
 
 ## Android app · `/app`
 

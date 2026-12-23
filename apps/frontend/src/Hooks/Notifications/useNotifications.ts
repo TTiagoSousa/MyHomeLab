@@ -5,7 +5,7 @@ import { useAlert } from "../../Contexts/Alert_Context";
 import i18n from "../../i18n";
 import type { QuestionOption } from "../Board/boardTypes";
 
-export type NotificationKind = 'SERVICE_DOWN' | 'MACHINE_MISSING' | 'APP_UPDATE' | 'DISK_PROBLEM' | 'DISK_WARNING' | 'CERT_EXPIRED' | 'CERT_EXPIRING' | 'APP_PROBLEM' | 'BACKUP_FAILED' | 'APP_WARNING' | 'AGENT_NOTICE';
+export type NotificationKind = 'SERVICE_DOWN' | 'MACHINE_MISSING' | 'APP_UPDATE' | 'DISK_PROBLEM' | 'DISK_WARNING' | 'CERT_EXPIRED' | 'CERT_EXPIRING' | 'APP_PROBLEM' | 'APP_WARNING' | 'AGENT_NOTICE';
 
 export interface AppNotification {
   id: string;

@@ -11,7 +11,7 @@ import {
   createStirlingClient,
 } from 'src/stirling/stirling.client';
 import { createPaperlessClient } from 'src/paperless/paperless.client';
-import { createNextcloudFiles } from 'src/backup/helpers/nextcloudFiles';
+import { createNextcloudFiles } from 'src/nextcloud/nextcloudFiles';
 import { paperlessTarget } from './paperlessTools';
 import { nextcloudTarget } from './nextcloudTools';
 

@@ -31,7 +31,7 @@ export class SystemController {
     return this.statusService.status();
   }
 
-  /** Base de dados, migrações aplicadas, idade do backup, disco e Claude Code. */
+  /** Base de dados, migrações aplicadas, disco e Claude Code. */
   @Get('health')
   health() {
     return this.statusService.health();

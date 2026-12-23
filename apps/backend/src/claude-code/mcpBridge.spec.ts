@@ -4,8 +4,8 @@ import { conversationPrompt } from 'src/ai-credential/ai-client';
 describe('a ponte MCP', () => {
   const tools = [
     {
-      name: 'list_backups',
-      description: 'Os backups.',
+      name: 'list_servers',
+      description: 'Os servidores.',
       inputSchema: { type: 'object' as const, properties: {} },
       handler: () => Promise.resolve('Forgejo: OK'),
     },
@@ -30,13 +30,13 @@ describe('a ponte MCP', () => {
       method: 'tools/list',
     });
     expect(list.status).toBe(200);
-    expect(JSON.stringify(list.body)).toContain('list_backups');
+    expect(JSON.stringify(list.body)).toContain('list_servers');
 
     const call = await handleBridge(id, auth, {
       jsonrpc: '2.0',
       id: 2,
       method: 'tools/call',
-      params: { name: 'list_backups', arguments: {} },
+      params: { name: 'list_servers', arguments: {} },
     });
     expect(JSON.stringify(call.body)).toContain('Forgejo: OK');
 

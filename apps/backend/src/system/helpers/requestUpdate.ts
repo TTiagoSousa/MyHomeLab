@@ -10,7 +10,6 @@ import { getReleases } from './getReleases';
 import { compareVersions } from './semver';
 import {
   readUpdateStatus,
-  restoreBusy,
   updatesDir,
   writeUpdateRequest,
 } from './updateFiles';
@@ -30,11 +29,6 @@ export async function requestUpdate(prisma: PrismaService, version: string) {
   const status = await readUpdateStatus(0);
   if (status.state === 'queued' || status.state === 'running') {
     throw new ConflictException('Já há uma atualização em curso.');
-  }
-  if (await restoreBusy()) {
-    throw new ConflictException(
-      'Está a ser reposto um backup. Espera que acabe e pede a atualização outra vez.',
-    );
   }
   // A atualização reinicia o backend: uma app a meio de instalar ficava meio
   // atualizada e sem o voltar atrás (que está na memória).

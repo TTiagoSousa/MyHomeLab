@@ -45,9 +45,7 @@ APP_URL="${APP_URL%/}"
 ADMIN_USERNAME="${ADMIN_USERNAME:-admin}"
 ADMIN_PASSWORD="${ADMIN_PASSWORD:-}"
 TRUSTED_PROXIES="${TRUSTED_PROXIES:-}"
-BACKUP_OFFSITE_DIR="${BACKUP_OFFSITE_DIR:-}"
 env_value_ok "$TRUSTED_PROXIES" || die "TRUSTED_PROXIES has characters that are not allowed."
-env_value_ok "$BACKUP_OFFSITE_DIR" || die "BACKUP_OFFSITE_DIR has characters that are not allowed."
 if [ -n "${ADMIN_PASSWORD_FILE:-}" ]; then
   [ -f "$ADMIN_PASSWORD_FILE" ] || die "ADMIN_PASSWORD_FILE not found: $ADMIN_PASSWORD_FILE"
   ADMIN_PASSWORD="$(cat "$ADMIN_PASSWORD_FILE")"
@@ -158,10 +156,6 @@ GOOGLE_OAUTH_REDIRECT_URI="${APP_URL}/api/connected-account/google/callback"
 # ele todos os pedidos parecem vir do proxy e o travão do login apanha toda a gente.
 TRUSTED_PROXIES="${TRUSTED_PROXIES}"
 
-# Pasta montada noutra máquina (NFS, SMB, PBS…) para onde vai uma cópia do dump diário.
-# Sem ela as cópias ficam só neste container (a app avisa).
-BACKUP_OFFSITE_DIR="${BACKUP_OFFSITE_DIR}"
-
 EOF
 fi
 chown root:"$APP_USER" "$ENV_FILE"
@@ -199,11 +193,12 @@ configure_nginx
 # A versão instalada que a app mostra e de onde o myhomelab-update parte (ver update.sh).
 as_app git -C "$APP_DIR" rev-parse HEAD | write_state_file installed-commit
 
-# --- comandos de manutenção e backups ------------------------------------------------
+# --- comandos de manutenção --------------------------------------------------------
 
-msg "Installing the myhomelab-update, myhomelab-config and myhomelab-restore commands…"
+msg "Installing the myhomelab-update and myhomelab-config commands…"
 install_commands
-configure_backup_cron
+retire_backups
+configure_watch_cron
 systemctl enable --now cron >/dev/null
 # Instalação antiga: os pedidos e o estado passaram para $UPDATES_DIR.
 if [ -d "$LEGACY_UPDATES_DIR" ] && [ ! -L "$LEGACY_UPDATES_DIR" ]; then
@@ -259,7 +254,7 @@ $( [ -n "$ADMIN_CREATED" ] && printf '  User:           %s\n  Password:       %s
   Configure:      myhomelab-config     (edits ${ENV_FILE} and restarts)
   Update:         myhomelab-update     (git pull, build, migrations, restart)
   Logs:           journalctl -u ${SERVICE} -f
-  Backups:        ${BACKUP_DIR}   (daily at 03:30)
+  Backups:        back up this CT in Proxmox (e.g. to a Proxmox Backup Server)
 
 $( [ -n "$ADMIN_CREATED" ] && printf '  \033[1;33mWrite the password down: it is not shown again (a copy stays in %s).\033[0m\n\n' "$CREDS_FILE")
 $( [ -n "$ADMIN_CREATED" ] && [ "${#ADMIN_PASSWORD}" -lt 12 ] && printf '  \033[1;33m⚠ The admin password is weak. Change it in the app before exposing it to the internet.\033[0m\n\n')
@@ -267,7 +262,6 @@ $( [ -n "$ADMIN_CREATED" ] && [ "${#ADMIN_PASSWORD}" -lt 12 ] && printf '  \033[
     - GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET for Gmail and Tasks;
       redirect URI to register with Google: ${APP_URL}/api/connected-account/google/callback
 $( [ -n "$TRUSTED_PROXIES" ] || printf '    - TRUSTED_PROXIES: the address of the reverse proxy in front (e.g. Nginx Proxy\n      Manager); without it the login limit is shared by everyone.\n')
-$( [ -n "$BACKUP_OFFSITE_DIR" ] || printf '    - BACKUP_OFFSITE_DIR: a folder mounted from another machine for a copy of the daily\n      database dump; without it the backups only live in this container.\n')
   Each user adds their own AI key (Settings → AI) and Proxmox servers
   (Settings → Servers) in the app.
 

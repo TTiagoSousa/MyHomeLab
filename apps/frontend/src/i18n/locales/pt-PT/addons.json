@@ -87,68 +87,6 @@
     "customAppSaved": "App personalizada guardada.",
     "pbsConnected": "PBS ligado"
   },
-  "backups": {
-    "title": "Destinos dos backups",
-    "description": "Onde ficam guardados os backups do próprio MyHomeLab. As apps ligadas não têm backups aqui: o completo é o da própria app ou o do CT no Proxmox.",
-    "add": "Adicionar destino",
-    "menuLabel": "Onde guardar",
-    "empty": "Ainda não tens nenhum destino. Adiciona o teu Nextcloud para começares a fazer backups.",
-    "kinds": {
-      "NEXTCLOUD": "Nextcloud",
-      "SMB": "Pen ou disco na rede (SMB)",
-      "SFTP": "Servidor SFTP",
-      "NFS": "Pasta partilhada NFS",
-      "LOCAL": "Neste servidor"
-    },
-    "checking": "A ligar…",
-    "connected": "Ligado como {{user}}",
-    "connectedFree": "Ligado como {{user}} · {{free}} livres",
-    "usedBy_one": "Usado por {{count}} backup",
-    "usedBy_other": "Usado por {{count}} backups",
-    "edit": "Editar",
-    "saved": "Destino guardado.",
-    "removed": "Destino removido.",
-    "modal": {
-      "title": "Novo destino no Nextcloud",
-      "editTitle": "Editar {{name}}",
-      "guide": {
-        "title": "Como criar a password de app no Nextcloud",
-        "step1": "Abre o teu Nextcloud e carrega na tua foto (canto superior direito) → Definições pessoais.",
-        "step2": "No menu da esquerda, abre Segurança.",
-        "step3": "Em \"Dispositivos e sessões\", escreve um nome (ex.: MyHomeLab backups) e carrega em \"Criar nova password de app\".",
-        "step4": "Copia o nome de utilizador e a password que aparecem e cola-os aqui. A password só é mostrada uma vez.",
-        "generalOrPerService": "Podes ter mais do que um destino (uma password de app, ou até um utilizador do Nextcloud, para cada) e escolher em cada backup do MyHomeLab para onde vai.",
-        "safety": "A password de app só dá acesso aos ficheiros e pode ser revogada no Nextcloud a qualquer momento sem mexer na tua password. O MyHomeLab guarda-a cifrada e só apaga backups que ele próprio criou."
-      },
-      "name": "Nome",
-      "namePlaceholder": "ex.: Nextcloud de casa",
-      "url": "Endereço do Nextcloud",
-      "username": "Utilizador",
-      "usernamePlaceholder": "o teu utilizador do Nextcloud",
-      "password": "Password de app",
-      "keepPassword": "deixa vazio para manter a atual",
-      "passwordHint": "Usa uma password de app (Segurança → Criar nova password de app), não a tua password normal.",
-      "folder": "Pasta base",
-      "folderHint": "Os backups ficam em subpastas desta (ex.: backups/MyHomeLab). É criada se não existir.",
-      "save": "Testar e guardar",
-      "testing": "A testar…",
-      "source": "Conta Nextcloud",
-      "sources": {
-        "account": "A conta ligada",
-        "manual": "Outra conta"
-      },
-      "account": "Conta de Apps ligadas",
-      "accountHint": "Usa o endereço e a password de aplicação dessa conta; se os mudares em Apps ligadas, os backups acompanham.",
-      "noAccounts": "Ainda não há nenhuma conta Nextcloud em Apps ligadas.",
-      "localHint": "Os backups ficam numa pasta do próprio servidor do MyHomeLab. É rápido, mas se o servidor se perder perdem-se com ele: usa também um destino fora (Nextcloud)."
-    },
-    "soon": "Brevemente",
-    "remove": "Remover",
-    "confirmRemove": "Confirmar?",
-    "linkedAccount": "Conta ligada: {{name}}",
-    "accountDisconnected": "a conta foi desligada",
-    "localMeta": "Uma pasta no servidor do MyHomeLab"
-  },
   "apps": {
     "loading": "A carregar…",
     "settings": "Definições",

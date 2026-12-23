@@ -5,7 +5,7 @@ import { AppIntegrationError } from 'src/integrations/app-integration.error';
 import { createLanAxios } from 'src/integrations/lanAxios';
 
 /**
- * Sem fim, um pedido pendurado no Nextcloud parava todos os backups (correm um de
+ * Sem fim, um pedido pendurado no Nextcloud parava todos os envios (correm um de
  * cada vez). Um pedaço tem 10 minutos; juntar os pedaços de um ficheiro grande, 30.
  */
 const PUT_TIMEOUT_MS = 10 * 60_000;
@@ -104,7 +104,7 @@ export function createNextcloudFiles(
       if (status === 507) {
         throw new AppIntegrationError(
           'APP_UNREACHABLE',
-          'O Nextcloud não tem espaço para guardar o backup.',
+          'O Nextcloud não tem espaço para guardar o ficheiro.',
         );
       }
       const detail = axios.isAxiosError(error)
@@ -172,7 +172,7 @@ export function createNextcloudFiles(
   /**
    * Cria a pasta e as de cima que faltarem, uma a uma (405 = já existe). No
    * fim confirma que a pasta está lá — um 405 também pode ser um ficheiro com
-   * o mesmo nome, e aí o backup nunca entraria.
+   * o mesmo nome, e aí o ficheiro nunca entraria.
    */
   async function ensureFolder(userId: string, path: string) {
     const segments = path.split('/').filter(Boolean);

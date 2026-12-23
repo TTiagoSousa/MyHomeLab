@@ -1,6 +1,5 @@
 import { promises as fs } from 'fs';
 import { join } from 'path';
-import { staleRestore } from './staleRestore';
 
 /**
  * Ficheiros partilhados com o atualizador (deploy/proxmox/update.sh), na pasta
@@ -19,7 +18,7 @@ export function updatesDir(): string | null {
   return process.env.SYSTEM_UPDATES_DIR || null;
 }
 
-/** Os pedidos do backend ao root (atualização e reposição de um backup). */
+/** Os pedidos de atualização do backend ao root. */
 export function requestsDir(dir: string): string {
   return join(dir, 'requests');
 }
@@ -61,34 +60,6 @@ const STALE_RUNNING_MS = 60 * 60_000;
  * em até 10 minutos).
  */
 const STALE_REQUEST_MS = 15 * 60_000;
-
-/**
- * Há uma reposição de um backup pedida ou a correr (o restore.sh usa o mesmo cadeado:
- * um pedido de atualização no meio ficava na fila para sempre).
- */
-export async function restoreBusy(): Promise<boolean> {
-  const dir = updatesDir();
-  if (!dir) return false;
-  const pending = await fs
-    .stat(join(requestsDir(dir), 'restore-request'))
-    .then(() => true)
-    .catch(() => false);
-  if (pending) return true;
-  const raw = await fs
-    .readFile(join(stateDir(dir), 'restore-status.json'), 'utf8')
-    .catch(() => '');
-  try {
-    const status = JSON.parse(raw) as { state?: string; startedAt?: string };
-    // Presa em "running" (restore.sh cortado) não prende as atualizações para sempre.
-    return (
-      status.state === 'running' &&
-      !staleRestore(status.state, status.startedAt)
-    );
-  } catch {
-    // A meio de ser escrito (ou ilegível): na dúvida, ocupado.
-    return /"state"\s*:\s*"running"/.test(raw);
-  }
-}
 
 /**
  * O commit da última atualização que acabou bem (o update.sh escreve-o no fim). O HEAD
@@ -177,14 +148,14 @@ export async function readUpdateStatus(logLines = 40): Promise<UpdateStatus> {
   return status;
 }
 
-/** Uma atualização (ou reposição) a correr no servidor, segundo os ficheiros de estado. */
+/** Uma atualização a correr no servidor, segundo o ficheiro de estado. */
 export async function updateRunning(): Promise<boolean> {
   const dir = updatesDir();
   if (!dir) return false;
   const raw = await fs
     .readFile(join(stateDir(dir), 'status.json'), 'utf8')
     .catch(() => '');
-  return /"state"\s*:\s*"running"/.test(raw) || (await restoreBusy());
+  return /"state"\s*:\s*"running"/.test(raw);
 }
 
 /** Escreve o pedido de forma atómica (o atualizador nunca lê meio ficheiro). */

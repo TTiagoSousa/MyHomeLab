@@ -45,69 +45,6 @@
     "problems": "Avisos y errores recientes",
     "noProblems": "Sin avisos ni errores desde el arranque."
   },
-  "backup": {
-    "title": "Copia de seguridad de MyHomeLab",
-    "description": "Una copia de todo en un .zip con contraseña: se abre como una carpeta, con una subcarpeta por área — agentes, documentos (también en Markdown), proyectos, tareas, apps conectadas con sus accesos, IA, servidores, servicios, email, salud, … — y las claves que leen los accesos. Se abre con 7-Zip, WinRAR o un Mac, con la contraseña de las copias.",
-    "download": "Crear y descargar",
-    "creating": "Creando la copia…",
-    "downloaded": "Copia descargada. Guárdala fuera de este servidor.",
-    "password": {
-      "title": "Contraseña de las copias",
-      "changeTitle": "Cambiar la contraseña de las copias",
-      "hint": "Cifra las copias de MyHomeLab. Sin ella no se puede restaurar ninguna copia — guárdala en un gestor de contraseñas.",
-      "changeHint": "Las copias ya hechas siguen abriéndose con la contraseña anterior.",
-      "label": "Contraseña",
-      "repeat": "Repetir la contraseña",
-      "placeholder": "Al menos {{count}} caracteres",
-      "mismatch": "Las contraseñas no coinciden.",
-      "save": "Guardar",
-      "saved": "Contraseña de las copias guardada.",
-      "set": "Definir contraseña",
-      "change": "Cambiar contraseña",
-      "missing": "Define la contraseña de las copias para poder crear copias.",
-      "setOn": "Contraseña definida el {{date}}."
-    },
-    "jobs": {
-      "description": "Copias automáticas de MyHomeLab a un destino (Nextcloud o este servidor), con frecuencia y cuántas guardar.",
-      "included": "Va todo, para quedar como espejo: cada tabla de la base de datos en un .jsonl, en la carpeta de su área (conversaciones, memoria de Jarvis, registros, agentes, documentos, proyectos, tareas, apps conectadas con sus inicios de sesión, IA, servidores, salud, …), los documentos y los prompts de los agentes también en Markdown y, en _restauro/, el .env del servidor y la sesión de Claude Code.",
-      "notIncluded": "Solo quedan fuera la conexión a la base de datos, el host y el puerto: son de esta máquina. Fuera del servidor (en desarrollo) solo van las claves TOKEN_ENCRYPTION_KEY, JWT_SECRET y las de Google.",
-      "restore": "Para restaurar: Admin → Copia de seguridad → Restaurar una copia, o myhomelab-restore <archivo> en el CT."
-    },
-    "restore": {
-      "open": "Restaurar una copia",
-      "title": "Restaurar una copia",
-      "warning": "Esto borra todo lo que hay en este MyHomeLab y pone el backup en su lugar, como un espejo: los datos, las conversaciones, la memoria, los registros, el .env y la sesión de Claude Code. Las apps conectadas (Gmail, Salud, …) vuelven conectadas. No pongas los dos servidores a funcionar a la vez: las sesiones se renuevan y la otra copia deja de valer. No se deshace desde la app.",
-      "safety": "Antes de restaurar, el servidor guarda un volcado de la base de datos actual en /var/backups/myhomelab; si algo falla, vuelve a él solo.",
-      "file": "Archivo de la copia (.zip)",
-      "password": "Contraseña de la copia",
-      "confirm": "Escribe {{word}} para confirmar",
-      "uploading": "Enviando… {{progress}}%",
-      "checking": "Comprobando…",
-      "start": "Restaurar",
-      "from": "Copia del {{date}}",
-      "waiting": "MyHomeLab se está reiniciando…",
-      "signIn": "Entrar de nuevo",
-      "disabled": "Restaurar desde la app solo funciona en la instalación del servidor; aquí, usa myhomelab-restore.",
-      "states": {
-        "idle": "Nada que restaurar",
-        "queued": "Esperando para empezar…",
-        "running": "Restaurando…",
-        "success": "Restaurado. Entra de nuevo.",
-        "failed": "La restauración falló"
-      },
-      "steps": {
-        "check": "Comprobando la copia",
-        "dump": "Guardando la base de datos actual",
-        "database": "Restaurando los datos",
-        "keys": "Restaurando las claves",
-        "claude": "Restaurando la sesión de Claude Code",
-        "migrate": "Aplicando las migraciones",
-        "start": "Arrancando MyHomeLab",
-        "rollback": "Volviendo a los datos anteriores",
-        "done": "Hecho"
-      }
-    }
-  },
   "instance": {
     "title": "Instancia",
     "kicker": "Esta instalación de MyHomeLab",
@@ -115,9 +52,8 @@
       "active": "Activa",
       "standby": "En espera"
     },
-    "descriptionActive": "Esta instancia lo ejecuta todo sola: workflows, disparos, reglas del correo, sincronizaciones, backups y comprobaciones. Ponla en espera si otra copia (un espejo) pasa a ser la principal.",
+    "descriptionActive": "Esta instancia lo ejecuta todo sola: workflows, disparos, reglas del correo, sincronizaciones y comprobaciones. Ponla en espera si otra copia (un espejo) pasa a ser la principal.",
     "descriptionStandby": "En espera: nada se ejecuta solo. Puedes ver y cambiar los datos sin problema; actívala cuando esta pase a ser la principal.",
-    "descriptionStandbyRestored": "Restaurada de un backup el {{date}} y en espera: nada se ejecuta solo, para no hacerlo todo por duplicado con el original. Actívala cuando el original esté apagado.",
     "jobs": [
       "Workflows (y las reglas del correo)",
       "Disparos de los agentes",
@@ -147,7 +83,7 @@
     "saving": "Guardando…",
     "banner": {
       "title": "Instancia en espera",
-      "text": "Aquí nada se ejecuta solo (workflows, disparos, sincronizaciones, backups) hasta que un admin la active.",
+      "text": "Aquí nada se ejecuta solo (workflows, disparos, sincronizaciones) hasta que un admin la active.",
       "open": "Ver en Admin"
     }
   }

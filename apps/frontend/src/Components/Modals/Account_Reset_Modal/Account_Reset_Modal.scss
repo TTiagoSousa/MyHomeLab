@@ -64,20 +64,6 @@
     color: var(--text-main);
   }
 
-  .Account_Reset_Backup{
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 10px 12px;
-    border: var(--card-border);
-    border-radius: var(--ctrl-radius);
-    font-size: 12.5px;
-    color: var(--text-soft);
-
-    button{ flex-shrink: 0; }
-  }
-
   .Server_Modal_Actions .Save_Button.danger{
     background-color: var(--danger-color);
     color: #fff;

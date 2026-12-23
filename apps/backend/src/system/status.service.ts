@@ -20,7 +20,7 @@ export class StatusService {
     return this.prisma.$queryRaw`SELECT 1`.then(() => true).catch(() => false);
   }
 
-  /** Base de dados, migrações, último backup, disco e Claude Code (Admin → Estado). */
+  /** Base de dados, migrações, disco e Claude Code (Admin → Estado). */
   health() {
     return checkHealth(this.prisma);
   }

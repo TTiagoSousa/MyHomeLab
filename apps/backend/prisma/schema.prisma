@@ -153,8 +153,6 @@ model User {
   progressPhotos      ProgressPhoto[]
   vitalReadings       VitalReading[]
   openGymConnection   OpenGymConnection?
-  backupDestinations  BackupDestination[]
-  backupJobs          BackupJob[]
   intakeItems         IntakeItem[]
   agentLogs           AgentLog[]
   todayShortcuts      TodayShortcut[]
@@ -307,7 +305,7 @@ model ConnectedAccount {
   tokenExpiresAt DateTime?
   scopes         String[]
 
-  // Nextcloud: o endereço (CalDAV/WebDAV), o utilizador e a password de app (backups).
+  // Nextcloud: o endereço (CalDAV/WebDAV), o utilizador e a password de app.
   caldavUrl      String?
   caldavUsername String?
   caldavPassword String? @db.Text
@@ -376,12 +374,10 @@ model ConnectedAccount {
   updateAttempts UpdateAttempt[]
 
   emailRuleProposals EmailRuleProposal[]
-  backupJobs         BackupJob[]         @relation("AccountBackups")
   todayShortcuts     TodayShortcut[]
   cronJobs           CronJob[]
   // A Saúde a ler os treinos por esta app (o openGym ligado), sem emparelhamento próprio.
   openGymHealth      OpenGymConnection?
-  backupDestinations BackupDestination[] @relation("DestinationAccount")
   notifications      Notification[]
   todoSyncLinks      TodoSyncLink[]
   calendarSyncLinks  CalendarSyncLink[]
@@ -990,7 +986,6 @@ enum NotificationKind {
   CERT_EXPIRED // vermelho: certificado SSL do Nginx Proxy Manager já expirou
   CERT_EXPIRING // laranja: certificado SSL expira em menos de 14 dias
   APP_PROBLEM // vermelho: um problema dentro de uma app (ex: importações do Paperless que falharam)
-  BACKUP_FAILED // laranja: um backup automático falhou (fecha-se no próximo que correr bem)
   APP_WARNING // laranja: um aviso dentro de uma app (ex: subscrição IPTV do Dispatcharr quase a expirar)
   AGENT_NOTICE // azul: um agendamento de um agente tem algo a dizer (fecha-se com "Visto")
 }
@@ -1010,7 +1005,7 @@ model Notification {
   serverConnectionId String?
   serverConnection   ServerConnection? @relation(fields: [serverConnectionId], references: [id], onDelete: Cascade)
   subject            String?
-  // Avisos de uma app ligada (versão nova, backup que falhou): abrem a página da conta.
+  // Avisos de uma app ligada (versão nova, um problema): abrem a página da conta.
   connectedAccountId String?
   connectedAccount   ConnectedAccount? @relation(fields: [connectedAccountId], references: [id], onDelete: Cascade)
   createdAt          DateTime          @default(now())
@@ -1934,103 +1929,6 @@ model HealthReminderSent {
   sentAt DateTime @default(now())
 
   @@unique([userId, key])
-}
-
-enum BackupDestinationKind {
-  NEXTCLOUD
-  LOCAL // uma pasta no próprio servidor do MyHomeLab (BACKUP_LOCAL_DIR)
-}
-
-enum BackupRetention {
-  REPLACE // fica só o último
-  KEEP_LAST // ficam os últimos keepCount
-  KEEP_ALL // nunca apaga
-}
-
-enum BackupRunStatus {
-  SUCCESS
-  ERROR
-}
-
-/// Onde se guardam os backups. O Nextcloud usa WebDAV com uma password de app;
-/// mais tarde entram outros tipos (partilha SMB, pen na rede…).
-model BackupDestination {
-  id            String                @id @default(uuid())
-  userId        String
-  user          User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  kind          BackupDestinationKind @default(NEXTCLOUD)
-  name          String
-  // Usa a conta Nextcloud de Apps ligadas; sem ela, as credenciais próprias abaixo.
-  accountId     String?
-  account       ConnectedAccount?     @relation("DestinationAccount", fields: [accountId], references: [id], onDelete: SetNull)
-  url           String? // endereço do Nextcloud, ex: https://nextcloud.exemplo.com
-  username      String?
-  password      String?               @db.Text // password de app, cifrada com TOKEN_ENCRYPTION_KEY
-  folder        String                @default("backups") // pasta base no destino
-  lastCheckedAt DateTime?
-  lastError     String?
-
-  jobs BackupJob[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([userId])
-}
-
-/// Um backup automático de um serviço (por agora o AdGuard) para um destino.
-model BackupJob {
-  id            String            @id @default(uuid())
-  userId        String
-  user          User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  // A app ligada (Apps ligadas) de onde vem o backup; sem ela, é o backup do próprio MyHomeLab.
-  accountId     String?
-  account       ConnectedAccount? @relation("AccountBackups", fields: [accountId], references: [id], onDelete: Cascade)
-  destinationId String
-  destination   BackupDestination @relation(fields: [destinationId], references: [id], onDelete: Restrict)
-  folder        String // dentro da pasta do destino, ex: Forgejo
-  runFrequency  RunFrequency      @default(DAILY)
-  retention     BackupRetention   @default(KEEP_LAST)
-  keepCount     Int               @default(3)
-  isActive      Boolean           @default(true)
-  options       Json? // opções só de uma app
-  lastRunAt     DateTime?
-  lastSuccessAt DateTime?
-  lastError     String?
-
-  runs BackupRun[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([userId])
-  @@index([accountId])
-}
-
-/// A password que cifra os backups do próprio MyHomeLab (cifrada com TOKEN_ENCRYPTION_KEY). Uma só linha.
-model InstanceBackupSetting {
-  id        String   @id @default("default")
-  password  String   @db.Text
-  updatedAt DateTime @updatedAt
-}
-
-/// Cada vez que um backup correu (ficam os últimos 30 de cada um).
-model BackupRun {
-  id         String          @id @default(uuid())
-  jobId      String
-  job        BackupJob       @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  status     BackupRunStatus
-  manual     Boolean         @default(false)
-  fileName   String?
-  sizeBytes  Float? // em bytes (Float: um backup passa os 2 GB de um Int)
-  deleted    Int             @default(0) // backups antigos apagados pela retenção
-  // O que não entrou num backup feito (ex.: "utilizador/myhomelab (código)").
-  missing    String[]        @default([])
-  error      String?
-  startedAt  DateTime        @default(now())
-  finishedAt DateTime?
-
-  @@index([jobId, startedAt])
 }
 
 enum AppAccessLevel {
@@ -3425,9 +3323,8 @@ model WorkflowRunStep {
   @@index([status])
 }
 
-/// Se esta instância está em espera (um espelho reposto de um backup): nada corre sozinho
-/// até um admin a ativar. Uma só linha. O INSTANCE_STANDBY_SINCE do .env (escrito pelo
-/// restore.sh) ganha a qualquer mudança feita antes dele.
+/// Se esta instância está em espera (uma cópia a correr ao lado do original): nada corre
+/// sozinho até um admin a ativar. Uma só linha.
 model InstanceMode {
   id        String   @id @default("default")
   standby   Boolean  @default(false)

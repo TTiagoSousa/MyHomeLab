@@ -1,7 +1,7 @@
 {
   "title": "Notificações",
   "allGood": "Está tudo bem",
-  "allGoodText": "Nenhum agente precisa de ti e não há avisos. Aqui aparecem as perguntas dos agentes (ex.: um estudo que recomenda instalar) e os avisos dos serviços, backups, discos e certificados. As versões novas ficam como tarefas em Projetos.",
+  "allGoodText": "Nenhum agente precisa de ti e não há avisos. Aqui aparecem as perguntas dos agentes (ex.: um estudo que recomenda instalar) e os avisos dos serviços, discos e certificados. As versões novas ficam como tarefas em Projetos.",
   "active_one": "{{count}} ativa",
   "active_other": "{{count}} ativas",
   "resolved_one": "{{count}} resolvida",

@@ -44,7 +44,6 @@ export type ToolGroup =
   | 'email'
   | 'emailRules'
   | 'servers'
-  | 'backups'
   | 'health'
   | 'forgejo'
   | 'homeAssistant'
@@ -427,8 +426,6 @@ export const TOOL_CATALOG: ToolDescriptor[] = [
     'write',
     'a correr um comando no servidor',
   ),
-  tool('list_backups', 'server', 'backups', 'read', 'a ver os backups'),
-  tool('run_backup', 'server', 'backups', 'write', 'a fazer um backup'),
 
   tool(
     'health_overview',

@@ -45,69 +45,6 @@
     "problems": "Avisos e erros recentes",
     "noProblems": "Sem avisos nem erros desde o arranque."
   },
-  "backup": {
-    "title": "Backup do MyHomeLab",
-    "description": "Uma cópia de tudo num .zip com password: abre como uma pasta, com uma subpasta por área — agentes, documentos (também em Markdown), projetos, tarefas, apps ligadas com os logins, IA, servidores, serviços, email, saúde, … — e as chaves que leem os logins. Abre-se com o 7-Zip, o WinRAR ou o Mac, com a password dos backups.",
-    "download": "Criar e descarregar",
-    "creating": "A criar o backup…",
-    "downloaded": "Backup descarregado. Guarda-o fora deste servidor.",
-    "password": {
-      "title": "Password dos backups",
-      "changeTitle": "Mudar a password dos backups",
-      "hint": "Cifra os backups do MyHomeLab. Sem ela não se repõe nenhum backup — guarda-a num gestor de passwords.",
-      "changeHint": "Os backups já feitos continuam a abrir com a password antiga.",
-      "label": "Password",
-      "repeat": "Repetir a password",
-      "placeholder": "Pelo menos {{count}} caracteres",
-      "mismatch": "As passwords não são iguais.",
-      "save": "Guardar",
-      "saved": "Password dos backups guardada.",
-      "set": "Definir password",
-      "change": "Mudar password",
-      "missing": "Define a password dos backups para poderes criar backups.",
-      "setOn": "Password definida a {{date}}."
-    },
-    "jobs": {
-      "description": "Backups automáticos do MyHomeLab para um destino (Nextcloud ou neste servidor), com frequência e quantos guardar.",
-      "included": "Vai tudo, para ficar um espelho: cada tabela da base de dados num .jsonl, na pasta da sua área (conversas, memória do Jarvis, registos, agentes, documentos, projetos, tarefas, apps ligadas com os logins, IA, servidores, saúde, …), os documentos e os prompts dos agentes também em Markdown e, em _restauro/, o .env do servidor e a sessão do Claude Code.",
-      "notIncluded": "Só não vão a ligação à base de dados, o host e a porta: são desta máquina. Fora do servidor (em desenvolvimento) vão só as chaves TOKEN_ENCRYPTION_KEY, JWT_SECRET e as do Google.",
-      "restore": "Para repor: Admin → Backup → Repor um backup, ou no CT myhomelab-restore <ficheiro>."
-    },
-    "restore": {
-      "open": "Repor um backup",
-      "title": "Repor um backup",
-      "warning": "Isto apaga tudo o que está neste MyHomeLab e põe no lugar o backup, como um espelho: os dados, as conversas, a memória, os registos, o .env e a sessão do Claude Code. As apps ligadas (Gmail, Saúde, …) voltam ligadas. Não ponhas os dois servidores a correr ao mesmo tempo: as sessões renovam-se e a outra cópia deixa de valer. Não se desfaz pela app.",
-      "safety": "Antes de repor, o servidor guarda um dump da base de dados atual em /var/backups/myhomelab; se algo falhar, volta a ele sozinho.",
-      "file": "Ficheiro do backup (.zip)",
-      "password": "Password do backup",
-      "confirm": "Escreve {{word}} para confirmar",
-      "uploading": "A enviar… {{progress}}%",
-      "checking": "A verificar…",
-      "start": "Repor",
-      "from": "Backup de {{date}}",
-      "waiting": "O MyHomeLab está a reiniciar…",
-      "signIn": "Entrar outra vez",
-      "disabled": "Repor pela app só funciona na instalação do servidor; aqui, usa o myhomelab-restore.",
-      "states": {
-        "idle": "Nada a repor",
-        "queued": "À espera de começar…",
-        "running": "A repor…",
-        "success": "Reposto. Entra outra vez.",
-        "failed": "A reposição falhou"
-      },
-      "steps": {
-        "check": "A verificar o backup",
-        "dump": "A guardar a base de dados atual",
-        "database": "A repor os dados",
-        "keys": "A repor as chaves",
-        "claude": "A repor a sessão do Claude Code",
-        "migrate": "A aplicar as migrações",
-        "start": "A arrancar o MyHomeLab",
-        "rollback": "A voltar aos dados de antes",
-        "done": "Feito"
-      }
-    }
-  },
   "instance": {
     "title": "Instância",
     "kicker": "Esta instalação do MyHomeLab",
@@ -115,9 +52,8 @@
       "active": "Ativa",
       "standby": "Em espera"
     },
-    "descriptionActive": "Esta instância corre tudo sozinha: workflows, disparos, regras do email, sincronizações, backups e verificações. Põe-na em espera se outra cópia (um espelho) passar a ser a principal.",
+    "descriptionActive": "Esta instância corre tudo sozinha: workflows, disparos, regras do email, sincronizações e verificações. Põe-na em espera se outra cópia (um espelho) passar a ser a principal.",
     "descriptionStandby": "Em espera: nada corre sozinho. Podes ver e mexer nos dados à vontade; ativa-a quando esta passar a ser a principal.",
-    "descriptionStandbyRestored": "Reposta de um backup a {{date}} e em espera: nada corre sozinho, para não fazer tudo a dobrar com o original. Ativa-a quando o original estiver desligado.",
     "jobs": [
       "Workflows (e as regras do email)",
       "Disparos dos agentes",
@@ -147,7 +83,7 @@
     "saving": "A guardar…",
     "banner": {
       "title": "Instância em espera",
-      "text": "Nada corre sozinho aqui (workflows, disparos, sincronizações, backups) até um admin a ativar.",
+      "text": "Nada corre sozinho aqui (workflows, disparos, sincronizações) até um admin a ativar.",
       "open": "Ver em Admin"
     }
   }

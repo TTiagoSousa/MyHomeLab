@@ -73,14 +73,13 @@
     },
     "nextcloud": {
       "title": "Nextcloud",
-      "summary": "Conecta tu Nextcloud: la versión y las apps de dentro (cada una con su actualización), las tareas en la sincronización de Tareas y el destino de las copias.",
+      "summary": "Conecta tu Nextcloud: la versión y las apps de dentro (cada una con su actualización) y las tareas en la sincronización de Tareas.",
       "steps": [
         "En Nextcloud, con una cuenta de administrador, ve a Ajustes personales → Seguridad → Dispositivos y sesiones, escribe MyHomeLab y crea una contraseña de aplicación. Cópiala.",
         "En MyHomeLab, en Apps conectadas → Nextcloud, pulsa Conectar Nextcloud.",
         "Rellena la dirección (https://<tu nextcloud>), tu usuario y la contraseña de aplicación, di dónde corre (el servidor y el CT) y pulsa Conectar.",
         "En la página de Nextcloud ves la versión, las apps y las actualizaciones: una para el propio Nextcloud y una por cada app con versión nueva en la App Store, cada una con su estudio.",
-        "Para las tareas: en Tareas → Sincronización, Nextcloud aparece en \"Dónde\" junto a los emails de Google.",
-        "Para las copias: en Copias, crea un destino con esta cuenta y elige la carpeta."
+        "Para las tareas: en Tareas → Sincronización, Nextcloud aparece en \"Dónde\" junto a los emails de Google."
       ],
       "notes": [
         "Usa siempre una contraseña de aplicación, no tu contraseña principal de Nextcloud.",
@@ -313,21 +312,6 @@
         "Si Stirling tiene el MCP activado (mcp.enabled, de la parte de pago), Claude Code también se conecta directamente a él. Cambiar ajustes del servidor: el agente muestra primero el antes y el después, y los cambios valen después de reiniciar."
       ],
       "goTo": "Ir a Apps conectadas"
-    },
-    "instanceBackup": {
-      "title": "Copia de MyHomeLab",
-      "summary": "Todo lo que hay en MyHomeLab en un zip con contraseña: documentos, agentes, conversaciones, apps conectadas e inicios de sesión. Para guardar, llevar a otro servidor o restaurar.",
-      "steps": [
-        "En Admin → Copia de seguridad, define la contraseña de las copias (sin ella no se abre ningún zip).",
-        "Pulsa Crear y descargar para tener un zip ahora, o programa copias a un destino (Nextcloud, local en el CT…) con la frecuencia y cuántas guardar.",
-        "Para restaurar, en Admin → Copia → Restaurar una copia, elige el zip, escribe la contraseña y REPOR. MyHomeLab copia la base actual antes, lo cambia todo y se reinicia."
-      ],
-      "notes": [
-        "El zip tiene una carpeta por área (documentos, agentes, proyectos, apps conectadas, IA…) y los documentos también en Markdown, para leerlos sin MyHomeLab.",
-        "Restaurar sustituye todo por lo que hay en la copia. Si algo falla a medias, vuelve solo a como estaba.",
-        "Desde la consola del CT: myhomelab-restore <archivo.zip>."
-      ],
-      "goTo": "Ir a Admin"
     },
     "docs": {
       "title": "Documentos",

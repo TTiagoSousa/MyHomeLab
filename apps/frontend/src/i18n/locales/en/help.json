@@ -73,14 +73,13 @@
     },
     "nextcloud": {
       "title": "Nextcloud",
-      "summary": "Connect your Nextcloud: the version and the apps inside it (each with its own update), the tasks in Tasks sync, and the backup destination.",
+      "summary": "Connect your Nextcloud: the version and the apps inside it (each with its own update) and the tasks in Tasks sync.",
       "steps": [
         "In Nextcloud, with an admin account, go to Personal settings → Security → Devices & sessions, type MyHomeLab and create an app password. Copy it.",
         "In MyHomeLab, under Connected apps → Nextcloud, click Connect Nextcloud.",
         "Fill in the address (https://<your nextcloud>), your user and the app password, say where it runs (the server and the CT) and click Connect.",
         "The Nextcloud page shows the version, the apps and the updates: one for Nextcloud itself and one for each app with a new version in the App Store, each with its own study.",
-        "For tasks: in Tasks → Sync, Nextcloud shows up under \"Where\" next to the Google emails.",
-        "For backups: in Backups, create a destination with this account and pick the folder."
+        "For tasks: in Tasks → Sync, Nextcloud shows up under \"Where\" next to the Google emails."
       ],
       "notes": [
         "Always use an app password, not your main Nextcloud password.",
@@ -313,21 +312,6 @@
         "If Stirling has the MCP on (mcp.enabled, part of the paid edition), Claude Code also connects to it directly. Changing server settings: the agent shows the before and after first, and changes apply after a restart."
       ],
       "goTo": "Go to Connected apps"
-    },
-    "instanceBackup": {
-      "title": "MyHomeLab backup",
-      "summary": "Everything in MyHomeLab in a password-protected zip: documents, agents, conversations, connected apps and logins. To keep, move to another server or restore.",
-      "steps": [
-        "In Admin → Backup, set the backup password (no zip opens without it).",
-        "Click Create and download for a zip now, or schedule backups to a destination (Nextcloud, local on the CT…) with frequency and how many to keep.",
-        "To restore, in Admin → Backup → Restore a backup, pick the zip, type the password and REPOR. MyHomeLab copies the current database first, replaces everything and restarts."
-      ],
-      "notes": [
-        "The zip has one folder per area (documents, agents, projects, connected apps, AI…) and the documents also as Markdown, readable without MyHomeLab.",
-        "Restoring replaces everything with what is in the backup. If something fails midway, it goes back to how it was.",
-        "From the CT console: myhomelab-restore <file.zip>."
-      ],
-      "goTo": "Go to Admin"
     },
     "docs": {
       "title": "Documents",

@@ -4,12 +4,9 @@ import { SystemService } from './system.service';
 import { AppReleaseController } from './app-release.controller';
 import { StatusService } from './status.service';
 import { HealthCheckController } from './health-check.controller';
-import { BackupWatchScheduler } from './backup-watch.scheduler';
-import { NotificationModule } from 'src/notification/notification.module';
 
 @Module({
-  imports: [NotificationModule],
   controllers: [SystemController, AppReleaseController, HealthCheckController],
-  providers: [SystemService, StatusService, BackupWatchScheduler],
+  providers: [SystemService, StatusService],
 })
 export class SystemModule {}

@@ -12,7 +12,7 @@ import Update_Ask_Notice from './Update_Ask_Notice';
 import Page_Help from '../../../Components/Page_Help/Page_Help';
 import * as Icon from '../../../Imports/icons';
 
-const WARNING_KINDS: NotificationKind[] = ['APP_UPDATE', 'DISK_WARNING', 'CERT_EXPIRING', 'BACKUP_FAILED', 'APP_WARNING'];
+const WARNING_KINDS: NotificationKind[] = ['APP_UPDATE', 'DISK_WARNING', 'CERT_EXPIRING', 'APP_WARNING'];
 
 const formatDateTime = (date: string) =>
   new Date(date).toLocaleString(dateLocale(), {

@@ -38,7 +38,7 @@
     "tasks": "Tus tareas personales",
     "calendar": "Eventos, cumpleaños y citas",
     "email": "Tu bandeja de Gmail: leer, responder y organizar",
-    "notifications": "Avisos de los agentes, copias y actualizaciones",
+    "notifications": "Avisos de los agentes, las apps y actualizaciones",
     "services": "Accesos a tus servicios self-hosted",
     "servers": "Tus servidores Proxmox y las máquinas",
     "addons": "Cuentas que usa Jarvis: Gmail, Forgejo, Nextcloud…",

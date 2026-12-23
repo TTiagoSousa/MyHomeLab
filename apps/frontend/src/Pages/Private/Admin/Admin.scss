@@ -87,8 +87,7 @@
       gap: 8px;
     }
 
-    .Admin_Backup_Actions button,
-    .Admin_Backup_Password button{
+    .Admin_Backup_Actions button{
       @include Mixin.Ghost_Button;
       height: 34px;
       padding: 0 12px;
@@ -98,35 +97,6 @@
         border-color: var(--danger-color);
         color: var(--danger-color);
       }
-    }
-
-    .Admin_Backup_Password{
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 10px 12px;
-      border: 1px solid var(--hud-line);
-      border-radius: var(--ctrl-radius);
-      font-size: 12.5px;
-      color: var(--text-soft);
-
-      &.missing{
-        border-color: var(--danger-color);
-        color: var(--danger-color);
-      }
-    }
-
-    .Admin_Backup_Note{
-      margin: 0;
-      font-size: 12px;
-      color: var(--text-faint);
-    }
-
-    .Admin_Backup_Jobs{
-      padding: 0;
-      min-height: 0;
     }
   }
 

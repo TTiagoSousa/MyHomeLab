@@ -1,7 +1,7 @@
 {
   "title": "Notifications",
   "allGood": "All good",
-  "allGoodText": "No agent needs you and there are no warnings. This is where agent questions appear (e.g. a study recommending an install) and warnings about services, backups, disks and certificates. New versions become tasks in Projects.",
+  "allGoodText": "No agent needs you and there are no warnings. This is where agent questions appear (e.g. a study recommending an install) and warnings about services, disks and certificates. New versions become tasks in Projects.",
   "active_one": "{{count}} active",
   "active_other": "{{count}} active",
   "resolved_one": "{{count}} resolved",

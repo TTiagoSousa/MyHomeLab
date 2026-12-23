@@ -173,7 +173,7 @@
         },
         "backups": {
           "name": "Backups",
-          "description": "See backups. Changing means running a backup now and creating or editing automatic ones."
+          "description": "See the VM and CT backups in Proxmox Backup Server."
         },
         "serverControl": {
           "name": "Control machines",
@@ -390,7 +390,6 @@
       "emailRules": "Email rules",
       "todos": "Tasks",
       "servers": "Servers",
-      "backups": "Backups",
       "serverControl": "Proxmox control",
       "serverShell": "Server commands",
       "health": "Health",
@@ -519,8 +518,6 @@
       "check_service_monitor": "Test a monitored service",
       "check_service_status": "Test a URL",
       "list_notifications": "See alerts",
-      "list_backups": "See backups",
-      "run_backup": "Run a backup",
       "pve_guest_config": "See a machine's configuration",
       "pve_list_snapshots": "See snapshots",
       "pve_guest_power": "Start, shut down and reboot",

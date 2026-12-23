@@ -173,7 +173,7 @@
         },
         "backups": {
           "name": "Backups",
-          "description": "Ver os backups. Alterar é fazer um backup agora e criar ou mudar os automáticos."
+          "description": "Ver os backups das VMs e dos CTs no Proxmox Backup Server."
         },
         "serverControl": {
           "name": "Controlar máquinas",
@@ -390,7 +390,6 @@
       "emailRules": "Regras de email",
       "todos": "Tarefas",
       "servers": "Servidores",
-      "backups": "Backups",
       "serverControl": "Controlo do Proxmox",
       "serverShell": "Comandos no servidor",
       "health": "Saúde",
@@ -519,8 +518,6 @@
       "check_service_monitor": "Testar um serviço vigiado",
       "check_service_status": "Testar um URL",
       "list_notifications": "Ver os alertas",
-      "list_backups": "Ver os backups",
-      "run_backup": "Fazer um backup",
       "pve_guest_config": "Ver a configuração de uma máquina",
       "pve_list_snapshots": "Ver os snapshots",
       "pve_guest_power": "Ligar, desligar e reiniciar",

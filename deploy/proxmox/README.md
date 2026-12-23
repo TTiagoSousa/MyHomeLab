@@ -20,7 +20,7 @@ a app precisa. Sem Docker e sem Coolify.
 | Serviço | `myhomelab.service` (`node dist/src/main.js`) |
 | Frontend publicado | `/var/www/myhomelab` |
 | Base de dados | PostgreSQL local, base e utilizador `myhomelab` |
-| Backups | `/var/backups/myhomelab`, todos os dias às 03:30 e antes de cada atualização (`…-before-update.sql.gz`), 14 dias |
+| Backups | o CT inteiro, pelo Proxmox (ex.: para um Proxmox Backup Server); a app só guarda um dump antes de cada atualização em `/var/backups/myhomelab` (`…-before-update.sql.gz`), 14 dias |
 | Credenciais geradas | `/root/myhomelab-credentials.txt` |
 | Scripts que o root corre | `/usr/local/lib/myhomelab` (cópia do root de `deploy/proxmox`; units, cron e `myhomelab-*` apontam para lá) |
 | Pedidos e estado das atualizações | `/var/lib/myhomelab-updates/requests` (do `myhomelab`) e `…/state` (do root, só leitura para a app) |
@@ -94,10 +94,9 @@ O que normalmente falta preencher:
 |---|---|
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Gmail e Google Tasks |
 | `TRUSTED_PROXIES` | O IP do Nginx Proxy Manager (ou outro proxy à frente), IPs/CIDRs separados por vírgulas. Sem ele todos os pedidos parecem vir do proxy e o limite de tentativas de login bloqueia toda a gente ao mesmo tempo |
-| `BACKUP_OFFSITE_DIR` | Uma pasta montada de outra máquina (NFS, SMB…) que recebe uma cópia de cada dump diário. Sem ela as cópias ficam só no CT e a app avisa os administradores |
 
-Os valores não podem ter `"`, `$`, `` ` `` nem `\` (o ficheiro é lido como root). Os dois de
-baixo também se podem passar ao instalador (`TRUSTED_PROXIES=… BACKUP_OFFSITE_DIR=…`).
+Os valores não podem ter `"`, `$`, `` ` `` nem `\` (o ficheiro é lido como root). O
+`TRUSTED_PROXIES` também se pode passar ao instalador (`TRUSTED_PROXIES=…`).
 
 A chave do assistente (Claude) e os servidores Proxmox não vão aqui: cada utilizador
 põe os seus na app, em **Definições → IA** e **Definições → Servidores**. Quem já tinha
@@ -158,14 +157,14 @@ Os passos, por ordem:
 1. **fetch** na cópia do repositório do root (`/var/lib/myhomelab-updates/repo.git`), escolha
    da versão lá, verificação da assinatura da tag (com `/etc/myhomelab/allowed_signers`) e
    checkout desse commit no repo da app;
-2. **space**: pelo menos 1,5 GB livres no disco da app e 300 MB no dos backups;
+2. **space**: pelo menos 1,5 GB livres no disco da app e 300 MB no do dump;
 3. **node**: o Node na versão principal do `.nvmrc` e na última correção dela;
 4. **build**: o build que está a correr (`node_modules`, `dist`, cliente do Prisma) é posto de
    lado em `/opt/myhomelab/.previous-build` (um `mv`, não uma cópia) e só depois vêm o `npm ci`
    e o build — o backend continua a correr entretanto; o Claude Code na versão fixada;
 5. **stop**: o backend para (daqui em diante nada escreve na base de dados);
 6. **dump**: `/var/backups/myhomelab/myhomelab-<data>-before-update.sql.gz` (`pg_dump --clean`,
-   permissões 600; apagado com os do cron ao fim de 14 dias);
+   permissões 600; apagado ao fim de 14 dias);
 7. **migrate**, **configure** (units, nginx, cron, `/usr/local/lib/myhomelab`), **restart**;
 8. **publish**: o frontend novo só entra depois do restart. Os ficheiros de `/assets` da versão
    anterior ficam (quem tem a página aberta continua a navegar); saem na atualização seguinte.
@@ -183,19 +182,17 @@ Como o botão funciona: o backend corre sem privilégios e só escreve
 (root) vê o ficheiro e corre `/usr/local/lib/myhomelab/update.sh --from-request`, que lê o
 pedido como o utilizador da app e escreve o progresso em `state/status.json` e o output em
 `state/update.log`. Logs: `journalctl -u myhomelab-updater`. O script apaga sempre o pedido
-(mesmo com outra atualização ou reposição a correr), e um cron de 10 em 10 minutos volta a ligar
-as units `.path` se o systemd as tiver travado (`trigger-limit-hit`). Um pedido parado há mais
+(mesmo com outra atualização a correr), e um cron de 10 em 10 minutos
+(`/etc/cron.d/myhomelab-watch`) volta a ligar a unit `.path` se o systemd a tiver travado (`trigger-limit-hit`). Um pedido parado há mais
 de 15 minutos aparece na app como "o atualizador ainda não pegou no pedido".
 
 ### Segurança do CT
 
 - **O root nunca corre ficheiros que o `myhomelab` possa alterar.** O repo em `/opt/myhomelab`
   é do `myhomelab` (o `npm ci` e o backend correm como ele), por isso o root não corre os
-  scripts de lá: o `install.sh` e cada atualização copiam `lib.sh`, `update.sh`, `restore.sh`,
-  `backup.sh` e `config.sh` para `/usr/local/lib/myhomelab` (root:root, 755/644), e as units,
-  o cron e `/usr/bin/myhomelab-*` apontam para essa cópia. O `backup-tool.js` (repor um backup)
-  corre como `myhomelab`, e as chaves do backup voltam ao `.env` pelo `restore.sh`, só as
-  conhecidas e sem caracteres que a shell expanda.
+  scripts de lá: o `install.sh` e cada atualização copiam `lib.sh`, `update.sh` e `config.sh`
+  para `/usr/local/lib/myhomelab` (root:root, 755/644), e as units, o cron e
+  `/usr/bin/myhomelab-*` apontam para essa cópia.
 - **A versão vem de uma cópia do repositório só do root.** O `myhomelab` pode mudar o
   `remote.origin.url` do repo dele, criar uma tag `v99.0.0` ou trocar um script entre o
   checkout e a cópia; por isso a atualização faz o fetch (só `https`) para
@@ -256,43 +253,28 @@ A versão sobe pelos commits desde a última release: `feat` → minor, `fix`/`p
 ```bash
 journalctl -u myhomelab -f          # logs do backend
 systemctl status myhomelab nginx postgresql
-/usr/local/lib/myhomelab/backup.sh                 # backup agora
-/usr/local/lib/myhomelab/backup.sh --verify        # backup agora e teste de reposição
-gunzip -c /var/backups/myhomelab/<ficheiro>.sql.gz | runuser -u postgres -- psql -d myhomelab   # repor
+gunzip -c /var/backups/myhomelab/<ficheiro>.sql.gz | runuser -u postgres -- psql -d myhomelab   # repor um dump de antes de uma atualização
 ```
 
-O backup do Proxmox (vzdump) apanha o container inteiro, mas um snapshot com o Postgres
-a correr nem sempre é consistente — o dump diário é o que garante a base de dados.
+**Backups.** O MyHomeLab já não faz backups de si próprio: faz-se o backup do CT inteiro pelo
+Proxmox, ex.: uma tarefa de `vzdump` agendada para um Proxmox Backup Server (em modo
+*snapshot*, com o PostgreSQL lá dentro). Para voltar atrás, repõe-se o CT desse backup. Uma
+cópia reposta arranca como o original estava (normalmente ativa): se a ligares ao lado do
+original (para ver dados antigos ou experimentar), põe-na logo em espera em Admin → Instância —
+em espera nada corre sozinho (workflows, disparos, regras do email, sincronizações,
+instalações de atualizações) e não faz tudo a dobrar. A app só guarda o dump que faz antes de
+cada atualização, para o rollback.
 
-O dump diário (03:30, cron) espera que acabe uma atualização ou reposição em curso (o mesmo
-cadeado), não deixa `.tmp` para trás se o disco encher e, com `BACKUP_OFFSITE_DIR`, copia o dump
-para essa pasta (tem de ser um ponto de montagem). **Ao domingo é reposto numa base à parte**
-(`myhomelab_verify`), confirma-se que tem utilizadores e a base é apagada. O resultado fica em
-`/var/lib/myhomelab-updates/state/backup-status.json`; o backend lê-o de 30 em 30 minutos e
-avisa os administradores (notificações) quando o último falhou, tem mais de 36 horas ou não
-tem cópia fora do CT. **Admin → Estado** (`GET /api/system/health`) mostra a base de dados, as
-migrações aplicadas, o último backup, o disco e o Claude Code; `GET /api/healthz` (público) só
-diz se o backend e a base de dados respondem, para um monitor externo.
+Atualizar a partir de uma versão que ainda tinha os backups próprios tira-os: o cron do dump
+diário (`/etc/cron.d/myhomelab-backup`), a reposição pedida pela app
+(`myhomelab-restore.path`) e o comando `myhomelab-restore`. Os dumps que já estão em
+`/var/backups/myhomelab` saem ao fim de 14 dias, como os de antes das atualizações; os zips das
+tarefas de backup antigas (no Nextcloud ou em `/var/lib/myhomelab/myhomelab-backups`) ficam
+onde estão.
 
-### Backup completo do MyHomeLab
-
-Em **Admin → Backup** define-se a password dos backups e cria-se um backup completo
-(`myhomelab-<data>.zip`, com password): abre como uma pasta com uma subpasta por área
-(agentes, documentos, projetos, tarefas, apps ligadas, IA, …) e as chaves que leem os logins
-guardados. Descarrega-se, ou agenda-se para o Nextcloud ou para uma pasta do próprio CT
-(destino "Neste servidor"). Repõe-se pela app (Admin → Backup → Repor um backup) ou aqui:
-
-```bash
-myhomelab-restore /root/myhomelab-2026-11-17_030000.zip   # pede a password e RESTORE
-myhomelab-restore <backup.zip> --active                     # o mesmo, sem ficar em espera
-```
-
-A instância reposta arranca **em espera**: nada corre sozinho (workflows, disparos, regras do
-email, sincronizações, backups…) até a ativares em Admin → Instância. Assim um espelho ligado
-ao mesmo tempo que o original não faz tudo a dobrar.
-
-Para passar para um CT novo: instala-o (`ct-create.sh`) e corre o `myhomelab-restore` com o
-backup. Antes de repor guarda-se um dump da base de dados atual; se algo falhar, volta a ele.
+**Admin → Estado** (`GET /api/system/health`) mostra a base de dados, as migrações aplicadas, o
+disco e o Claude Code; `GET /api/healthz` (público) só diz se o backend e a base de dados
+respondem, para um monitor externo.
 
 ## Utilizadores
 
@@ -306,6 +288,3 @@ configuração, os segredos e a base de dados que já existem ficam como estão.
 das migrações grava um dump (`…-before-install.sql.gz`) e, se as migrações falharem, a base
 volta a ele. Se o `/etc/myhomelab/myhomelab.env` tiver desaparecido, o ficheiro novo leva uma
 password nova da base de dados, que passa também a ser a do role `myhomelab`.
-
-Depois de repor um backup, as linhas `Database:` e `TOKEN_ENCRYPTION_KEY:` de
-`/root/myhomelab-credentials.txt` passam a ter os valores repostos.

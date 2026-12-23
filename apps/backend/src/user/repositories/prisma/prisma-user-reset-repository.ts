@@ -39,14 +39,6 @@ export class PrismaUserResetRepository {
     return user?.hashedPassword ?? null;
   }
 
-  async backupJobIds(userId: string): Promise<string[]> {
-    const jobs = await this.prisma.backupJob.findMany({
-      where: { userId },
-      select: { id: true },
-    });
-    return jobs.map((job) => job.id);
-  }
-
   /** O que um reset cortava a meio: instalações, disparos e execuções de workflows dele. */
   async runningWork(userId: string): Promise<string[]> {
     const [updates, runs, workflowRuns] = await Promise.all([
@@ -160,7 +152,7 @@ export class PrismaUserResetRepository {
    * (todas as relações ao User são onDelete: Cascade) e volta a pô-la igual — o mesmo id,
    * a password e o tokenVersion, por isso a sessão continua válida. Antes, as tabelas com
    * chaves estrangeiras RESTRICT/NO ACTION entre coisas dele (treinos → tipos de exercício,
-   * backups → destinos, cartões → colunas, serviços → categorias), para a cascata não parar.
+   * cartões → colunas, serviços → categorias), para a cascata não parar.
    */
   async wipe(userId: string): Promise<void> {
     await this.prisma.$transaction(
@@ -170,7 +162,6 @@ export class PrismaUserResetRepository {
         if (!rows.length) throw new Error('Utilizador não encontrado.');
         const row = JSON.stringify(rows[0].row);
         await tx.workout.deleteMany({ where: { userId } });
-        await tx.backupJob.deleteMany({ where: { userId } });
         await tx.boardTask.deleteMany({ where: { userId } });
         await tx.service.deleteMany({ where: { userId } });
         await tx.$executeRaw`DELETE FROM "User" WHERE id = ${userId}`;

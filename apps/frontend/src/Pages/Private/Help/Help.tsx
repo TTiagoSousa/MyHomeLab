@@ -38,7 +38,6 @@ const TOPICS: Help_Topic[] = [
   { id: 'appUpdates', page: '/MyHomeLab/Projects' },
   { id: 'assistant', page: '/MyHomeLab/Assistant' },
   { id: 'updates', adminOnly: true, page: '/MyHomeLab/Admin' },
-  { id: 'instanceBackup', adminOnly: true, page: '/MyHomeLab/Admin' },
   { id: 'users', adminOnly: true, page: '/MyHomeLab/Admin' },
 ];
 

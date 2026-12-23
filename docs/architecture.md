@@ -313,9 +313,9 @@ validated / not validated / not applicable, with the evidence. See
 A single notification centre with a badge in the menu (a network error keeps the last count):
 service down (only after two failed scheduled checks in a row, each one already retried after
 10 s and 30 s), machine missing,
-app update available, disk problems and warnings, certificate expiry, app problems, failed
-backups, and agent notices. Most notifications close by themselves when the condition
-clears (a service comes back, a backup succeeds); agent notices close with "Seen".
+app update available, disk problems and warnings, certificate expiry, app problems and agent
+notices. Most notifications close by themselves when the condition
+clears (a service comes back, a disk recovers); agent notices close with "Seen".
 "Needs you" groups what is waiting for a user decision (update approvals, document
 proposals, questions on tasks). A daily summary at 21:00 lists what the agents did on
 their own in the last 24 hours and what the AI cost that day.

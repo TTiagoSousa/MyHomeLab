@@ -74,7 +74,7 @@ installed_label() { # vX.Y.Z when HEAD is a release, else the short commit
 if [ "${MYHOMELAB_STAGE:-1}" = 1 ]; then
   ensure_update_dirs
 
-  # One update (or restore) at a time; the lock is inherited by stage 2.
+  # One update at a time; the lock is inherited by stage 2.
   exec 9>"$STATE_DIR/.lock"
   if ! flock -n 9; then
     # An app request while something else runs: always drop it (while it exists the .path
@@ -84,10 +84,10 @@ if [ "${MYHOMELAB_STAGE:-1}" = 1 ]; then
       rm -f "$REQUESTS_DIR/request"
       if ! grep -q '"state":"running"' "$STATE_DIR/status.json" 2>/dev/null; then
         STARTED_AT="$(date -Is)"
-        status failed request "Another update or restore is running. Ask again when it finishes."
+        status failed request "Another update is running. Ask again when it finishes."
       fi
     fi
-    die "Another update or restore is already running."
+    die "Another update is already running."
   fi
 
   TARGET="${1:-latest}"
@@ -198,7 +198,7 @@ if [ -z "${UPDATE_WORK:-}" ]; then
   ensure_update_dirs
   # Replaces the old folder's lock (fd 9): from here on only the new one counts.
   exec 9>"$STATE_DIR/.lock"
-  flock -n 9 || die "Another update or restore is already running."
+  flock -n 9 || die "Another update is already running."
   if [ -d "$LEGACY_UPDATES_DIR" ] && [ ! -L "$LEGACY_UPDATES_DIR" ]; then
     export LEGACY_STATUS="$LEGACY_UPDATES_DIR/status.json"
   fi
@@ -298,7 +298,8 @@ configure_postgres
 install_root_scripts "$UPDATE_WORK/scripts"
 configure_service
 configure_updater
-configure_backup_cron
+retire_backups
+configure_watch_cron
 install_commands
 configure_nginx
 step restart "Restarting the backend";                 restart_backend

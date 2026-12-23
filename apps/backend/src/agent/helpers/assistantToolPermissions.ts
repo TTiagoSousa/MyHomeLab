@@ -89,7 +89,6 @@ const FIXED: Record<string, Requirement> = {
   list_proxmox_guests: read('servers'),
   get_guest_status: read('servers'),
   check_service_status: read('servers'),
-  list_backups: read('backups'),
 
   pve_guest_config: read('serverControl'),
   pve_list_snapshots: read('serverControl'),
@@ -166,7 +165,6 @@ const FIXED: Record<string, Requirement> = {
   server_command_history: read('serverShell'),
   server_inventory: read('serverShell'),
   server_run_command: write('serverShell'),
-  run_backup: write('backups'),
 
   forgejo_list_repos: read('forgejo'),
   forgejo_list_issues: read('forgejo'),

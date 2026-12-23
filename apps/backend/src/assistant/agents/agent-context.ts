@@ -15,7 +15,6 @@ import { ServiceMonitorService } from 'src/service-monitor/service-monitor.servi
 import { DiskHealthService } from 'src/disk-health/disk-health.service';
 import { DiskAlertService } from 'src/disk-alert/disk-alert.service';
 import { NotificationService } from 'src/notification/notification.service';
-import { BackupService } from 'src/backup/backup.service';
 import { HealthServices } from '../tools/healthTools';
 import { EmailRuleProposalService } from 'src/email-rule-proposal/email-rule-proposal.service';
 import { DocsService } from 'src/docs/docs.service';
@@ -75,8 +74,6 @@ export interface AgentContext {
   /** Os avisos de disco quase cheio dos CTs e VMs (cron job do servidor). */
   diskAlerts: DiskAlertService;
   notifications: NotificationService;
-  /** Os backups automáticos das apps ligadas e os destinos. */
-  backups: BackupService;
 
   /** Os documentos do utilizador (regras, checklists, notas, aprendizagens, guias). */
   docs: DocsService;

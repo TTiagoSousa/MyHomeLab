@@ -87,68 +87,6 @@
     "customAppSaved": "App personalizada guardada.",
     "pbsConnected": "PBS conectado"
   },
-  "backups": {
-    "title": "Destinos de las copias",
-    "description": "Dónde se guardan las copias del propio MyHomeLab. Las apps conectadas no tienen copias aquí: la completa es la de la propia app o la del CT en Proxmox.",
-    "add": "Añadir destino",
-    "menuLabel": "Dónde guardar",
-    "empty": "Aún no tienes ningún destino. Añade tu Nextcloud para empezar a hacer copias.",
-    "kinds": {
-      "NEXTCLOUD": "Nextcloud",
-      "SMB": "Memoria USB o disco en la red (SMB)",
-      "SFTP": "Servidor SFTP",
-      "NFS": "Carpeta compartida NFS",
-      "LOCAL": "Este servidor"
-    },
-    "checking": "Conectando…",
-    "connected": "Conectado como {{user}}",
-    "connectedFree": "Conectado como {{user}} · {{free}} libres",
-    "usedBy_one": "Usado por {{count}} copia",
-    "usedBy_other": "Usado por {{count}} copias",
-    "edit": "Editar",
-    "saved": "Destino guardado.",
-    "removed": "Destino eliminado.",
-    "modal": {
-      "title": "Nuevo destino en Nextcloud",
-      "editTitle": "Editar {{name}}",
-      "guide": {
-        "title": "Cómo crear la contraseña de aplicación en Nextcloud",
-        "step1": "Abre tu Nextcloud y pulsa tu foto (arriba a la derecha) → Configuración personal.",
-        "step2": "En el menú de la izquierda, abre Seguridad.",
-        "step3": "En \"Dispositivos y sesiones\", escribe un nombre (p. ej. MyHomeLab copias) y pulsa \"Crear nueva contraseña de aplicación\".",
-        "step4": "Copia el usuario y la contraseña que aparecen y pégalos aquí. La contraseña solo se muestra una vez.",
-        "generalOrPerService": "Puedes tener más de un destino (una contraseña de app, o incluso un usuario de Nextcloud, para cada uno) y elegir en cada copia de MyHomeLab adónde va.",
-        "safety": "La contraseña de aplicación solo da acceso a los archivos y se puede revocar en Nextcloud en cualquier momento sin tocar tu contraseña. MyHomeLab la guarda cifrada y solo borra copias que él mismo creó."
-      },
-      "name": "Nombre",
-      "namePlaceholder": "p. ej. Nextcloud de casa",
-      "url": "Dirección de Nextcloud",
-      "username": "Usuario",
-      "usernamePlaceholder": "tu usuario de Nextcloud",
-      "password": "Contraseña de aplicación",
-      "keepPassword": "déjalo vacío para mantener la actual",
-      "passwordHint": "Usa una contraseña de aplicación (Seguridad → Crear nueva contraseña de aplicación), no tu contraseña normal.",
-      "folder": "Carpeta base",
-      "folderHint": "Las copias van a subcarpetas de esta (p. ej. backups/MyHomeLab). Se crea si no existe.",
-      "save": "Probar y guardar",
-      "testing": "Probando…",
-      "source": "Cuenta de Nextcloud",
-      "sources": {
-        "account": "La conectada",
-        "manual": "Otra cuenta"
-      },
-      "account": "Cuenta de apps conectadas",
-      "accountHint": "Usa la dirección y la contraseña de aplicación de esa cuenta; si las cambias en apps conectadas, las copias las siguen.",
-      "noAccounts": "Aún no hay ninguna cuenta de Nextcloud en apps conectadas.",
-      "localHint": "Las copias quedan en una carpeta del propio servidor de MyHomeLab. Es rápido, pero si el servidor se pierde se pierden con él: usa también un destino fuera (Nextcloud)."
-    },
-    "soon": "Próximamente",
-    "remove": "Quitar",
-    "confirmRemove": "¿Confirmar?",
-    "linkedAccount": "Cuenta conectada: {{name}}",
-    "accountDisconnected": "la cuenta se desconectó",
-    "localMeta": "Una carpeta en el servidor de MyHomeLab"
-  },
   "apps": {
     "loading": "Cargando…",
     "settings": "Ajustes",

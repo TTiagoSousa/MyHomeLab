@@ -244,8 +244,6 @@
     "counting": "Contando…",
     "nothing": "Ya no queda nada que borrar.",
     "external": "Tus servicios (Gmail, Google Calendar, Nextcloud, Proxmox…) no se tocan: MyHomeLab solo los olvida. Para volver a usarlos, conéctalos de nuevo.",
-    "backupHint": "Antes, haz una copia completa para poder volver atrás.",
-    "backup": "Hacer copia",
     "confirm": "Escribe {{word}} para confirmar",
     "password": "Tu contraseña",
     "submit": "Borrar todo",
