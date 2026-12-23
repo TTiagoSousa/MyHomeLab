@@ -1,8 +1,14 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 
-export type TabName = 'chat' | 'conversations' | 'mail' | 'shortcutTwo';
+export type BarTab = 'chat' | 'conversations' | 'mail' | 'shortcutTwo';
 
-export const TABS: TabName[] = ['chat', 'conversations', 'mail', 'shortcutTwo'];
+export type MenuPage = 'today' | 'calendar' | 'todos';
+
+export type TabName = BarTab | MenuPage;
+
+export const TABS: BarTab[] = ['chat', 'conversations', 'mail', 'shortcutTwo'];
+
+export const MENU_PAGES: MenuPage[] = ['today', 'calendar', 'todos'];
 
 interface TabValue {
   tab: TabName;

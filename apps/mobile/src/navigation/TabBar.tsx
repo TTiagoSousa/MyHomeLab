@@ -2,11 +2,11 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import Icon, { type IconName } from '../components/Icon';
-import { TABS, useTab, type TabName } from '../context/TabContext';
+import { TABS, useTab, type BarTab } from '../context/TabContext';
 import { useKeyboardOpen } from '../hooks/useKeyboardOpen';
 import { useColors } from '../theme/useColors';
 
-const TAB_ICONS: Record<TabName, IconName> = {
+const TAB_ICONS: Record<BarTab, IconName> = {
   chat: 'chat',
   conversations: 'history',
   mail: 'mail',

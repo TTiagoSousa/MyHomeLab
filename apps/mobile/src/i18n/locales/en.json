@@ -1,7 +1,8 @@
 {
   "common": {
     "cancel": "Cancel",
-    "save": "Save"
+    "save": "Save",
+    "close": "Close"
   },
   "error": {
     "network": "Could not reach the server. Check the address and your connection.",
@@ -172,7 +173,10 @@
     "chat": "Chat",
     "conversations": "Chats",
     "mail": "Email",
-    "shortcutTwo": "Shortcut"
+    "shortcutTwo": "Shortcut",
+    "today": "Today",
+    "calendar": "Calendar",
+    "todos": "Tasks"
   },
   "conversations": {
     "search": "Search chats",
@@ -299,6 +303,73 @@
       "forwardDate": "Date: {{value}}",
       "forwardSubject": "Subject: {{value}}",
       "forwardTo": "To: {{value}}"
+    }
+  },
+  "todos": {
+    "markDone": "Mark “{{title}}” as done",
+    "markOpen": "Reopen “{{title}}”",
+    "overdue": "overdue",
+    "empty": "No tasks here.",
+    "done": "Done ({{count}})",
+    "add": "Add the task",
+    "newPlaceholder": "New task…",
+    "filters": {
+      "all": "All",
+      "today": "Today"
+    },
+    "due": {
+      "none": "No date",
+      "today": "Today",
+      "tomorrow": "Tomorrow"
+    },
+    "sections": {
+      "overdue": "Overdue",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "week": "Next 7 days",
+      "later": "Later",
+      "noDate": "No date"
+    }
+  },
+  "calendar": {
+    "allDay": "All day",
+    "goToday": "Go to today",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "emptyDay": "Nothing on this day.",
+    "form": {
+      "title": "New event",
+      "name": "Title",
+      "namePlaceholder": "E.g. Dinner with friends",
+      "start": "Start",
+      "end": "End",
+      "location": "Location (optional)",
+      "calendar": "Calendar",
+      "save": "Create event",
+      "saved": "Event created.",
+      "badTime": "Write times like 09:30.",
+      "noCalendar": "You have no calendar you can write to. Create one on the site, in Calendar."
+    }
+  },
+  "today": {
+    "agenda": "Today’s agenda",
+    "tasks": "Tasks for today",
+    "openCalendar": "Calendar",
+    "openTodos": "Tasks",
+    "noEvents": "Nothing on today.",
+    "noTasks": "No tasks for today.",
+    "weather": {
+      "max": "high {{value}}°",
+      "min": "low {{value}}°",
+      "rain": "Rain",
+      "noCity": "To see the weather, pick your city on the site, on the Today page.",
+      "clear": "Clear sky",
+      "partly": "Partly cloudy",
+      "cloudy": "Cloudy",
+      "fog": "Fog",
+      "drizzle": "Drizzle",
+      "snow": "Snow",
+      "storm": "Thunderstorm"
     }
   }
 }

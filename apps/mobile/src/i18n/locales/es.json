@@ -1,7 +1,8 @@
 {
   "common": {
     "cancel": "Cancelar",
-    "save": "Guardar"
+    "save": "Guardar",
+    "close": "Cerrar"
   },
   "error": {
     "network": "No se ha podido conectar con el servidor. Comprueba la dirección y la conexión.",
@@ -172,7 +173,10 @@
     "chat": "Chat",
     "conversations": "Conversaciones",
     "mail": "Correo",
-    "shortcutTwo": "Atajo"
+    "shortcutTwo": "Atajo",
+    "today": "Hoy",
+    "calendar": "Calendario",
+    "todos": "Tareas"
   },
   "conversations": {
     "search": "Buscar conversaciones",
@@ -299,6 +303,73 @@
       "forwardDate": "Fecha: {{value}}",
       "forwardSubject": "Asunto: {{value}}",
       "forwardTo": "Para: {{value}}"
+    }
+  },
+  "todos": {
+    "markDone": "Marcar «{{title}}» como hecha",
+    "markOpen": "Volver a abrir «{{title}}»",
+    "overdue": "atrasada",
+    "empty": "No hay tareas aquí.",
+    "done": "Completadas ({{count}})",
+    "add": "Añadir la tarea",
+    "newPlaceholder": "Nueva tarea…",
+    "filters": {
+      "all": "Todas",
+      "today": "Hoy"
+    },
+    "due": {
+      "none": "Sin fecha",
+      "today": "Hoy",
+      "tomorrow": "Mañana"
+    },
+    "sections": {
+      "overdue": "Atrasadas",
+      "today": "Hoy",
+      "tomorrow": "Mañana",
+      "week": "Próximos 7 días",
+      "later": "Más adelante",
+      "noDate": "Sin fecha"
+    }
+  },
+  "calendar": {
+    "allDay": "Todo el día",
+    "goToday": "Ir a hoy",
+    "previousMonth": "Mes anterior",
+    "nextMonth": "Mes siguiente",
+    "emptyDay": "Nada para este día.",
+    "form": {
+      "title": "Nuevo evento",
+      "name": "Título",
+      "namePlaceholder": "P. ej.: Cena con amigos",
+      "start": "Inicio",
+      "end": "Fin",
+      "location": "Lugar (opcional)",
+      "calendar": "Calendario",
+      "save": "Crear evento",
+      "saved": "Evento creado.",
+      "badTime": "Escribe las horas como 09:30.",
+      "noCalendar": "No tienes ningún calendario en el que se pueda escribir. Crea uno en el sitio, en Calendario."
+    }
+  },
+  "today": {
+    "agenda": "Agenda de hoy",
+    "tasks": "Tareas para hoy",
+    "openCalendar": "Calendario",
+    "openTodos": "Tareas",
+    "noEvents": "Nada para hoy.",
+    "noTasks": "Ninguna tarea para hoy.",
+    "weather": {
+      "max": "máx. {{value}}°",
+      "min": "mín. {{value}}°",
+      "rain": "Lluvia",
+      "noCity": "Para ver el tiempo, elige tu ciudad en el sitio, en la página Hoy.",
+      "clear": "Despejado",
+      "partly": "Poco nuboso",
+      "cloudy": "Nublado",
+      "fog": "Niebla",
+      "drizzle": "Llovizna",
+      "snow": "Nieve",
+      "storm": "Tormenta"
     }
   }
 }

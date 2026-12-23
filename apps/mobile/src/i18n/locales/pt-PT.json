@@ -1,7 +1,8 @@
 {
   "common": {
     "cancel": "Cancelar",
-    "save": "Guardar"
+    "save": "Guardar",
+    "close": "Fechar"
   },
   "error": {
     "network": "Não foi possível ligar ao servidor. Confirma o endereço e a ligação.",
@@ -172,7 +173,10 @@
     "chat": "Chat",
     "conversations": "Conversas",
     "mail": "Email",
-    "shortcutTwo": "Atalho"
+    "shortcutTwo": "Atalho",
+    "today": "Hoje",
+    "calendar": "Calendário",
+    "todos": "Tarefas"
   },
   "conversations": {
     "search": "Procurar conversas",
@@ -299,6 +303,73 @@
       "forwardDate": "Data: {{value}}",
       "forwardSubject": "Assunto: {{value}}",
       "forwardTo": "Para: {{value}}"
+    }
+  },
+  "todos": {
+    "markDone": "Marcar «{{title}}» como feita",
+    "markOpen": "Voltar a abrir «{{title}}»",
+    "overdue": "atrasada",
+    "empty": "Não há tarefas aqui.",
+    "done": "Concluídas ({{count}})",
+    "add": "Adicionar a tarefa",
+    "newPlaceholder": "Nova tarefa…",
+    "filters": {
+      "all": "Todas",
+      "today": "Hoje"
+    },
+    "due": {
+      "none": "Sem data",
+      "today": "Hoje",
+      "tomorrow": "Amanhã"
+    },
+    "sections": {
+      "overdue": "Atrasadas",
+      "today": "Hoje",
+      "tomorrow": "Amanhã",
+      "week": "Próximos 7 dias",
+      "later": "Mais tarde",
+      "noDate": "Sem data"
+    }
+  },
+  "calendar": {
+    "allDay": "Dia inteiro",
+    "goToday": "Ir para hoje",
+    "previousMonth": "Mês anterior",
+    "nextMonth": "Mês seguinte",
+    "emptyDay": "Nada marcado para este dia.",
+    "form": {
+      "title": "Novo evento",
+      "name": "Título",
+      "namePlaceholder": "Ex.: Jantar com amigos",
+      "start": "Início",
+      "end": "Fim",
+      "location": "Local (opcional)",
+      "calendar": "Calendário",
+      "save": "Criar evento",
+      "saved": "Evento criado.",
+      "badTime": "Escreve as horas como 09:30.",
+      "noCalendar": "Não tens nenhum calendário onde se possa escrever. Cria um no site, em Calendário."
+    }
+  },
+  "today": {
+    "agenda": "Agenda de hoje",
+    "tasks": "Tarefas para hoje",
+    "openCalendar": "Calendário",
+    "openTodos": "Tarefas",
+    "noEvents": "Nada marcado para hoje.",
+    "noTasks": "Nenhuma tarefa para hoje.",
+    "weather": {
+      "max": "máx. {{value}}°",
+      "min": "mín. {{value}}°",
+      "rain": "Chuva",
+      "noCity": "Para ver o tempo, escolhe a cidade no site, na página Hoje.",
+      "clear": "Céu limpo",
+      "partly": "Pouco nublado",
+      "cloudy": "Nublado",
+      "fog": "Nevoeiro",
+      "drizzle": "Chuvisco",
+      "snow": "Neve",
+      "storm": "Trovoada"
     }
   }
 }

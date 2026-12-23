@@ -7,22 +7,38 @@ import JarvisMark from '../components/JarvisMark';
 import UpdateBanner from '../components/UpdateBanner';
 import { useAuth } from '../context/AuthContext';
 import { useMenu } from '../context/MenuContext';
+import { MENU_PAGES, useTab, type MenuPage } from '../context/TabContext';
 import { useOpenLink } from '../hooks/useOpenLink';
 import { useColors } from '../theme/useColors';
 import { appVersion } from '../utils/version';
 
 const hostOf = (server: string) => server.replace(/^https?:\/\//i, '');
 
-const MenuRow = ({ icon, label, onPress, trailing }: { icon: IconName; label: string; onPress: () => void; trailing?: IconName }) => {
+const PAGE_ICONS: Record<MenuPage, IconName> = { today: 'today', calendar: 'calendar', todos: 'todos' };
+
+interface MenuRowProps {
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+  trailing?: IconName;
+  active?: boolean;
+}
+
+const MenuRow = ({ icon, label, onPress, trailing, active }: MenuRowProps) => {
   const colors = useColors();
   return (
     <Pressable
       accessibilityRole='button'
+      accessibilityState={{ selected: active }}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surfaceHigh }]}
+      style={({ pressed }) => [
+        styles.row,
+        active && { backgroundColor: colors.accentSoft },
+        pressed && { backgroundColor: colors.surfaceHigh },
+      ]}
     >
-      <Icon name={icon} color={colors.textSoft} size={20} />
-      <Text style={[styles.rowText, { color: colors.text }]}>{label}</Text>
+      <Icon name={icon} color={active ? colors.accentBright : colors.textSoft} size={20} />
+      <Text style={[styles.rowText, { color: active ? colors.accentBright : colors.text }]}>{label}</Text>
       {trailing && <Icon name={trailing} color={colors.textFaint} size={16} />}
     </Pressable>
   );
@@ -36,6 +52,7 @@ const SideMenu = () => {
   const { open, closeMenu } = useMenu();
   const { user, server, signOut } = useAuth();
   const openLink = useOpenLink();
+  const { tab, setTab } = useTab();
   const [visible, setVisible] = useState(false);
   const panelWidth = Math.min(340, width * 0.86);
   const offset = useRef(new Animated.Value(-panelWidth)).current;
@@ -63,6 +80,11 @@ const SideMenu = () => {
       onPanResponderTerminate: () => slideTo(0),
     }),
   ).current;
+
+  const openPage = (page: MenuPage) => {
+    setTab(page);
+    closeMenu();
+  };
 
   const leave = () => {
     closeMenu();
@@ -105,7 +127,11 @@ const SideMenu = () => {
           </View>
         </View>
 
-        <View style={styles.body} />
+        <View style={styles.body}>
+          {MENU_PAGES.map((page) => (
+            <MenuRow key={page} icon={PAGE_ICONS[page]} label={t(`tabs.${page}`)} active={tab === page} onPress={() => openPage(page)} />
+          ))}
+        </View>
 
         <View style={[styles.footer, { borderTopColor: colors.border }]}>
           <View style={styles.update}>
@@ -135,7 +161,7 @@ const styles = StyleSheet.create({
   headText: { flex: 1 },
   brand: { fontSize: 17, fontWeight: '700' },
   user: { fontSize: 13, marginTop: 1 },
-  body: { flex: 1 },
+  body: { flex: 1, paddingHorizontal: 8, gap: 2 },
   footer: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 8, paddingHorizontal: 8, gap: 2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 44, paddingHorizontal: 12, borderRadius: 8 },
   rowText: { flex: 1, fontSize: 14, fontWeight: '500' },
