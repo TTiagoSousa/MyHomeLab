@@ -7,6 +7,14 @@ Portuguese and Spanish, in [`releases/`](./releases).
 
 <!-- The release script (npm run release -- --prepare) adds new versions below this line. -->
 
+## [2.7.0] — 2026-12-25
+
+### Features
+- **apps**: GitHub and SONOFF Zigbee dongle apps, with workflow steps, the GitHub issues trigger, Ping by app and status dots for house apps in the structure
+- **backup**: remove MyHomeLab's own backups (jobs, full zip backup and restore, daily dump cron); the CT is backed up by Proxmox/PBS
+- **mobile**: Today, Calendar and Tasks pages in the side menu, with tasks to tick off and add and events to create
+
+
 ## [2.6.0] — 2026-12-20
 
 ### Features
@@ -394,3 +402,4 @@ First public release of MyHomeLab.
 [2.5.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.5.0
 [2.5.1]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.5.1
 [2.6.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.6.0
+[2.7.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.7.0
