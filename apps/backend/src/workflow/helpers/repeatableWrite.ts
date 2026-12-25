@@ -24,6 +24,9 @@ const REPEATABLE_APP = new Set([
   'updates.open',
   'blocklists.refresh',
   'allowlists.refresh',
+  // GitHub: fechar ou reabrir uma issue que já está assim não muda nada.
+  'issue.close',
+  'issue.reopen',
 ]);
 
 export function isRepeatableWrite(

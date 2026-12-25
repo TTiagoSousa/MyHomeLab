@@ -12,8 +12,10 @@ import { clickhouseOperation } from './clickhouseCatalog';
 import { nginxOperation } from './nginxCatalog';
 import { pbsOperation } from './pbsCatalog';
 import { frigateOperation } from './frigateCatalog';
+import { zigbeeDongleOperation } from './zigbeeDongleCatalog';
 import { jellyfinOperation } from './jellyfinCatalog';
 import { giteaMirrorOperation } from './giteaMirrorCatalog';
+import { GITHUB_TRIGGER_OUTPUTS, githubOperation } from './githubCatalog';
 import { coolifyOperation } from './coolifyCatalog';
 import type { WorkflowEdge, WorkflowNode, WorkflowNodeConfig, WorkflowNodeType } from '../../../Hooks/Workflows/workflowTypes';
 import type { Workflow_Options } from '../../../Hooks/Workflows/useWorkflowOptions';
@@ -63,6 +65,8 @@ export const NODE_KIND: Record<string, NodeKind> = {
   frigate: 'app',
   jellyfin: 'app',
   giteamirror: 'app',
+  github: 'app',
+  zigbeedongle: 'app',
   ping: 'homelab',
   doc: 'homelab',
   update: 'homelab',
@@ -306,6 +310,7 @@ export const nodeOutputs = (node: Pick<WorkflowNode, 'type' | 'config'>): string
   switch (node.type) {
     case 'trigger':
       if (node.config.mode === 'column') return ['taskId', 'projectId', 'stateId', 'date', 'time'];
+      if (node.config.mode === 'github') return [...GITHUB_TRIGGER_OUTPUTS];
       if (node.config.mode !== 'gmail') return ['date', 'time'];
       return node.config.batch === true ? ['emails', 'count', 'text'] : ['email', 'from', 'subject', 'snippet', 'text', 'date', 'time'];
     case 'gmail':
@@ -375,6 +380,10 @@ export const nodeOutputs = (node: Pick<WorkflowNode, 'type' | 'config'>): string
       return [...jellyfinOperation(node.config.operation).outputs];
     case 'giteamirror':
       return [...giteaMirrorOperation(node.config.operation).outputs];
+    case 'github':
+      return [...githubOperation(node.config.operation).outputs];
+    case 'zigbeedongle':
+      return [...zigbeeDongleOperation(node.config.operation).outputs];
     case 'doc':
       return ['docId', 'title'];
     case 'update':
@@ -404,6 +413,8 @@ export const isWriteNode = (node: Pick<WorkflowNode, 'type' | 'config'>) =>
   (node.type === 'frigate' && frigateOperation(node.config.operation).write) ||
   (node.type === 'jellyfin' && jellyfinOperation(node.config.operation).write) ||
   (node.type === 'giteamirror' && giteaMirrorOperation(node.config.operation).write) ||
+  (node.type === 'github' && githubOperation(node.config.operation).write) ||
+  (node.type === 'zigbeedongle' && zigbeeDongleOperation(node.config.operation).write) ||
   (node.type === 'ping' && (node.config.notify !== false || node.config.todo !== false)) ||
   (node.type === 'update' && node.config.operation !== 'update.hasMore') ||
   (node.type === 'calendar' && node.config.operation !== 'events.list') ||
@@ -450,6 +461,8 @@ const ID_BASE: Record<string, string> = {
   frigate: 'frigate',
   jellyfin: 'jellyfin',
   giteamirror: 'giteaMirror',
+  github: 'github',
+  zigbeedongle: 'dongle',
   ping: 'ping',
 };
 
@@ -591,7 +604,16 @@ export const nodeProblems = (node: WorkflowNode, context: Problems_Context): str
       if (config.mode === 'schedule' && config.repeat === 'ONCE' && !blank('runAt') && new Date(configString(config, 'runAt')).getTime() < Date.now()) problems.push(`${WARNING_PREFIX}runAtPast`);
       if (config.mode === 'schedule' && config.repeat !== 'ONCE' && blank('time')) problems.push('problems.time');
       if (config.mode === 'column' && blank('stateId')) problems.push('problems.stateId');
+      if (config.mode === 'github' && blank('repo')) problems.push('problems.githubRepo');
       break;
+    case 'github': {
+      const fields = githubOperation(config.operation).fields;
+      if (blank('repo')) problems.push('problems.githubRepo');
+      if (fields.includes('number') && blank('number')) problems.push('problems.githubNumber');
+      if (fields.includes('title') && blank('title')) problems.push('problems.githubTitle');
+      if (config.operation === 'issue.comment' && blank('body')) problems.push('problems.githubBody');
+      break;
+    }
     case 'gmail': {
       const fields = gmailOperation(config.operation).fields;
       if (fields.includes('messages') && blank('messages')) problems.push('problems.messages');

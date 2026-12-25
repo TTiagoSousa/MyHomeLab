@@ -45,6 +45,15 @@ const STUDY_REVIEW_PROMPT = [
   'Responde numa linha: o que cancelaste, o que puseste no topo e porquê (ou «a lista está bem»).',
 ].join('\n');
 
+/** A tarefa do quadro de uma issue nova do GitHub (sem repetir a que já lá está aberta). */
+const GITHUB_TASK = {
+  projectId: '',
+  skipIfExists: true,
+  title: '#{{quando.number}} {{quando.title}}',
+  description:
+    '{{quando.url}}\n\nEtiquetas: {{quando.labels}}\nAberta por: {{quando.author}}\n\n{{quando.body}}',
+};
+
 export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
   {
     key: 'rules-run',
@@ -922,6 +931,93 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
     edges: [{ from: 'quando', to: 'tarefa' }],
   },
   {
+    key: 'github-issue-to-task',
+    name: 'Issue nova → tarefa no quadro',
+    description:
+      'Cada issue nova (aberta) num repositório do GitHub vira uma tarefa num projeto do quadro, com a ligação, as etiquetas e o texto. Escolhe o repositório e o projeto antes de ligar.',
+    nodes: [
+      {
+        id: 'quando',
+        type: 'trigger',
+        name: 'Issue nova no GitHub',
+        config: { mode: 'github', repo: '', labels: '', pollMinutes: 5 },
+      },
+      {
+        id: 'tarefa',
+        type: 'board',
+        name: 'Criar a tarefa',
+        config: GITHUB_TASK,
+      },
+    ],
+    edges: [{ from: 'quando', to: 'tarefa' }],
+  },
+  {
+    key: 'github-issue-study',
+    name: 'Issue nova → tarefa e estudo do agente',
+    description:
+      'Cada issue nova num repositório do GitHub vira uma tarefa no quadro; depois um agente (escolhe um com as ferramentas do GitHub, como o Engenheiro de Infraestrutura) estuda-a, só a ler, e o estudo fica como comentário na issue. Escolhe o repositório, o projeto e o agente antes de ligar.',
+    nodes: [
+      {
+        id: 'quando',
+        x: 0,
+        y: 0,
+        type: 'trigger',
+        name: 'Issue nova no GitHub',
+        config: { mode: 'github', repo: '', labels: '', pollMinutes: 5 },
+      },
+      {
+        id: 'tarefa',
+        x: 280,
+        y: 0,
+        type: 'board',
+        name: 'Criar a tarefa',
+        config: GITHUB_TASK,
+      },
+      {
+        id: 'estudo',
+        x: 560,
+        y: 0,
+        type: 'agent',
+        name: 'Agente: estudar a issue',
+        config: {
+          agentKey: '',
+          tools: [
+            'github_issue',
+            'github_issues',
+            'github_pulls',
+            'github_runs',
+            'docs_read',
+            'docs_search',
+          ],
+          prompt: [
+            'Estuda a issue #{{quando.number}} «{{quando.title}}» do repositório {{quando.repo}} ({{quando.url}}). Só lês: não mudes nada no GitHub nem no quadro.',
+            'Lê-a com github_issue (a descrição e os comentários) e vê se há issues parecidas (github_issues), pull requests ligados (github_pulls) ou falhas recentes no CI (github_runs).',
+            'Responde em markdown curto, que vai como comentário na issue: o que é pedido, a causa provável ou por onde começar, os passos para resolver e o que falta saber.',
+          ].join('\n'),
+        },
+      },
+      {
+        id: 'comentar',
+        x: 840,
+        y: 0,
+        type: 'github',
+        name: 'Comentar o estudo na issue',
+        config: {
+          operation: 'issue.comment',
+          accountId: '',
+          repo: '{{quando.repo}}',
+          number: '{{quando.number}}',
+          body: '**Estudo do agente (MyHomeLab)** · tarefa #{{tarefa.number}} no quadro\n\n{{estudo.text}}',
+        },
+      },
+    ],
+    edges: [
+      { from: 'quando', to: 'tarefa' },
+      { from: 'tarefa', to: 'estudo' },
+      { from: 'estudo', to: 'comentar' },
+    ],
+  },
+  {
     key: 'weekly-cleanup',
     name: 'Limpeza semanal dos por ler',
     description:
@@ -1027,6 +1123,78 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
       },
     ],
     edges: [{ from: 'quando', to: 'atualizar' }],
+  },
+  {
+    key: 'zigbee-dongle-ping',
+    name: 'Ping do dongle Zigbee',
+    description:
+      'De 10 em 10 minutos testa o SONOFF Dongle (o coordenador Zigbee): se não responder, abre um aviso «em baixo» (fecha sozinho quando volta) e a caixa dele na Estrutura fica vermelha. Se responder mas o Home Assistant/Zigbee2MQTT não estiver ligado a ele, avisa também. Só lê: nada se muda no dongle.',
+    nodes: [
+      {
+        id: 'quando',
+        x: 0,
+        y: 0,
+        type: 'trigger',
+        name: 'De 10 em 10 minutos',
+        config: { mode: 'interval', everyMinutes: 10 },
+      },
+      {
+        id: 'ping',
+        x: 300,
+        y: 0,
+        type: 'ping',
+        name: 'Ping ao dongle',
+        config: {
+          mode: 'apps',
+          accountIds: [],
+          providers: ['ZIGBEE_DONGLE'],
+          attempts: 2,
+          retrySeconds: 10,
+          title: '{serviço} em baixo',
+          notify: true,
+          todo: false,
+          onlyNew: true,
+          closeBack: true,
+        },
+      },
+      {
+        id: 'estado',
+        x: 600,
+        y: 0,
+        type: 'zigbeedongle',
+        name: 'Estado do dongle',
+        config: { operation: 'status.get', accountId: '' },
+      },
+      {
+        id: 'semHa',
+        x: 900,
+        y: 0,
+        type: 'if',
+        name: 'Sem Home Assistant ligado?',
+        config: { value: '{{estado.haDown}}', op: 'equals', compare: 'true' },
+      },
+      {
+        id: 'avisar',
+        x: 1200,
+        y: -100,
+        type: 'notify',
+        name: 'Avisar: Zigbee sem Home Assistant',
+        config: {
+          kind: 'serviceDown',
+          title: 'Zigbee: o Home Assistant não está ligado ao {{estado.name}}',
+          message:
+            'O {{estado.name}} responde, mas ninguém (Home Assistant ou Zigbee2MQTT) está ligado à porta Zigbee. Os aparelhos Zigbee não respondem até voltar a ligar. Última notificação do dongle: {{estado.lastNotification}}',
+          dedupeKey: 'ha-{{estado.ieee}}',
+          skipIfExists: true,
+        },
+      },
+    ],
+    edges: [
+      { from: 'quando', to: 'ping' },
+      { from: 'ping', to: 'estado' },
+      { from: 'estado', to: 'semHa' },
+      { from: 'semHa', port: 'sim', to: 'avisar' },
+    ],
   },
 ];
 

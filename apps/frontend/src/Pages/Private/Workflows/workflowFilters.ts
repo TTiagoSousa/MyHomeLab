@@ -9,7 +9,7 @@ export type Workflow_Filters = Record<Filter_Key, string>;
 
 export const STATE_FILTERS = ['on', 'off'] as const;
 
-export const HOW_FILTERS = ['interval', 'schedule', 'column', 'gmail', 'called', 'manual'] as const;
+export const HOW_FILTERS = ['interval', 'schedule', 'column', 'gmail', 'github', 'called', 'manual'] as const;
 
 export const triggerMode = (workflow: Pick<WorkflowSummary, 'nodes'>) => {
   const mode = workflow.nodes.find((node) => node.type === 'trigger')?.config.mode;

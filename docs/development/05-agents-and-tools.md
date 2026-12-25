@@ -407,6 +407,33 @@ repositories or organisations and running mirror, sync and retry jobs (`x-api-ke
 (`POST /api/mcp`, v3.46+) is also connected directly on Claude Code (`giteaMirrorDirect`,
 `mcp__gitea_mirror__*`, read-only tools only outside chat or with read access).
 
+**GitHub** (`github`, Infrastructure Engineer): connected with a personal access token
+(fine-grained or classic; for fine-grained: Issues read/write, Pull requests read, Actions read,
+Metadata read, Contents read), through `src/github/github.client.ts` (`createGithubClient`, REST API
+with `X-GitHub-Api-Version: 2022-11-28`; repositories as `owner/name`). Read tools: `github_overview`
+(account and rate limit), `github_repos`, `github_issues` (pull requests left out), `github_issue`
+(with comments), `github_pulls`, `github_runs` (Actions). Write tools: `github_create_issue`,
+`github_comment`, `github_set_issue_state` (closing asks for the chat card). All GitHub writes are
+refused unattended (schedules and workflow agent steps); workflows write through the `github` node
+instead. GitHub output is external data. The tools are in the Infrastructure Engineer template, and
+a migration appends them to existing `infra` agents.
+
+**SONOFF Dongle** (`zigbee_dongle_status`, Smart Home Engineer, area `homeAssistant`, read): the
+SONOFF Dongle-M Zigbee coordinator (ESP32 + EFR32MG24 over Ethernet) has no public API, so
+`src/zigbee-dongle/zigbee-dongle.client.ts` speaks the WebSocket protocol of its web panel
+(`ws://<host>/api/ws`, JSON `{ method, seq, data }`, replies carry the request's `seq`). On connect
+the dongle sends `Sys.AuthRequiredNotify`; when a password is required the client logs in as
+`admin` with `Sys.SetLoginState` and a SHA-256 digest (HA1 = `user:realm:password`, HA2 =
+`dummy_method:dummy_uri`, response = `HA1:nonce:cnonce:qop:HA2`). It then collects the pushed
+`Device.InfoNotify`, `Device.Mg24InfoNotify`, `Network.InfoNotify` and `Device.FirmwareInfoNotify`
+and asks `Device.GetMg24Info` and `Device.GetNotificationHistory`, for up to ~4 s, and closes the
+socket (the dongle allows few connections; 8 s overall timeout). It is strictly read-only: no
+`Set*`, reboot, reset or upload method is ever sent. Field names are not documented, so
+`zigbeeDongleStatus.ts` maps them defensively and the status keeps the raw messages under `raw`.
+Without a password only reachability is checked (the panel, then the Zigbee port 6638 only if the
+panel does not answer). The tool is in the Smart Home Engineer template, and a migration appends it
+to existing `smarthome` agents.
+
 **Jellyfin** (`jellyfin`, Jarvis): libraries, item search and details, sessions (who is watching, transcoding reasons), users, scheduled tasks and the activity log through the REST API with an API key sent as `Authorization: MediaBrowser Token="…"` (legacy `X-Emby-Token`/`api_key` auth is off by default since 10.11/12.0). Write tools scan libraries, refresh items, message/stop sessions, create/disable/delete users, run tasks, restart the server and create Jellyfin's own server-side backups (`/Backup`, 10.11+). Version comes from `/System/Info/Public`. Jellyfin has no server-side MCP.
 
 **Dispatcharr** (`dispatcharr`, Jarvis): channels, streams, M3U accounts, EPG sources, live proxy connections and DVR recordings through the Django REST API with an admin's personal API key in `X-API-Key` (Dispatcharr v0.20+; almost every endpoint requires user level 10). Write tools edit channels (override-aware for auto-synced channels), create channels from streams, delete channels, refresh M3U/EPG, stop channels or clients, schedule/delete recordings and make Dispatcharr's own backups. A refresh that Dispatcharr answers with `success: false` is reported as not started. Version comes from the unauthenticated `/api/core/version/`. Dispatcharr has no MCP.
@@ -501,7 +528,8 @@ cannot stop a model that read an injected email or page:
   `nginx_proxy_manager_update_host`, `workflow_run`, `workflow_create_from_template`, the actions
   that delete, switch off or expose inside multi-action tools (`ACTION_CARD`: Vaultwarden
   `remove_2fa`/`disable`/`deauth`, Jellyfin and Dispatcharr deletes, AdGuard removals and turning
-  protection off, TP-Link reservation delete and turning a Wi-Fi off, `pve_guest_power`
+  protection off, TP-Link reservation delete and turning a Wi-Fi off, `github_set_issue_state`
+  closing an issue, `pve_guest_power`
   stop/shutdown/suspend, `pve_set_resources` growing a disk, `postgres_cancel` terminate,
   destructive Home Assistant services such as `hassio.*`, `homeassistant.stop`, `recorder.purge`,
   `lock.unlock`), every call with `confirm: true` (TREK deletes, Immich/Paperless/Stirling

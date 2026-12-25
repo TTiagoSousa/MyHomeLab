@@ -1,4 +1,4 @@
-export type WorkflowNodeType = 'trigger' | 'gmail' | 'ai' | 'agent' | 'if' | 'wait' | 'notify' | 'chat' | 'todo' | 'calendar' | 'board' | 'forEach' | 'filter' | 'switch' | 'stop' | 'set' | 'merge' | 'subworkflow' | 'proxmox' | 'homeassistant' | 'opengym' | 'trek' | 'adguard' | 'nextcloud' | 'forgejo' | 'dispatcharr' | 'gametracker' | 'immich' | 'stirling' | 'clickhouse' | 'nginx' | 'coolify' | 'pbs' | 'frigate' | 'jellyfin' | 'giteamirror' | 'ping' | 'doc' | 'update';
+export type WorkflowNodeType = 'trigger' | 'gmail' | 'ai' | 'agent' | 'if' | 'wait' | 'notify' | 'chat' | 'todo' | 'calendar' | 'board' | 'forEach' | 'filter' | 'switch' | 'stop' | 'set' | 'merge' | 'subworkflow' | 'proxmox' | 'homeassistant' | 'opengym' | 'trek' | 'adguard' | 'nextcloud' | 'forgejo' | 'dispatcharr' | 'gametracker' | 'immich' | 'stirling' | 'clickhouse' | 'nginx' | 'coolify' | 'pbs' | 'frigate' | 'jellyfin' | 'giteamirror' | 'github' | 'zigbeedongle' | 'ping' | 'doc' | 'update';
 
 export type WorkflowRunStatus = 'QUEUED' | 'RUNNING' | 'WAITING' | 'DONE' | 'FAILED' | 'CANCELLED';
 export type WorkflowStepStatus = 'RUNNING' | 'DONE' | 'FAILED' | 'SKIPPED' | 'WAITING';

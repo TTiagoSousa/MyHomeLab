@@ -210,7 +210,19 @@
     "manual": "shut down by hand",
     "reason": "reason",
     "user": "who shut it down",
-    "when": "when it was shut down"
+    "when": "when it was shut down",
+    "body": "text",
+    "url": "address",
+    "author": "author",
+    "repo": "repository",
+    "createdAt": "created at",
+    "issue": "issue",
+    "issues": "issues",
+    "pulls": "pull requests",
+    "runs": "runs",
+    "commentId": "comment id",
+    "comments": "comments",
+    "accountId": "account"
   },
   "stepStatus": {
     "PENDING": "Not run yet",
@@ -273,6 +285,7 @@
     "manual": "By hand",
     "jarvis": "By Jarvis",
     "gmail": "New email",
+    "github": "New GitHub issue",
     "interval": "Every X time",
     "retry": "Retried from the failure",
     "rerun": "Run again",
@@ -285,6 +298,7 @@
   "trigger": {
     "manualOnly": "By hand only",
     "gmail": "New email",
+    "github": "New GitHub issue",
     "everyMinutes_one": "Every {{count}} minute",
     "everyMinutes_other": "Every {{count}} minutes",
     "everyHours_one": "Every hour",
@@ -408,6 +422,7 @@
         "always": "Always run, whatever the time"
       },
       "gmail": "New email",
+      "github": "New GitHub issue",
       "gmailQuery": "Which emails",
       "gmailQueryHint": "A Gmail search. Every new email that matches starts a run.",
       "pollMinutes": "Check every how many minutes",
@@ -420,6 +435,8 @@
       "batchHint": "One run per check, with all the new emails (instead of one per email).",
       "skipOwn": "Ignore my own emails",
       "skipOwnHint": "Does not start for emails sent by the account itself.",
+      "githubHint": "Checks the repository every few minutes and starts a run for each new issue (pull requests do not count). The first time it only marks the ones already there. Gives number, title, body, url, labels, author, repo and createdAt.",
+      "githubLabelsHint": "Only issues with these labels (comma separated). Empty = all.",
       "called": "Called",
       "calledHint": "Only runs when another workflow calls it (\"Run workflow\" step) or by hand. The data arrives in \"data\".",
       "column": "Enters a column",
@@ -1182,6 +1199,63 @@
       "onlyOne": "The only one connected",
       "writeWarning": "This step opens updates in Waiting for study. In a simulated \"Test step\" it does not really run."
     },
+    "github": {
+      "hints": {
+        "issues.list": "The repository issues (without pull requests), with the chosen state and labels.",
+        "issue.get": "One issue with its description and comments.",
+        "issue.create": "Creates an issue in the repository, with title, description and labels.",
+        "issue.comment": "Adds a comment to an issue (e.g. an agent study).",
+        "issue.close": "Closes the issue.",
+        "issue.reopen": "Reopens a closed issue.",
+        "pulls.list": "The repository pull requests, with the chosen state.",
+        "runs.list": "The latest GitHub Actions runs, with the status and branch of each."
+      },
+      "account": "GitHub account",
+      "accountHint": "The account connected in Connected apps → GitHub.",
+      "onlyOne": "The only one connected",
+      "repo": "Repository",
+      "repoHint": "As \"owner/name\".",
+      "repoTemplateHint": "As \"owner/name\". Can come from an earlier step, e.g. {{example}}.",
+      "repoPlaceholder": "owner/repository",
+      "number": "Issue number",
+      "numberHint": "E.g. {{example}}.",
+      "title": "Title",
+      "body": "Text",
+      "bodyHint": "In markdown.",
+      "state": "State",
+      "states": {
+        "open": "Open",
+        "closed": "Closed",
+        "all": "All"
+      },
+      "status": "Run status",
+      "statuses": {
+        "any": "Any",
+        "failure": "Failed",
+        "success": "Succeeded",
+        "in_progress": "Running",
+        "queued": "Queued",
+        "completed": "Completed"
+      },
+      "branch": "Branch",
+      "branchHint": "Empty = all branches.",
+      "labels": "Labels",
+      "labelsHint": "Comma separated.",
+      "labelsPlaceholder": "bug, help",
+      "limit": "How many",
+      "limitHint": "From 1 to {{max}}.",
+      "writeWarning": "This step changes GitHub (creates or comments). In a simulated \"Test step\" it does not really run.",
+      "closeWarning": "This step closes the issue on GitHub. In a simulated \"Test step\" it does not really run."
+    },
+    "zigbeeDongle": {
+      "hints": {
+        "status.get": "Whether the dongle answers, whether Home Assistant/Zigbee2MQTT is connected to it (and for how long), the mode, versions, IEEE, IP and latest notifications. Offline does not fail the step: it gives online = false (and haDown when it answers without Home Assistant), for an «If» to decide.",
+        "updates.list": "The ESP32 and Zigbee chip versions against the latest ones the dongle knows. Display only: firmware is installed from the dongle panel. Needs the panel password."
+      },
+      "account": "Dongle",
+      "accountHint": "The SONOFF Dongle connected in Connected apps.",
+      "onlyOne": "The only one connected"
+    },
     "gametracker": {
       "hints": {
         "status.get": "The GamesTracker version, the token's account (and whether it is an admin) and how many games are on the shelf.",
@@ -1264,6 +1338,7 @@
       "mode": "What to test",
       "modes": {
         "server": "A server's apps",
+        "apps": "Chosen apps",
         "url": "One address",
         "urls": "List of addresses"
       },
@@ -1271,6 +1346,10 @@
       "chooseServer": "Choose the server",
       "apps": "Apps",
       "appsHint": "The connected apps running on this server (Connected apps → Where it runs).",
+      "appKind": "App type",
+      "appKindHint": "The connected apps of this type, wherever they are (also those in the house without a server, like the Zigbee dongle). Each one's box in the Structure takes the colour of this ping.",
+      "chooseAppKind": "Choose the app type",
+      "appsAnywhereHint": "All of this type, or only the ones you tick.",
       "allAccounts": "All ({{count}})",
       "onlyThese": "Only these",
       "chosenCount": "{{count}} of {{total}} apps",
@@ -1440,6 +1519,9 @@
       "jellyfinWrite": "Opens the Jellyfin update for study",
       "giteaMirrorRead": "Reads from Gitea Mirror, changes nothing",
       "giteaMirrorWrite": "Opens the Gitea Mirror update for study",
+      "githubRead": "Reads from GitHub, changes nothing",
+      "zigbeeDongleRead": "Reads the Zigbee dongle without changing anything",
+      "githubWrite": "Creates, comments, closes or reopens on GitHub",
       "gametrackerRead": "Reads from GamesTracker, without changing anything",
       "immichRead": "Reads from Immich, without changing anything",
       "gametrackerWrite": "Opens the GamesTracker update for study",
@@ -1467,6 +1549,8 @@
     "frigateHint": "{{count}} actions: cameras, version, updates…",
     "jellyfinHint": "{{count}} actions: sessions, version, updates…",
     "giteaMirrorHint": "{{count}} actions: status, version, updates…",
+    "githubHint": "{{count}} actions: issues, pull requests, Actions…",
+    "zigbeeDongleHint": "{{count}} actions: status, Home Assistant connected, versions…",
     "gametrackerHint": "{{count}} actions: version, updates…",
     "immichHint": "{{count}} actions: version, updates…",
     "stirlingHint": "{{count}} actions: version, updates…",
@@ -1560,6 +1644,8 @@
     "frigate": "Frigate",
     "jellyfin": "Jellyfin",
     "giteamirror": "Gitea Mirror",
+    "github": "GitHub",
+    "zigbeedongle": "SONOFF Dongle",
     "gametracker": "GamesTracker",
     "immich": "Immich",
     "stirling": "Stirling-PDF",
@@ -1673,7 +1759,11 @@
     },
     "listName": "The list name is missing.",
     "calendarDate": "Set the event day.",
-    "calendarKey": "Set the key of the event to delete."
+    "calendarKey": "Set the key of the event to delete.",
+    "githubRepo": "The repository is missing (owner/name).",
+    "githubNumber": "The issue number is missing.",
+    "githubTitle": "The title is missing.",
+    "githubBody": "The comment text is missing."
   },
   "warnings": {
     "notUpstream": "Uses data from a step that does not come before this one: it stays empty.",
@@ -1738,6 +1828,14 @@
       "weekly-cleanup": {
         "name": "Weekly unread cleanup",
         "description": "On Monday mornings it archives unread emails older than 30 days and tells you how many."
+      },
+      "github-issue-to-task": {
+        "name": "New issue → board task",
+        "description": "Each new issue in the repository becomes a task in a board project, to be solved (choose the repository and the project before switching it on)."
+      },
+      "github-issue-study": {
+        "name": "New issue → task and agent study",
+        "description": "Each new issue becomes a board task; then an agent studies it with the GitHub tools and posts its findings as a comment on the issue."
       }
     }
   },
@@ -2007,6 +2105,20 @@
     "updates.list": "Check updates",
     "updates.open": "Open for study"
   },
+  "githubOps": {
+    "issues.list": "See issues",
+    "issue.get": "Open an issue",
+    "issue.create": "Create an issue",
+    "issue.comment": "Comment on an issue",
+    "issue.close": "Close an issue",
+    "issue.reopen": "Reopen an issue",
+    "pulls.list": "See pull requests",
+    "runs.list": "See Actions runs"
+  },
+  "zigbeeDongleOps": {
+    "status.get": "Status",
+    "updates.list": "See new versions"
+  },
   "gametrackerOps": {
     "status.get": "Status and version",
     "updates.list": "See updates",
@@ -2056,6 +2168,14 @@
     "server": "Server",
     "updates": "Updates"
   },
+  "githubGroups": {
+    "issues": "Issues",
+    "code": "Code and CI"
+  },
+  "zigbeeDongleGroups": {
+    "device": "Dongle",
+    "updates": "Firmware"
+  },
   "gametrackerGroups": {
     "server": "Server",
     "updates": "Updates"
@@ -2094,6 +2214,7 @@
       "schedule": "At a time",
       "column": "Trigger (task enters a column)",
       "gmail": "New email",
+      "github": "New GitHub issue",
       "called": "Called by another",
       "manual": "Manual only"
     }

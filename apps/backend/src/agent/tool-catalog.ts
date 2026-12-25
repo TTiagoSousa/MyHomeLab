@@ -16,12 +16,14 @@ export type ToolSet =
   | 'stirling'
   | 'plane'
   | 'giteaMirror'
+  | 'github'
   | 'infisical'
   | 'vaultwarden'
   | 'postgres'
   | 'clickhouse'
   | 'nginxProxyManager'
   | 'tplinkRouter'
+  | 'zigbeeDongle'
   | 'coolify'
   | 'dispatcharr'
   | 'jellyfin'
@@ -57,12 +59,14 @@ export type ToolGroup =
   | 'stirling'
   | 'plane'
   | 'giteaMirror'
+  | 'github'
   | 'infisical'
   | 'vaultwarden'
   | 'postgres'
   | 'clickhouse'
   | 'nginxProxyManager'
   | 'tplinkRouter'
+  | 'zigbeeDongle'
   | 'coolify'
   | 'dispatcharr'
   | 'jellyfin'
@@ -992,6 +996,51 @@ export const TOOL_CATALOG: ToolDescriptor[] = [
     'write',
     'a importar do GitHub',
   ),
+  tool('github_overview', 'github', 'github', 'read', 'a ver o GitHub'),
+  tool(
+    'github_repos',
+    'github',
+    'github',
+    'read',
+    'a ver os repositórios do GitHub',
+  ),
+  tool(
+    'github_issues',
+    'github',
+    'github',
+    'read',
+    'a ver as issues do GitHub',
+  ),
+  tool(
+    'github_issue',
+    'github',
+    'github',
+    'read',
+    'a abrir uma issue do GitHub',
+  ),
+  tool(
+    'github_pulls',
+    'github',
+    'github',
+    'read',
+    'a ver os pull requests do GitHub',
+  ),
+  tool('github_runs', 'github', 'github', 'read', 'a ver o CI do GitHub'),
+  tool(
+    'github_create_issue',
+    'github',
+    'github',
+    'write',
+    'a criar uma issue no GitHub',
+  ),
+  tool('github_comment', 'github', 'github', 'write', 'a comentar no GitHub'),
+  tool(
+    'github_set_issue_state',
+    'github',
+    'github',
+    'write',
+    'a fechar ou reabrir uma issue no GitHub',
+  ),
   tool('jellyfin_overview', 'jellyfin', 'jellyfin', 'read', 'a ver o Jellyfin'),
   tool(
     'jellyfin_libraries',
@@ -1385,6 +1434,13 @@ export const TOOL_CATALOG: ToolDescriptor[] = [
     'tplinkRouter',
     'write',
     'a reiniciar o router',
+  ),
+  tool(
+    'zigbee_dongle_status',
+    'zigbeeDongle',
+    'zigbeeDongle',
+    'read',
+    'a ver o dongle Zigbee',
   ),
   tool(
     'clickhouse_overview',

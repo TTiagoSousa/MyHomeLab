@@ -22,6 +22,8 @@ import { runDispatcharr } from './runDispatcharr';
 import { runFrigate } from './runFrigate';
 import { runJellyfin } from './runJellyfin';
 import { runGiteaMirror } from './runGiteaMirror';
+import { runGithub } from './runGithub';
+import { runZigbeeDongle } from './runZigbeeDongle';
 import { runGameTracker } from './runGameTracker';
 import { runImmich } from './runImmich';
 import { runStirling } from './runStirling';
@@ -72,6 +74,8 @@ export const NODE_RUNNERS: Record<NodeType, NodeRunner> = {
   frigate: runFrigate,
   jellyfin: runJellyfin,
   giteamirror: runGiteaMirror,
+  github: runGithub,
+  zigbeedongle: runZigbeeDongle,
   ping: runPing,
   doc: runDoc,
   update: runUpdate,

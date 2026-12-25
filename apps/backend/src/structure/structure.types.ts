@@ -106,6 +106,8 @@ export interface StructureInventory {
     vmid: number | null;
     /** A app onde esta corre (o Coolify que a publicou), ou null. */
     hostAppId?: string | null;
+    /** A divisão, nas apps que estão na casa sem servidor (o dongle Zigbee, por exemplo). */
+    roomId?: string | null;
     /** As bases de dados da app que os pings às bases conhecem (o nome de cada uma). */
     databases?: string[];
   }[];

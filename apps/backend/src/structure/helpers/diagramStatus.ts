@@ -58,10 +58,14 @@ export interface DiagramStatus {
   targets: TargetStatus[];
 }
 
-/** Os hosts (já em minúsculas, sem porta) dos routers e dos servidores desta casa. */
+/**
+ * Os hosts (já em minúsculas, sem porta) dos routers e dos servidores desta casa e das apps
+ * que estão na casa sem servidor (aparelhos como o SONOFF Dongle).
+ */
 export interface StatusHosts {
   routers: Map<string, string>;
   servers: Map<string, string>;
+  apps?: Map<string, string>;
 }
 
 export const stateOf = (result: PingResultView): PingState =>
@@ -127,8 +131,15 @@ function directMatches(
 ) {
   if (!node.ref) return [];
   const { type, id } = node.ref;
-  if (type === 'app')
-    return results.filter((result) => result.accountId === id);
+  if (type === 'app') {
+    const own = results.filter((result) => result.accountId === id);
+    if (own.length) return own;
+    // Um aparelho da casa (sem servidor) também se reconhece por um ping ao endereço dele.
+    const host = hosts.apps?.get(id);
+    return host
+      ? results.filter((result) => !result.accountId && result.host === host)
+      : [];
+  }
   if (type === 'database')
     return results.filter((result) => result.key === `db:${id}`);
   const host =

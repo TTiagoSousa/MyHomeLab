@@ -34,6 +34,7 @@ import { AppUpdateService } from 'src/app-update/app-update.service';
 import { UpdateWorkflowService } from 'src/app-update/update-workflow.service';
 import { NodeContext, StepProgress } from '../nodes/nodeContext';
 import { gmailAccounts, tokenCache } from '../nodes/gmailAccess';
+import { latestGithubIssue } from './pollGithubTrigger';
 import { callChainOf } from '../nodes/runSubworkflow';
 import {
   CHILD_TRIGGERS,
@@ -1198,7 +1199,10 @@ export class WorkflowEngine implements OnModuleInit {
     });
   }
 
-  /** Os dados do gatilho num teste: à mão (com os dados dados) ou o último email da pesquisa. */
+  /**
+   * Os dados do gatilho num teste: à mão (com os dados dados), o último email da pesquisa
+   * ou a issue aberta mais recente do repositório.
+   */
   private async testTriggerData(
     userId: string,
     graph: WorkflowGraph,
@@ -1217,6 +1221,18 @@ export class WorkflowEngine implements OnModuleInit {
     ) {
       triggerData.trigger = 'gmail';
       triggerData.email = await this.latestEmail(userId, trigger);
+    }
+    if (
+      node.type === 'trigger' &&
+      trigger?.config.mode === 'github' &&
+      !Object.keys(data).length
+    ) {
+      triggerData.trigger = 'github';
+      triggerData.issue = await latestGithubIssue(
+        this.accounts,
+        userId,
+        trigger,
+      );
     }
     return triggerData;
   }

@@ -32,7 +32,7 @@ export function triggerWhen(node: WorkflowNode | undefined) {
   };
 }
 
-/** De quantos em quantos minutos o "Email novo" vê o Gmail (1 a 60; por omissão 5). */
+/** De quantos em quantos minutos o "Email novo" vê o Gmail, ou o GitHub vê as issues (1 a 60; por omissão 5). */
 export const gmailPollMinutes = (node: WorkflowNode | undefined) =>
   Math.min(60, Math.max(1, Number(node?.config.pollMinutes) || 5));
 
@@ -42,7 +42,7 @@ export const intervalMinutes = (node: WorkflowNode | undefined) =>
 
 /**
  * A próxima vez que o gatilho corre, depois de `after`: a hora marcada, a próxima volta
- * de "De X em X minutos" ou do "Email novo". null = só à mão, ou desligado.
+ * de "De X em X minutos", do "Email novo" ou do "Issue nova no GitHub". null = só à mão, ou desligado.
  */
 export function workflowNextRun(
   nodes: WorkflowNode[],
@@ -51,7 +51,7 @@ export function workflowNextRun(
 ): Date | null {
   if (!enabled) return null;
   const trigger = nodes.find((node) => node.type === 'trigger');
-  if (trigger?.config.mode === 'gmail') {
+  if (trigger?.config.mode === 'gmail' || trigger?.config.mode === 'github') {
     return new Date(after.getTime() + gmailPollMinutes(trigger) * 60_000);
   }
   if (trigger?.config.mode === 'interval') {

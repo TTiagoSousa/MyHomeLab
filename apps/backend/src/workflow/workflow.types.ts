@@ -6,8 +6,10 @@ import { nextcloudOperation } from './nextcloudOperations';
 import { forgejoOperation } from './forgejoOperations';
 import { dispatcharrOperation } from './dispatcharrOperations';
 import { frigateOperation } from './frigateOperations';
+import { zigbeeDongleOperation } from './zigbeeDongleOperations';
 import { jellyfinOperation } from './jellyfinOperations';
 import { giteaMirrorOperation } from './giteaMirrorOperations';
+import { githubOperation } from './githubOperations';
 import { gameTrackerOperation } from './gametrackerOperations';
 import { immichOperation } from './immichOperations';
 import { stirlingOperation } from './stirlingOperations';
@@ -59,6 +61,8 @@ export const NODE_TYPES = [
   'frigate',
   'jellyfin',
   'giteamirror',
+  'github',
+  'zigbeedongle',
   'ping',
   'doc',
   'update',
@@ -422,6 +426,10 @@ export function isWriteNode(node: Pick<WorkflowNode, 'type' | 'config'>) {
     return jellyfinOperation(node.config.operation)?.write !== false;
   if (node.type === 'giteamirror')
     return giteaMirrorOperation(node.config.operation)?.write !== false;
+  if (node.type === 'github')
+    return githubOperation(node.config.operation)?.write !== false;
+  if (node.type === 'zigbeedongle')
+    return zigbeeDongleOperation(node.config.operation)?.write !== false;
   if (node.type === 'ping')
     return node.config.notify !== false || node.config.todo !== false;
   if (node.type === 'gametracker')
@@ -484,6 +492,8 @@ export const NODE_LABELS: Record<NodeType, string> = {
   frigate: 'Frigate',
   jellyfin: 'Jellyfin',
   giteamirror: 'Gitea Mirror',
+  github: 'GitHub',
+  zigbeedongle: 'SONOFF Dongle',
   ping: 'Ping',
   doc: 'Escrever registo',
   update: 'Atualização',

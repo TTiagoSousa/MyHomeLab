@@ -238,6 +238,9 @@ export class StructureService {
           serverId: account.serverConnectionId,
           vmid: account.guestVmid,
           hostAppId: account.hostAccountId,
+          ...(account.houseId === house.id && account.roomId
+            ? { roomId: account.roomId }
+            : {}),
           ...(databases.has(account.id)
             ? { databases: [...databases.get(account.id)!].sort() }
             : {}),
@@ -251,7 +254,7 @@ export class StructureService {
    */
   async status(userId: string, houseId: string): Promise<DiagramStatus> {
     const house = await this.house(userId, houseId);
-    const [diagram, results, servers, routers] = await Promise.all([
+    const [diagram, results, servers, routers, devices] = await Promise.all([
       this.diagram(house.id),
       this.prisma.pingResult.findMany({
         where: { userId },
@@ -270,6 +273,17 @@ export class StructureService {
           houseId: house.id,
           provider: ConnectionProvider.TPLINK_ROUTER,
           disconnectedAt: null,
+        },
+        select: { id: true, baseUrl: true },
+      }),
+      this.prisma.connectedAccount.findMany({
+        where: {
+          userId,
+          houseId: house.id,
+          serverConnectionId: null,
+          provider: { not: ConnectionProvider.TPLINK_ROUTER },
+          disconnectedAt: null,
+          baseUrl: { not: null },
         },
         select: { id: true, baseUrl: true },
       }),
@@ -295,6 +309,12 @@ export class StructureService {
           routers
             .filter((router) => router.baseUrl)
             .map((router) => [router.id, targetHost(router.baseUrl ?? '')]),
+        ),
+        apps: new Map(
+          devices.map((device) => [
+            device.id,
+            targetHost(device.baseUrl ?? ''),
+          ]),
         ),
       },
     );

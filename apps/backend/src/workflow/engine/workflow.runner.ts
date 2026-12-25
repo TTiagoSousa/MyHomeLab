@@ -20,7 +20,8 @@ import {
   WorkflowSettings,
 } from '../workflow.types';
 import { WorkflowEngine } from './workflow.engine';
-import { GmailTriggerState, pollGmailTrigger } from './pollGmailTrigger';
+import { pollGmailTrigger } from './pollGmailTrigger';
+import { pollGithubTrigger } from './pollGithubTrigger';
 import { deferUntilActive, instanceActive } from 'src/instance/instanceMode';
 
 const errorText = (error: unknown) =>
@@ -34,6 +35,12 @@ const QUEUED_PER_TICK = 200;
 const MAX_ACTIVE_RUNS = 20;
 /** Falhas passageiras da base seguidas numa execução antes de ela falhar de vez. */
 const MAX_TRANSIENT_FAILURES = 3;
+
+/** Os gatilhos que vão ver de X em X minutos se há coisas novas (uma execução por cada). */
+const POLLED_MODES = ['gmail', 'github'] as const;
+type PolledMode = (typeof POLLED_MODES)[number];
+const isPolled = (mode: unknown): mode is PolledMode =>
+  POLLED_MODES.includes(mode as PolledMode);
 
 const triggerDataOf = (run: { triggerData: unknown }) =>
   (run.triggerData ?? {}) as Record<string, unknown>;
@@ -129,7 +136,7 @@ export class WorkflowRunner implements OnApplicationBootstrap {
       });
       const settings = (workflow.settings ?? {}) as WorkflowSettings;
       if (
-        (mode === 'interval' || mode === 'gmail') &&
+        (mode === 'interval' || isPolled(mode)) &&
         inQuietHours(settings, now)
       )
         continue;
@@ -142,11 +149,11 @@ export class WorkflowRunner implements OnApplicationBootstrap {
         );
         continue;
       }
-      if (mode === 'gmail' && trigger) {
-        // O Gmail pode demorar: corre à parte, para não atrasar os outros workflows.
+      if (isPolled(mode) && trigger) {
+        // O Gmail e o GitHub podem demorar: correm à parte, para não atrasar os outros.
         if (!this.polling.has(workflow.id)) {
           this.polling.add(workflow.id);
-          void this.launchGmail(workflow, trigger).finally(() =>
+          void this.launchPolled(workflow, trigger, mode).finally(() =>
             this.polling.delete(workflow.id),
           );
         }
@@ -171,46 +178,93 @@ export class WorkflowRunner implements OnApplicationBootstrap {
     }
   }
 
-  /**
-   * "Email novo": uma execução por cada email que ainda não tinha visto (ou uma só com
-   * todos, em lote). Cada execução e o estado (os ids já vistos até esse email) gravam-se
-   * na mesma transação, por isso um reinício a meio nunca repete um email. Se o gatilho
-   * recomeçou entretanto (ligar de novo, mudar a pesquisa), esta volta não grava nada. Uma
-   * falha do Gmail (token revogado, conta desligada) avisa nas Notificações.
-   */
-  private async launchGmail(workflow: Workflow, trigger: WorkflowNode) {
-    const subject = `workflow-trigger:${workflow.id}`;
-    const version = workflow.triggerVersion;
-    try {
-      const { emails, state } = await pollGmailTrigger(
+  /** Uma volta de um gatilho que vai ver (o Gmail ou o GitHub): o que há de novo e o estado. */
+  private async poll(
+    workflow: Workflow,
+    trigger: WorkflowNode,
+    mode: PolledMode,
+  ): Promise<{
+    items: { id: string }[];
+    state: Record<string, string[]>;
+    key: string;
+    batchKey: string | null;
+  }> {
+    const saved = (workflow.triggerState ?? {}) as Record<string, string[]>;
+    if (mode === 'github') {
+      const { issues, state } = await pollGithubTrigger(
         this.accounts,
         workflow.userId,
         trigger,
-        (workflow.triggerState ?? {}) as GmailTriggerState,
+        saved,
+        workflow.updatedAt,
       );
-      if (trigger.config.batch === true || !emails.length) {
-        const saved = emails.length
-          ? await this.workflows.startGmailRun(
-              workflow,
-              { emails },
-              state,
-              version,
-            )
-          : await this.workflows.saveTriggerState(workflow.id, state, version);
+      return { items: issues, state, key: 'issue', batchKey: null };
+    }
+    const { emails, state } = await pollGmailTrigger(
+      this.accounts,
+      workflow.userId,
+      trigger,
+      saved,
+    );
+    return {
+      items: emails,
+      state,
+      key: 'email',
+      batchKey: trigger.config.batch === true ? 'emails' : null,
+    };
+  }
+
+  /**
+   * "Email novo" e "Issue nova no GitHub": uma execução por cada email ou issue que ainda
+   * não tinha visto (ou, no Gmail em lote, uma só com todos). Cada execução e o estado (os
+   * ids já vistos até esse) gravam-se na mesma transação, por isso um reinício a meio nunca
+   * repete nenhum. Se o gatilho recomeçou entretanto (ligar de novo, mudar a pesquisa ou o
+   * repositório), esta volta não grava nada. Uma falha (token revogado, conta desligada,
+   * sem acesso ao repositório) avisa nas Notificações.
+   */
+  private async launchPolled(
+    workflow: Workflow,
+    trigger: WorkflowNode,
+    mode: PolledMode,
+  ) {
+    const subject = `workflow-trigger:${workflow.id}`;
+    const version = workflow.triggerVersion;
+    try {
+      const { items, state, key, batchKey } = await this.poll(
+        workflow,
+        trigger,
+        mode,
+      );
+      if (batchKey || !items.length) {
+        const saved =
+          batchKey && items.length
+            ? await this.workflows.startPolledRun(
+                workflow,
+                mode,
+                { [batchKey]: items },
+                state,
+                version,
+              )
+            : await this.workflows.saveTriggerState(
+                workflow.id,
+                state,
+                version,
+              );
         if (!saved) return;
       } else {
-        for (const [index, email] of emails.entries()) {
-          // O estado até este email: os que ainda faltam não contam como vistos.
-          const later = new Set(emails.slice(index + 1).map((item) => item.id));
+        for (const [index, item] of items.entries()) {
+          // O estado até este: os que ainda faltam não contam como vistos.
+          const later = new Set(items.slice(index + 1).map((next) => next.id));
           const partial = Object.fromEntries(
             Object.entries(state).map(([account, ids]) => [
               account,
               ids.filter((id) => !later.has(id)),
             ]),
           );
-          const started = await this.workflows.startGmailRun(
+          const started = await this.workflows.startPolledRun(
             workflow,
-            { email },
+            mode,
+            { [key]: item },
             partial,
             version,
           );
@@ -225,18 +279,22 @@ export class WorkflowRunner implements OnApplicationBootstrap {
         )
         .catch(() => undefined);
     } catch (error) {
-      this.logger.warn(`Email novo de "${workflow.name}": ${errorText(error)}`);
+      const github = mode === 'github';
+      this.logger.warn(
+        `${github ? 'Issue nova no GitHub' : 'Email novo'} de "${workflow.name}": ${errorText(error)}`,
+      );
       await this.notifications
         .openUserSubject({
           userId: workflow.userId,
           subject,
           kind: NotificationKind.AGENT_NOTICE,
-          title: `Workflow «${workflow.name}»: o "Email novo" não conseguiu ver o Gmail`,
-          message:
-            `${errorText(error)}. Vê se a conta Gmail continua ligada (Apps ligadas → Gmail).`.slice(
-              0,
-              4000,
-            ),
+          title: github
+            ? `Workflow «${workflow.name}»: o "Issue nova no GitHub" não conseguiu ver o GitHub`
+            : `Workflow «${workflow.name}»: o "Email novo" não conseguiu ver o Gmail`,
+          message: (github
+            ? `${errorText(error)}. Vê se a conta GitHub continua ligada e se o token chega ao repositório (Apps ligadas → GitHub).`
+            : `${errorText(error)}. Vê se a conta Gmail continua ligada (Apps ligadas → Gmail).`
+          ).slice(0, 4000),
         })
         .catch(() => undefined);
     }

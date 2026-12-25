@@ -91,10 +91,69 @@ async function serverTargets(context: NodeContext): Promise<PingTarget[]> {
   return targets;
 }
 
-/** O que o passo testa, conforme o modo: um endereço, uma lista ou as apps de um servidor. */
+/**
+ * As apps ligadas escolhidas, estejam onde estiverem (também as que vivem na casa sem
+ * servidor, como o SONOFF Dongle). Sem nenhuma escolhida, todas as dos `providers` do passo
+ * (o que os modelos usam: ex. todos os dongles Zigbee). Levam o id da app, por isso a caixa
+ * dela na Estrutura e o serviço dela ficam com a cor deste ping.
+ */
+async function appTargets(context: NodeContext): Promise<PingTarget[]> {
+  const chosen = configList(context, 'accountIds');
+  const providers = configList(context, 'providers');
+  if (!chosen.length && !providers.length) {
+    throw new Error('Escolhe as apps que o passo testa.');
+  }
+  const [accounts, servers] = await Promise.all([
+    context.deps.accounts.findAllByUser(context.userId),
+    context.deps.prisma.serverConnection.findMany({
+      where: { userId: context.userId },
+      select: { id: true, name: true },
+    }),
+  ]);
+  const serverName = new Map(servers.map((server) => [server.id, server.name]));
+  const targets: PingTarget[] = [];
+  for (const account of accounts) {
+    if (!account.isActive) continue;
+    if (
+      chosen.length
+        ? !chosen.includes(account.id)
+        : !providers.includes(account.provider)
+    )
+      continue;
+    const http = appMonitorTarget(account);
+    const url = http ?? tcpTarget(account.baseUrl);
+    if (!url) continue;
+    targets.push({
+      key: account.id,
+      name: appLabel(account),
+      url,
+      kind: http ? MonitorKind.HTTP : MonitorKind.TCP,
+      server: account.serverConnectionId
+        ? (serverName.get(account.serverConnectionId) ?? '')
+        : '',
+      vmid: account.guestVmid,
+      accountId: account.id,
+      serverConnectionId: account.serverConnectionId,
+    });
+  }
+  if (!targets.length) {
+    throw new Error(
+      chosen.length
+        ? 'As apps escolhidas já não estão ligadas (ou não têm endereço): escolhe outras.'
+        : 'Não há nenhuma app ligada desse tipo para testar.',
+    );
+  }
+  return targets;
+}
+
+/**
+ * O que o passo testa, conforme o modo: um endereço, uma lista, as apps de um servidor ou
+ * as apps escolhidas.
+ */
 export async function pingTargets(context: NodeContext): Promise<PingTarget[]> {
   const mode = configText(context, 'mode') || 'server';
   if (mode === 'server') return serverTargets(context);
+  if (mode === 'apps') return appTargets(context);
   const text = renderTemplate(
     configText(context, mode === 'urls' ? 'urls' : 'url'),
     context.outputs,

@@ -210,7 +210,19 @@
     "manual": "apagado a mano",
     "reason": "motivo",
     "user": "quién lo apagó",
-    "when": "cuándo se apagó"
+    "when": "cuándo se apagó",
+    "body": "texto",
+    "url": "dirección",
+    "author": "autor",
+    "repo": "repositorio",
+    "createdAt": "creada el",
+    "issue": "issue",
+    "issues": "issues",
+    "pulls": "pull requests",
+    "runs": "ejecuciones",
+    "commentId": "id del comentario",
+    "comments": "comentarios",
+    "accountId": "cuenta"
   },
   "stepStatus": {
     "PENDING": "Por ejecutar",
@@ -273,6 +285,7 @@
     "manual": "A mano",
     "jarvis": "Por Jarvis",
     "gmail": "Correo nuevo",
+    "github": "Issue nueva en GitHub",
     "interval": "Cada X tiempo",
     "retry": "Repetida desde el fallo",
     "rerun": "Ejecutada de nuevo",
@@ -285,6 +298,7 @@
   "trigger": {
     "manualOnly": "Solo a mano",
     "gmail": "Correo nuevo",
+    "github": "Issue nueva en GitHub",
     "everyMinutes_one": "Cada {{count}} minuto",
     "everyMinutes_other": "Cada {{count}} minutos",
     "everyHours_one": "Cada hora",
@@ -408,6 +422,7 @@
         "always": "Corre siempre, a la hora que sea"
       },
       "gmail": "Correo nuevo",
+      "github": "Issue nueva en GitHub",
       "gmailQuery": "Qué correos",
       "gmailQueryHint": "Una búsqueda de Gmail. Cada correo nuevo que la cumpla empieza una ejecución.",
       "pollMinutes": "Mirar cada cuántos minutos",
@@ -420,6 +435,8 @@
       "batchHint": "Una sola ejecución por comprobación, con todos los correos nuevos (en lugar de una por correo).",
       "skipOwn": "Ignorar mis correos",
       "skipOwnHint": "No empieza con correos enviados por la propia cuenta.",
+      "githubHint": "Mira el repositorio cada pocos minutos y empieza una ejecución por cada issue nueva (los pull requests no cuentan). La primera vez solo marca las que ya están. Da number, title, body, url, labels, author, repo y createdAt.",
+      "githubLabelsHint": "Solo las issues con estas etiquetas (separadas por comas). Vacío = todas.",
       "called": "Llamado",
       "calledHint": "Solo se ejecuta cuando otro workflow lo llama (paso \"Ejecutar workflow\") o a mano. Los datos llegan en \"data\".",
       "column": "Entra en una columna",
@@ -1182,6 +1199,63 @@
       "onlyOne": "El único conectado",
       "writeWarning": "Este paso abre actualizaciones en Espera de estudio. En un \"Probar paso\" simulado no se ejecuta de verdad."
     },
+    "github": {
+      "hints": {
+        "issues.list": "Las issues del repositorio (sin los pull requests), con el estado y las etiquetas elegidos.",
+        "issue.get": "Una issue con la descripción y los comentarios.",
+        "issue.create": "Crea una issue en el repositorio, con título, descripción y etiquetas.",
+        "issue.comment": "Añade un comentario a una issue (ej.: el estudio de un agente).",
+        "issue.close": "Cierra la issue.",
+        "issue.reopen": "Reabre una issue cerrada.",
+        "pulls.list": "Los pull requests del repositorio, con el estado elegido.",
+        "runs.list": "Las últimas ejecuciones de GitHub Actions, con el estado y la rama de cada una."
+      },
+      "account": "Cuenta de GitHub",
+      "accountHint": "La cuenta conectada en Apps conectadas → GitHub.",
+      "onlyOne": "La única conectada",
+      "repo": "Repositorio",
+      "repoHint": "Como «dueño/nombre».",
+      "repoTemplateHint": "Como «dueño/nombre». Puede venir de un paso anterior, ej.: {{example}}.",
+      "repoPlaceholder": "dueño/repositorio",
+      "number": "Número de la issue",
+      "numberHint": "Ej.: {{example}}.",
+      "title": "Título",
+      "body": "Texto",
+      "bodyHint": "En markdown.",
+      "state": "Estado",
+      "states": {
+        "open": "Abiertas",
+        "closed": "Cerradas",
+        "all": "Todas"
+      },
+      "status": "Estado de las ejecuciones",
+      "statuses": {
+        "any": "Cualquiera",
+        "failure": "Fallaron",
+        "success": "Salieron bien",
+        "in_progress": "En curso",
+        "queued": "En cola",
+        "completed": "Terminadas"
+      },
+      "branch": "Rama",
+      "branchHint": "Vacío = todas las ramas.",
+      "labels": "Etiquetas",
+      "labelsHint": "Separadas por comas.",
+      "labelsPlaceholder": "bug, ayuda",
+      "limit": "Cuántas",
+      "limitHint": "De 1 a {{max}}.",
+      "writeWarning": "Este paso cambia GitHub (crea o comenta). En un «Probar paso» simulado no se ejecuta de verdad.",
+      "closeWarning": "Este paso cierra la issue en GitHub. En un «Probar paso» simulado no se ejecuta de verdad."
+    },
+    "zigbeeDongle": {
+      "hints": {
+        "status.get": "Si el dongle responde, si Home Assistant/Zigbee2MQTT está conectado a él (y desde hace cuánto), el modo, las versiones, el IEEE, la IP y las últimas notificaciones. Desconectado no hace fallar el paso: da online = false (y haDown cuando responde sin Home Assistant), para que un «Si» decida.",
+        "updates.list": "Las versiones del ESP32 y del chip Zigbee frente a las más recientes que conoce el dongle. Solo muestra: el firmware se instala en el panel del dongle. Necesita la contraseña del panel."
+      },
+      "account": "Dongle",
+      "accountHint": "El SONOFF Dongle conectado en Apps conectadas.",
+      "onlyOne": "El único conectado"
+    },
     "gametracker": {
       "hints": {
         "status.get": "La versión de GamesTracker, la cuenta del token (y si es administradora) y cuántos juegos tiene en la estantería.",
@@ -1264,6 +1338,7 @@
       "mode": "Qué probar",
       "modes": {
         "server": "Apps de un servidor",
+        "apps": "Apps elegidas",
         "url": "Una dirección",
         "urls": "Lista de direcciones"
       },
@@ -1271,6 +1346,10 @@
       "chooseServer": "Elige el servidor",
       "apps": "Apps",
       "appsHint": "Las apps conectadas que corren en este servidor (Apps conectadas → Dónde corre).",
+      "appKind": "Tipo de app",
+      "appKindHint": "Las apps conectadas de este tipo, estén donde estén (también las de la casa sin servidor, como el dongle Zigbee). La caja de cada una en la Estructura toma el color de este ping.",
+      "chooseAppKind": "Elige el tipo de app",
+      "appsAnywhereHint": "Todas las de este tipo, o solo las que marques.",
       "allAccounts": "Todas ({{count}})",
       "onlyThese": "Solo estas",
       "chosenCount": "{{count}} de {{total}} apps",
@@ -1440,6 +1519,9 @@
       "jellyfinWrite": "Abre la actualización de Jellyfin para estudio",
       "giteaMirrorRead": "Lee de Gitea Mirror, sin cambiar nada",
       "giteaMirrorWrite": "Abre la actualización de Gitea Mirror para estudio",
+      "githubRead": "Lee de GitHub, sin cambiar nada",
+      "zigbeeDongleRead": "Lee del dongle Zigbee, sin cambiar nada",
+      "githubWrite": "Crea, comenta, cierra o reabre en GitHub",
       "gametrackerRead": "Lee de GamesTracker, sin cambiar nada",
       "immichRead": "Lee de Immich, sin cambiar nada",
       "gametrackerWrite": "Abre la actualización de GamesTracker para estudio",
@@ -1467,6 +1549,8 @@
     "frigateHint": "{{count}} acciones: cámaras, versión, actualizaciones…",
     "jellyfinHint": "{{count}} acciones: sesiones, versión, actualizaciones…",
     "giteaMirrorHint": "{{count}} acciones: estado, versión, actualizaciones…",
+    "githubHint": "{{count}} acciones: issues, pull requests, Actions…",
+    "zigbeeDongleHint": "{{count}} acciones: estado, Home Assistant conectado, versiones…",
     "gametrackerHint": "{{count}} acciones: versión, actualizaciones…",
     "immichHint": "{{count}} acciones: versión, actualizaciones…",
     "stirlingHint": "{{count}} acciones: versión, actualizaciones…",
@@ -1560,6 +1644,8 @@
     "frigate": "Frigate",
     "jellyfin": "Jellyfin",
     "giteamirror": "Gitea Mirror",
+    "github": "GitHub",
+    "zigbeedongle": "SONOFF Dongle",
     "gametracker": "GamesTracker",
     "immich": "Immich",
     "stirling": "Stirling-PDF",
@@ -1673,7 +1759,11 @@
     },
     "listName": "Falta el nombre de la lista.",
     "calendarDate": "Pon el día del evento.",
-    "calendarKey": "Pon la clave del evento a borrar."
+    "calendarKey": "Pon la clave del evento a borrar.",
+    "githubRepo": "Falta el repositorio (dueño/nombre).",
+    "githubNumber": "Falta el número de la issue.",
+    "githubTitle": "Falta el título.",
+    "githubBody": "Falta el texto del comentario."
   },
   "warnings": {
     "notUpstream": "Usa un dato de un paso que no va antes de este: queda vacío.",
@@ -1738,6 +1828,14 @@
       "weekly-cleanup": {
         "name": "Limpieza semanal de no leídos",
         "description": "Los lunes por la mañana archiva los emails no leídos con más de 30 días y avisa de cuántos fueron."
+      },
+      "github-issue-to-task": {
+        "name": "Issue nueva → tarea en el tablero",
+        "description": "Cada issue nueva en el repositorio se convierte en una tarea en un proyecto del tablero, para resolverla (elige el repositorio y el proyecto antes de activarlo)."
+      },
+      "github-issue-study": {
+        "name": "Issue nueva → tarea y estudio del agente",
+        "description": "Cada issue nueva se convierte en una tarea en el tablero; después un agente la estudia con las herramientas de GitHub y deja lo que encontró en un comentario en la issue."
       }
     }
   },
@@ -2007,6 +2105,20 @@
     "updates.list": "Ver actualizaciones",
     "updates.open": "Abrir para estudio"
   },
+  "githubOps": {
+    "issues.list": "Ver las issues",
+    "issue.get": "Abrir una issue",
+    "issue.create": "Crear una issue",
+    "issue.comment": "Comentar una issue",
+    "issue.close": "Cerrar una issue",
+    "issue.reopen": "Reabrir una issue",
+    "pulls.list": "Ver los pull requests",
+    "runs.list": "Ver las ejecuciones de Actions"
+  },
+  "zigbeeDongleOps": {
+    "status.get": "Estado",
+    "updates.list": "Ver versiones nuevas"
+  },
   "gametrackerOps": {
     "status.get": "Estado y versión",
     "updates.list": "Ver actualizaciones",
@@ -2056,6 +2168,14 @@
     "server": "Servidor",
     "updates": "Actualizaciones"
   },
+  "githubGroups": {
+    "issues": "Issues",
+    "code": "Código y CI"
+  },
+  "zigbeeDongleGroups": {
+    "device": "Dongle",
+    "updates": "Firmware"
+  },
   "gametrackerGroups": {
     "server": "Servidor",
     "updates": "Actualizaciones"
@@ -2094,6 +2214,7 @@
       "schedule": "A una hora",
       "column": "Disparo (tarea entra en una columna)",
       "gmail": "Email nuevo",
+      "github": "Issue nueva en GitHub",
       "called": "Llamado por otro",
       "manual": "Solo a mano"
     }

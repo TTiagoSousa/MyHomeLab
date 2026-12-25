@@ -47,6 +47,11 @@ export interface CreatePlaneAccountPayload extends AppLocationPayload {
   workspace: string;
 }
 
+export interface CreateGithubAccountPayload {
+  displayName?: string;
+  token: string;
+}
+
 export interface CreateGiteaMirrorAccountPayload extends AppLocationPayload {
   displayName?: string;
   baseUrl: string;
@@ -98,6 +103,14 @@ export interface CreateTplinkRouterAccountPayload extends AppLocationPayload {
   baseUrl: string;
   username?: string;
   password: string;
+  houseId?: string;
+  roomId?: string;
+}
+
+export interface CreateZigbeeDongleAccountPayload {
+  displayName?: string;
+  baseUrl: string;
+  password?: string;
   houseId?: string;
   roomId?: string;
 }
@@ -332,6 +345,21 @@ export const useConnectedAccount = () => {
     }
   };
 
+  const createGithubAccount = async (data: CreateGithubAccountPayload) => {
+    setLoading(true);
+    try {
+      await http.post(End_Points.Connected_Account_Github_Endpoint(), data, { withCredentials: true });
+      setAlert({ open: true, message: i18n.t('addons:alerts.githubConnected'), type: 'success' });
+      return true;
+    } catch (error: any) {
+      const msg = error.response?.data?.message || error.message || i18n.t('common:errors.generic');
+      setAlert({ open: true, message: msg, type: 'error' });
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const createJellyfinAccount = async (data: CreateJellyfinAccountPayload) => {
     setLoading(true);
     try {
@@ -427,6 +455,21 @@ export const useConnectedAccount = () => {
     try {
       await http.post(End_Points.Connected_Account_Tplink_Router_Endpoint(), data, { withCredentials: true });
       setAlert({ open: true, message: i18n.t('addons:alerts.tplinkRouterConnected'), type: 'success' });
+      return true;
+    } catch (error: any) {
+      const msg = error.response?.data?.message || error.message || i18n.t('common:errors.generic');
+      setAlert({ open: true, message: msg, type: 'error' });
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const createZigbeeDongleAccount = async (data: CreateZigbeeDongleAccountPayload) => {
+    setLoading(true);
+    try {
+      await http.post(End_Points.Connected_Account_Zigbee_Dongle_Endpoint(), data, { withCredentials: true });
+      setAlert({ open: true, message: i18n.t('addons:alerts.zigbeeDongleConnected'), type: 'success' });
       return true;
     } catch (error: any) {
       const msg = error.response?.data?.message || error.message || i18n.t('common:errors.generic');
@@ -645,12 +688,14 @@ export const useConnectedAccount = () => {
     createStirlingAccount,
     createPlaneAccount,
     createGiteaMirrorAccount,
+    createGithubAccount,
     createInfisicalAccount,
     createVaultwardenAccount,
     createPostgresAccount,
     createClickHouseAccount,
     createNginxProxyManagerAccount,
     createTplinkRouterAccount,
+    createZigbeeDongleAccount,
     createCoolifyAccount,
     createPbsAccount,
     createDispatcharrAccount,

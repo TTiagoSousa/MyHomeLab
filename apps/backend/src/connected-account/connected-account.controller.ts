@@ -30,6 +30,7 @@ import { CreateCustomAppAccountDto } from './dto/create-custom-app-account.dto';
 import { CreateSolidtimeAccountDto } from './dto/create-solidtime-account.dto';
 import { CreatePlaneAccountDto } from './dto/create-plane-account.dto';
 import { CreateGiteaMirrorAccountDto } from './dto/create-gitea-mirror-account.dto';
+import { CreateGithubAccountDto } from './dto/create-github-account.dto';
 import { CreateInfisicalAccountDto } from './dto/create-infisical-account.dto';
 import { CreateVaultwardenAccountDto } from './dto/create-vaultwarden-account.dto';
 import { CreatePostgresAccountDto } from './dto/create-postgres-account.dto';
@@ -47,6 +48,7 @@ import { CreateHomeAssistantAccountDto } from './dto/create-home-assistant-accou
 import { CreateAdguardAccountDto } from './dto/create-adguard-account.dto';
 import { CreateTplinkRouterAccountDto } from './dto/create-tplink-router-account.dto';
 import { TplinkRouterActionDto } from './dto/tplink-router-action.dto';
+import { CreateZigbeeDongleAccountDto } from './dto/create-zigbee-dongle-account.dto';
 import { SetAdguardSettingsDto } from './dto/set-adguard-settings.dto';
 import { googleKind } from './google/google-oauth.client';
 import {
@@ -380,6 +382,25 @@ export class ConnectedAccountController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Post('github')
+  connectGithub(
+    @Body() dto: CreateGithubAccountDto,
+    @Req() req: Request & { user: JwtPayload },
+  ) {
+    return this.connectedAccountService.createGithub(dto, req.user.id);
+  }
+
+  /** O estado do GitHub agora (login, avatar, âmbitos, validade do token, limite de pedidos). */
+  @UseGuards(JwtAuthGuard)
+  @Get(':id/github-status')
+  githubStatus(
+    @Param('id') id: string,
+    @Req() req: Request & { user: JwtPayload },
+  ) {
+    return this.connectedAccountService.githubStatus(id, req.user.id);
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Post('jellyfin')
   connectJellyfin(
     @Body() dto: CreateJellyfinAccountDto,
@@ -546,6 +567,25 @@ export class ConnectedAccountController {
       req.user.id,
       dto,
     );
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('zigbee-dongle')
+  connectZigbeeDongle(
+    @Body() dto: CreateZigbeeDongleAccountDto,
+    @Req() req: Request & { user: JwtPayload },
+  ) {
+    return this.connectedAccountService.createZigbeeDongle(dto, req.user.id);
+  }
+
+  /** O SONOFF Dongle agora (só lê); desligado volta online=false com o erro (não é um erro). */
+  @UseGuards(JwtAuthGuard)
+  @Get(':id/zigbee-dongle-status')
+  zigbeeDongleStatus(
+    @Param('id') id: string,
+    @Req() req: Request & { user: JwtPayload },
+  ) {
+    return this.connectedAccountService.zigbeeDongleStatus(id, req.user.id);
   }
 
   @UseGuards(JwtAuthGuard)

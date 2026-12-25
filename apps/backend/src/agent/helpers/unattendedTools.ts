@@ -281,6 +281,8 @@ const ACTION_CARD: Record<string, (fields: Fields) => boolean> = {
   paperless_bulk_edit: oneOf('confirm', true),
   paperless_set_settings: oneOf('confirm', true),
   stirling_set_settings: oneOf('confirm', true),
+  // Fechar uma issue do GitHub (reabrir não precisa).
+  github_set_issue_state: oneOf('state', 'closed'),
   // Ligar um workflow: passa a correr sozinho no gatilho dele.
   workflow_update: (fields) =>
     fields.enabled === true ||

@@ -137,6 +137,22 @@
       ],
       "goTo": "Ir a Apps conectadas"
     },
+    "github": {
+      "title": "GitHub",
+      "summary": "Las issues de tus repositorios en el tablero y para los agentes.",
+      "steps": [
+        "En GitHub, ve a Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token.",
+        "Dale un nombre y una caducidad y elige los repositorios (solo los que quieres que MyHomeLab vea).",
+        "En Permissions → Repository permissions da Issues en lectura y escritura y Pull requests, Actions, Metadata y Contents solo en lectura. Genera el token y cópialo (solo aparece una vez).",
+        "En MyHomeLab, en Apps conectadas → GitHub → Conectar GitHub, pega el token. La app lo prueba antes de guardar.",
+        "Para llevar cada issue nueva al tablero, en Workflows empieza con la plantilla «Issue nueva → tarea en el tablero», elige el repositorio y el proyecto y actívalo."
+      ],
+      "notes": [
+        "También sirve un token clásico con el scope «repo».",
+        "Cuando el token caduque, genera otro y conecta otra vez: la misma cuenta se queda con el token nuevo."
+      ],
+      "goTo": "Ir a Apps conectadas"
+    },
     "trek": {
       "title": "TREK",
       "summary": "El planificador de viajes: aviso de versión nueva y del registro abierto.",
@@ -206,6 +222,20 @@
         "Los agentes leen y controlan las entidades, cambian su nombre, área e id, y crean, cambian o borran automatizaciones, scripts y escenas. Al cambiar o borrar, guardan la versión anterior para poder deshacer.",
         "Solo se editan las automatizaciones, scripts y escenas hechos en la interfaz (automations.yaml, scripts.yaml, scenes.yaml); los de otros archivos YAML solo se leen y controlan.",
         "Lo que Jarvis puede hacer se elige en Asistente → Ajustes → Permisos → Home Assistant."
+      ],
+      "goTo": "Ir a Apps conectadas"
+    },
+    "zigbeeDongle": {
+      "title": "SONOFF Dongle (Zigbee)",
+      "summary": "El coordinador Zigbee: si Home Assistant está conectado a él, las versiones y las notificaciones; aparece en la Estructura.",
+      "steps": [
+        "Abre el panel web del dongle en el navegador (la IP que le dio el router) y, si aún no tiene, define la contraseña.",
+        "En MyHomeLab, en Apps conectadas → SONOFF Dongle → Conectar SONOFF Dongle, pon la dirección (ej: http://192.0.2.10), la contraseña y la casa y la habitación donde está. La app prueba la conexión antes de guardar.",
+        "En Casa y lab → Estructura, pide a la IA que rehaga el diagrama: el dongle aparece en su habitación, conectado al router y a Home Assistant."
+      ],
+      "notes": [
+        "Solo lectura: MyHomeLab nunca cambia nada en el dongle (ni firmware, ni ajustes, ni reinicios).",
+        "El dongle acepta pocas conexiones al panel: cada lectura entra y sale enseguida. Si dice que tiene el máximo de conexiones, cierra su panel en otro navegador."
       ],
       "goTo": "Ir a Apps conectadas"
     },

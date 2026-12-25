@@ -191,4 +191,40 @@ describe('diagramStatus', () => {
     );
     expect(stale.nodes['router:t1'].state).toBe('stale');
   });
+
+  it('um aparelho da casa (o dongle Zigbee) acende pelo ping da app ou por um ping ao endereço dele', () => {
+    const withDongle: Diagram = {
+      nodes: [
+        {
+          id: 'app:zb',
+          kind: 'device',
+          label: 'Dongle',
+          ref: { type: 'app', id: 'zb' },
+        },
+      ],
+      edges: [],
+    };
+    const deviceHosts = {
+      ...hosts,
+      apps: new Map([['zb', targetHost('http://192.0.2.10')]]),
+    };
+    const byHost = diagramStatus(
+      withDongle,
+      [result({ key: 'http://192.0.2.10', host: '192.0.2.10', up: false })],
+      deviceHosts,
+    );
+    expect(byHost.nodes['app:zb']).toMatchObject({
+      state: 'down',
+      via: 'ping',
+    });
+    const byAccount = diagramStatus(
+      withDongle,
+      [
+        result({ key: 'zb', accountId: 'zb', host: '192.0.2.10' }),
+        result({ key: 'other', accountId: 'x', host: '192.0.2.10', up: false }),
+      ],
+      deviceHosts,
+    );
+    expect(byAccount.nodes['app:zb']).toMatchObject({ state: 'up' });
+  });
 });

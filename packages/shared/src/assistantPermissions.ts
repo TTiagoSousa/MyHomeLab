@@ -61,6 +61,7 @@ export const ASSISTANT_PERMISSION_AREAS: readonly AssistantPermissionArea[] = [
   { key: 'nextcloud', group: 'servers', access: ['read'] },
   { key: 'forgejo', group: 'development', access: ['read', 'write'] },
   { key: 'giteaMirror', group: 'development', access: ['read', 'write'] },
+  { key: 'github', group: 'development', access: ['read', 'write'] },
   { key: 'homeAssistant', group: 'home', access: ['read', 'write'] },
   { key: 'team', group: 'assistant', access: ['read', 'write'] },
   { key: 'prompts', group: 'assistant', access: ['read', 'write'] },

@@ -35,6 +35,17 @@ const accounts = [
     label: 'AdGuard',
   },
   {
+    id: 'zb',
+    provider: 'ZIGBEE_DONGLE',
+    isActive: true,
+    serverConnectionId: null,
+    guestVmid: null,
+    baseUrl: 'http://192.0.2.10',
+    caldavUrl: null,
+    displayName: 'Dongle',
+    label: 'Dongle',
+  },
+  {
     id: 'other',
     provider: 'TREK',
     isActive: true,
@@ -77,6 +88,7 @@ const context = (config: Record<string, unknown>) =>
       prisma: {
         serverConnection: {
           findFirst: () => Promise.resolve({ id: 's1', name: 'Homelab' }),
+          findMany: () => Promise.resolve([{ id: 's1', name: 'Homelab' }]),
         },
         notification: {
           findMany: () => Promise.resolve(openNotices),
@@ -159,6 +171,24 @@ describe('Ping', () => {
       { stateId: 'done' },
       'MyHomeLab',
       expect.objectContaining({ workflowId: 'w1' }),
+    );
+  });
+
+  it('no modo apps, pinga as apps dos providers (o dongle, sem servidor) com o id da app', async () => {
+    down.add('http://192.0.2.10');
+    const result = await runPing(
+      context({ mode: 'apps', providers: ['ZIGBEE_DONGLE'], todo: false }),
+    );
+    expect(result.output).toMatchObject({ total: 1, downCount: 1 });
+    const saved = (
+      savePing.mock.calls as unknown as [{ create: Record<string, unknown> }][]
+    )[0][0].create;
+    expect(saved).toMatchObject({ accountId: 'zb', key: 'zb' });
+    expect(openUserSubject).toHaveBeenCalledWith(
+      expect.objectContaining({ connectedAccountId: 'zb' }),
+    );
+    await expect(runPing(context({ mode: 'apps' }))).rejects.toThrow(
+      'Escolhe as apps',
     );
   });
 

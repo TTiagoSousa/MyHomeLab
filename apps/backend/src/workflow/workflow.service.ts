@@ -63,6 +63,7 @@ export type RunTrigger =
   | 'manual'
   | 'jarvis'
   | 'gmail'
+  | 'github'
   | 'error'
   | 'subworkflow'
   | 'column';
@@ -623,7 +624,7 @@ export class WorkflowService {
     if (
       workflow.enabled &&
       workflow.nextRunAt === null &&
-      ['schedule', 'interval', 'gmail'].includes(String(mode))
+      ['schedule', 'interval', 'gmail', 'github'].includes(String(mode))
     ) {
       warnings.push(
         'Está ligado mas não tem próxima vez marcada: o "Quando" não tem hora, ou a data de "Uma vez" já passou. Não vai correr sozinho.',
@@ -745,17 +746,19 @@ export class WorkflowService {
   }
 
   /**
-   * Uma execução do "Email novo" e o estado do gatilho (os ids já vistos) na mesma
-   * transação: cada email começa uma execução, uma só vez. Se o gatilho recomeçou entretanto
-   * (ligar de novo, mudar a pesquisa), não cria nada e devolve false.
+   * Uma execução do "Email novo" ou do "Issue nova no GitHub" e o estado do gatilho (os ids
+   * já vistos) na mesma transação: cada email ou issue começa uma execução, uma só vez. Se o
+   * gatilho recomeçou entretanto (ligar de novo, mudar a pesquisa ou o repositório), não
+   * cria nada e devolve false.
    */
-  async startGmailRun(
+  async startPolledRun(
     workflow: Workflow,
+    trigger: 'gmail' | 'github',
     triggerData: Record<string, unknown>,
     state: Record<string, string[]>,
     version: number,
   ): Promise<boolean> {
-    const data = this.runData(workflow, 'gmail', triggerData);
+    const data = this.runData(workflow, trigger, triggerData);
     return this.prisma.$transaction(async (tx) => {
       const saved = await tx.workflow.updateMany({
         where: { id: workflow.id, triggerVersion: version },
@@ -893,7 +896,7 @@ export class WorkflowService {
     return started;
   }
 
-  /** O estado do "Email novo" (só se o gatilho não recomeçou entretanto). */
+  /** O estado do "Email novo" ou do GitHub (só se o gatilho não recomeçou entretanto). */
   async saveTriggerState(
     workflowId: string,
     state: Record<string, string[]>,

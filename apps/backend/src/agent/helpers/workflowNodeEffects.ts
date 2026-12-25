@@ -29,6 +29,7 @@ const RISKY_OPERATIONS: Record<string, string[]> = {
     'backup.restore',
   ],
   opengym: ['routine.delete'],
+  github: ['issue.close'],
   update: ['update.install'],
 };
 
@@ -52,6 +53,8 @@ const NODE_AREA: Record<string, string> = {
   frigate: 'updates',
   jellyfin: 'jellyfin',
   giteamirror: 'giteaMirror',
+  github: 'github',
+  zigbeedongle: 'homeAssistant',
   update: 'updates',
 };
 
@@ -91,6 +94,11 @@ export function workflowNodeEffects(nodes: unknown): WorkflowNodeEffects {
     const name = stringOf(node?.name) || stringOf(node?.id) || type;
     if (RISKY_OPERATIONS[type]?.includes(operation)) {
       effects.risky.push(`${name} (${type} ${operation})`);
+    }
+    // O "Issue nova no GitHub" lê as issues do repositório.
+    if (type === 'trigger' && config.mode === 'github') {
+      effects.requirements.push(['github', 'read']);
+      continue;
     }
     if (type === 'gmail') {
       const gmail =

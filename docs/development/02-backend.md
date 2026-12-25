@@ -267,7 +267,12 @@ and spaces, so `{{set.Ação}}` reads the `Acao` that **Set values** writes.
   state up to that email (`WorkflowService.startGmailRun`), so an email starts one run, once.
   `Workflow.triggerVersion` goes up when the trigger config changes or the workflow is turned on
   again (the state is cleared); a poll still in flight then writes nothing. A failed poll opens a
-  `workflow-trigger:<id>` notification. Runs started with input data (`POST /workflows/:id/run`
+  `workflow-trigger:<id>` notification. The `github` trigger ("New GitHub issue",
+  `engine/pollGithubTrigger.ts`) works the same way: `accountId`, `repo` (`owner/name`), optional
+  `labels` (comma separated) and `pollMinutes` (1–60, default 5); the seen issue ids are kept per
+  account and repository (600 at most), the first look only marks the existing issues, then at most
+  10 new ones per round, one run per issue with `number`, `title`, `body`, `url`, `labels`, `author`,
+  `repo` and `createdAt`. "Test step" uses the latest issue. Runs started with input data (`POST /workflows/:id/run`
   with `{ data }`, `workflow_run`, a `subworkflow` node, the error workflow) get it in the
   trigger's `data` and top-level fields.
 - `gmail`: one node with `config.operation`, as in n8n (`GMAIL_OPERATIONS`: read many / one,
@@ -434,6 +439,27 @@ and spaces, so `{{set.Ação}}` reads the `Acao` that **Set values** writes.
   `RayLabsHQ/gitea-mirror`). App updates opens its new versions (generic step), and the **Atualizar o Gitea Mirror**
   template (`gitea-mirror-install`, every 6 hours, 02:00–06:00 window), installing the way it is
   installed on its machine with a snapshot.
+- `github` (`nodes/runGithub.ts`, operations in `githubOperations.ts`, no AI): the connected GitHub
+  account (`accountId`; empty when only one is connected) and a `repo` (`owner/name`, `{{…}}`
+  allowed). `issues.list` (pull requests left out), `issue.get` (with comments), `issue.create`,
+  `issue.comment`, `issue.close`, `issue.reopen`, `pulls.list` and `runs.list` (Actions runs).
+  Closing an issue counts as risky when Jarvis builds the workflow. Two templates use it with the
+  "New GitHub issue" trigger: `github-issue-to-task` (each new issue becomes a task on a project
+  board) and `github-issue-study` (the task, then an agent step that studies the issue with the
+  GitHub read tools, then an `issue.comment` step that posts its findings on the issue — agent
+  steps cannot write to GitHub unattended).
+- `zigbeedongle` (`nodes/runZigbeeDongle.ts`, operations in `zigbeeDongleOperations.ts`, no AI,
+  read-only, permission area `homeAssistant`): the connected SONOFF Dongle (`accountId`; empty when
+  only one is connected), read through `refreshZigbeeDongleAccount` (it also refreshes the stored
+  version). `status.get` gives `online`, `loggedIn`, `haConnected`, `haDown` (it answers but nothing —
+  Home Assistant or Zigbee2MQTT — is connected to its Zigbee port), `connectedFor`, `mode`, the
+  ESP32/MG24 versions and latest ones with `esp32UpdateAvailable` / `mg24UpdateAvailable` /
+  `updateAvailable`, `ieee`, `ip`, `mac`, `uptime`, `lastNotifications` and `lastNotification`; an
+  offline dongle does not fail the step (`online` false). `updates.list` lists the firmware versions
+  against the latest the dongle knows (needs the panel password). Nothing is installed or changed.
+  The **Ping do dongle Zigbee** template (`zigbee-dongle-ping`) pings every dongle every 10 minutes
+  (Ping in `apps` mode, `providers: ['ZIGBEE_DONGLE']`; notification when down, closed when back),
+  then reads its status and notifies when Home Assistant is not connected (`haDown`).
 - `gametracker` (`nodes/runGameTracker.ts`, operations in `gametrackerOperations.ts`, no AI): the
   connected GamesTracker (`accountId`; empty when only one is connected), with the stored token.
   `status.get` (the version from `/api/health`, the token's user, whether it is an admin and the
@@ -515,7 +541,10 @@ and spaces, so `{{set.Ação}}` reads the `Acao` that **Set values** writes.
   updates and the **Atualizar o PBS** template (`pbs-install`, every 6 hours, 02:00–06:00 window).
 - `ping` (`nodes/runPing.ts`, `helpers/pingTargets.ts`, `helpers/pingTitle.ts`, no AI): tests one
   address, a list of addresses (one per line, `https://…` or `host:port`, templates allowed) or the
-  connected apps running on a server (all, or the chosen `accountIds`; over HTTP at the address the
+  connected apps running on a server (`server` mode: all, or the chosen `accountIds`), or the chosen
+  connected apps wherever they run (`apps` mode: `accountIds`, or, when empty, every active app of the
+  `providers` — e.g. `['ZIGBEE_DONGLE']` —, including house devices without a server; each target
+  carries the app id so its Structure box and service monitor follow it) (over HTTP at the address the
   service monitor uses, or over TCP at the host and port of apps that do not speak HTTP, such as a
   database connected as `postgres://host:port/db`, `helpers/tcpTarget.ts`), with `attempts` (2) and `retrySeconds` (10) before calling one down. For
   each one that is down it can open a `SERVICE_DOWN` notification (`notify`) and a task in Tasks

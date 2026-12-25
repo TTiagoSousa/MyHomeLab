@@ -30,6 +30,7 @@ A IA segue estas regras sempre que desenha ou muda o diagrama de uma casa (Casa 
 - App de bases de dados → cada base dela (ligação "runs"); a caixa tem o nome da base e a cor vem do ping dela.
 - Coolify → cada projeto/app que ele publica e que o ping conhece (as apps com "Instalada em" o Coolify, incluindo as apps personalizadas, que entram no workflow de ping pelo servidor) fica por baixo da caixa do Coolify (ligação "runs"), não do CT; segue o caminho CT → Coolify → app, cada uma com a cor do seu ping (o Coolify em baixo não pinta as apps dele).
 - Dispositivos ao router ou ao extensor onde estão (ligação "wifi" ou "lan").
+- O SONOFF Dongle (coordenador Zigbee) é um aparelho da casa, na divisão dele: router → dongle (ligação "lan") e Home Assistant → dongle (ligação "lan", com "Zigbee" na ligação).
 
 ## Casa e divisões
 - A casa e as divisões não são caixas: a página desenha-as como molduras. A da casa fica à volta de tudo menos a Internet; as das divisões ficam dentro dela.

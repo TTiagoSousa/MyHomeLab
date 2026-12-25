@@ -91,6 +91,8 @@ export const PROVIDER_NAMES: Record<ConnectionProvider, string> = {
   JELLYFIN: 'Jellyfin',
   CUSTOM_APP: 'App personalizada',
   PBS: 'Proxmox Backup Server',
+  GITHUB: 'GitHub',
+  ZIGBEE_DONGLE: 'SONOFF Dongle',
 };
 
 /** O nome de uma app ligada como aparece nas ligações: "Home Assistant · Casa" (sem repetir "Forgejo · Forgejo"). */

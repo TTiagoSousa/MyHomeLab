@@ -48,6 +48,9 @@ import { PBS_GROUPS, PBS_OPERATIONS, pbsOperation } from './pbsCatalog';
 import { FRIGATE_GROUPS, FRIGATE_OPERATIONS, frigateOperation } from './frigateCatalog';
 import { JELLYFIN_GROUPS, JELLYFIN_OPERATIONS, jellyfinOperation } from './jellyfinCatalog';
 import { GITEA_MIRROR_GROUPS, GITEA_MIRROR_OPERATIONS, giteaMirrorOperation } from './giteaMirrorCatalog';
+import { ZIGBEE_DONGLE_GROUPS, ZIGBEE_DONGLE_OPERATIONS, zigbeeDongleOperation } from './zigbeeDongleCatalog';
+import { APP_KINDS, type App_Kind } from '../Apps/appsCatalog';
+import { GITHUB_GROUPS, GITHUB_OPERATIONS, GITHUB_RUN_STATUSES, GITHUB_STATES, githubLimit, githubOperation } from './githubCatalog';
 import { COOLIFY_GROUPS, COOLIFY_OPERATIONS, coolifyOperation } from './coolifyCatalog';
 import Clickhouse_Databases from './Clickhouse_Databases';
 import Rules_Doc_Fields from './Rules_Doc_Fields';
@@ -226,11 +229,26 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
     </>
   );
 
+  const githubAccountField = () => (
+    <Field label={t('panel.github.account')} hint={t('panel.github.accountHint')}>
+      <Global_Dropdown
+        value={text('accountId')}
+        onChange={(accountId) => set({ accountId })}
+        options={[{ value: '', label: t('panel.github.onlyOne') }, ...options.apps.filter((app) => app.provider === 'GITHUB').map((app) => ({ value: app.id, label: app.label }))]}
+      />
+    </Field>
+  );
+  const githubRepoField = () => (
+    <Field label={t('panel.github.repo')} hint={t('panel.github.repoHint')} id={field('repo')}>
+      <Global_Input id={field('repo')} value={text('repo')} onChange={(event) => set({ repo: event.target.value })} placeholder={t('panel.github.repoPlaceholder')} />
+    </Field>
+  );
+
   const renderTrigger = () => (
     <>
       <Field label={t('panel.trigger.mode')}>
         <Segmented
-          options={['manual', 'interval', 'schedule', 'gmail', 'column', 'called'].map((value) => ({ value, label: t(`panel.trigger.${value}`) }))}
+          options={['manual', 'interval', 'schedule', 'gmail', 'github', 'column', 'called'].map((value) => ({ value, label: t(`panel.trigger.${value}`) }))}
           value={text('mode') || 'manual'}
           onChange={(mode) =>
             set({
@@ -241,6 +259,7 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
               pollMinutes: config.pollMinutes ?? 5,
               everyMinutes: config.everyMinutes ?? 30,
               ...(mode === 'gmail' ? { batch: config.batch ?? false, skipOwn: config.skipOwn ?? true } : {}),
+              ...(mode === 'github' ? { accountId: config.accountId ?? '', repo: config.repo ?? '', labels: config.labels ?? '' } : {}),
             })
           }
         />
@@ -301,6 +320,19 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
           </Field>
           <Check_Field id={field('batch')} label={t('panel.trigger.batch')} hint={t('panel.trigger.batchHint')} checked={config.batch === true} onChange={(batch) => set({ batch })} />
           <Check_Field id={field('skipOwn')} label={t('panel.trigger.skipOwn')} hint={t('panel.trigger.skipOwnHint')} checked={config.skipOwn !== false} onChange={(skipOwn) => set({ skipOwn })} />
+        </>
+      )}
+      {config.mode === 'github' && (
+        <>
+          <p className='Workflow_Panel_Hint'>{t('panel.trigger.githubHint')}</p>
+          {githubAccountField()}
+          {githubRepoField()}
+          <Field label={t('panel.github.labels')} hint={t('panel.trigger.githubLabelsHint')} id={field('labels')}>
+            <Global_Input id={field('labels')} value={text('labels')} onChange={(event) => set({ labels: event.target.value })} placeholder={t('panel.github.labelsPlaceholder')} />
+          </Field>
+          <Field label={t('panel.trigger.pollMinutes')} hint={t('panel.trigger.pollMinutesHint')} id={field('pollMinutes')}>
+            {numberInput('pollMinutes', 5, 1, 60)}
+          </Field>
         </>
       )}
     </>
@@ -671,6 +703,26 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
     );
   };
 
+  const renderZigbeeDongle = () => {
+    const operation = zigbeeDongleOperation(config.operation);
+    const accounts = options.apps.filter((app) => app.provider === 'ZIGBEE_DONGLE');
+    return (
+      <>
+        <Field label={t('panel.gmail.operation')}>
+          <Global_Dropdown
+            value={operation.op}
+            onChange={(value) => set({ operation: value })}
+            options={ZIGBEE_DONGLE_GROUPS.flatMap((group) => ZIGBEE_DONGLE_OPERATIONS.filter((item) => item.group === group).map((item) => ({ value: item.op, label: `${t(`zigbeeDongleGroups.${group}`)} · ${t(`zigbeeDongleOps.${item.op}`)}` })))}
+          />
+        </Field>
+        <p className='Workflow_Panel_Hint'>{t(`panel.zigbeeDongle.hints.${operation.op}`)}</p>
+        <Field label={t('panel.zigbeeDongle.account')} hint={t('panel.zigbeeDongle.accountHint')}>
+          <Global_Dropdown value={text('accountId')} onChange={(accountId) => set({ accountId })} options={[{ value: '', label: t('panel.zigbeeDongle.onlyOne') }, ...accounts.map((app) => ({ value: app.id, label: app.label }))]} />
+        </Field>
+      </>
+    );
+  };
+
   const renderFrigate = () => {
     const operation = frigateOperation(config.operation);
     const accounts = options.apps.filter((app) => app.provider === 'FRIGATE');
@@ -737,13 +789,58 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
     );
   };
 
+  const renderGithub = () => {
+    const operation = githubOperation(config.operation);
+    const fields = operation.fields;
+    const limit = githubLimit(operation.op);
+    return (
+      <>
+        <Field label={t('panel.gmail.operation')}>
+          <Global_Dropdown
+            value={operation.op}
+            onChange={(value) => set({ operation: value })}
+            options={GITHUB_GROUPS.flatMap((group) => GITHUB_OPERATIONS.filter((item) => item.group === group).map((item) => ({ value: item.op, label: `${t(`githubGroups.${group}`)} · ${t(`githubOps.${item.op}`)}` })))}
+            maxVisibleOptions={8}
+          />
+        </Field>
+        <p className='Workflow_Panel_Hint'>{t(`panel.github.hints.${operation.op}`)}</p>
+        {githubAccountField()}
+        {template('repo', t('panel.github.repo'), 1, t('panel.github.repoTemplateHint', { example: '{{quando.repo}}' }), t('panel.github.repoPlaceholder'))}
+        {fields.includes('number') && template('number', t('panel.github.number'), 1, t('panel.github.numberHint', { example: '{{quando.number}}' }), '{{quando.number}}')}
+        {fields.includes('title') && template('title', t('panel.github.title'), 1)}
+        {fields.includes('body') && template('body', t('panel.github.body'), 5, t('panel.github.bodyHint'))}
+        {fields.includes('state') && (
+          <Field label={t('panel.github.state')}>
+            <Global_Dropdown value={text('state') || 'open'} onChange={(state) => set({ state })} options={GITHUB_STATES.map((value) => ({ value, label: t(`panel.github.states.${value}`) }))} />
+          </Field>
+        )}
+        {fields.includes('status') && (
+          <Field label={t('panel.github.status')}>
+            <Global_Dropdown value={text('status')} onChange={(status) => set({ status })} options={GITHUB_RUN_STATUSES.map((value) => ({ value, label: t(`panel.github.statuses.${value || 'any'}`) }))} />
+          </Field>
+        )}
+        {fields.includes('branch') && template('branch', t('panel.github.branch'), 1, t('panel.github.branchHint'))}
+        {fields.includes('labels') && template('labels', t('panel.github.labels'), 1, t('panel.github.labelsHint'), t('panel.github.labelsPlaceholder'))}
+        {fields.includes('limit') && (
+          <Field label={t('panel.github.limit')} hint={t('panel.github.limitHint', { max: limit.max })} id={field('limit')}>
+            {numberInput('limit', limit.fallback, 1, limit.max)}
+          </Field>
+        )}
+        {operation.write && <p className='Workflow_Warning'>{t(operation.op === 'issue.close' ? 'panel.github.closeWarning' : 'panel.github.writeWarning')}</p>}
+      </>
+    );
+  };
+
   const renderPing = () => {
     const mode = text('mode') || 'server';
     const apps = options.apps.filter((app) => app.serverConnectionId === text('serverId'));
+    const provider = configList(config, 'providers')[0] ?? '';
+    const providers = [...new Set(options.apps.map((app) => app.provider))].filter((item) => item in APP_KINDS);
+    const providerApps = options.apps.filter((app) => app.provider === provider);
     return (
       <>
         <Field label={t('panel.ping.mode')}>
-          <Segmented options={['server', 'url', 'urls'].map((value) => ({ value, label: t(`panel.ping.modes.${value}`) }))} value={mode} onChange={(value) => set({ mode: value })} />
+          <Segmented options={['server', 'apps', 'url', 'urls'].map((value) => ({ value, label: t(`panel.ping.modes.${value}`) }))} value={mode} onChange={(value) => set({ mode: value })} />
         </Field>
         {mode === 'server' && (
           <>
@@ -753,6 +850,23 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
             {text('serverId') && (
               <Field label={t('panel.ping.apps')} hint={t('panel.ping.appsHint')}>
                 <Account_Picker key={`${field('accountIds')}-${text('serverId')}`} accounts={apps.map((app) => ({ value: app.id, label: app.label }))} selected={configList(config, 'accountIds')} onChange={(accountIds) => set({ accountIds })} textKeys='panel.ping' />
+              </Field>
+            )}
+          </>
+        )}
+        {mode === 'apps' && (
+          <>
+            <Field label={t('panel.ping.appKind')} hint={t('panel.ping.appKindHint')}>
+              <Global_Dropdown
+                value={provider}
+                onChange={(value) => set({ providers: value ? [value] : [], accountIds: [] })}
+                options={providers.map((value) => ({ value, label: t(`addons:${APP_KINDS[value as App_Kind].titleKey}`) }))}
+                placeholder={t('panel.ping.chooseAppKind')}
+              />
+            </Field>
+            {provider && (
+              <Field label={t('panel.ping.apps')} hint={t('panel.ping.appsAnywhereHint')}>
+                <Account_Picker key={`${field('accountIds')}-${provider}`} accounts={providerApps.map((app) => ({ value: app.id, label: app.label }))} selected={configList(config, 'accountIds')} onChange={(accountIds) => set({ accountIds })} textKeys='panel.ping' />
               </Field>
             )}
           </>
@@ -1193,6 +1307,10 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
         return renderJellyfin();
       case 'giteamirror':
         return renderGiteaMirror();
+      case 'github':
+        return renderGithub();
+      case 'zigbeedongle':
+        return renderZigbeeDongle();
       case 'ping':
         return renderPing();
       case 'doc':

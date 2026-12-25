@@ -345,7 +345,7 @@ export class PrismaConnectedAccountRepository implements ConnectedAccountReposit
       displayName: string;
       accessToken: string;
       refreshToken: string;
-      tokenExpiresAt: Date;
+      tokenExpiresAt: Date | null;
       scopes: string[];
       isActive: boolean;
       lastProposalRunAt: Date;

@@ -1,0 +1,50 @@
+@use '../../../Styles/Mixins.scss' as Mixin;
+@use '../../../Styles/Breakpoints.scss' as Breakpoint;
+
+.Zigbee_Dongle{
+  .Zigbee_Dongle_Boxes{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .Zigbee_Dongle_Box{
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--hud-line);
+    border-radius: var(--ctrl-radius);
+  }
+
+  .Zigbee_Dongle_Box_Title{
+    @include Mixin.Hud_Label(9.5px);
+    color: var(--text-soft);
+  }
+
+  .Zigbee_Dongle_Notifications{
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li{
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    time{
+      flex: 0 0 auto;
+      color: var(--text-soft);
+    }
+  }
+
+  @media (max-width: Breakpoint.$tablet){
+    .Zigbee_Dongle_Boxes{ grid-template-columns: minmax(0, 1fr); }
+
+    .Zigbee_Dongle_Box .Apps_details{ grid-template-columns: minmax(0, 1fr); }
+  }
+}

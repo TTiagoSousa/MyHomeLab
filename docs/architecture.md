@@ -274,7 +274,7 @@ validated / not validated / not applicable, with the evidence. See
   of a finished update goes together with the update (its attempts, logs and notices).
 - **Triggers** (schedules) are agent jobs: run once, daily, weekly or monthly, or every time a task enters a chosen board column (created there or moved there; each task gets its own one-off run linked to it, and a task that comes back while its run is pending does not call the agent again). The reply can go to a notification or to a new Jarvis conversation.
 - **Workflows** (menu Workflows, also from a project's Workflows button) are graphs of steps
-  drawn on a canvas: a **When** trigger (manual, schedule or "New email" in Gmail), fixed
+  drawn on a canvas: a **When** trigger (manual, schedule, "New email" in Gmail or "New GitHub issue"), fixed
   actions without AI (a Gmail node with 15 operations — read, send, reply, label, archive, run
   the rules… —, notify, post to chat, create a to-do or a board task, wait), **If** conditions,
   quick **AI** steps (text, classify into branches, extract fields) and **Agent** steps (a team

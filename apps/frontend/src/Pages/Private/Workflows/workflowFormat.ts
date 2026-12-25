@@ -20,6 +20,7 @@ export const triggerLabel = (nodes: WorkflowNode[] | null | undefined) => {
   if (!trigger) return '';
   const config = trigger.config;
   if (config.mode === 'gmail') return i18n.t('workflows:trigger.gmail');
+  if (config.mode === 'github') return i18n.t('workflows:trigger.github');
   if (config.mode === 'interval') {
     const minutes = Number(config.everyMinutes) || 30;
     return minutes < 60 ? i18n.t('workflows:trigger.everyMinutes', { count: minutes }) : i18n.t('workflows:trigger.everyHours', { count: minutes / 60 });

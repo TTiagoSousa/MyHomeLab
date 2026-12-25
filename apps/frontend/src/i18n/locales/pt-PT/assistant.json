@@ -267,6 +267,10 @@
           "name": "Gitea Mirror (espelhos)",
           "description": "Ver os repositórios espelhados, o estado, as falhas e a atividade. Alterar é acrescentar repositórios e organizações, espelhar, sincronizar, tentar outra vez e importar do GitHub. Nunca apaga nem muda definições."
         },
+        "github": {
+          "name": "GitHub",
+          "description": "Ver os repositórios, as issues, os pull requests e as execuções do Actions. Alterar é criar issues, comentar e fechar ou reabrir issues."
+        },
         "jellyfin": {
           "name": "Jellyfin (filmes e séries)",
           "description": "Ver as bibliotecas, procurar, quem está a ver, os utilizadores, as tarefas e a atividade. Alterar é procurar ficheiros novos, controlar sessões, gerir utilizadores, correr tarefas, reiniciar e fazer backups no servidor. Só apaga utilizadores quando lho pedires."
@@ -414,11 +418,13 @@
       "drive": "Google Drive",
       "plane": "Plane",
       "giteaMirror": "Gitea Mirror",
+      "github": "GitHub",
       "jellyfin": "Jellyfin",
       "dispatcharr": "Dispatcharr",
       "coolify": "Coolify",
       "nginxProxyManager": "Nginx Proxy Manager",
       "tplinkRouter": "Router TP-Link",
+      "zigbeeDongle": "SONOFF Dongle (Zigbee)",
       "clickhouse": "ClickHouse",
       "postgres": "PostgreSQL",
       "vaultwarden": "Vaultwarden",
@@ -654,6 +660,15 @@
       "gitea_mirror_add": "Acrescentar um espelho",
       "gitea_mirror_run": "Espelhar ou sincronizar",
       "gitea_mirror_import": "Importar do GitHub",
+      "github_overview": "Ver o GitHub",
+      "github_repos": "Ver os repositórios do GitHub",
+      "github_issues": "Ver as issues",
+      "github_issue": "Abrir uma issue",
+      "github_pulls": "Ver os pull requests",
+      "github_runs": "Ver as execuções do Actions",
+      "github_create_issue": "Criar uma issue",
+      "github_comment": "Comentar uma issue",
+      "github_set_issue_state": "Fechar ou reabrir uma issue",
       "jellyfin_overview": "Ver o Jellyfin",
       "jellyfin_libraries": "Ver as bibliotecas do Jellyfin",
       "jellyfin_search": "Procurar no Jellyfin",
@@ -712,6 +727,7 @@
       "tplink_router_port_forward": "Abrir e fechar portas",
       "tplink_router_wan_renew": "Renovar o IP da Internet",
       "tplink_router_reboot": "Reiniciar o router",
+      "zigbee_dongle_status": "Ver o dongle Zigbee",
       "clickhouse_overview": "Ver o ClickHouse",
       "clickhouse_tables": "Ver as tabelas do ClickHouse",
       "clickhouse_describe": "Ver uma tabela do ClickHouse",

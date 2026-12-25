@@ -7,6 +7,7 @@ const TRIGGER_LABEL: Record<string, string> = {
   manual: 'correu à mão',
   jarvis: 'pedido ao Jarvis',
   gmail: 'email novo',
+  github: 'issue nova no GitHub',
   retry: 'repetida a partir da falha',
   rerun: 'corrida de novo',
   forEach: 'uma volta de um «Para cada»',
@@ -26,7 +27,8 @@ const inputOf = (triggerData: Record<string, unknown>) =>
 
 /**
  * O "Quando": dá a data e a hora de Lisboa a que a execução começou e, num "Email novo",
- * o email que a disparou (em "email" e nos campos de cima: from, subject, snippet…).
+ * o email que a disparou (em "email" e nos campos de cima: from, subject, snippet…); num
+ * "Issue nova no GitHub", a issue (em "issue" e nos campos de cima: number, title, url…).
  * Com dados de entrada (correr com dados, "Correr workflow", workflow de erro), dá-os em
  * "data" e nos campos de cima.
  */
@@ -73,7 +75,15 @@ export const runTrigger: NodeRunner = (context) => {
       summary: `${batch.length} emails novos (em lote)`,
     });
   }
+  const issue =
+    typeof context.triggerData.issue === 'object' &&
+    context.triggerData.issue !== null
+      ? (context.triggerData.issue as Record<string, unknown>)
+      : null;
   const input = inputOf(context.triggerData);
+  const issueText = issue
+    ? `#${asText(issue.number)} ${asText(issue.title)}\n${asText(issue.url)}\n\n${asText(issue.body)}`.trim()
+    : undefined;
   const emailText = email
     ? `De: ${asText(email.from)}\nAssunto: ${asText(email.subject)}\n${asText(email.text) || asText(email.snippet)}`
     : undefined;
@@ -94,9 +104,12 @@ export const runTrigger: NodeRunner = (context) => {
       trigger,
       ...(input ? { ...input, data: input } : {}),
       ...(email ? { ...email, email, text: emailText } : {}),
+      ...(issue ? { ...issue, issue, text: issueText } : {}),
     },
     summary: email
       ? `email de ${asText(email.from)}: "${asText(email.subject).slice(0, 80)}"`
-      : `${TRIGGER_LABEL[trigger] ?? trigger}${input ? ` · com dados (${Object.keys(input).slice(0, 5).join(', ')})` : ''}`,
+      : issue
+        ? `issue #${asText(issue.number)} em ${asText(issue.repo)}: "${asText(issue.title).slice(0, 80)}"`
+        : `${TRIGGER_LABEL[trigger] ?? trigger}${input ? ` · com dados (${Object.keys(input).slice(0, 5).join(', ')})` : ''}`,
   });
 };

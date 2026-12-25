@@ -30,6 +30,7 @@ const Node_Icon = ({ node, agentColor, agentName }: Node_Icon_Props) => {
     switch (node.type) {
       case 'trigger':
         if (node.config.mode === 'gmail') return <Icon.Gmail />;
+        if (node.config.mode === 'github') return <Icon.Github />;
         if (node.config.mode === 'schedule') return <Icon.Clock />;
         if (node.config.mode === 'interval') return <Icon.Refresh />;
         if (node.config.mode === 'called') return <Icon.Flow />;
@@ -73,6 +74,10 @@ const Node_Icon = ({ node, agentColor, agentName }: Node_Icon_Props) => {
         return <Icon.Jellyfin />;
       case 'giteamirror':
         return <Icon.GiteaMirror />;
+      case 'github':
+        return <Icon.Github />;
+      case 'zigbeedongle':
+        return <Icon.ZigbeeDongle />;
       case 'doc':
         return <Icon.Doc />;
       case 'update':

@@ -105,6 +105,8 @@ const Private_Routes = () => {
       <Route path='MyHomeLab/Apps/Plane/:accountId' element={ <Private_Page.PlaneAccount /> } />
       <Route path='MyHomeLab/Apps/GiteaMirror' element={ <Private_Page.GiteaMirrorAccounts /> } />
       <Route path='MyHomeLab/Apps/GiteaMirror/:accountId' element={ <Private_Page.GiteaMirrorAccount /> } />
+      <Route path='MyHomeLab/Apps/GitHub' element={ <Private_Page.GithubAccounts /> } />
+      <Route path='MyHomeLab/Apps/GitHub/:accountId' element={ <Private_Page.GithubAccount /> } />
       <Route path='MyHomeLab/Apps/Infisical' element={ <Private_Page.InfisicalAccounts /> } />
       <Route path='MyHomeLab/Apps/Infisical/:accountId' element={ <Private_Page.InfisicalAccount /> } />
       <Route path='MyHomeLab/Apps/Vaultwarden' element={ <Private_Page.VaultwardenAccounts /> } />
@@ -117,6 +119,8 @@ const Private_Routes = () => {
       <Route path='MyHomeLab/Apps/NginxProxyManager/:accountId' element={ <Private_Page.NginxProxyManagerAccount /> } />
       <Route path='MyHomeLab/Apps/TplinkRouter' element={ <Private_Page.TplinkRouterAccounts /> } />
       <Route path='MyHomeLab/Apps/TplinkRouter/:accountId' element={ <Private_Page.TplinkRouterAccount /> } />
+      <Route path='MyHomeLab/Apps/ZigbeeDongle' element={ <Private_Page.ZigbeeDongleAccounts /> } />
+      <Route path='MyHomeLab/Apps/ZigbeeDongle/:accountId' element={ <Private_Page.ZigbeeDongleAccount /> } />
       <Route path='MyHomeLab/Apps/Coolify' element={ <Private_Page.CoolifyAccounts /> } />
       <Route path='MyHomeLab/Apps/Coolify/:accountId' element={ <Private_Page.CoolifyAccount /> } />
       <Route path='MyHomeLab/Apps/PBS' element={ <Private_Page.PbsAccounts /> } />

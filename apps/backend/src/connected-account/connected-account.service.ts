@@ -48,6 +48,9 @@ import { refreshPlaneAccount } from './helpers/refreshPlaneAccount';
 import { CreateGiteaMirrorAccountDto } from './dto/create-gitea-mirror-account.dto';
 import { createGiteaMirrorAccount } from './helpers/createGiteaMirrorAccount';
 import { refreshGiteaMirrorAccount } from './helpers/refreshGiteaMirrorAccount';
+import { CreateGithubAccountDto } from './dto/create-github-account.dto';
+import { createGithubAccount } from './helpers/createGithubAccount';
+import { refreshGithubAccount } from './helpers/refreshGithubAccount';
 import { CreateInfisicalAccountDto } from './dto/create-infisical-account.dto';
 import { createInfisicalAccount } from './helpers/createInfisicalAccount';
 import { refreshInfisicalAccount } from './helpers/refreshInfisicalAccount';
@@ -67,6 +70,9 @@ import { createTplinkRouterAccount } from './helpers/createTplinkRouterAccount';
 import { refreshTplinkRouterAccount } from './helpers/refreshTplinkRouterAccount';
 import { runTplinkRouterAction } from './helpers/runTplinkRouterAction';
 import { reconnectDueTplinkRouters } from 'src/tplink-router/tplink-router.client';
+import { CreateZigbeeDongleAccountDto } from './dto/create-zigbee-dongle-account.dto';
+import { createZigbeeDongleAccount } from './helpers/createZigbeeDongleAccount';
+import { refreshZigbeeDongleAccount } from './helpers/refreshZigbeeDongleAccount';
 import { createNginxProxyManagerAccount } from './helpers/createNginxProxyManagerAccount';
 import { refreshNginxProxyManagerAccount } from './helpers/refreshNginxProxyManagerAccount';
 import { CreateCoolifyAccountDto } from './dto/create-coolify-account.dto';
@@ -683,6 +689,19 @@ export class ConnectedAccountService {
     };
   }
 
+  /** O GitHub não corre no lab: sem servidor nem CT/VM, só o token. */
+  async createGithub(dto: CreateGithubAccountDto, userId: string) {
+    return this.connectView(
+      await createGithubAccount(dto, userId, this.connectedAccountRepository),
+      {},
+    );
+  }
+
+  /** O estado do GitHub agora: de quem é o token, os âmbitos, a validade e o limite de pedidos. */
+  async githubStatus(id: string, userId: string) {
+    return refreshGithubAccount(id, userId, this.connectedAccountRepository);
+  }
+
   async createJellyfin(dto: CreateJellyfinAccountDto, userId: string) {
     await assertOwnServer(
       userId,
@@ -955,6 +974,37 @@ export class ConnectedAccountService {
           .map((account) => account.id),
       ),
     );
+  }
+
+  /** O dongle não corre num servidor: fica numa casa (e divisão), como os routers. */
+  async createZigbeeDongle(dto: CreateZigbeeDongleAccountDto, userId: string) {
+    if (
+      dto.houseId &&
+      !(await this.connectedAccountRepository.ownsHouse(userId, dto.houseId))
+    )
+      throw new NotFoundException('Essa casa já não existe.');
+    await resolveRoomId(
+      { roomId: dto.roomId, houseId: dto.houseId ?? null, houseChanged: false },
+      (id) => this.connectedAccountRepository.findRoom(id),
+    );
+    return this.connectView(
+      await createZigbeeDongleAccount(
+        dto,
+        userId,
+        this.connectedAccountRepository,
+      ),
+      {},
+    );
+  }
+
+  /** O dongle agora: Zigbee, Home Assistant ligado, versões e rede (só lê). */
+  async zigbeeDongleStatus(id: string, userId: string) {
+    const { account, ...status } = await refreshZigbeeDongleAccount(
+      id,
+      userId,
+      this.connectedAccountRepository,
+    );
+    return { ...status, version: account.appVersion };
   }
 
   async createClickHouse(dto: CreateClickHouseAccountDto, userId: string) {

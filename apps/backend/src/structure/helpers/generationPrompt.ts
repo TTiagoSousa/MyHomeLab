@@ -13,6 +13,7 @@ Respondes só com um objeto JSON, sem texto à volta:
 - roomId: o id da divisão (do inventário) onde a coisa está; um CT/VM e as apps ficam na divisão do servidor delas; sem divisão no inventário, roomId fica null.
 - A casa e as divisões não são caixas: a página desenha-as como molduras a partir do roomId. Nunca cries caixas (nem setas) para a casa ou para uma divisão.
 - Cada app ligada é uma caixa por baixo do CT/VM onde corre (ligação runs), com o endereço dela (o host) no detalhe. A app com hostAppId corre dentro dessa outra app (ex.: publicada pelo Coolify): fica por baixo da caixa dela (ligação runs), não do CT.
+- A app com provider ZIGBEE_DONGLE é o coordenador Zigbee (o SONOFF Dongle): um aparelho na casa, não corre em CT/VM. É uma caixa kind device com ref app, na divisão dela (o roomId da app), com o endereço no detalhe, ligada ao router da casa (ligação lan, do router para o dongle) e à app Home Assistant, se houver (ligação lan com label "Zigbee", do Home Assistant para o dongle).
 - Cada base de dados de uma app (a lista databases da app no inventário, vinda do ping às bases) é uma caixa kind database por baixo da app (ligação runs), com o nome da base.
 - kind das ligações: wan, lan, wifi, mesh, runs.
 - Não dês posições: a página arruma. As caixas marcadas manual no diagrama atual são do utilizador: ficam sempre, não as repitas nem lhes mudes nada, mas podes ligar-te a elas pelo id.

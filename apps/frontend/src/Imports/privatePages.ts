@@ -30,6 +30,8 @@ export const PlaneAccounts = lazy(() => import('../Pages/Private/Apps/Plane_Acco
 export const PlaneAccount = lazy(() => import('../Pages/Private/Apps/Plane_Account'));
 export const GiteaMirrorAccounts = lazy(() => import('../Pages/Private/Apps/Gitea_Mirror_Accounts'));
 export const GiteaMirrorAccount = lazy(() => import('../Pages/Private/Apps/Gitea_Mirror_Account'));
+export const GithubAccounts = lazy(() => import('../Pages/Private/Apps/Github_Accounts'));
+export const GithubAccount = lazy(() => import('../Pages/Private/Apps/Github_Account'));
 export const InfisicalAccounts = lazy(() => import('../Pages/Private/Apps/Infisical_Accounts'));
 export const InfisicalAccount = lazy(() => import('../Pages/Private/Apps/Infisical_Account'));
 export const VaultwardenAccounts = lazy(() => import('../Pages/Private/Apps/Vaultwarden_Accounts'));
@@ -42,6 +44,8 @@ export const NginxProxyManagerAccounts = lazy(() => import('../Pages/Private/App
 export const NginxProxyManagerAccount = lazy(() => import('../Pages/Private/Apps/Nginx_Proxy_Manager_Account'));
 export const TplinkRouterAccounts = lazy(() => import('../Pages/Private/Apps/Tplink_Router_Accounts'));
 export const TplinkRouterAccount = lazy(() => import('../Pages/Private/Apps/Tplink_Router_Account'));
+export const ZigbeeDongleAccounts = lazy(() => import('../Pages/Private/Apps/Zigbee_Dongle_Accounts'));
+export const ZigbeeDongleAccount = lazy(() => import('../Pages/Private/Apps/Zigbee_Dongle_Account'));
 export const CoolifyAccounts = lazy(() => import('../Pages/Private/Apps/Coolify_Accounts'));
 export const CoolifyAccount = lazy(() => import('../Pages/Private/Apps/Coolify_Account'));
 export const PbsAccounts = lazy(() => import('../Pages/Private/Apps/Pbs_Accounts'));

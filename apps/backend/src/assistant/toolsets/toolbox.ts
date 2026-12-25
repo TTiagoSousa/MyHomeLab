@@ -32,12 +32,14 @@ import { buildChatFileTools } from './chat-file-tools';
 import { buildDriveTools } from './drive-tools';
 import { buildPlaneTools } from './plane-tools';
 import { buildGiteaMirrorTools } from './gitea-mirror-tools';
+import { buildGithubTools } from './github-tools';
 import { buildInfisicalTools } from './infisical-tools';
 import { buildVaultwardenTools } from './vaultwarden-tools';
 import { buildPostgresTools } from './postgres-tools';
 import { buildClickHouseTools } from './clickhouse-tools';
 import { buildNginxProxyManagerTools } from './nginx-proxy-manager-tools';
 import { buildTplinkRouterTools } from './tplink-router-tools';
+import { buildZigbeeDongleTools } from './zigbee-dongle-tools';
 import { buildCoolifyTools } from './coolify-tools';
 import { buildDispatcharrTools } from './dispatcharr-tools';
 import { buildJellyfinTools } from './jellyfin-tools';
@@ -75,12 +77,14 @@ const TOOL_SETS: Record<
   drive: buildDriveTools,
   plane: buildPlaneTools,
   giteaMirror: buildGiteaMirrorTools,
+  github: buildGithubTools,
   infisical: buildInfisicalTools,
   vaultwarden: buildVaultwardenTools,
   postgres: buildPostgresTools,
   clickhouse: buildClickHouseTools,
   nginxProxyManager: buildNginxProxyManagerTools,
   tplinkRouter: buildTplinkRouterTools,
+  zigbeeDongle: buildZigbeeDongleTools,
   coolify: buildCoolifyTools,
   dispatcharr: buildDispatcharrTools,
   jellyfin: buildJellyfinTools,

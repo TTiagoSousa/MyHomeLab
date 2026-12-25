@@ -15,6 +15,7 @@ export const APP_PAGES: Record<string, string> = {
   SOLIDTIME: '/MyHomeLab/Apps/Solidtime',
   PLANE: '/MyHomeLab/Apps/Plane',
   GITEA_MIRROR: '/MyHomeLab/Apps/GiteaMirror',
+  GITHUB: '/MyHomeLab/Apps/GitHub',
   INFISICAL: '/MyHomeLab/Apps/Infisical',
   VAULTWARDEN: '/MyHomeLab/Apps/Vaultwarden',
   POSTGRES: '/MyHomeLab/Apps/Postgres',
@@ -26,6 +27,7 @@ export const APP_PAGES: Record<string, string> = {
   DISPATCHARR: '/MyHomeLab/Apps/Dispatcharr',
   JELLYFIN: '/MyHomeLab/Apps/Jellyfin',
   TPLINK_ROUTER: '/MyHomeLab/Apps/TplinkRouter',
+  ZIGBEE_DONGLE: '/MyHomeLab/Apps/ZigbeeDongle',
   STIRLING_PDF: '/MyHomeLab/Apps/StirlingPDF',
   CUSTOM_APP: '/MyHomeLab/Apps/Custom',
 };

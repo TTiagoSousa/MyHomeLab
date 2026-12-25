@@ -225,6 +225,7 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
     switch (node.type) {
       case 'trigger':
         if (config.mode === 'column') return columnName(config) ?? t('problems.stateId');
+        if (config.mode === 'github') return `${t('panel.trigger.github')} · ${configString(config, 'repo') || t('problems.githubRepo')}`;
         return config.mode === 'gmail' ? `${t('panel.trigger.gmail')} · ${accountsText}` : triggerLabel([node]);
       case 'gmail':
         return `${t(`gmailOps.${gmailOperation(config.operation).op}`)} · ${accountsText}`;
@@ -301,6 +302,10 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
         return t(`jellyfinOps.${configString(config, 'operation') || 'status.get'}`);
       case 'giteamirror':
         return t(`giteaMirrorOps.${configString(config, 'operation') || 'status.get'}`);
+      case 'zigbeedongle':
+        return t(`zigbeeDongleOps.${configString(config, 'operation') || 'status.get'}`);
+      case 'github':
+        return `${t(`githubOps.${configString(config, 'operation') || 'issues.list'}`)}${configString(config, 'repo') ? ` · ${configString(config, 'repo')}` : ''}`;
       case 'proxmox':
         return configString(config, 'operation') === 'disk.grow' ? t('subtitle.grow', { count: Number(config.growGb) || 20 }) : t(`proxmoxOps.${configString(config, 'operation') || 'disks.list'}`);
       case 'doc':
