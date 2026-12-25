@@ -7,6 +7,12 @@ Portuguese and Spanish, in [`releases/`](./releases).
 
 <!-- The release script (npm run release -- --prepare) adds new versions below this line. -->
 
+## [2.7.1] — 2026-12-25
+
+### Fixes
+- **workflow**: update-check steps in the update templates continue when an app or the Proxmox does not answer, so one offline app no longer stops the run
+
+
 ## [2.7.0] — 2026-12-25
 
 ### Features
@@ -403,3 +409,4 @@ First public release of MyHomeLab.
 [2.5.1]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.5.1
 [2.6.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.6.0
 [2.7.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.7.0
+[2.7.1]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.7.1
