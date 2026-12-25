@@ -331,7 +331,11 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
         y: 0,
         type: 'proxmox',
         name: 'Ver atualizações',
-        config: { operation: 'updates.list', serverIds: [] },
+        config: {
+          operation: 'updates.list',
+          serverIds: [],
+          onFail: 'continue',
+        },
       },
       {
         id: 'porAbrir',
@@ -1275,6 +1279,7 @@ function appInstallFor(
       name: 'Ver atualizações',
       config: {
         operation: 'updates.list',
+        onFail: 'continue',
         accountId: '',
         ...(options.groups.length ? { groups: options.groups } : {}),
       },
@@ -1329,7 +1334,7 @@ WORKFLOW_TEMPLATES.splice(
     serverProject: true,
     name: 'Atualizações das apps',
     description:
-      'De 6 em 6 horas vê se há versão nova em todas as apps ligadas (no Home Assistant também o sistema, os add-ons, o HACS, o firmware e as integrações; no Nextcloud também as apps dele) e abre as novas em Espera por estudo, no projeto do servidor, cada uma na sua tarefa. Uma app que falhe (desligada, token recusado, sem resposta) não pára as outras: o erro fica no resumo do passo. Depois vê o Proxmox: a versão nova do Proxmox VE e os pacotes do sistema, cada um à parte. As apps que ligares depois entram sozinhas, sem mexer no desenho. Não instala nada: o estudo é do workflow "Estudar as atualizações".',
+      'De 6 em 6 horas vê se há versão nova em todas as apps ligadas (no Home Assistant também o sistema, os add-ons, o HACS, o firmware e as integrações; no Nextcloud também as apps dele) e abre as novas em Espera por estudo, no projeto do servidor, cada uma na sua tarefa. Uma app que falhe (desligada, token recusado, sem resposta) não pára as outras: o erro fica no resumo do passo. Depois vê o Proxmox (se não responder, o erro fica no passo e acaba com um aviso): a versão nova do Proxmox VE e os pacotes do sistema, cada um à parte. As apps que ligares depois entram sozinhas, sem mexer no desenho. Não instala nada: o estudo é do workflow "Estudar as atualizações".',
     nodes: [
       {
         id: 'quando',
@@ -1368,7 +1373,12 @@ WORKFLOW_TEMPLATES.splice(
         y: 0,
         type: 'proxmox',
         name: 'Ver atualizações · Proxmox',
-        config: { operation: 'updates.list', serverIds: [], kinds: [] },
+        config: {
+          operation: 'updates.list',
+          serverIds: [],
+          kinds: [],
+          onFail: 'continue',
+        },
       },
       {
         id: 'novasProxmox',

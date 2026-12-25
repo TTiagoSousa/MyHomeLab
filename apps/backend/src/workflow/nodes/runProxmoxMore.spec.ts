@@ -202,7 +202,12 @@ describe('modelo "Atualizações das apps"', () => {
         .filter((item) => item.type === 'proxmox')
         .map((item) => item.config),
     ).toEqual([
-      { operation: 'updates.list', serverIds: [], kinds: [] },
+      {
+        operation: 'updates.list',
+        serverIds: [],
+        kinds: [],
+        onFail: 'continue',
+      },
       { operation: 'updates.open', serverIds: [], kinds: [] },
     ]);
     expect(template.edges).toEqual([
