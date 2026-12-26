@@ -1266,6 +1266,11 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
             <Check_Field id={field('majorApproval')} label={t('panel.update.majorApproval')} checked={config.majorApproval !== false} onChange={(majorApproval) => set({ majorApproval })} />
           </>
         )}
+        {['update.checks', 'update.install'].includes(operation.op) && (
+          <Field label={t('panel.update.onProblem')} hint={t(operation.op === 'update.checks' ? 'panel.update.onProblemChecksHint' : 'panel.update.onProblemInstallHint')}>
+            <Segmented options={['ask', 'fail'].map((value) => ({ value, label: t(`panel.update.onProblemOptions.${value}`) }))} value={config.onProblem === 'fail' ? 'fail' : 'ask'} onChange={(value) => set({ onProblem: value })} />
+          </Field>
+        )}
         {['update.study', 'update.ask', 'update.install'].includes(operation.op) && (
           <Field label={t('panel.update.waitHours')} hint={t('panel.update.waitHoursHint')} id={field('waitHours')}>
             {numberInput('waitHours', operation.op === 'update.ask' ? 72 : operation.op === 'update.install' ? 12 : 24, 1, 720)}

@@ -2208,6 +2208,8 @@ model AppUpdate {
   workflowRunId    String?
   /// As validações do workflow passaram: só então o MyHomeLab a instala.
   workflowCleared  Boolean           @default(false)
+  /// O passo "Instalar e verificar" pediu "Se falhar: Failed": um problema na instalação não pergunta, fica Failed.
+  failOnProblem    Boolean           @default(false)
 
   // A tarefa no quadro (Projetos → projeto Atualizações).
   boardTaskId  String?

@@ -894,6 +894,13 @@
       "outsideWindowOptions": {
         "wait": "Esperar a la ventana",
         "stop": "Terminar ya"
+      },
+      "onProblem": "Si falla",
+      "onProblemChecksHint": "Preguntar pone la actualización en Waiting for reply con el motivo. Failed la pasa directamente a Failed, con el aviso, y el workflow sigue.",
+      "onProblemInstallHint": "Preguntar pone la actualización en Waiting for reply cuando la instalación o la verificación tienen un problema. Failed la pasa a Failed, con el aviso, sin preguntar.",
+      "onProblemOptions": {
+        "ask": "Preguntar",
+        "fail": "Failed"
       }
     },
     "ha": {

@@ -34,6 +34,10 @@ import { WORKFLOW_TEMPLATES } from './workflow.templates';
 import { ensureTemplateDocs } from './helpers/ensureTemplateDocs';
 import { withTemplateDocs } from './helpers/withTemplateDocs';
 import { withTemplateColumns } from './helpers/withTemplateColumns';
+import {
+  ensureTemplateColumns,
+  templateColumnKeys,
+} from './helpers/ensureTemplateColumns';
 
 export interface WorkflowInput {
   name?: string;
@@ -541,6 +545,12 @@ export class WorkflowService {
     const projectId =
       options.projectId ??
       (template.serverProject ? await this.serverProjectId(userId) : null);
+    if (projectId) {
+      await ensureTemplateColumns(this.prisma, projectId, [
+        ...templateColumnKeys(template.nodes),
+        ...(template.columns ?? []),
+      ]);
+    }
     const project = projectId
       ? await this.prisma.project.findFirst({
           where: { id: projectId, userId },

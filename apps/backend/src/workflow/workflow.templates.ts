@@ -11,6 +11,11 @@ export interface WorkflowTemplate {
   /** É do servidor: sem projeto escolhido, fica no projeto do servidor (o das atualizações). */
   serverProject?: boolean;
   /**
+   * As colunas por onde a tarefa passa sozinha (pelo estado), além das dos passos: se o
+   * projeto das atualizações não as tiver, criam-se na divisão delas ao criar o workflow.
+   */
+  columns?: string[];
+  /**
    * Documentos que o modelo traz: criados da primeira vez (na pasta indicada) e ligados
    * aos nós que os pedem em `docIds` por "@<ref>".
    */
@@ -1572,6 +1577,121 @@ WORKFLOW_TEMPLATES.splice(
       { from: 'estudo', port: 'cancelada', to: 'temMais' },
       { from: 'estudo', port: 'falhou', to: 'falhou' },
       { from: 'falhou', to: 'temMais' },
+      { from: 'temMais', port: 'sim', to: 'recomecar' },
+      { from: 'temMais', port: 'nao', to: 'vazia' },
+    ],
+  },
+  {
+    key: 'ready-install-nightly',
+    serverProject: true,
+    name: 'Instalar o que está em Ready to update (03:00)',
+    description:
+      'Todos os dias às 03:00 pega, uma de cada vez, nas atualizações que estão em Ready to update (apps e o host Proxmox) e instala-as sem te perguntar nada: as validações (até às 06:00, sem outra a instalar, espaço livre; sem aprovações extra para major, kernel ou versão nova do PVE), snapshot antes, instalar e verificar. Se alguma coisa falhar, a tarefa vai para Failed com o motivo e recebes o aviso; para tentar outra vez, põe-na de novo em Ready to update. O que passar das 06:00 fica para a noite seguinte. O host Proxmox nunca é reiniciado. Se o projeto das atualizações não tiver as colunas (Ready to update, In progress, Verifying, Done, Failed), criam-se na divisão delas.',
+    columns: ['ready', 'in_progress', 'verifying', 'done', 'failed'],
+    nodes: [
+      {
+        id: 'quando',
+        x: 0,
+        y: 0,
+        type: 'trigger',
+        name: 'Todos os dias às 03:00',
+        config: { mode: 'schedule', repeat: 'DAILY', time: '03:00' },
+      },
+      {
+        id: 'pegar',
+        x: 320,
+        y: 0,
+        type: 'update',
+        name: 'Pegar a próxima em Ready to update',
+        config: { operation: 'update.fromColumn', stateKey: 'ready' },
+      },
+      {
+        id: 'nada',
+        x: 680,
+        y: 220,
+        type: 'stop',
+        name: 'Nada para instalar',
+        config: { status: 'done', message: 'Nada em Ready to update' },
+      },
+      {
+        id: 'validacoes',
+        x: 680,
+        y: -60,
+        type: 'update',
+        name: 'Validações',
+        config: {
+          operation: 'update.checks',
+          updateId: '{{pegar.updateId}}',
+          window: '03:00-06:00',
+          outsideWindow: 'stop',
+          minFreeGb: 5,
+          kernelApproval: false,
+          pveApproval: false,
+          majorApproval: false,
+          onProblem: 'fail',
+        },
+      },
+      {
+        id: 'tarde',
+        x: 1040,
+        y: 220,
+        type: 'stop',
+        name: 'Passou das 06:00',
+        config: {
+          status: 'done',
+          message: 'Fora da janela: o resto fica para amanhã às 03:00',
+        },
+      },
+      {
+        id: 'instalar',
+        x: 1040,
+        y: -160,
+        type: 'update',
+        name: 'Instalar e verificar',
+        config: {
+          operation: 'update.install',
+          updateId: '{{pegar.updateId}}',
+          waitHours: 12,
+          onProblem: 'fail',
+        },
+      },
+      {
+        id: 'temMais',
+        x: 1400,
+        y: -60,
+        type: 'update',
+        name: 'Tem mais em Ready to update?',
+        config: { operation: 'update.hasMore', stateKey: 'ready' },
+      },
+      {
+        id: 'recomecar',
+        x: 1760,
+        y: -160,
+        type: 'stop',
+        name: 'Recomeçar o workflow',
+        config: { status: 'restart', message: '', maxRestarts: 50 },
+      },
+      {
+        id: 'vazia',
+        x: 1760,
+        y: 40,
+        type: 'stop',
+        name: 'Tudo instalado',
+        config: { status: 'done', message: 'Ready to update ficou vazia' },
+      },
+    ],
+    edges: [
+      { from: 'quando', to: 'pegar' },
+      { from: 'pegar', port: 'nada', to: 'nada' },
+      { from: 'pegar', port: 'encontrou', to: 'validacoes' },
+      { from: 'validacoes', port: 'passou', to: 'instalar' },
+      // Com "Se falhar: Failed" a tarefa já foi para Failed, com o motivo: segue para a seguinte.
+      { from: 'validacoes', port: 'falhou', to: 'temMais' },
+      { from: 'validacoes', port: 'foraDaJanela', to: 'tarde' },
+      // A tarefa acompanha o estado sozinha: Done, ou Failed com o aviso.
+      { from: 'instalar', port: 'feito', to: 'temMais' },
+      { from: 'instalar', port: 'falhou', to: 'temMais' },
+      { from: 'instalar', port: 'precisaDeTi', to: 'temMais' },
       { from: 'temMais', port: 'sim', to: 'recomecar' },
       { from: 'temMais', port: 'nao', to: 'vazia' },
     ],

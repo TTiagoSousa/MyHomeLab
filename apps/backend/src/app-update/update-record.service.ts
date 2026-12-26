@@ -26,6 +26,7 @@ import { readSetting } from './helpers/readSetting';
 import { answeredNote, replyTodoSubject } from './helpers/replyTodo';
 import { LogMessage, logContent, logTitle } from './helpers/logContent';
 import { archiveStudy } from './helpers/pastStudies';
+import { failInstead } from './helpers/failInstead';
 import { columnFits, statusColumns } from './helpers/statusColumns';
 import {
   ensureDocFolder,
@@ -89,6 +90,7 @@ export class UpdateRecordService {
     /** `columns`: para onde vai a tarefa se o estado mudar (em vez das do estado). */
     options: { links?: boolean; columns?: BoardStatus[] } = {},
   ) {
+    data = failInstead(update, data);
     // O histórico lê-se da base de dados e não do objeto recebido: esse pode ter
     // sido lido antes (uma instalação longa) e apagava as notas escritas entretanto.
     const current = event

@@ -336,6 +336,10 @@ function rulesOf(context: NodeContext): CheckRules {
   };
 }
 
+/** "Se falhar: Failed" (nas Validações e no Instalar): sem pergunta, fica Failed com o motivo. */
+const failsToFailed = (context: NodeContext) =>
+  context.node.config.onProblem === 'fail';
+
 /** As Validações com "Fora da janela: acabar": sai por aqui em vez de esperar pela janela. */
 const OUTSIDE_WINDOW_PORT = 'foraDaJanela';
 
@@ -366,7 +370,8 @@ async function checkStep(
   const text = checks
     .map((item) => `${item.ok ? '✓' : '✗'} ${item.name}: ${item.detail}`)
     .join('\n');
-  if (failed.length) await flow(context).failChecks(update, failed);
+  if (failed.length)
+    await flow(context).failChecks(update, failed, failsToFailed(context));
   return {
     output: {
       ...describe(update),
@@ -386,7 +391,10 @@ async function installStep(
   saved?: Record<string, unknown>,
 ): Promise<NodeResult> {
   if (!saved) {
-    await flow(context).clearForInstall(await chosen(context));
+    await flow(context).clearForInstall(
+      await chosen(context),
+      failsToFailed(context),
+    );
   }
   const result = await waitFor(
     context,

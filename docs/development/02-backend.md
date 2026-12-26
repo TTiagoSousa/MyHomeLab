@@ -584,7 +584,7 @@ and spaces, so `{{set.Ação}}` reads the `Acao` that **Set values** writes.
   `update.fromColumn` would still take one, ports sim · nao, read only; `update.study` → feito · cancelada · falhou · maisTarde, the
   study puts the task in Ready to update, Waiting for reply or Check again later itself;
   `update.study`, `update.ask` and `update.install` wait, polling every minute, and follow the outcome;
-  `update.checks` runs the fixed checks and waits for the install window, or with `outsideWindow: 'stop'` leaves at once through an extra `foraDaJanela` port, leaving the update untouched). Templates
+  `update.checks` runs the fixed checks and waits for the install window, or with `outsideWindow: 'stop'` leaves at once through an extra `foraDaJanela` port, leaving the update untouched; `update.checks` and `update.install` take `onProblem: 'fail'` (*If it fails: Failed*), which puts the update in Failed with the reason instead of asking). Templates
   **Atualizar o Proxmox** (`proxmox-install`: every 6 hours check the host updates → open the
   new ones for study → take the next one through study, decision, checks and install; brings the
   "Proxmox – atualizar pelo workflow" rules linked to the servers), **Atualizar uma app** (`app-install`), **Atualizar o Home Assistant** (`ha-install`: Core,

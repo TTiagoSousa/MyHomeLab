@@ -552,8 +552,19 @@ export class UpdateWorkflowService {
     await this.record.save(update, {}, text);
   }
 
-  async failChecks(update: UpdateWithAccount, failed: UpdateCheck[]) {
+  async failChecks(
+    update: UpdateWithAccount,
+    failed: UpdateCheck[],
+    toFailed = false,
+  ) {
     const reasons = failed.map((item) => `${item.name}: ${item.detail}`);
+    if (toFailed) {
+      await this.markFailed(
+        update,
+        `As validações do workflow não passaram: ${reasons.join('; ')}`,
+      );
+      return;
+    }
     await this.updates.setStatus(
       update,
       'waiting',
@@ -615,7 +626,26 @@ export class UpdateWorkflowService {
     return started;
   }
 
-  async clearForInstall(update: UpdateWithAccount) {
+  /**
+   * "Se falhar: Failed": fica Failed com o motivo, sem pergunta. Ele recebe o aviso do fim
+   * e a tarefa vai para a coluna Failed; para tentar outra vez, põe-na em Ready to update.
+   */
+  async markFailed(update: UpdateWithAccount, why: string) {
+    const reason = why.trim().slice(0, 600) || 'sem motivo';
+    await this.record.save(
+      update,
+      {
+        status: AppUpdateStatus.FAILED,
+        finishedAt: now(),
+        result: reason,
+        question: null,
+        workflowCleared: false,
+      },
+      `❌ ${reason}`,
+    );
+  }
+
+  async clearForInstall(update: UpdateWithAccount, failOnProblem = false) {
     if (update.status !== AppUpdateStatus.READY) {
       throw new Error(
         `A atualização está em ${STATUS_NAMES[update.status]}, não em Ready to update: não a instalo.`,
@@ -623,7 +653,7 @@ export class UpdateWorkflowService {
     }
     return this.record.save(
       update,
-      { workflowCleared: true, installStartedAt: null },
+      { workflowCleared: true, installStartedAt: null, failOnProblem },
       '✅ As validações do workflow passaram: instala-se agora (e verifica-se no fim).',
     );
   }

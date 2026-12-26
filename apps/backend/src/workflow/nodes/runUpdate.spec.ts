@@ -254,10 +254,31 @@ describe('Atualização · fases', () => {
       context({ operation: 'update.checks', updateId: '{{pegar.updateId}}' }),
     );
     expect(result.port).toBe('falhou');
-    expect(flow.failChecks).toHaveBeenCalledWith(update, [
-      expect.objectContaining({ name: 'Kernel novo aprovado por ti' }),
-    ]);
+    expect(flow.failChecks).toHaveBeenCalledWith(
+      update,
+      [expect.objectContaining({ name: 'Kernel novo aprovado por ti' })],
+      false,
+    );
     expect(flow.clearForInstall).not.toHaveBeenCalled();
+  });
+
+  it('com "Se falhar: Failed" a validação falhada pede o Failed, sem pergunta', async () => {
+    flow.check.mockResolvedValue({
+      checks: [{ name: 'Espaço livre', ok: false, detail: '2 GB' }],
+    });
+    const result = await runUpdate(
+      context({
+        operation: 'update.checks',
+        updateId: '{{pegar.updateId}}',
+        onProblem: 'fail',
+      }),
+    );
+    expect(result.port).toBe('falhou');
+    expect(flow.failChecks).toHaveBeenCalledWith(
+      update,
+      [expect.objectContaining({ name: 'Espaço livre' })],
+      true,
+    );
   });
 
   it('fora da janela, as validações esperam por ela', async () => {

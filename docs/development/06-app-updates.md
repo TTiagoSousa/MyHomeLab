@@ -26,7 +26,9 @@ agents. The code lives in `apps/backend/src/app-update/` and the agent tools in
   does that action (approve install, cancel, recheck later…). MyHomeLab never moves an update
   task on its own when the update's state changes; workflows move tasks with the board step
   *Move task to column* (`task.move`, as MyHomeLab, so the link action does not run), and the
-  user and agents drag them. Missing linked columns are not recreated. The install templates
+  user and agents drag them. Missing linked columns are not recreated, except when a workflow is
+  created from a template: the columns its steps (and its `columns` list) use come back with their
+  original name and colour, at the end of their phase (`ensureTemplateColumns`). The install templates
   (Proxmox, apps, Home Assistant) have a *Move task to column* step between every phase
   (study, decision, install, done, failed), each with its own column.
 - **The study.** The *Estudar as atualizações* workflow (`updates-study`) starts when a task
@@ -54,6 +56,16 @@ agents. The code lives in `apps/backend/src/app-update/` and the agent tools in
   follows its linked doc: order (security first), already live → verify only, a PBS backup under
   2 days old (backups are automatic every two days) or skip it, install, verify, and ask only
   when something is extremely urgent; it never reboots a Proxmox node.
+- **The nightly install without questions.** The template *Instalar o que está em Ready to
+  update (03:00)* (`ready-install-nightly`) runs every day at 03:00: it takes the updates in
+  *Ready to update* one at a time (`update.fromColumn`), runs the checks (window 03:00–06:00 with
+  `outsideWindow: 'stop'`, no other install running, free space; no extra approvals for major,
+  kernel or a new PVE), installs and verifies, and restarts itself until the column is empty.
+  Both steps use **If it fails: Failed** (`onProblem: 'fail'`): a failed check, or a question
+  during the install (snapshot failed, install did not move, the check found a problem), puts the
+  update in *Failed* with the reason and the usual failure notice instead of *Waiting for reply*
+  (`failOnProblem` on the update, applied in `record.save` by `helpers/failInstead.ts`). To retry,
+  move it back to *Ready to update*.
 - **Catch-up.** A column trigger only fires when a task enters the column, so on startup and
   when such a workflow is switched on (or its trigger changes) `catchUpColumnRuns` queues one run
   for each enabled column workflow with no open run and a task that changed after its last run.

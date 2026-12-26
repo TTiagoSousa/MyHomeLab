@@ -894,6 +894,13 @@
       "outsideWindowOptions": {
         "wait": "Wait for the window",
         "stop": "Stop now"
+      },
+      "onProblem": "If it fails",
+      "onProblemChecksHint": "Ask moves the update to Waiting for reply with the reason. Failed moves it straight to Failed, with a notice, and the workflow carries on.",
+      "onProblemInstallHint": "Ask moves the update to Waiting for reply when the install or the check has a problem. Failed moves it to Failed, with a notice, without asking.",
+      "onProblemOptions": {
+        "ask": "Ask",
+        "fail": "Failed"
       }
     },
     "ha": {
