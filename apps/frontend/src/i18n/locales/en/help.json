@@ -239,6 +239,17 @@
       ],
       "goTo": "Go to Connected apps"
     },
+    "netbird": {
+      "title": "NetBird (VPN)",
+      "summary": "The VPN peers, groups, policies and routes; the agent changes things with your approval.",
+      "steps": [
+        "In NetBird, under Team → Service Users, create a service user (admin so the agent can change things, or read-only) and generate a token.",
+        "In MyHomeLab, go to Connected apps → NetBird → Connect NetBird, keep the cloud address (https://api.netbird.io) or enter your own NetBird, and paste the token. The app tests the connection before saving.",
+        "The page shows the peers (online or not), groups, policies, networks and routes, and the settings.",
+        "Ask Jarvis to look at or change NetBird: each change shows in a card with what will change and only goes ahead with your yes.",
+        "In Workflows, the \"NetBird peer down\" template warns you when a device goes offline."
+      ]
+    },
     "adguard": {
       "title": "AdGuard",
       "summary": "The network DNS: agents see queries, block or allow domains and manage the lists; new-version alerts.",

@@ -55,6 +55,7 @@ const NODE_AREA: Record<string, string> = {
   giteamirror: 'giteaMirror',
   github: 'github',
   zigbeedongle: 'homeAssistant',
+  netbird: 'netbird',
   update: 'updates',
 };
 

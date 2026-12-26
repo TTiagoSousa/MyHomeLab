@@ -15,6 +15,9 @@ import EventSheet from '../calendar/EventSheet';
 import { useCalendarRange } from '../calendar/useCalendarRange';
 import TodoRow from '../todos/TodoRow';
 import { dueDayKey } from '../todos/todoDates';
+import ShortcutTile from '../shortcuts/ShortcutTile';
+import ShortcutValueSheet from '../shortcuts/ShortcutValueSheet';
+import { useShortcuts } from '../shortcuts/useShortcuts';
 import { useTodos } from '../todos/useTodos';
 import { weatherOf } from './weatherLook';
 
@@ -34,6 +37,8 @@ const Block = ({ title, action, onAction, children }: { title: string; action: s
   );
 };
 
+const TODAY_SHORTCUTS = 4;
+
 const TodayScreen = () => {
   const { t } = useTranslation();
   const colors = useColors();
@@ -41,6 +46,7 @@ const TodayScreen = () => {
   const today = todayKey();
   const calendar = useCalendarRange(dayStartIso(today), dayStartIso(addDays(today, 1)));
   const tasks = useTodos('open');
+  const shortcuts = useShortcuts();
   const [forecast, setForecast] = useState<WeatherReply | null>(null);
   const [weatherError, setWeatherError] = useState('');
   const [opened, setOpened] = useState<CalendarEvent | null>(null);
@@ -61,6 +67,7 @@ const TodayScreen = () => {
   const refresh = () => {
     calendar.refresh();
     tasks.refresh();
+    shortcuts.fetchShortcuts();
     fetchWeather();
   };
 
@@ -89,6 +96,17 @@ const TodayScreen = () => {
           />
         }
       >
+        {shortcuts.shortcuts.length > 0 ? (
+          <View style={styles.shortcuts}>
+            {shortcuts.shortcuts.slice(0, TODAY_SHORTCUTS).map((shortcut) => (
+              <ShortcutTile key={shortcut.id} shortcut={shortcut} busy={shortcuts.busyId === shortcut.id} compact onPress={shortcuts.press} />
+            ))}
+            {Array.from({ length: Math.max(0, TODAY_SHORTCUTS - shortcuts.shortcuts.length) }, (_, index) => (
+              <View key={`gap-${index}`} style={styles.shortcutGap} />
+            ))}
+          </View>
+        ) : null}
+
         {forecast?.location && current && look ? (
           <View style={[styles.weather, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Text style={styles.weatherSymbol}>{look.symbol}</Text>
@@ -154,6 +172,13 @@ const TodayScreen = () => {
           )}
         </Block>
       </ScrollView>
+      <ShortcutValueSheet
+        shortcut={shortcuts.asking}
+        mood={shortcuts.reply?.mood ?? null}
+        lastWeightKg={shortcuts.reply?.lastWeightKg ?? null}
+        onSubmit={shortcuts.answer}
+        onClose={shortcuts.cancelAsk}
+      />
       <EventSheet
         event={opened}
         color={opened ? colorOf(opened) : colors.accent}
@@ -176,6 +201,8 @@ const styles = StyleSheet.create({
   weatherMax: { fontSize: 13, fontWeight: '600' },
   weatherMin: { fontSize: 12 },
   hint: { fontSize: 13, paddingHorizontal: 4 },
+  shortcuts: { flexDirection: 'row', gap: 8 },
+  shortcutGap: { flex: 1 },
   block: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, paddingBottom: 6, overflow: 'hidden' },
   blockHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 },
   blockTitle: { fontSize: 15, fontWeight: '600' },

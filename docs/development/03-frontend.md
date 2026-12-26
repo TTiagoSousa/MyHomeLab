@@ -64,7 +64,8 @@ the menu:
   Your team (each agent in its colour), Flow (If, Switch, Filter, For each, Wait, Stop).
   `nodeCatalog.ts` describes the types, their ports and the problems that block running or
   turning a workflow on (`nodeProblems`). Each app node has its own `<app>Catalog.ts` (for example
-  `zigbeeDongleCatalog.ts`, the read-only SONOFF Dongle node). The Ping step's **Chosen apps** mode
+  `zigbeeDongleCatalog.ts`, the read-only SONOFF Dongle node, and `netbirdCatalog.ts`, the read-only
+  NetBird node). The Ping step's **Chosen apps** mode
   picks an app type and all or some of its connected apps wherever they run, which is how a house
   device without a server, such as the dongle, gets its colour in the Structure.
 - The editor keeps an undo history (Ctrl+Z / Ctrl+Shift+Z), saves with Ctrl+S, duplicates with

@@ -24,6 +24,7 @@ export type ToolSet =
   | 'nginxProxyManager'
   | 'tplinkRouter'
   | 'zigbeeDongle'
+  | 'netbird'
   | 'coolify'
   | 'dispatcharr'
   | 'jellyfin'
@@ -67,6 +68,7 @@ export type ToolGroup =
   | 'nginxProxyManager'
   | 'tplinkRouter'
   | 'zigbeeDongle'
+  | 'netbird'
   | 'coolify'
   | 'dispatcharr'
   | 'jellyfin'
@@ -1441,6 +1443,160 @@ export const TOOL_CATALOG: ToolDescriptor[] = [
     'zigbeeDongle',
     'read',
     'a ver o dongle Zigbee',
+  ),
+  tool(
+    'netbird_overview',
+    'netbird',
+    'netbird',
+    'read',
+    'a ver o NetBird',
+  ),
+  tool(
+    'netbird_peers',
+    'netbird',
+    'netbird',
+    'read',
+    'a ver os peers do NetBird',
+  ),
+  tool(
+    'netbird_groups',
+    'netbird',
+    'netbird',
+    'read',
+    'a ver os grupos do NetBird',
+  ),
+  tool(
+    'netbird_policies',
+    'netbird',
+    'netbird',
+    'read',
+    'a ver as políticas do NetBird',
+  ),
+  tool(
+    'netbird_routes',
+    'netbird',
+    'netbird',
+    'read',
+    'a ver as rotas e redes do NetBird',
+  ),
+  tool(
+    'netbird_dns',
+    'netbird',
+    'netbird',
+    'read',
+    'a ver o DNS do NetBird',
+  ),
+  tool(
+    'netbird_setup_keys',
+    'netbird',
+    'netbird',
+    'read',
+    'a ver as chaves do NetBird',
+  ),
+  tool(
+    'netbird_events',
+    'netbird',
+    'netbird',
+    'read',
+    'a ver o registo do NetBird',
+  ),
+  tool(
+    'netbird_peer_update',
+    'netbird',
+    'netbird',
+    'write',
+    'a mudar um peer do NetBird',
+  ),
+  tool(
+    'netbird_peer_delete',
+    'netbird',
+    'netbird',
+    'write',
+    'a apagar um peer do NetBird',
+  ),
+  tool(
+    'netbird_group_save',
+    'netbird',
+    'netbird',
+    'write',
+    'a mudar um grupo do NetBird',
+  ),
+  tool(
+    'netbird_group_delete',
+    'netbird',
+    'netbird',
+    'write',
+    'a apagar um grupo do NetBird',
+  ),
+  tool(
+    'netbird_policy_save',
+    'netbird',
+    'netbird',
+    'write',
+    'a mudar uma política do NetBird',
+  ),
+  tool(
+    'netbird_policy_toggle',
+    'netbird',
+    'netbird',
+    'write',
+    'a ligar ou desligar uma política do NetBird',
+  ),
+  tool(
+    'netbird_policy_delete',
+    'netbird',
+    'netbird',
+    'write',
+    'a apagar uma política do NetBird',
+  ),
+  tool(
+    'netbird_route_save',
+    'netbird',
+    'netbird',
+    'write',
+    'a mudar uma rota do NetBird',
+  ),
+  tool(
+    'netbird_network_save',
+    'netbird',
+    'netbird',
+    'write',
+    'a mudar uma rede do NetBird',
+  ),
+  tool(
+    'netbird_route_toggle',
+    'netbird',
+    'netbird',
+    'write',
+    'a ligar ou desligar uma rota do NetBird',
+  ),
+  tool(
+    'netbird_dns_update',
+    'netbird',
+    'netbird',
+    'write',
+    'a mudar o DNS do NetBird',
+  ),
+  tool(
+    'netbird_setup_key_create',
+    'netbird',
+    'netbird',
+    'write',
+    'a criar uma chave do NetBird',
+  ),
+  tool(
+    'netbird_setup_key_revoke',
+    'netbird',
+    'netbird',
+    'write',
+    'a revogar uma chave do NetBird',
+  ),
+  tool(
+    'netbird_settings_update',
+    'netbird',
+    'netbird',
+    'write',
+    'a mudar as definições do NetBird',
   ),
   tool(
     'clickhouse_overview',

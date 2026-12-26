@@ -1,4 +1,4 @@
-import { request } from './client';
+import { request, requestForm } from './client';
 import type {
   AndroidRelease,
   AskReply,
@@ -7,6 +7,7 @@ import type {
   ChatPermissions,
   ChatTurn,
   Conversation,
+  OutgoingChatFile,
   PermissionMode,
   SessionUser,
 } from './types';
@@ -46,8 +47,15 @@ export const stopConversation = (id: string) =>
 export const continueAfterCard = (id: string, approvalId: string, requestId: string) =>
   request<AskReply>('POST', `/assistant/conversations/${id}/continue`, { approvalId, requestId }, CHAT_TIMEOUT_MS);
 
-export const sendChat = (conversationId: string, requestId: string, message: string) =>
-  request<AskReply>('POST', '/assistant/chat', { message, conversationId, requestId }, CHAT_TIMEOUT_MS);
+export const sendChat = (conversationId: string, requestId: string, message: string, files: OutgoingChatFile[] = []) => {
+  if (!files.length) return request<AskReply>('POST', '/assistant/chat', { message, conversationId, requestId }, CHAT_TIMEOUT_MS);
+  const form = new FormData();
+  form.append('message', message);
+  form.append('conversationId', conversationId);
+  form.append('requestId', requestId);
+  files.forEach((file) => form.append('files', { uri: file.uri, name: file.name, type: file.mimeType } as unknown as Blob));
+  return requestForm<AskReply>('/assistant/chat', form, CHAT_TIMEOUT_MS);
+};
 
 export const chatApprovals = (conversationId: string) =>
   request<ChatApproval[]>('GET', `/chat-approvals?${byConversation(conversationId)}`);

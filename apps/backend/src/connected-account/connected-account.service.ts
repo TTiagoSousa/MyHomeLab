@@ -73,6 +73,9 @@ import { reconnectDueTplinkRouters } from 'src/tplink-router/tplink-router.clien
 import { CreateZigbeeDongleAccountDto } from './dto/create-zigbee-dongle-account.dto';
 import { createZigbeeDongleAccount } from './helpers/createZigbeeDongleAccount';
 import { refreshZigbeeDongleAccount } from './helpers/refreshZigbeeDongleAccount';
+import { CreateNetbirdAccountDto } from './dto/create-netbird-account.dto';
+import { createNetbirdAccount } from './helpers/createNetbirdAccount';
+import { refreshNetbirdAccount } from './helpers/refreshNetbirdAccount';
 import { createNginxProxyManagerAccount } from './helpers/createNginxProxyManagerAccount';
 import { refreshNginxProxyManagerAccount } from './helpers/refreshNginxProxyManagerAccount';
 import { CreateCoolifyAccountDto } from './dto/create-coolify-account.dto';
@@ -1005,6 +1008,28 @@ export class ConnectedAccountService {
       this.connectedAccountRepository,
     );
     return { ...status, version: account.appVersion };
+  }
+
+  /** O NetBird (cloud ou próprio) não corre num servidor do lab: fica numa casa, se ele quiser. */
+  async createNetbird(dto: CreateNetbirdAccountDto, userId: string) {
+    if (
+      dto.houseId &&
+      !(await this.connectedAccountRepository.ownsHouse(userId, dto.houseId))
+    )
+      throw new NotFoundException('Essa casa já não existe.');
+    await resolveRoomId(
+      { roomId: dto.roomId, houseId: dto.houseId ?? null, houseChanged: false },
+      (id) => this.connectedAccountRepository.findRoom(id),
+    );
+    return this.connectView(
+      await createNetbirdAccount(dto, userId, this.connectedAccountRepository),
+      {},
+    );
+  }
+
+  /** O NetBird agora: peers, grupos, políticas, rotas e redes, DNS e as definições (só lê). */
+  async netbirdStatus(id: string, userId: string) {
+    return refreshNetbirdAccount(id, userId, this.connectedAccountRepository);
   }
 
   async createClickHouse(dto: CreateClickHouseAccountDto, userId: string) {

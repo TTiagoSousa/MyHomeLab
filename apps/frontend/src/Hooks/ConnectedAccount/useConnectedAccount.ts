@@ -107,6 +107,14 @@ export interface CreateTplinkRouterAccountPayload extends AppLocationPayload {
   roomId?: string;
 }
 
+export interface CreateNetbirdAccountPayload {
+  displayName?: string;
+  baseUrl?: string;
+  token: string;
+  houseId?: string;
+  roomId?: string;
+}
+
 export interface CreateZigbeeDongleAccountPayload {
   displayName?: string;
   baseUrl: string;
@@ -465,6 +473,21 @@ export const useConnectedAccount = () => {
     }
   };
 
+  const createNetbirdAccount = async (data: CreateNetbirdAccountPayload) => {
+    setLoading(true);
+    try {
+      await http.post(End_Points.Connected_Account_Netbird_Endpoint(), data, { withCredentials: true });
+      setAlert({ open: true, message: i18n.t('addons:alerts.netbirdConnected'), type: 'success' });
+      return true;
+    } catch (error: any) {
+      const msg = error.response?.data?.message || error.message || i18n.t('common:errors.generic');
+      setAlert({ open: true, message: msg, type: 'error' });
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const createZigbeeDongleAccount = async (data: CreateZigbeeDongleAccountPayload) => {
     setLoading(true);
     try {
@@ -696,6 +719,7 @@ export const useConnectedAccount = () => {
     createNginxProxyManagerAccount,
     createTplinkRouterAccount,
     createZigbeeDongleAccount,
+    createNetbirdAccount,
     createCoolifyAccount,
     createPbsAccount,
     createDispatcharrAccount,

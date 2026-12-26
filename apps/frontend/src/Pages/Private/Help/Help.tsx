@@ -27,6 +27,7 @@ const TOPICS: Help_Topic[] = [
   { id: 'trek', page: '/MyHomeLab/Apps/Trek' },
   { id: 'homeAssistant', page: '/MyHomeLab/Apps/HomeAssistant' },
   { id: 'zigbeeDongle', page: '/MyHomeLab/Apps/ZigbeeDongle' },
+  { id: 'netbird', page: '/MyHomeLab/Apps/Netbird' },
   { id: 'adguard', page: '/MyHomeLab/Apps/AdGuard' },
   { id: 'openGym', page: '/MyHomeLab/Apps/OpenGym' },
   { id: 'gameTracker', page: '/MyHomeLab/Apps/GameTracker' },

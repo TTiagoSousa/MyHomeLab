@@ -1,14 +1,15 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
-import Toast, { type ToastKind } from '../components/Toast';
+import Toast, { type ToastAction, type ToastKind } from '../components/Toast';
 
 interface Notice {
   id: number;
   message: string;
   kind: ToastKind;
+  action?: ToastAction;
 }
 
 interface NoticeValue {
-  notify: (message: string, kind?: ToastKind) => void;
+  notify: (message: string, kind?: ToastKind, action?: ToastAction) => void;
 }
 
 const NoticeContext = createContext<NoticeValue | null>(null);
@@ -16,12 +17,19 @@ const NoticeContext = createContext<NoticeValue | null>(null);
 export const NoticeProvider = ({ children }: { children: ReactNode }) => {
   const [notice, setNotice] = useState<Notice | null>(null);
 
-  const notify = (message: string, kind: ToastKind = 'info') => setNotice({ id: Date.now(), message, kind });
+  const notify = (message: string, kind: ToastKind = 'info', action?: ToastAction) =>
+    setNotice({ id: Date.now(), message, kind, action });
 
   return (
     <NoticeContext.Provider value={{ notify }}>
       {children}
-      <Toast key={notice?.id} message={notice?.message ?? null} kind={notice?.kind ?? 'info'} onHide={() => setNotice(null)} />
+      <Toast
+        key={notice?.id}
+        message={notice?.message ?? null}
+        kind={notice?.kind ?? 'info'}
+        action={notice?.action}
+        onHide={() => setNotice(null)}
+      />
     </NoticeContext.Provider>
   );
 };

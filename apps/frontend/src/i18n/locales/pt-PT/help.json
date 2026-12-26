@@ -239,6 +239,17 @@
       ],
       "goTo": "Ir para Apps ligadas"
     },
+    "netbird": {
+      "title": "NetBird (VPN)",
+      "summary": "Os peers da VPN, os grupos, as políticas e as rotas; o agente muda com a tua aprovação.",
+      "steps": [
+        "No NetBird, em Team → Service Users, cria um utilizador de serviço (admin para o agente poder mudar coisas, ou só leitura) e gera um token.",
+        "No MyHomeLab, em Apps ligadas → NetBird → Ligar NetBird, deixa o endereço da cloud (https://api.netbird.io) ou põe o do teu NetBird, e cola o token. A app testa a ligação antes de gravar.",
+        "Na página vês os peers (ligados ou não), os grupos, as políticas, as redes e rotas e as definições.",
+        "Pede ao Jarvis para ver ou mudar o NetBird: cada mudança aparece num cartão com o que vai mudar e só avança com o teu sim.",
+        "Nos Workflows, o modelo «Peer em baixo no NetBird» avisa quando um aparelho fica desligado."
+      ]
+    },
     "adguard": {
       "title": "AdGuard",
       "summary": "O DNS da rede: os agentes veem os pedidos, bloqueiam ou permitem domínios e mexem nas listas; aviso de versão nova.",

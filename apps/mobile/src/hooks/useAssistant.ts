@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../api/client';
 import * as api from '../api/endpoints';
 import { chatErrorText, isCutOff } from '../api/errorText';
-import type { ChatEntry, ChatFile, ChatStep } from '../api/types';
+import type { ChatEntry, ChatFile, ChatStep, OutgoingChatFile } from '../api/types';
 import { useNotice } from '../context/NoticeContext';
 import { uuid } from '../utils/uuid';
 import { awaitReply } from './awaitReply';
@@ -17,7 +17,15 @@ export interface ChatMessage {
   steps?: ChatStep[];
 }
 
-const userMessage = (text: string): ChatMessage => ({ id: uuid(), role: 'user', text });
+const localFiles = (files: OutgoingChatFile[]): ChatFile[] =>
+  files.map((file) => ({ id: '', name: file.name, mimeType: file.mimeType, size: file.size }));
+
+const userMessage = (text: string, files: OutgoingChatFile[] = []): ChatMessage => ({
+  id: uuid(),
+  role: 'user',
+  text,
+  files: files.length ? localFiles(files) : undefined,
+});
 
 const toMessage = (entry: ChatEntry): ChatMessage => ({
   id: entry.id,
@@ -39,15 +47,15 @@ export const useAssistant = (conversationId: string | null, onConversation: (id:
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(false);
   const [watching, setWatching] = useState<string | null>(null);
-  const [unsent, setUnsent] = useState<{ text: string; key: string } | null>(null);
+  const [unsent, setUnsent] = useState<{ text: string; key: string; files?: OutgoingChatFile[] } | null>(null);
   const { notify } = useNotice();
 
   const busy = loading || (conversationId !== null && watching === conversationId);
   const busyRef = useRef(busy);
   busyRef.current = busy;
 
-  const keepUnsent = (text: string) => {
-    if (text.trim()) setUnsent({ text, key: uuid() });
+  const keepUnsent = (text: string, files: OutgoingChatFile[] = []) => {
+    if (text.trim() || files.length) setUnsent({ text, key: uuid(), files });
   };
 
   const setMessages = (update: (previous: ChatMessage[]) => ChatMessage[]) =>
@@ -151,33 +159,33 @@ export const useAssistant = (conversationId: string | null, onConversation: (id:
     }
   };
 
-  const sendMessage = async (text: string) => {
-    if (!text.trim()) return;
+  const sendMessage = async (text: string, files: OutgoingChatFile[] = []) => {
+    if (!text.trim() && !files.length) return;
     if (busy) {
-      sendDuringTurn(text);
+      if (!files.length) sendDuringTurn(text);
       return;
     }
 
-    setMessages((previous) => [...previous, userMessage(text)]);
+    setMessages((previous) => [...previous, userMessage(text, files)]);
     setLoading(true);
     const askedAt = Date.now();
 
     let target = conversationId;
     if (!target) {
       try {
-        target = (await api.createConversation(text.trim())).id;
+        target = (await api.createConversation(text.trim() || files.map((file) => file.name).join(', '))).id;
       } catch (error) {
         setLoading(false);
         showError(error);
         setMessages(() => []);
-        keepUnsent(text);
+        keepUnsent(text, files);
         return;
       }
     }
     const targetId = target;
     const requestId = uuid();
     const request = api
-      .sendChat(targetId, requestId, text)
+      .sendChat(targetId, requestId, text, files)
       .catch((error) => (isCutOff(error) ? awaitReply(targetId, text, askedAt) : Promise.reject(error)));
     startPendingAsk(requestId, targetId, text, request);
     if (targetId !== conversationId) onConversation(targetId);

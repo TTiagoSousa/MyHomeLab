@@ -46,6 +46,8 @@ export const TplinkRouterAccounts = lazy(() => import('../Pages/Private/Apps/Tpl
 export const TplinkRouterAccount = lazy(() => import('../Pages/Private/Apps/Tplink_Router_Account'));
 export const ZigbeeDongleAccounts = lazy(() => import('../Pages/Private/Apps/Zigbee_Dongle_Accounts'));
 export const ZigbeeDongleAccount = lazy(() => import('../Pages/Private/Apps/Zigbee_Dongle_Account'));
+export const NetbirdAccounts = lazy(() => import('../Pages/Private/Apps/Netbird_Accounts'));
+export const NetbirdAccount = lazy(() => import('../Pages/Private/Apps/Netbird_Account'));
 export const CoolifyAccounts = lazy(() => import('../Pages/Private/Apps/Coolify_Accounts'));
 export const CoolifyAccount = lazy(() => import('../Pages/Private/Apps/Coolify_Account'));
 export const PbsAccounts = lazy(() => import('../Pages/Private/Apps/Pbs_Accounts'));

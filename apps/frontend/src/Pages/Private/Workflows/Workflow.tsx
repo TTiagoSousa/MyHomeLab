@@ -304,6 +304,8 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
         return t(`giteaMirrorOps.${configString(config, 'operation') || 'status.get'}`);
       case 'zigbeedongle':
         return t(`zigbeeDongleOps.${configString(config, 'operation') || 'status.get'}`);
+      case 'netbird':
+        return t(`netbirdOps.${configString(config, 'operation') || 'status.get'}`);
       case 'github':
         return `${t(`githubOps.${configString(config, 'operation') || 'issues.list'}`)}${configString(config, 'repo') ? ` · ${configString(config, 'repo')}` : ''}`;
       case 'proxmox':

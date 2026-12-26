@@ -1,0 +1,4 @@
+-- O Engenheiro de Infraestrutura recebe as ferramentas do NetBird (VPN): ler é livre; mudar peers, grupos, políticas, rotas, DNS, chaves e definições pede sempre o sim dele num cartão do chat.
+UPDATE "Agent"
+SET "tools" = "tools" || ARRAY['netbird_overview', 'netbird_peers', 'netbird_groups', 'netbird_policies', 'netbird_routes', 'netbird_dns', 'netbird_setup_keys', 'netbird_events', 'netbird_peer_update', 'netbird_peer_delete', 'netbird_group_save', 'netbird_group_delete', 'netbird_policy_save', 'netbird_policy_toggle', 'netbird_policy_delete', 'netbird_route_save', 'netbird_network_save', 'netbird_route_toggle', 'netbird_dns_update', 'netbird_setup_key_create', 'netbird_setup_key_revoke', 'netbird_settings_update']::TEXT[], "updatedAt" = NOW()
+WHERE "template" = 'infra' AND NOT ('netbird_overview' = ANY("tools"));

@@ -1,0 +1,96 @@
+@use '../../../Styles/Mixins.scss' as Mixin;
+@use '../../../Styles/Breakpoints.scss' as Breakpoint;
+
+.Netbird{
+  .Netbird_Sections{
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .Netbird_Boxes{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .Netbird_Box{
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--hud-line);
+    border-radius: var(--ctrl-radius);
+  }
+
+  .Netbird_Box_Title{
+    @include Mixin.Hud_Label(9.5px);
+    color: var(--text-soft);
+  }
+
+  .Netbird_Table_Wrap{
+    overflow-x: auto;
+  }
+
+  .Netbird_Table{
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+
+    th{
+      padding: 6px 10px 6px 0;
+      text-align: left;
+      font-weight: 500;
+      color: var(--text-soft);
+      white-space: nowrap;
+    }
+
+    td{
+      padding: 7px 10px 7px 0;
+      border-top: 1px solid var(--hud-line);
+      white-space: nowrap;
+    }
+
+    .Apps_chip{ margin-left: 6px; }
+  }
+
+  .Netbird_Dot{
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 8px;
+    border-radius: 50%;
+    vertical-align: middle;
+
+    &.on{ background: var(--stat-positive); }
+    &.off{ background: var(--text-soft); opacity: 0.6; }
+  }
+
+  .Netbird_Peer_Name{ font-weight: 500; }
+
+  .Netbird_List{
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li{
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      min-width: 0;
+    }
+  }
+
+  .Netbird_Soft{
+    flex: 0 0 auto;
+    color: var(--text-soft);
+  }
+
+  @media (max-width: Breakpoint.$tablet){
+    .Netbird_Boxes{ grid-template-columns: minmax(0, 1fr); }
+  }
+}

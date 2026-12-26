@@ -13,6 +13,7 @@ import { nginxOperation } from './nginxCatalog';
 import { pbsOperation } from './pbsCatalog';
 import { frigateOperation } from './frigateCatalog';
 import { zigbeeDongleOperation } from './zigbeeDongleCatalog';
+import { netbirdOperation } from './netbirdCatalog';
 import { jellyfinOperation } from './jellyfinCatalog';
 import { giteaMirrorOperation } from './giteaMirrorCatalog';
 import { GITHUB_TRIGGER_OUTPUTS, githubOperation } from './githubCatalog';
@@ -67,6 +68,7 @@ export const NODE_KIND: Record<string, NodeKind> = {
   giteamirror: 'app',
   github: 'app',
   zigbeedongle: 'app',
+  netbird: 'app',
   ping: 'homelab',
   doc: 'homelab',
   update: 'homelab',
@@ -384,6 +386,8 @@ export const nodeOutputs = (node: Pick<WorkflowNode, 'type' | 'config'>): string
       return [...githubOperation(node.config.operation).outputs];
     case 'zigbeedongle':
       return [...zigbeeDongleOperation(node.config.operation).outputs];
+    case 'netbird':
+      return [...netbirdOperation(node.config.operation).outputs];
     case 'doc':
       return ['docId', 'title'];
     case 'update':
@@ -415,6 +419,7 @@ export const isWriteNode = (node: Pick<WorkflowNode, 'type' | 'config'>) =>
   (node.type === 'giteamirror' && giteaMirrorOperation(node.config.operation).write) ||
   (node.type === 'github' && githubOperation(node.config.operation).write) ||
   (node.type === 'zigbeedongle' && zigbeeDongleOperation(node.config.operation).write) ||
+  (node.type === 'netbird' && netbirdOperation(node.config.operation).write) ||
   (node.type === 'ping' && (node.config.notify !== false || node.config.todo !== false)) ||
   (node.type === 'update' && node.config.operation !== 'update.hasMore') ||
   (node.type === 'calendar' && node.config.operation !== 'events.list') ||
@@ -463,6 +468,7 @@ const ID_BASE: Record<string, string> = {
   giteamirror: 'giteaMirror',
   github: 'github',
   zigbeedongle: 'dongle',
+  netbird: 'netbird',
   ping: 'ping',
 };
 

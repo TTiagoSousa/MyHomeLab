@@ -16,6 +16,12 @@ export const addDays = (dayKey: string, days: number) => {
 
 export const todayKey = () => localDayKey(new Date());
 
+export const timeZoneOffset = (date: Date) => {
+  const minutes = -date.getTimezoneOffset();
+  const absolute = Math.abs(minutes);
+  return `${minutes < 0 ? '-' : '+'}${pad(Math.floor(absolute / 60))}${pad(absolute % 60)}`;
+};
+
 export const dayStartIso = (dayKey: string) => dayDate(dayKey).toISOString();
 
 export const weekStart = (dayKey: string) => addDays(dayKey, -((dayDate(dayKey).getDay() + 6) % 7));

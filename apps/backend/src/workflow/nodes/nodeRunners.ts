@@ -24,6 +24,7 @@ import { runJellyfin } from './runJellyfin';
 import { runGiteaMirror } from './runGiteaMirror';
 import { runGithub } from './runGithub';
 import { runZigbeeDongle } from './runZigbeeDongle';
+import { runNetbird } from './runNetbird';
 import { runGameTracker } from './runGameTracker';
 import { runImmich } from './runImmich';
 import { runStirling } from './runStirling';
@@ -76,6 +77,7 @@ export const NODE_RUNNERS: Record<NodeType, NodeRunner> = {
   giteamirror: runGiteaMirror,
   github: runGithub,
   zigbeedongle: runZigbeeDongle,
+  netbird: runNetbird,
   ping: runPing,
   doc: runDoc,
   update: runUpdate,

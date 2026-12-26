@@ -460,6 +460,15 @@ and spaces, so `{{set.Ação}}` reads the `Acao` that **Set values** writes.
   The **Ping do dongle Zigbee** template (`zigbee-dongle-ping`) pings every dongle every 10 minutes
   (Ping in `apps` mode, `providers: ['ZIGBEE_DONGLE']`; notification when down, closed when back),
   then reads its status and notifies when Home Assistant is not connected (`haDown`).
+- `netbird` (`nodes/runNetbird.ts`, operations in `netbirdOperations.ts`, no AI, read-only,
+  permission area `netbird`): the connected NetBird (`accountId`; empty when only one is
+  connected), read through `refreshNetbirdAccount`. `status.get` gives peer counts (online,
+  offline, `offlinePeers`), groups, policies, routes, networks and the peers with an expired login
+  or awaiting approval; `peers.list` lists peers (`filter`: all, online or offline; `groups`: comma
+  separated group names, empty = all); `peers.check` opens one `SERVICE_DOWN` notification per
+  offline peer (subject `netbird-peer:<account>:<peer>`, never repeated) and resolves those of peers
+  that are back. Nothing changes in NetBird from a workflow: changes are Jarvis's, with approval.
+  The **Peer em baixo no NetBird** template (`netbird-peer-down`) runs `peers.check` every 10 minutes.
 - `gametracker` (`nodes/runGameTracker.ts`, operations in `gametrackerOperations.ts`, no AI): the
   connected GamesTracker (`accountId`; empty when only one is connected), with the stored token.
   `status.get` (the version from `/api/health`, the token's user, whether it is an admin and the

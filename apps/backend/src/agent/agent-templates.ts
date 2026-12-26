@@ -129,6 +129,7 @@ const TEMPLATES: AgentTemplate[] = [
         'forgejo',
         'giteaMirror',
         'github',
+        'netbird',
         'infisical',
         'vaultwarden',
         'postgres',

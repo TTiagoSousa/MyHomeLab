@@ -40,6 +40,7 @@ import { buildClickHouseTools } from './clickhouse-tools';
 import { buildNginxProxyManagerTools } from './nginx-proxy-manager-tools';
 import { buildTplinkRouterTools } from './tplink-router-tools';
 import { buildZigbeeDongleTools } from './zigbee-dongle-tools';
+import { buildNetbirdTools } from './netbird-tools';
 import { buildCoolifyTools } from './coolify-tools';
 import { buildDispatcharrTools } from './dispatcharr-tools';
 import { buildJellyfinTools } from './jellyfin-tools';
@@ -85,6 +86,7 @@ const TOOL_SETS: Record<
   nginxProxyManager: buildNginxProxyManagerTools,
   tplinkRouter: buildTplinkRouterTools,
   zigbeeDongle: buildZigbeeDongleTools,
+  netbird: buildNetbirdTools,
   coolify: buildCoolifyTools,
   dispatcharr: buildDispatcharrTools,
   jellyfin: buildJellyfinTools,

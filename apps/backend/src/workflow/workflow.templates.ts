@@ -1200,6 +1200,31 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
       { from: 'semHa', port: 'sim', to: 'avisar' },
     ],
   },
+  {
+    key: 'netbird-peer-down',
+    name: 'Peer em baixo no NetBird',
+    description:
+      'De 10 em 10 minutos vê os peers do NetBird (todos, ou só os dos grupos que puseres no passo): cada peer que fique desligado abre um aviso «em baixo», que fecha sozinho quando ele volta. Só lê: nada muda no NetBird.',
+    nodes: [
+      {
+        id: 'quando',
+        x: 0,
+        y: 0,
+        type: 'trigger',
+        name: 'De 10 em 10 minutos',
+        config: { mode: 'interval', everyMinutes: 10 },
+      },
+      {
+        id: 'peers',
+        x: 300,
+        y: 0,
+        type: 'netbird',
+        name: 'Peers em baixo',
+        config: { operation: 'peers.check', accountId: '', groups: '' },
+      },
+    ],
+    edges: [{ from: 'quando', to: 'peers' }],
+  },
 ];
 
 /**

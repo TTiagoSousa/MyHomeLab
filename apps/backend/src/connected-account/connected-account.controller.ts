@@ -49,6 +49,7 @@ import { CreateAdguardAccountDto } from './dto/create-adguard-account.dto';
 import { CreateTplinkRouterAccountDto } from './dto/create-tplink-router-account.dto';
 import { TplinkRouterActionDto } from './dto/tplink-router-action.dto';
 import { CreateZigbeeDongleAccountDto } from './dto/create-zigbee-dongle-account.dto';
+import { CreateNetbirdAccountDto } from './dto/create-netbird-account.dto';
 import { SetAdguardSettingsDto } from './dto/set-adguard-settings.dto';
 import { googleKind } from './google/google-oauth.client';
 import {
@@ -586,6 +587,25 @@ export class ConnectedAccountController {
     @Req() req: Request & { user: JwtPayload },
   ) {
     return this.connectedAccountService.zigbeeDongleStatus(id, req.user.id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('netbird')
+  connectNetbird(
+    @Body() dto: CreateNetbirdAccountDto,
+    @Req() req: Request & { user: JwtPayload },
+  ) {
+    return this.connectedAccountService.createNetbird(dto, req.user.id);
+  }
+
+  /** O NetBird agora (só lê): peers, grupos, políticas, rotas e redes, DNS e as definições da conta. */
+  @UseGuards(JwtAuthGuard)
+  @Get(':id/netbird-status')
+  netbirdStatus(
+    @Param('id') id: string,
+    @Req() req: Request & { user: JwtPayload },
+  ) {
+    return this.connectedAccountService.netbirdStatus(id, req.user.id);
   }
 
   @UseGuards(JwtAuthGuard)

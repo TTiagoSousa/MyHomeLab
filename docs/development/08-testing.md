@@ -17,6 +17,8 @@ Tests sit **next to the code** they cover, for example:
 - `docs/doc-templates.spec.ts`
 - `auth/strategies/jwt.strategy.spec.ts`, `auth/helpers/loginThrottle.spec.ts`
 - `connected-account/helpers/toAccountView.spec.ts`
+- `quick-shortcut/helpers/quickShortcut.spec.ts` (defaults, today's numbers, config checks, create/edit/delete/reorder)
+- `assistant/tools/healthLogTools.spec.ts` (`health_log`: a weigh-in with the whole body composition, tape measurements)
 
 Run them:
 

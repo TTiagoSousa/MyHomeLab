@@ -49,6 +49,7 @@ import { FRIGATE_GROUPS, FRIGATE_OPERATIONS, frigateOperation } from './frigateC
 import { JELLYFIN_GROUPS, JELLYFIN_OPERATIONS, jellyfinOperation } from './jellyfinCatalog';
 import { GITEA_MIRROR_GROUPS, GITEA_MIRROR_OPERATIONS, giteaMirrorOperation } from './giteaMirrorCatalog';
 import { ZIGBEE_DONGLE_GROUPS, ZIGBEE_DONGLE_OPERATIONS, zigbeeDongleOperation } from './zigbeeDongleCatalog';
+import { NETBIRD_GROUPS, NETBIRD_OPERATIONS, netbirdOperation } from './netbirdCatalog';
 import { APP_KINDS, type App_Kind } from '../Apps/appsCatalog';
 import { GITHUB_GROUPS, GITHUB_OPERATIONS, GITHUB_RUN_STATUSES, GITHUB_STATES, githubLimit, githubOperation } from './githubCatalog';
 import { COOLIFY_GROUPS, COOLIFY_OPERATIONS, coolifyOperation } from './coolifyCatalog';
@@ -703,6 +704,44 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
     );
   };
 
+  const renderNetbird = () => {
+    const operation = netbirdOperation(config.operation);
+    const accounts = options.apps.filter((app) => app.provider === 'NETBIRD');
+    return (
+      <>
+        <Field label={t('panel.gmail.operation')}>
+          <Global_Dropdown
+            value={operation.op}
+            onChange={(value) => set({ operation: value })}
+            options={NETBIRD_GROUPS.flatMap((group) => NETBIRD_OPERATIONS.filter((item) => item.group === group).map((item) => ({ value: item.op, label: `${t(`netbirdGroups.${group}`)} · ${t(`netbirdOps.${item.op}`)}` })))}
+          />
+        </Field>
+        <p className='Workflow_Panel_Hint'>{t(`panel.netbird.hints.${operation.op}`)}</p>
+        <Field label={t('panel.netbird.account')} hint={t('panel.netbird.accountHint')}>
+          <Global_Dropdown value={text('accountId')} onChange={(accountId) => set({ accountId })} options={[{ value: '', label: t('panel.netbird.onlyOne') }, ...accounts.map((app) => ({ value: app.id, label: app.label }))]} />
+        </Field>
+        {operation.op === 'peers.list' && (
+          <Field label={t('panel.netbird.filter')}>
+            <Global_Dropdown
+              value={text('filter') || 'all'}
+              onChange={(filter) => set({ filter })}
+              options={[
+                { value: 'all', label: t('panel.netbird.filterAll') },
+                { value: 'online', label: t('panel.netbird.filterOnline') },
+                { value: 'offline', label: t('panel.netbird.filterOffline') },
+              ]}
+            />
+          </Field>
+        )}
+        {operation.op !== 'status.get' && (
+          <Field label={t('panel.netbird.groups')} hint={t('panel.netbird.groupsHint')}>
+            <Global_Input value={text('groups')} onChange={(event) => set({ groups: event.target.value })} />
+          </Field>
+        )}
+      </>
+    );
+  };
+
   const renderZigbeeDongle = () => {
     const operation = zigbeeDongleOperation(config.operation);
     const accounts = options.apps.filter((app) => app.provider === 'ZIGBEE_DONGLE');
@@ -1311,6 +1350,8 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
         return renderGithub();
       case 'zigbeedongle':
         return renderZigbeeDongle();
+      case 'netbird':
+        return renderNetbird();
       case 'ping':
         return renderPing();
       case 'doc':

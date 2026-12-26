@@ -24,6 +24,21 @@ export const ALWAYS_ASK = new Set([
   'vaultwarden_delete_user',
   'postgres_execute',
   'clickhouse_execute',
+  // O NetBird (a VPN): cada mudança pede o sim, também no modo Auto.
+  'netbird_peer_update',
+  'netbird_peer_delete',
+  'netbird_group_save',
+  'netbird_group_delete',
+  'netbird_policy_save',
+  'netbird_policy_toggle',
+  'netbird_policy_delete',
+  'netbird_route_save',
+  'netbird_network_save',
+  'netbird_route_toggle',
+  'netbird_dns_update',
+  'netbird_setup_key_create',
+  'netbird_setup_key_revoke',
+  'netbird_settings_update',
 ]);
 
 /** Encadeamentos, redireções e substituições: um comando assim pede sempre. */

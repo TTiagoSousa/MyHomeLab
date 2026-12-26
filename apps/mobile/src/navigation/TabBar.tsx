@@ -10,7 +10,7 @@ const TAB_ICONS: Record<BarTab, IconName> = {
   chat: 'chat',
   conversations: 'history',
   mail: 'mail',
-  shortcutTwo: 'bolt',
+  shortcuts: 'bolt',
 };
 
 const TabBar = () => {

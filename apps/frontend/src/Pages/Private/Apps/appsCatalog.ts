@@ -34,6 +34,7 @@ export const APP_KINDS: Record<App_Kind, App_Kind_Info> = {
   NGINX_PROXY_MANAGER: { icon: Icon.NginxProxyManager, titleKey: 'apps.nginxProxyManager.title', listPath: '/MyHomeLab/Apps/NginxProxyManager', hosting: 'selfHosted' },
   TPLINK_ROUTER: { icon: Icon.TplinkRouter, titleKey: 'apps.tplinkRouter.title', listPath: '/MyHomeLab/Apps/TplinkRouter', hosting: 'selfHosted' },
   ZIGBEE_DONGLE: { icon: Icon.ZigbeeDongle, titleKey: 'apps.zigbeeDongle.title', listPath: '/MyHomeLab/Apps/ZigbeeDongle', hosting: 'selfHosted' },
+  NETBIRD: { icon: Icon.Netbird, titleKey: 'apps.netbird.title', listPath: '/MyHomeLab/Apps/Netbird', hosting: 'both' },
   COOLIFY: { icon: Icon.Coolify, titleKey: 'apps.coolify.title', listPath: '/MyHomeLab/Apps/Coolify', hosting: 'selfHosted' },
   PBS: { icon: Icon.Pbs, titleKey: 'apps.pbs.title', listPath: '/MyHomeLab/Apps/PBS', hosting: 'selfHosted' },
   FRIGATE: { icon: Icon.Frigate, titleKey: 'apps.frigate.title', listPath: '/MyHomeLab/Apps/Frigate', hosting: 'selfHosted' },

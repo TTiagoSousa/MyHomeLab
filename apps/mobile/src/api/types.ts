@@ -42,6 +42,13 @@ export interface ChatFile {
   size: number;
 }
 
+export interface OutgoingChatFile {
+  uri: string;
+  name: string;
+  mimeType: string;
+  size: number;
+}
+
 export interface ChatEntry {
   id: string;
   role: 'user' | 'assistant';

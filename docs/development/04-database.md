@@ -18,6 +18,7 @@ PostgreSQL, accessed through **Prisma 7**. The schema is the single source of tr
 | Personal tasks | `TodoList`, `Todo`, `TodoSyncSetting`, `TodoSyncGroup`, `TodoSyncLink`, `TodoSyncItem` |
 | Infrastructure | `House` (a place; `ServerConnection.houseId` and `ConnectedAccount.houseId`, set to null when it is deleted), `HouseRoom` (a room of a house, deleted with it; `ServerConnection.roomId` and `ConnectedAccount.roomId`, set to null when the room is deleted), `StructureDiagram` (one per house, deleted with it: the structure diagram's `nodes` and `edges` as JSON, `generatedAt`), `PingResult` (the last result of each target of a workflow's Ping step, unique per workflow, node and key, deleted with the workflow; the structure diagram reads its state from here), `ServerConnection`, `ServerCommand`, `ServiceMonitor`, `DiskReading`, `Notification` |
 | Health | sleep, heart, steps, workouts, labs, medication, nutrition, body, wellbeing, medical records… |
+| App shortcuts | `QuickShortcut` (the Android app's quick-log shortcuts: `kind` `QuickShortcutKind` INTAKE · WATER · WEIGHT · MOOD, optional `label`, `icon`, `config` JSON, `position`) — migration `20261226014045_quick_shortcuts` |
 
 Almost every row has a `userId`: data is per user. Secrets (tokens, passwords) are stored
 encrypted with `TOKEN_ENCRYPTION_KEY` and only decrypted inside repositories.

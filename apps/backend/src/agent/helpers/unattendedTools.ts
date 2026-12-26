@@ -2,6 +2,7 @@ import { classifyCommand } from 'src/server-connection/helpers/commandSafety';
 import { userIsSpeaking } from './userIsSpeaking';
 import { workflowNodeEffects } from './workflowNodeEffects';
 import { redactSecrets } from 'src/agent-activity/helpers/redactSecrets';
+import { netbirdCardSummary } from './netbirdCardSummary';
 
 /**
  * Sem ele a ver (um disparo, um estudo, uma instalação, um workflow), o prompt não chega
@@ -36,6 +37,10 @@ const NEVER = new Set([
   'ha_delete_config',
   'gametracker_remove_game',
   'opengym_delete_routine',
+  'netbird_peer_delete',
+  'netbird_group_delete',
+  'netbird_policy_delete',
+  'netbird_setup_key_revoke',
 ]);
 
 /** Um disparo: comentar, perguntar, registar, propor, abrir uma atualização (só fica em Espera por estudo), pô-la no topo da coluna, preparar um rascunho. */
@@ -214,6 +219,18 @@ const CHAT_CARD = new Set([
   // Correr um workflow, ligá-lo ou criá-lo de um modelo: os passos correm sem ele a ver.
   'workflow_run',
   'workflow_create_from_template',
+  // O NetBird (a VPN): uma política, uma rota, um DNS ou um grupo errado pode cortar o
+  // acesso ao próprio MyHomeLab. Tudo o que muda lá passa por um cartão.
+  'netbird_peer_update',
+  'netbird_group_save',
+  'netbird_policy_save',
+  'netbird_policy_toggle',
+  'netbird_route_save',
+  'netbird_network_save',
+  'netbird_route_toggle',
+  'netbird_dns_update',
+  'netbird_setup_key_create',
+  'netbird_settings_update',
 ]);
 
 type Fields = Record<string, unknown>;
@@ -335,6 +352,9 @@ const SHOWN_FIELDS = [
 
 /** O pedido numa linha, para o cartão. */
 export function toolCallSummary(toolName: string, input: unknown): string {
+  // O NetBird diz por extenso o que muda (uma regra errada corta o acesso pela VPN).
+  const netbird = netbirdCardSummary(toolName, input);
+  if (netbird) return netbird;
   const fields = (input ?? {}) as Record<string, unknown>;
   const shown = SHOWN_FIELDS.filter(
     (field) => fields[field] !== undefined && fields[field] !== '',

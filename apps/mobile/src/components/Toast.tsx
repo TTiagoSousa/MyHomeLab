@@ -1,19 +1,27 @@
 import { useEffect, useRef } from 'react';
-import { Animated, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '../theme/useColors';
 
 export type ToastKind = 'info' | 'success' | 'error';
 
+export interface ToastAction {
+  label: string;
+  onPress: () => void;
+}
+
 interface ToastProps {
   message: string | null;
   kind: ToastKind;
+  action?: ToastAction;
   onHide: () => void;
 }
 
 const VISIBLE_MS = { info: 2200, success: 2200, error: 4500 };
 
-const Toast = ({ message, kind, onHide }: ToastProps) => {
+const ACTION_VISIBLE_MS = 5000;
+
+const Toast = ({ message, kind, action, onHide }: ToastProps) => {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const opacity = useRef(new Animated.Value(0)).current;
@@ -24,7 +32,7 @@ const Toast = ({ message, kind, onHide }: ToastProps) => {
     Animated.timing(opacity, { toValue: 1, duration: 150, useNativeDriver: true }).start();
     const timer = setTimeout(() => {
       Animated.timing(opacity, { toValue: 0, duration: 200, useNativeDriver: true }).start(() => onHide());
-    }, VISIBLE_MS[kind]);
+    }, action ? ACTION_VISIBLE_MS : VISIBLE_MS[kind]);
     return () => clearTimeout(timer);
   }, [message]);
 
@@ -32,9 +40,14 @@ const Toast = ({ message, kind, onHide }: ToastProps) => {
 
   const marker = kind === 'error' ? colors.danger : kind === 'success' ? colors.positive : colors.accent;
 
+  const pressAction = () => {
+    action?.onPress();
+    onHide();
+  };
+
   return (
     <Animated.View
-      pointerEvents='none'
+      pointerEvents={action ? 'box-none' : 'none'}
       style={[
         styles.toast,
         { bottom: insets.bottom + 88, backgroundColor: colors.surface, borderColor: colors.borderStrong, opacity },
@@ -42,6 +55,11 @@ const Toast = ({ message, kind, onHide }: ToastProps) => {
     >
       <View style={[styles.marker, { backgroundColor: marker }]} />
       <Text style={[styles.text, { color: colors.text }]}>{message}</Text>
+      {action ? (
+        <Pressable accessibilityRole='button' onPress={pressAction} hitSlop={8} style={styles.action}>
+          <Text style={[styles.actionText, { color: colors.accent }]}>{action.label}</Text>
+        </Pressable>
+      ) : null}
     </Animated.View>
   );
 };
@@ -62,6 +80,8 @@ const styles = StyleSheet.create({
   },
   marker: { width: 3, alignSelf: 'stretch', borderRadius: 2 },
   text: { flex: 1, fontSize: 14, lineHeight: 20 },
+  action: { paddingHorizontal: 4, paddingVertical: 2 },
+  actionText: { fontSize: 14, fontWeight: '600' },
 });
 
 export default Toast;

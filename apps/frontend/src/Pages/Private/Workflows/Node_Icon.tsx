@@ -78,6 +78,8 @@ const Node_Icon = ({ node, agentColor, agentName }: Node_Icon_Props) => {
         return <Icon.Github />;
       case 'zigbeedongle':
         return <Icon.ZigbeeDongle />;
+      case 'netbird':
+        return <Icon.Netbird />;
       case 'doc':
         return <Icon.Doc />;
       case 'update':

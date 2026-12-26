@@ -156,7 +156,7 @@ const AssistantScreen = () => {
           mode={mode}
           rulesCount={allow.length}
           unsent={unsent}
-          onSend={(text) => void sendMessage(text)}
+          onSend={(text, files) => void sendMessage(text, files)}
           onStop={() => void stopTurn()}
           onMode={(option) => void setMode(option)}
           onForgetRules={() => void forgetRules()}

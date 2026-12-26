@@ -7,6 +7,7 @@ import { forgejoOperation } from './forgejoOperations';
 import { dispatcharrOperation } from './dispatcharrOperations';
 import { frigateOperation } from './frigateOperations';
 import { zigbeeDongleOperation } from './zigbeeDongleOperations';
+import { netbirdOperation } from './netbirdOperations';
 import { jellyfinOperation } from './jellyfinOperations';
 import { giteaMirrorOperation } from './giteaMirrorOperations';
 import { githubOperation } from './githubOperations';
@@ -63,6 +64,7 @@ export const NODE_TYPES = [
   'giteamirror',
   'github',
   'zigbeedongle',
+  'netbird',
   'ping',
   'doc',
   'update',
@@ -430,6 +432,8 @@ export function isWriteNode(node: Pick<WorkflowNode, 'type' | 'config'>) {
     return githubOperation(node.config.operation)?.write !== false;
   if (node.type === 'zigbeedongle')
     return zigbeeDongleOperation(node.config.operation)?.write !== false;
+  if (node.type === 'netbird')
+    return netbirdOperation(node.config.operation)?.write !== false;
   if (node.type === 'ping')
     return node.config.notify !== false || node.config.todo !== false;
   if (node.type === 'gametracker')
@@ -494,6 +498,7 @@ export const NODE_LABELS: Record<NodeType, string> = {
   giteamirror: 'Gitea Mirror',
   github: 'GitHub',
   zigbeedongle: 'SONOFF Dongle',
+  netbird: 'NetBird',
   ping: 'Ping',
   doc: 'Escrever registo',
   update: 'Atualização',

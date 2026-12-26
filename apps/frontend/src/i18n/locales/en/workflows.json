@@ -1256,6 +1256,22 @@
       "accountHint": "The SONOFF Dongle connected in Connected apps.",
       "onlyOne": "The only one connected"
     },
+    "netbird": {
+      "hints": {
+        "status.get": "How many peers there are, online and offline, the groups, the active policies, the routes and the peers with an expired login or awaiting approval.",
+        "peers.list": "The list of peers (all, online only or offline only), with IP, system, version, last seen and groups.",
+        "peers.check": "Opens a \"down\" notice for each offline peer (without repeating) and closes those of peers that came back. Only reads NetBird."
+      },
+      "account": "NetBird",
+      "accountHint": "The NetBird connected in Connected apps.",
+      "onlyOne": "The only one connected",
+      "filter": "Peers",
+      "filterAll": "All",
+      "filterOnline": "Online only",
+      "filterOffline": "Offline only",
+      "groups": "Groups",
+      "groupsHint": "NetBird group names separated by commas. Empty = all peers."
+    },
     "gametracker": {
       "hints": {
         "status.get": "The GamesTracker version, the token's account (and whether it is an admin) and how many games are on the shelf.",
@@ -1521,6 +1537,7 @@
       "giteaMirrorWrite": "Opens the Gitea Mirror update for study",
       "githubRead": "Reads from GitHub, changes nothing",
       "zigbeeDongleRead": "Reads the Zigbee dongle without changing anything",
+      "netbirdRead": "Reads NetBird without changing anything",
       "githubWrite": "Creates, comments, closes or reopens on GitHub",
       "gametrackerRead": "Reads from GamesTracker, without changing anything",
       "immichRead": "Reads from Immich, without changing anything",
@@ -1551,6 +1568,7 @@
     "giteaMirrorHint": "{{count}} actions: status, version, updates…",
     "githubHint": "{{count}} actions: issues, pull requests, Actions…",
     "zigbeeDongleHint": "{{count}} actions: status, Home Assistant connected, versions…",
+    "netbirdHint": "{{count}} actions: status, peers, peers down",
     "gametrackerHint": "{{count}} actions: version, updates…",
     "immichHint": "{{count}} actions: version, updates…",
     "stirlingHint": "{{count}} actions: version, updates…",
@@ -1646,6 +1664,7 @@
     "giteamirror": "Gitea Mirror",
     "github": "GitHub",
     "zigbeedongle": "SONOFF Dongle",
+    "netbird": "NetBird",
     "gametracker": "GamesTracker",
     "immich": "Immich",
     "stirling": "Stirling-PDF",
@@ -2119,6 +2138,11 @@
     "status.get": "Status",
     "updates.list": "See new versions"
   },
+  "netbirdOps": {
+    "status.get": "Status",
+    "peers.list": "Peers",
+    "peers.check": "Peers down"
+  },
   "gametrackerOps": {
     "status.get": "Status and version",
     "updates.list": "See updates",
@@ -2175,6 +2199,9 @@
   "zigbeeDongleGroups": {
     "device": "Dongle",
     "updates": "Firmware"
+  },
+  "netbirdGroups": {
+    "vpn": "VPN"
   },
   "gametrackerGroups": {
     "server": "Server",

@@ -47,6 +47,7 @@ enum ConnectionProvider {
   FRIGATE
   GITHUB
   ZIGBEE_DONGLE
+  NETBIRD
 }
 
 // Onde é que o serviço corre. Serve para separar o que é do lab do que é de terceiros —
@@ -158,6 +159,7 @@ model User {
   intakeItems         IntakeItem[]
   agentLogs           AgentLog[]
   todayShortcuts      TodayShortcut[]
+  quickShortcuts      QuickShortcut[]
   weatherLocation     WeatherLocation?
   intakeSettings      IntakeSettings?
   moodEntries         MoodEntry[]
@@ -3099,6 +3101,32 @@ model TodayShortcut {
   @@index([userId, position])
   @@index([accountId])
   @@index([formId])
+}
+
+// ── Atalhos da app ───────────────────────────────────────────────────────────
+
+enum QuickShortcutKind {
+  INTAKE // um café ou uma bebida (config: presetId ou itemId, quantity)
+  WATER // água (config: ml)
+  WEIGHT // uma pesagem (o peso pede-se ao tocar)
+  MOOD // o humor do dia (pede-se ao tocar)
+}
+
+// Os atalhos de registo rápido da app Android (separador Atalhos e o Hoje),
+// pela ordem de position. Sem label, a app dá o nome pelo tipo, na língua dela.
+model QuickShortcut {
+  id        String            @id @default(uuid())
+  userId    String
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      QuickShortcutKind
+  label     String?
+  icon      String
+  config    Json              @default("{}")
+  position  Int               @default(0)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  @@index([userId, position])
 }
 
 // A cidade do tempo na página Hoje (Definições), já com as coordenadas do Open-Meteo.

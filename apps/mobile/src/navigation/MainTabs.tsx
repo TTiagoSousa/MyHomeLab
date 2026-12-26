@@ -5,7 +5,7 @@ import AssistantScreen from '../screens/assistant/AssistantScreen';
 import CalendarScreen from '../screens/calendar/CalendarScreen';
 import ConversationsScreen from '../screens/conversations/ConversationsScreen';
 import MailScreen from '../screens/mail/MailScreen';
-import ShortcutScreen from '../screens/shortcuts/ShortcutScreen';
+import ShortcutsScreen from '../screens/shortcuts/ShortcutsScreen';
 import TodayScreen from '../screens/today/TodayScreen';
 import TodosScreen from '../screens/todos/TodosScreen';
 import { useColors } from '../theme/useColors';
@@ -39,9 +39,9 @@ const MainTabs = () => {
           <MailScreen />
         </View>
       )}
-      {tab === 'shortcutTwo' && (
+      {tab === 'shortcuts' && (
         <View style={styles.page}>
-          <ShortcutScreen tab={tab} />
+          <ShortcutsScreen />
         </View>
       )}
       {tab === 'today' && (

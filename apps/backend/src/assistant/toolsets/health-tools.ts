@@ -94,7 +94,9 @@ export function buildHealthTools(context: AgentContext): AgentTool[] {
       name: 'health_log',
       description:
         'Regista uma coisa de saúde que o utilizador disse (no site ou na app): água, ' +
-        'peso, uma entrada do diário (dor, sintoma, alergia, o dia, nota), uma refeição, um ' +
+        'uma pesagem (weight: o peso e/ou a composição da balança — gordura, músculo, osso, água, ' +
+        'proteína, gordura visceral, metabolismo basal, IMC —, tudo numa só chamada), as medidas de fita ' +
+        '(body: cintura, peito, braço, coxa, anca e pescoço em cm, juntam-se às desse dia), uma entrada do diário (dor, sintoma, alergia, o dia, nota), uma refeição, um ' +
         'café ou bebida alcoólica (de preferência por um predefinido: "tomei um expresso" = preset ' +
         'espresso), o humor do dia, uma medição (tensão, glicemia, temperatura), começar/acabar um ' +
         'jejum, um treino simples (workout: tipo, horas ou duração, notas — os exercícios e as séries ' +
@@ -120,6 +122,56 @@ export function buildHealthTools(context: AgentContext): AgentTool[] {
             description: 'water: mililitros (um copo ~250).',
           },
           weightKg: { type: 'number', description: 'weight: kg.' },
+          bodyFatPct: { type: 'number', description: 'weight: gordura %.' },
+          fatMassKg: { type: 'number', description: 'weight: massa gorda kg.' },
+          subcutaneousFatPct: {
+            type: 'number',
+            description: 'weight: gordura subcutânea %.',
+          },
+          visceralFat: {
+            type: 'number',
+            description:
+              'weight: gordura visceral (o índice da balança, 1–60).',
+          },
+          musclePct: { type: 'number', description: 'weight: músculo %.' },
+          muscleKg: {
+            type: 'number',
+            description: 'weight: massa muscular kg.',
+          },
+          skeletalMusclePct: {
+            type: 'number',
+            description: 'weight: músculo esquelético %.',
+          },
+          skeletalMuscleKg: {
+            type: 'number',
+            description: 'weight: músculo esquelético kg.',
+          },
+          bonePct: { type: 'number', description: 'weight: osso %.' },
+          boneKg: { type: 'number', description: 'weight: massa óssea kg.' },
+          leanKg: {
+            type: 'number',
+            description:
+              'weight: peso sem gordura kg (sem ele, sai do peso e da gordura).',
+          },
+          bmrKcal: {
+            type: 'number',
+            description: 'weight: metabolismo basal kcal.',
+          },
+          waterPct: { type: 'number', description: 'weight: água corporal %.' },
+          waterKg: { type: 'number', description: 'weight: água corporal kg.' },
+          proteinPct: { type: 'number', description: 'weight: proteína %.' },
+          proteinKg: { type: 'number', description: 'weight: proteína kg.' },
+          bmi: {
+            type: 'number',
+            description:
+              'weight: IMC, se a balança o der (sem ele, sai do peso e da altura do perfil).',
+          },
+          waistCm: { type: 'number', description: 'body: cintura cm.' },
+          chestCm: { type: 'number', description: 'body: peito cm.' },
+          armCm: { type: 'number', description: 'body: braço cm.' },
+          thighCm: { type: 'number', description: 'body: coxa cm.' },
+          hipsCm: { type: 'number', description: 'body: anca cm.' },
+          neckCm: { type: 'number', description: 'body: pescoço cm.' },
           diaryKind: {
             type: 'string',
             enum: ['PAIN', 'SYMPTOM', 'ALLERGY', 'DAY', 'NOTE'],

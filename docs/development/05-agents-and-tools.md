@@ -251,6 +251,11 @@ and spreadsheets (`.xlsx`, CSV) become tables with a profile of every column and
 numbers. `chat_file_query` does filters, sums, counts, group-bys and duplicates in code so the
 numbers are exact; `chat_file_read` pages through rows or text; `chat_file_ask` sends a file whole
 to the model with a question (PDFs and images, files from earlier messages, delegated work).
+A screenshot or photo of a scale or of body measurements (from the website or the Android app)
+is read by Jarvis, who lists the values and asks before saving; with the yes, the health data
+scientist logs it with `health_log` — `kind: weight` takes the weight and the whole body
+composition in one weigh-in (fat, muscle, bone, water, protein, visceral fat, BMR, BMI…), and
+`kind: body` adds tape measurements (waist, chest, arm, thigh, hips, neck) to that day.
 
 **TREK** reaches the agent through TREK's own MCP server, connected directly (`mcp__trek__*`,
 `trekDirect`); when it cannot be attached, the MyHomeLab `trek_*` tools call the same MCP from
@@ -433,6 +438,18 @@ socket (the dongle allows few connections; 8 s overall timeout). It is strictly 
 Without a password only reachability is checked (the panel, then the Zigbee port 6638 only if the
 panel does not answer). The tool is in the Smart Home Engineer template, and a migration appends it
 to existing `smarthome` agents.
+
+**NetBird** (`netbird_*`, Infrastructure Engineer, area `netbird`): the WireGuard mesh VPN through
+its management REST API (`<baseUrl>/api`, cloud `https://api.netbird.io` by default) with a service
+user's personal access token sent as `Authorization: Token …` (`src/netbird/netbird.client.ts`).
+Read tools (free): overview, peers, groups, policies, routes and networks, DNS nameserver groups,
+setup keys (keys are masked) and the audit events. Write tools: update a peer (name, SSH, login
+expiration, approval), delete a peer, create/update/delete a group, create/update/toggle/delete a
+policy, create/update/toggle a route or network, update DNS, create/revoke a setup key and update
+the account settings. Every write is `ALWAYS_ASK` and a chat card (`unattendedTools`), never run
+unattended; `agent/helpers/netbirdCardSummary.ts` writes what will change on the card. The prompt
+warns that a wrong policy or route can cut MyHomeLab's own access. A migration appends the tools
+to existing `infra` agents.
 
 **Jellyfin** (`jellyfin`, Jarvis): libraries, item search and details, sessions (who is watching, transcoding reasons), users, scheduled tasks and the activity log through the REST API with an API key sent as `Authorization: MediaBrowser Token="…"` (legacy `X-Emby-Token`/`api_key` auth is off by default since 10.11/12.0). Write tools scan libraries, refresh items, message/stop sessions, create/disable/delete users, run tasks, restart the server and create Jellyfin's own server-side backups (`/Backup`, 10.11+). Version comes from `/System/Info/Public`. Jellyfin has no server-side MCP.
 

@@ -20,10 +20,19 @@ import {
   INTAKE_PRESET_BY_ID,
   INTAKE_PRESETS,
 } from 'src/health/helpers/intakePresets';
+import {
+  BODY_FIELDS,
+  COMPOSITION_FIELDS,
+  type BodyField,
+  type CompositionField,
+} from 'src/health/helpers/healthMetrics';
+import { checkedValues } from 'src/health/helpers/checkedValues';
+import { dateOnly } from 'src/health/helpers/dateOnly';
 
 export const HEALTH_LOG_KINDS = [
   'water',
   'weight',
+  'body',
   'diary',
   'meal',
   'intake',
@@ -38,7 +47,10 @@ export const HEALTH_LOG_KINDS = [
 
 export type HealthLogKind = (typeof HEALTH_LOG_KINDS)[number];
 
-export interface HealthLogInput {
+/** A pesagem com a composição da balança e as medidas de fita, campo a campo. */
+type MeasuredValues = Partial<Record<CompositionField | BodyField, number>>;
+
+export interface HealthLogInput extends MeasuredValues {
   kind: HealthLogKind;
   date?: string;
   time?: string;
@@ -148,6 +160,23 @@ const syncText = (sync: { heart: boolean; calories: boolean }) =>
     ? `Juntei o batimento do relógio nesse intervalo${sync.calories ? ' e estimei as calorias' : ''}.`
     : 'Ainda não há batimento importado para esse intervalo (junta-se sozinho quando o importar).';
 
+/** Os campos que vieram com número (o resto da pesagem fica por medir). */
+const presentValues = <Field extends string>(
+  fields: readonly Field[],
+  input: Partial<Record<Field, unknown>>,
+) =>
+  Object.fromEntries(
+    fields
+      .filter((field) => typeof input[field] === 'number')
+      .map((field) => [field, input[field]]),
+  ) as Partial<Record<Field, number>>;
+
+const listValues = (values: Record<string, number | null | undefined>) =>
+  Object.entries(values)
+    .filter(([, value]) => value != null)
+    .map(([field, value]) => `${field} ${value}`)
+    .join(', ');
+
 const need = (value: unknown, what: string) => {
   if (value == null || value === '') throw new Error(`Falta ${what}.`);
 };
@@ -197,16 +226,36 @@ export async function healthLog(
         return `Registado: ${input.ml} ml de água.`;
       }
       case 'weight': {
-        need(input.weightKg, 'o peso em kg');
+        // Uma pesagem leva o que a balança mediu: o peso e/ou a composição
+        // (gordura, músculo, água…), tudo no mesmo registo, como no site.
+        const values = presentValues(COMPOSITION_FIELDS, input);
+        if (input.weightKg == null && !Object.keys(values).length) {
+          need(null, 'o peso em kg ou pelo menos uma medida da composição');
+        }
         await services.weight.create(
           userId,
           await checked(SaveWeightDto, {
-            weightKg: Math.round(input.weightKg! * 100) / 100,
+            ...values,
+            ...(input.weightKg != null
+              ? { weightKg: Math.round(input.weightKg * 100) / 100 }
+              : {}),
             measuredAt: when.at,
             timeZone,
           }),
         );
-        return `Registado: ${input.weightKg} kg.`;
+        return `Registada a pesagem de ${day}: ${listValues({ weightKg: input.weightKg, ...values })}.`;
+      }
+      case 'body': {
+        // As medidas de fita juntam-se às desse dia (não apagam as que lá estão).
+        const values = checkedValues(
+          BODY_FIELDS,
+          presentValues(BODY_FIELDS, input),
+        );
+        if (!Object.keys(values).length) {
+          need(null, 'pelo menos uma medida (cintura, peito, braço…) em cm');
+        }
+        await services.body.mergeMeasurement(userId, dateOnly(day)!, values);
+        return `Registadas as medidas de ${day}: ${listValues(values)}.`;
       }
       case 'diary': {
         need(input.diaryKind, 'o tipo da entrada do diário');

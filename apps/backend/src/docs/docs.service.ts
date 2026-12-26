@@ -93,6 +93,7 @@ export const PROVIDER_NAMES: Record<ConnectionProvider, string> = {
   PBS: 'Proxmox Backup Server',
   GITHUB: 'GitHub',
   ZIGBEE_DONGLE: 'SONOFF Dongle',
+  NETBIRD: 'NetBird',
 };
 
 /** O nome de uma app ligada como aparece nas ligações: "Home Assistant · Casa" (sem repetir "Forgejo · Forgejo"). */

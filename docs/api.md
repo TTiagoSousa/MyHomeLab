@@ -183,6 +183,8 @@ Nodes: `{ id, kind (internet|router|extender|switch|server|guest|app|device|cust
 | GET | `/connected-account/:id/tplink-router-status` | JWT | `{ connection, router, version }` (`connection.kind` and `router.kind`: `router` or `extender`; `router.repeater` is an extender's backhaul to the main router, `null` on a router): `connection.state` is `connected`, `disconnected` (session interrupted or router unreachable — not an error, retried every 5 minutes, `nextRetryAt`) or `failed` (password refused); `router` has firmware, WAN/LAN, CPU and memory, Wi-Fi networks, devices, ports, mesh, DHCP leases and reservations, port forwards and access control (`null` when not connected). `?force=1` tries right away (while the router is down, at most once every 30 seconds) |
 | POST | `/connected-account/zigbee-dongle` | JWT | Connect a SONOFF Dongle-M (Zigbee coordinator) by its web panel address: `{ baseUrl, password?, displayName?, houseId?, roomId? }`. With a password it must log in to the panel's WebSocket (`/api/ws`, user `admin`, SHA-256 digest); without one the panel (or, if the panel does not answer, the Zigbee port 6638) must answer. The same address again updates the same connection. Read-only: nothing is ever changed on the dongle |
 | GET | `/connected-account/:id/zigbee-dongle-status` | JWT | `{ online, loggedIn, passwordRequired, passwordSaved, reachable, error, checkedAt, version, dongle, raw }`: `dongle` has `name`, `model`, `hostname`, `esp32Version`/`esp32Latest`, `mg24Mode`, `mg24Firmware`/`mg24Latest`, `mg24Sdk`, `baudrate`, `ieee`, `serialConnected`, `haConnected` (someone — Home Assistant or Zigbee2MQTT — on the Zigbee port), `connectedFor` and `uptime` (seconds), `ip`, `mac`, `network` and the last `notifications` (`null` when it could not log in); `raw` holds the panel messages as received. Offline is not an error (`online: false` with `error`). Each read opens the WebSocket, reads for up to ~4 s and closes it (the dongle accepts few connections) |
+| POST | `/connected-account/netbird` | JWT | Connect NetBird (WireGuard mesh VPN) with a service user's personal access token: `{ token, baseUrl?, displayName?, houseId?, roomId? }`. `baseUrl` defaults to the cloud (`https://api.netbird.io`); for a self-hosted NetBird use the management address. The token is checked against the management API (`Authorization: Token …`) before it is stored encrypted. |
+| GET | `/connected-account/:id/netbird-status` | JWT | Read-only: `{ checkedAt, user, account (domain, dnsDomain, networkRange, login expiration, peer approval), peers [{ id, name, hostname, ip, connected, lastSeen, os, version, groups, sshEnabled, loginExpired, approvalRequired }], peersOnline, groups, policies, routes, networks, nameserverGroups, setupKeys }`. Parts the token cannot read come back empty. |
 | POST | `/connected-account/:id/tplink-router-action` | JWT | An action: `wifi`, `block`, `unblock`, `accessControl`, `reservationAdd`, `reservationDelete`, `portForwardAdd`, `portForwardDelete`, `wanRenew`, `reboot` → `{ ok, message, connection }` (`ok: false` = disconnected, not an error) |
 | POST | `/connected-account/clickhouse` | JWT | Connect a ClickHouse (`baseUrl`, `username`, `password`, optional `displayName`, `serverConnectionId`, `guestVmid`) |
 | GET | `/connected-account/:id/clickhouse-status` | JWT | Current ClickHouse status (user, uptime, databases, tables, rows, bytes, disk, running queries, version) |
@@ -580,6 +582,21 @@ three minutes and normal work for one; the Email page carries on.
 | GET | `/today/weather` | `{ location, forecast }`: now and the next days from Open-Meteo (cached 15 min), or nulls without a city |
 | PUT | `/today/weather` | `{ city }`: geocode it with Open-Meteo and save it (404 if not found) |
 | DELETE | `/today/weather` | Forget the city |
+
+## Quick shortcuts · `/quick-shortcuts`
+
+The Android app's quick-log shortcuts (the *Shortcuts* tab and the first four on *Today*). A
+shortcut only stores what to log; the entry itself goes through the health routes
+(`POST /health/intakes`, `/health/water`, `/health/weight`, `PUT /health/mood/:day`), and the
+app's *Undo* deletes it with the matching `DELETE` (or puts the previous mood back).
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/quick-shortcuts?today=YYYY-MM-DD` | `{ day, shortcuts[], mood, lastWeightKg }`: the shortcuts in order, each `{ id, kind, label, icon, config, position, today }` (`today` = doses of that drink, all water in ml, today's weight or today's mood; `null` when nothing yet), plus today's mood and the latest weight. `today` is the phone's local day (Portugal's when missing). A user with none gets the defaults (espresso, water 250 ml and 500 ml, weight, mood) |
+| POST | `/quick-shortcuts` | `{ kind, icon, label?, config? }`: `kind` is `INTAKE` (`config { presetId \| itemId, quantity? }`, 0.25–50), `WATER` (`config { ml }`, 1–5000), `WEIGHT` or `MOOD` (no config; the value is asked on tap). `icon` is one of `coffee`, `water`, `drink`, `weight`, `mood`, `bolt`, `star`; no `label` = the app names it by kind. Up to 40 |
+| PATCH | `/quick-shortcuts/reorder` | `{ ids }`: all of the user's shortcuts in the new order (400 when the list does not match) |
+| PATCH | `/quick-shortcuts/:id` | Change any field; a new `kind` re-checks the config |
+| DELETE | `/quick-shortcuts/:id` | Remove it (204); entries already logged stay |
 
 ## Health · `/health`
 

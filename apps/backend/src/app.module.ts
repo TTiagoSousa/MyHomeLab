@@ -23,6 +23,7 @@ import { ClaudeCodeModule } from './claude-code/claude-code.module';
 import { ServerConnectionModule } from './server-connection/server-connection.module';
 import { NotificationModule } from './notification/notification.module';
 import { TodayModule } from './today/today.module';
+import { QuickShortcutModule } from './quick-shortcut/quick-shortcut.module';
 import { ServiceMonitorModule } from './service-monitor/service-monitor.module';
 import { DiskHealthModule } from './disk-health/disk-health.module';
 import { EmailRuleProposalModule } from './email-rule-proposal/email-rule-proposal.module';
@@ -68,6 +69,7 @@ import { McpServerModule } from './mcp-server/mcp-server.module';
     ServerConnectionModule,
     NotificationModule,
     TodayModule,
+    QuickShortcutModule,
     ServiceMonitorModule,
     DiskHealthModule,
     EmailRuleProposalModule,

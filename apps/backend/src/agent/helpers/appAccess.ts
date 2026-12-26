@@ -43,6 +43,7 @@ export const SET_TARGET: Partial<
   nginxProxyManager: ConnectionProvider.NGINX_PROXY_MANAGER,
   tplinkRouter: ConnectionProvider.TPLINK_ROUTER,
   zigbeeDongle: ConnectionProvider.ZIGBEE_DONGLE,
+  netbird: ConnectionProvider.NETBIRD,
   coolify: ConnectionProvider.COOLIFY,
   dispatcharr: ConnectionProvider.DISPATCHARR,
   jellyfin: ConnectionProvider.JELLYFIN,
