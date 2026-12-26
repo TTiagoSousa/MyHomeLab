@@ -1444,13 +1444,7 @@ export const TOOL_CATALOG: ToolDescriptor[] = [
     'read',
     'a ver o dongle Zigbee',
   ),
-  tool(
-    'netbird_overview',
-    'netbird',
-    'netbird',
-    'read',
-    'a ver o NetBird',
-  ),
+  tool('netbird_overview', 'netbird', 'netbird', 'read', 'a ver o NetBird'),
   tool(
     'netbird_peers',
     'netbird',
@@ -1479,13 +1473,7 @@ export const TOOL_CATALOG: ToolDescriptor[] = [
     'read',
     'a ver as rotas e redes do NetBird',
   ),
-  tool(
-    'netbird_dns',
-    'netbird',
-    'netbird',
-    'read',
-    'a ver o DNS do NetBird',
-  ),
+  tool('netbird_dns', 'netbird', 'netbird', 'read', 'a ver o DNS do NetBird'),
   tool(
     'netbird_setup_keys',
     'netbird',
