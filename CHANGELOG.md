@@ -7,6 +7,12 @@ Portuguese and Spanish, in [`releases/`](./releases).
 
 <!-- The release script (npm run release -- --prepare) adds new versions below this line. -->
 
+## [2.8.0] — 2026-12-26
+
+### Features
+- **apps**: NetBird app (peers, groups, policies, routes; agent changes only with approval), quick-add shortcuts in the Android app and on Today, photo attachments in the app chat and full body composition from a scale screenshot
+
+
 ## [2.7.1] — 2026-12-25
 
 ### Fixes
@@ -410,3 +416,4 @@ First public release of MyHomeLab.
 [2.6.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.6.0
 [2.7.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.7.0
 [2.7.1]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.7.1
+[2.8.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.8.0
