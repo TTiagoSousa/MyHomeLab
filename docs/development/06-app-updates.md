@@ -61,7 +61,7 @@ agents. The code lives in `apps/backend/src/app-update/` and the agent tools in
   *Ready to update* one at a time (`update.fromColumn`), runs the checks (window 03:00–06:00 with
   `outsideWindow: 'stop'`, no other install running, free space; no extra approvals for major,
   kernel or a new PVE), installs and verifies, and restarts itself until the column is empty.
-  Both steps use **If it fails: Failed** (`onProblem: 'fail'`): a failed check, or a question
+  Both steps use **If the update fails: Failed** (`onProblem: 'fail'`): a failed check, or a question
   during the install (snapshot failed, install did not move, the check found a problem), puts the
   update in *Failed* with the reason and the usual failure notice instead of *Waiting for reply*
   (`failOnProblem` on the update, applied in `record.save` by `helpers/failInstead.ts`). To retry,

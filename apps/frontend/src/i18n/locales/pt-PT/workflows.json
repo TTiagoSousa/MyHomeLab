@@ -895,7 +895,7 @@
         "wait": "Esperar pela janela",
         "stop": "Acabar já"
       },
-      "onProblem": "Se falhar",
+      "onProblem": "Se a atualização falhar",
       "onProblemChecksHint": "Perguntar põe a atualização em Waiting for reply com o motivo. Failed passa-a logo para Failed, com o aviso, e o workflow segue.",
       "onProblemInstallHint": "Perguntar põe a atualização em Waiting for reply quando a instalação ou a verificação têm um problema. Failed passa-a para Failed, com o aviso, sem pergunta.",
       "onProblemOptions": {
