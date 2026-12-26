@@ -7,6 +7,15 @@ Portuguese and Spanish, in [`releases/`](./releases).
 
 <!-- The release script (npm run release -- --prepare) adds new versions below this line. -->
 
+## [2.9.0] — 2026-12-26
+
+### Features
+- **workflow**: nightly template that installs everything in Ready to update at 03:00 without questions, an 'If it fails: Failed' option on the check and install steps, and templates recreate missing update columns in their phase
+
+### Fixes
+- **workflow**: name the update failure option 'If the update fails' so it is not confused with the step's generic 'If it fails'
+
+
 ## [2.8.0] — 2026-12-26
 
 ### Features
@@ -417,3 +426,4 @@ First public release of MyHomeLab.
 [2.7.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.7.0
 [2.7.1]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.7.1
 [2.8.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.8.0
+[2.9.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.9.0
