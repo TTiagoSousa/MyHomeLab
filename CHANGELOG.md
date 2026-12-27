@@ -7,6 +7,15 @@ Portuguese and Spanish, in [`releases/`](./releases).
 
 <!-- The release script (npm run release -- --prepare) adds new versions below this line. -->
 
+## [2.11.0] — 2026-12-27
+
+### Features
+- **mobile**: server alerts as phone notifications from a background check, new-version notice above the tab bar and as a notification, and a home-screen widget with shortcuts and Jarvis
+- **mobile**: edit calendar events and their days, default shortcuts only once, centred shortcut tiles and a pill press state on the tab bar
+- **structure**: straight orthogonal links, app-to-device links drawn dashed from the side and left out of the layout, and loose devices placed beside their router
+- **docs**: starter documents are only the general rules and process docs, and a backup younger than 3 days is enough before an update
+
+
 ## [2.10.1] — 2026-12-27
 
 ### Fixes
@@ -441,3 +450,4 @@ First public release of MyHomeLab.
 [2.9.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.9.0
 [2.10.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.10.0
 [2.10.1]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.10.1
+[2.11.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.11.0
