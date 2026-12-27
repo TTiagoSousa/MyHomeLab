@@ -8,9 +8,9 @@ import {
 } from 'src/netbird/netbird.client';
 
 /**
- * Liga o NetBird com um token pessoal de um utilizador de serviço: confirma em
- * /api/users/current que o token entra e em /api/peers que chega aos peers. Guarda o token
- * cifrado e, em username, o nome do dono do token. A mesma conta (o mesmo endereço e o mesmo
+ * Liga o NetBird com um token pessoal de um utilizador de serviço: confirma em /api/peers
+ * que o token entra e chega aos peers. Guarda o token cifrado e, em username, o nome do dono
+ * do token (de /api/users/current, que o NetBird recusa a alguns tokens: fica sem nome). A mesma conta (o mesmo endereço e o mesmo
  * domínio) já ligada fica com o token novo. Com casa escolhida, fica nessa casa.
  */
 export async function createNetbirdAccount(
@@ -31,9 +31,9 @@ export async function createNetbirdAccount(
   let domain: string | null = null;
   try {
     const client = createNetbirdClient(baseUrl, token);
-    const user = await client.currentUser();
     await client.peers();
-    owner = user.name || user.email || null;
+    const user = await client.currentUser().catch(() => null);
+    owner = user?.name || user?.email || null;
     domain = await client
       .account()
       .then((account) => account.domain ?? null)

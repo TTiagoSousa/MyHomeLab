@@ -375,7 +375,7 @@ async function request<T>(
     }
     if (response.status === 403) {
       throw new Error(
-        `o token não tem permissão para isto (${what}): o utilizador de serviço do token tem de ser admin para mudar. ${message}`.trim(),
+        `o token não tem permissão para ${what}: no painel do NetBird, o utilizador de serviço do token precisa do papel Admin (Team → Service Users). ${message}`.trim(),
       );
     }
     if (response.status === 404) {
