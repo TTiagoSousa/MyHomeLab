@@ -1283,9 +1283,6 @@ ${entry}`,
 
   /** Cria os documentos sugeridos que ainda não existem (pelo título). */
   async createStarter(userId: string) {
-    const accounts = await this.prisma.connectedAccount.findMany({
-      where: { userId, disconnectedAt: null },
-    });
     const existing = new Set(
       (
         await this.prisma.doc.findMany({
@@ -1295,13 +1292,7 @@ ${entry}`,
       ).map((doc) => normalizeText(doc.title)),
     );
     const created: DocWithLinks[] = [];
-    for (const starter of starterDocs(
-      accounts.map((account) => ({
-        id: account.id,
-        provider: account.provider,
-        label: accountLinkLabel(account),
-      })),
-    )) {
+    for (const starter of starterDocs()) {
       if (existing.has(normalizeText(starter.title))) continue;
       created.push(await this.create(userId, starter, { kind: 'user' }));
     }

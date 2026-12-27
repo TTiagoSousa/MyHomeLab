@@ -308,12 +308,14 @@ packages) it is studied right away.
 
 - Tests for the flow live next to the code (`app-update/*.spec.ts`); run `npm test`.
 - When you add support for a new app, provide: version detection, release notes source,
-  the install steps for the runner, and a starter rules document for the app.
+  and the install steps for the runner.
   Everything starts from `VERSION_SOURCES` (`connected-account/helpers/checkAppVersion.ts`):
   `installed(account)`, `latest(installed)` and, for the notes and issues, a GitHub/Codeberg
   `repository`. Apps without releases in a repository can provide `releaseHistory(from, to)`
-  and `issuesNote` instead. The install steps and the starter rules are in
-  `docs/helpers/starterDocs.ts` (`APP_RULES`, with an optional `install` block).
+  and `issuesNote` instead. The starter documents (`docs/helpers/starterDocs.ts`) are only the
+  general server rules and the process documents; each app's rules document ("<app> – rules")
+  is written by the user or proposed by the agent, not created by the code. Before an update,
+  a backup of the app's machine younger than 3 days is enough.
 - **solidtime** does not expose its version through the API or the web page. MyHomeLab reads it
   inside the CT it runs in (`APP_VERSION` in the container `.env`, or the image
   `org.opencontainers.image.version` label), over the server SSH commands. It only works when the
