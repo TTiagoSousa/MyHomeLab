@@ -66,8 +66,8 @@ the menu:
   turning a workflow on (`nodeProblems`). Each app node has its own `<app>Catalog.ts` (for example
   `zigbeeDongleCatalog.ts`, the read-only SONOFF Dongle node, and `netbirdCatalog.ts`, the read-only
   NetBird node). The Ping step's **Chosen apps** mode
-  picks an app type and all or some of its connected apps wherever they run, which is how a house
-  device without a server, such as the dongle, gets its colour in the Structure.
+  picks an app type and all or some of its connected apps wherever they run, including house
+  devices without a server, such as the dongle.
 - The editor keeps an undo history (Ctrl+Z / Ctrl+Shift+Z), saves with Ctrl+S, duplicates with
   Ctrl+D, copies and pastes steps, lays them out (**Arrange**) and shows a minimap. It warns
   before leaving with unsaved changes. Steps that write show a pencil, steps with problems a "!".

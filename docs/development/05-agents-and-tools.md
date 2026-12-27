@@ -703,8 +703,6 @@ extracts fields; **Agent** (`agent`) runs a team agent with its tools (`runWorkf
 workflow's general prompt, default agent and documents apply to both. Everything else (the
 Gmail operations, notify, chat, to-do, board task, wait, If) is fixed code without AI.
 
-The `structure` toolset (`assistant/toolsets/structure-tools.ts`, migration `20261215142300_structure_tools`) gives Jarvis the house diagrams (Home and lab → Structure): `structure_get` (read: rooms, what exists, the diagram and the rules document), `structure_save` (write: the whole diagram as it should be, for changes the user asks for; what is new becomes manual) and `structure_generate` (write: the same as the "Ask the AI" button, waits for the result). The drawing rules live in the user's document "Como desenhar a estrutura", so each person can have the diagram their way.
-
 The `workflows` toolset (`assistant/toolsets/workflow-tools.ts`) lets Jarvis manage them:
 
 | Tool | Kind | Notes |

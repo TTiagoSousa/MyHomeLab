@@ -227,11 +227,10 @@
     },
     "zigbeeDongle": {
       "title": "SONOFF Dongle (Zigbee)",
-      "summary": "O coordenador Zigbee: se o Home Assistant está ligado a ele, as versões e as notificações; aparece na Estrutura.",
+      "summary": "O coordenador Zigbee: se o Home Assistant está ligado a ele, as versões e as notificações.",
       "steps": [
         "Abre o painel web do dongle no browser (o IP que o router lhe deu) e, se ainda não tiver, define a password.",
-        "No MyHomeLab, em Apps ligadas → SONOFF Dongle → Ligar SONOFF Dongle, põe o endereço (ex: http://192.0.2.10), a password e a casa e divisão onde está. A app testa a ligação antes de gravar.",
-        "Em Casa e lab → Estrutura, pede à IA para refazer o diagrama: o dongle aparece na divisão dele, ligado ao router e ao Home Assistant."
+        "No MyHomeLab, em Apps ligadas → SONOFF Dongle → Ligar SONOFF Dongle, põe o endereço (ex: http://192.0.2.10), a password e a casa e divisão onde está. A app testa a ligação antes de gravar."
       ],
       "notes": [
         "Só se lê: o MyHomeLab nunca muda nada no dongle (nem firmware, nem definições, nem reinícios).",

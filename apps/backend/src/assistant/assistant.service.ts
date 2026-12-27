@@ -1,5 +1,4 @@
 import { randomUUID } from 'crypto';
-import { StructureService } from 'src/structure/structure.service';
 import {
   BadRequestException,
   ConflictException,
@@ -350,7 +349,6 @@ export class AssistantService implements OnModuleInit {
     private readonly updates: AppUpdateService,
     private readonly schedules: AgentScheduleService,
     private readonly workflows: WorkflowService,
-    private readonly structure: StructureService,
     private readonly projects: ProjectsService,
     private readonly board: BoardService,
     private readonly todos: TodoService,
@@ -408,7 +406,6 @@ export class AssistantService implements OnModuleInit {
       updates: this.updates,
       schedules: this.schedules,
       workflows: this.workflows,
-      structure: this.structure,
       board: this.board,
       todos: this.todos,
       calendar: this.calendar,
@@ -451,7 +448,6 @@ export class AssistantService implements OnModuleInit {
         title: true,
         createdAt: true,
         lastMessageAt: true,
-        structureHouseId: true,
         boardTask: {
           select: {
             id: true,
@@ -493,37 +489,6 @@ export class AssistantService implements OnModuleInit {
       throw new NotFoundException('Esta tarefa já não existe.');
     }
     return { id: created.id };
-  }
-
-  /** O chat do diagrama de uma casa (Casa e lab → Estrutura): o que já existe, ou um novo. */
-  async structureConversation(userId: string, houseId: string) {
-    const house = await this.prisma.house.findFirst({
-      where: { id: houseId, userId },
-      select: { name: true },
-    });
-    if (!house) throw new NotFoundException('Casa não encontrada');
-    // upsert: dois cliques seguidos na bolha não chocam no structureHouseId único.
-    const conversation = await this.prisma.conversation.upsert({
-      where: { structureHouseId: houseId },
-      update: {},
-      create: {
-        userId,
-        structureHouseId: houseId,
-        title: `Estrutura · ${house.name}`.slice(0, 120),
-      },
-      select: { id: true, title: true },
-    });
-    return conversation;
-  }
-
-  /** A nota do chat do diagrama: o Jarvis fica a saber que é para mudar o diagrama desta casa. */
-  private async structureNotice(userId: string, houseId: string) {
-    const house = await this.prisma.house.findFirst({
-      where: { id: houseId, userId },
-      select: { id: true, name: true },
-    });
-    if (!house) return '';
-    return `Esta conversa é o chat do diagrama da casa «${house.name}» (houseId ${house.id}), aberto na página Estrutura: ele está a ver o diagrama ao lado e o que pede é para o mudar. Lê-o com structure_get, grava as mudanças com structure_save (o diagrama todo) e só refaz com structure_generate se ele pedir para refazer. Segue o documento de regras do diagrama e, se ele pedir uma regra nova para o futuro, acrescenta-a lá. Responde curto: o que mudaste.`;
   }
 
   async conversationMessages(
@@ -618,7 +583,7 @@ ${reply.trim()}`,
     const latest = target.newConversation
       ? null
       : await this.prisma.conversation.findFirst({
-          where: { userId, boardTaskId: null, structureHouseId: null },
+          where: { userId, boardTaskId: null },
           orderBy: { lastMessageAt: 'desc' },
         });
     return latest ?? this.createConversation(userId, titleFrom(message));
@@ -662,7 +627,7 @@ ${reply.trim()}`,
   /** As últimas mensagens da conversa mais recente, fora as das tarefas (a pré-visualização do estilo). */
   private async history(userId: string, limit: number): Promise<ChatEntry[]> {
     const latest = await this.prisma.conversation.findFirst({
-      where: { userId, boardTaskId: null, structureHouseId: null },
+      where: { userId, boardTaskId: null },
       orderBy: { lastMessageAt: 'desc' },
     });
     if (!latest) return [];
@@ -860,7 +825,6 @@ Continua sozinho: diz-me em poucas linhas o que ficou feito (ou porque falhou) e
     thread: {
       id: string;
       boardTaskId: string | null;
-      structureHouseId: string | null;
     },
     turn: ChatTurn,
     first: () => Promise<AskResult>,
@@ -995,7 +959,6 @@ Responde-me agora a isto (o que a equipa já fez está na tua resposta anterior)
     thread: {
       id: string;
       boardTaskId: string | null;
-      structureHouseId: string | null;
     },
     message: string,
     uploads: UploadedChatFile[],
@@ -1097,9 +1060,6 @@ Responde-me agora a isto (o que a equipa já fez está na tua resposta anterior)
       // A conversa de uma tarefa: falar aqui responde à tarefa, e o Jarvis recebe-a.
       const taskNotice = thread.boardTaskId
         ? await this.board.chatContext(user.id, thread.boardTaskId)
-        : '';
-      const structureNotice = thread.structureHouseId
-        ? await this.structureNotice(user.id, thread.structureHouseId)
         : '';
       if (thread.boardTaskId) {
         await this.board
@@ -1236,7 +1196,6 @@ Responde-me agora a isto (o que a equipa já fez está na tua resposta anterior)
           : 'Modo Perguntar: o que apaga ou não se desfaz pede o sim dele no sítio da ferramenta — a chamada fica à espera e devolve-te o que ele decidiu. Não peças o sim por texto antes de chamar: chama a ferramenta.',
         memory,
         taskNotice,
-        structureNotice,
         describePendingProposals(context).trim(),
         await this.describePendingApprovals(user.id, thread.id),
         await this.describeWaitingUpdates(user.id),

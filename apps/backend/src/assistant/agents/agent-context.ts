@@ -1,5 +1,4 @@
 import type { TurnMessage } from '../chatTurns';
-import type { StructureService } from 'src/structure/structure.service';
 import type { LiveTranscript } from '../liveTranscript';
 import type { LiveInput } from 'src/claude-code/liveInput';
 import type { AiClient } from 'src/ai-credential/ai-client';
@@ -84,7 +83,6 @@ export interface AgentContext {
   /** Os trabalhos agendados dos agentes (Projetos → Disparos). */
   schedules: AgentScheduleService;
   /** O diagrama da estrutura de cada casa (Casa e lab → Estrutura). */
-  structure: StructureService;
   /** Os workflows (Workflows): o desenho, correr e as execuções. */
   workflows: WorkflowService;
   /** O quadro de tarefas (Projetos). */

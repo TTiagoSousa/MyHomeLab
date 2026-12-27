@@ -1137,7 +1137,7 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
     key: 'zigbee-dongle-ping',
     name: 'Ping do dongle Zigbee',
     description:
-      'De 10 em 10 minutos testa o SONOFF Dongle (o coordenador Zigbee): se não responder, abre um aviso «em baixo» (fecha sozinho quando volta) e a caixa dele na Estrutura fica vermelha. Se responder mas o Home Assistant/Zigbee2MQTT não estiver ligado a ele, avisa também. Só lê: nada se muda no dongle.',
+      'De 10 em 10 minutos testa o SONOFF Dongle (o coordenador Zigbee): se não responder, abre um aviso «em baixo» (fecha sozinho quando volta). Se responder mas o Home Assistant/Zigbee2MQTT não estiver ligado a ele, avisa também. Só lê: nada se muda no dongle.',
     nodes: [
       {
         id: 'quando',

@@ -85,19 +85,6 @@ The places where the user has equipment, and the rooms inside them. Proxmox serv
 | PATCH | `/houses/:id/rooms/:roomId` | JWT | Rename a room |
 | DELETE | `/houses/:id/rooms/:roomId` | JWT | Delete a room (204); what was in it stays in the house |
 
-## Structure · `/structure`
-
-The diagram of how each house is put together (Home and lab → Structure): internet, routers and extenders, servers, their containers and VMs, and the apps, grouped by room. Apps that sit in the house without a server (the SONOFF Dongle) carry their `roomId` in the inventory; the dongle is drawn as a `device` box linked to the router (`lan`) and to Home Assistant (`lan`, label "Zigbee"). One diagram per house, drawn by the AI from what MyHomeLab knows and from the user's rules document "Como desenhar a estrutura" (created with default rules the first time). Boxes the user adds are marked `manual`, and the AI never removes them. The house and its rooms are not boxes: the page draws them as frames (the house around everything but the internet, each room around its boxes, empty rooms too), and when the AI redraws, a box without `ref` named like the house or a room is dropped.
-
-| Method | Path | Auth | Description |
-|---|---|---|---|
-| GET | `/structure/:houseId` | JWT | `{ diagram: { nodes, edges, generatedAt, updatedAt } \| null, generating, error, guideDocId }` |
-| PUT | `/structure/:houseId` | JWT | Save the diagram as it is `{ nodes, edges }` (positions, new boxes and links become `manual`; boxes pointing to something that is not in the house are dropped) |
-| GET | `/structure/:houseId/status` | JWT | The live state of the diagram from the workflows' Ping steps (database only): `{ nodes: { [boxId]: { state: up\|down\|stale, latencyMs, error, checkedAt, via: ping\|manual\|derived, workflowId, workflowName, target, upCount?, total? } }, targets: [{ workflowId, workflowName, nodeId, key, name, url, state, latencyMs, error, checkedAt, boxId, via: auto\|manual\|null }] }`. Apps match by id (a house app without a server, such as the SONOFF Dongle, also by a ping to its host), databases by their `db:<app id>:<database>` key (from the ClickHouse step's database ping), routers and servers by host, containers and servers without their own ping by the apps inside; a box's `statusFrom: { workflowId, nodeId, key }` links any target by hand. A result is `stale` after about two trigger cycles of its workflow, or when the workflow is off |
-| POST | `/structure/:houseId/generate` | JWT | Ask the AI to redraw it `{ request? }` → 202 `{ generating: true }`; runs in the background (409 if already running), keeps the position of every box already on the diagram and the manual boxes |
-
-Nodes: `{ id, kind (internet|router|extender|switch|server|guest|app|device|custom), label, detail?, roomId?, ref?: { type: server|guest|router|app|device, id }, x?, y?, manual? }`; a node with `ref` gets a fixed id (`server:<id>`, `guest:<serverId>:<vmid>`…). Edges: `{ id, source, target, kind? (wan|lan|wifi|mesh|runs), label?, manual? }`.
-
 ## Users · `/user`
 
 | Method | Path | Auth | Purpose |
@@ -272,7 +259,6 @@ none are left.
 |---|---|---|
 | GET | `/assistant/conversations` | List conversations, most recent first (`?limit=`, default 200, up to 2000; the website and the app ask for 200 more with *Show more*) |
 | POST | `/assistant/conversations/task/:taskId` | Get or create the conversation of a board task |
-| POST | `/assistant/conversations/structure/:houseId` | Get or create the diagram chat of a house (Structure page bubble): a normal conversation, one per house, whose turns tell Jarvis to change that house's diagram → `{ id, title }` |
 | GET | `/assistant/conversations/:id/messages` | Messages of a conversation |
 | PATCH | `/assistant/conversations/:id` | Rename a conversation |
 | DELETE | `/assistant/conversations/:id` | Delete a conversation |

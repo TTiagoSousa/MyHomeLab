@@ -1370,7 +1370,7 @@
       "apps": "Apps",
       "appsHint": "As apps ligadas que correm neste servidor (Apps ligadas → Onde corre).",
       "appKind": "Tipo de app",
-      "appKindHint": "As apps ligadas deste tipo, estejam onde estiverem (também as da casa sem servidor, como o dongle Zigbee). A caixa de cada uma na Estrutura fica com a cor deste ping.",
+      "appKindHint": "As apps ligadas deste tipo, estejam onde estiverem (também as da casa sem servidor, como o dongle Zigbee).",
       "chooseAppKind": "Escolhe o tipo de app",
       "appsAnywhereHint": "Todas as deste tipo, ou só as que marcares.",
       "allAccounts": "Todas ({{count}})",

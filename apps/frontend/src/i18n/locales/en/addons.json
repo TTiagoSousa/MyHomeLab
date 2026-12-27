@@ -2269,7 +2269,7 @@
     },
     "zigbeeDongle": {
       "title": "SONOFF Dongle",
-      "description": "Your home's Zigbee coordinator (SONOFF Dongle-M): whether Home Assistant or Zigbee2MQTT is connected to it, its mode, versions and latest notifications. It shows up in the house Structure.",
+      "description": "Your home's Zigbee coordinator (SONOFF Dongle-M): whether Home Assistant or Zigbee2MQTT is connected to it, its mode, versions and latest notifications.",
       "connect": "Connect SONOFF Dongle",
       "kind": "Zigbee coordinator",
       "agentsNote": "The Smart Home Engineer sees the dongle status. Read-only: nothing on the dongle is changed from MyHomeLab.",
@@ -2856,7 +2856,7 @@
     "urlHint": "The address of the dongle web panel (the IP your router gave it).",
     "password": "Password (optional)",
     "passwordHint": "The dongle web panel password (user admin). Without it you only see whether it answers; with it, Zigbee, versions and notifications. Stored encrypted in MyHomeLab.",
-    "houseHint": "The house the dongle is in: it shows up in that house Structure, linked to the router and to Home Assistant. Houses are created in Settings → Houses.",
+    "houseHint": "The house the dongle is in. Houses are created in Settings → Houses.",
     "connect": "Connect"
   },
   "netbirdModal": {
@@ -2867,7 +2867,7 @@
     "urlHint": "For the cloud keep https://api.netbird.io; for your own NetBird, the management address.",
     "token": "Token",
     "tokenHint": "The personal token of a service user (in NetBird: Team → Service Users → Create Token). With the admin role the agent can change things (always with your yes); read-only, it only reads. Stored encrypted in MyHomeLab.",
-    "houseHint": "The house it belongs to: it shows in that house's Structure. Houses are created in Settings → Houses.",
+    "houseHint": "The house it belongs to. Houses are created in Settings → Houses.",
     "connect": "Connect"
   },
   "clickhouseModal": {

@@ -553,7 +553,7 @@ and spaces, so `{{set.Ação}}` reads the `Acao` that **Set values** writes.
   connected apps running on a server (`server` mode: all, or the chosen `accountIds`), or the chosen
   connected apps wherever they run (`apps` mode: `accountIds`, or, when empty, every active app of the
   `providers` — e.g. `['ZIGBEE_DONGLE']` —, including house devices without a server; each target
-  carries the app id so its Structure box and service monitor follow it) (over HTTP at the address the
+  carries the app id so its service monitor follows it) (over HTTP at the address the
   service monitor uses, or over TCP at the host and port of apps that do not speak HTTP, such as a
   database connected as `postgres://host:port/db`, `helpers/tcpTarget.ts`), with `attempts` (2) and `retrySeconds` (10) before calling one down. For
   each one that is down it can open a `SERVICE_DOWN` notification (`notify`) and a task in Tasks
@@ -561,7 +561,7 @@ and spaces, so `{{set.Ação}}` reads the `Acao` that **Set values** writes.
   when missing (`TodoService.ensureList` / `ensureSubList`). The title takes
   `{serviço}`, `{servidor}`, `{url}`, `{erro}` and `{vmid}` (default "{serviço} em baixo · {servidor}").
   Every target's last result (with its host) is kept in `PingResult` (`savePingResults`; targets
-  that left the step are removed), which colours the structure diagram.
+  that left the step are removed).
   The notification and the task share the subject `ping:<workflow>:<node>:<app or address>`. A
   service counts as already down while it has an open notification or task: from this workflow
   (any step: `ping:<workflow>:…` or `workflow:<workflow>:<node>:<key>` from Notify / Tasks, matched

@@ -128,5 +128,4 @@ export const SystemStatus = lazy(() => import('../Pages/Private/Admin/Status/Sta
 export const Task = lazy(() => import('../Pages/Private/Tasks/Task_Detail'));
 export const Schedule = lazy(() => import('../Pages/Private/Schedules/Schedule'));
 export const Workflows = lazy(() => import('../Pages/Private/Workflows/Workflows'));
-export const Structure = lazy(() => import('../Pages/Private/Structure/Structure'));
 export const Workflow = lazy(() => import('../Pages/Private/Workflows/Workflow'));

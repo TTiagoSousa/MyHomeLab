@@ -100,21 +100,21 @@ enum ChatRole {
 }
 
 model User {
-  id             String    @id @default(uuid())
-  username       String    @unique
-  hashedPassword String
-  role           Role      @default(USER)
+  id                     String    @id @default(uuid())
+  username               String    @unique
+  hashedPassword         String
+  role                   Role      @default(USER)
   // Sobe ao sair ou mudar a password: as sessões emitidas antes deixam de valer.
-  tokenVersion   Int       @default(0)
+  tokenVersion           Int       @default(0)
   // A memória do assistente: o que aprende dele nas conversas (Assistente → Definições → Memória).
-  memoryEnabled  Boolean   @default(true)
+  memoryEnabled          Boolean   @default(true)
   /// A última arrumação da memória (semanal) e o que mudou: { saved, forgotten }.
-  memoryTidiedAt DateTime?
-  memoryTidyNote Json?
+  memoryTidiedAt         DateTime?
+  memoryTidyNote         Json?
   /// Quando recebeu os atalhos de origem da app: só uma vez (se apagar todos, fica sem nenhum).
   quickShortcutsSeededAt DateTime?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
 
   apiTokens           ApiToken[]
   categories          Category[]
@@ -451,12 +451,12 @@ model EmailRule {
   stopProcessing Boolean @default(false)
 
   // --- Retenção no Inbox ---
-  removeFromInbox          Boolean @default(false)
-  removeFromInboxAfterDays Int?
+  removeFromInbox             Boolean @default(false)
+  removeFromInboxAfterDays    Int?
   /// Arquivar só depois de o email ter estes minutos (30, 60, 240 ou 360). Ganha aos dias.
   removeFromInboxAfterMinutes Int?
-  removeOnlyIfRead         Boolean @default(false)
-  markAsReadOnRemove       Boolean @default(false)
+  removeOnlyIfRead            Boolean @default(false)
+  markAsReadOnRemove          Boolean @default(false)
 
   // --- Expiração de Estrela / Importante ---
   starredExpiresAfterDays   Int?
@@ -488,25 +488,22 @@ model EmailRuleLabelPath {
 // Uma conversa com o assistente (a barra lateral da página do Jarvis). A app continua
 // a mais recente; o resumo da manhã abre uma própria.
 model Conversation {
-  id               String         @id @default(uuid())
-  userId           String
-  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  title            String
+  id              String         @id @default(uuid())
+  userId          String
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title           String
   /// A tarefa do quadro desta conversa ("Falar com o Jarvis" numa tarefa): uma por tarefa.
-  boardTaskId      String?        @unique
-  boardTask        BoardTask?     @relation(fields: [boardTaskId], references: [id], onDelete: SetNull)
-  /// A casa desta conversa (o chat do diagrama em Casa e lab → Estrutura): uma por casa.
-  structureHouseId String?        @unique
-  structureHouse   House?         @relation(fields: [structureHouseId], references: [id], onDelete: SetNull)
-  messages         ChatMessage[]
-  files            ChatFile[]
-  docProposals     DocProposal[]
-  approvals        ChatApproval[]
-  createdAt        DateTime       @default(now())
-  updatedAt        DateTime       @updatedAt
-  lastMessageAt    DateTime       @default(now())
+  boardTaskId     String?        @unique
+  boardTask       BoardTask?     @relation(fields: [boardTaskId], references: [id], onDelete: SetNull)
+  messages        ChatMessage[]
+  files           ChatFile[]
+  docProposals    DocProposal[]
+  approvals       ChatApproval[]
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  lastMessageAt   DateTime       @default(now())
   /// Até onde a memória já estudou esta conversa (estuda-a quando fica parada).
-  memoryLearnedAt  DateTime?
+  memoryLearnedAt DateTime?
 
   @@index([userId, lastMessageAt])
 }
@@ -851,35 +848,18 @@ model ServerConnection {
 
 // Uma casa do utilizador: os servidores e os routers dizem em qual estão.
 model House {
-  id           String             @id @default(uuid())
-  userId       String
-  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name         String
-  address      String?
-  servers      ServerConnection[]
-  accounts     ConnectedAccount[]
-  rooms        HouseRoom[]
-  diagram      StructureDiagram?
-  conversation Conversation?
-  createdAt    DateTime           @default(now())
-  updatedAt    DateTime           @updatedAt
+  id        String             @id @default(uuid())
+  userId    String
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  address   String?
+  servers   ServerConnection[]
+  accounts  ConnectedAccount[]
+  rooms     HouseRoom[]
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
 
   @@unique([userId, name])
-}
-
-// O diagrama da estrutura de uma casa (Casa e lab → Estrutura): nós e ligações, como o
-// editor dos workflows. A IA gera-o; o que ele põe à mão (manual) fica quando a IA refaz.
-model StructureDiagram {
-  id          String    @id @default(uuid())
-  houseId     String    @unique
-  house       House     @relation(fields: [houseId], references: [id], onDelete: Cascade)
-  /// [{ id, kind, label, detail?, roomId?, ref?: { type, id }, x?, y?, manual? }]
-  nodes       Json      @default("[]")
-  /// [{ id, source, target, kind?, label?, manual? }]
-  edges       Json      @default("[]")
-  generatedAt DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
 }
 
 // Uma divisão de uma casa: os servidores e os routers dizem em qual estão.

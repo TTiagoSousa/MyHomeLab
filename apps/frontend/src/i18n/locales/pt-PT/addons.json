@@ -2269,7 +2269,7 @@
     },
     "zigbeeDongle": {
       "title": "SONOFF Dongle",
-      "description": "O coordenador Zigbee da casa (SONOFF Dongle-M): se o Home Assistant ou o Zigbee2MQTT estão ligados a ele, o modo, as versões e as últimas notificações. Aparece na Estrutura da casa.",
+      "description": "O coordenador Zigbee da casa (SONOFF Dongle-M): se o Home Assistant ou o Zigbee2MQTT estão ligados a ele, o modo, as versões e as últimas notificações.",
       "connect": "Ligar SONOFF Dongle",
       "kind": "Coordenador Zigbee",
       "agentsNote": "O Engenheiro de Smart Home vê o estado do dongle. Aqui só se lê: nada se muda no dongle a partir do MyHomeLab.",
@@ -2856,7 +2856,7 @@
     "urlHint": "O endereço do painel web do dongle (o IP que o router lhe deu).",
     "password": "Password (opcional)",
     "passwordHint": "A password do painel web do dongle (utilizador admin). Sem ela só se vê se responde; com ela, o Zigbee, as versões e as notificações. Fica cifrada no MyHomeLab.",
-    "houseHint": "A casa onde está o dongle: aparece na Estrutura dela, ligado ao router e ao Home Assistant. As casas criam-se em Definições → Casas.",
+    "houseHint": "A casa onde está o dongle. As casas criam-se em Definições → Casas.",
     "connect": "Ligar"
   },
   "netbirdModal": {
@@ -2867,7 +2867,7 @@
     "urlHint": "Na cloud fica https://api.netbird.io; num NetBird teu, o endereço do management.",
     "token": "Token",
     "tokenHint": "O token pessoal de um utilizador de serviço (no NetBird: Team → Service Users → Create Token). Com o papel admin o agente pode mudar coisas (sempre com o teu sim); com só leitura, só vê. Fica cifrado no MyHomeLab.",
-    "houseHint": "A casa a que pertence: aparece na Estrutura dela. As casas criam-se em Definições → Casas.",
+    "houseHint": "A casa a que pertence. As casas criam-se em Definições → Casas.",
     "connect": "Ligar"
   },
   "clickhouseModal": {
