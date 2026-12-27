@@ -7,6 +7,12 @@ Portuguese and Spanish, in [`releases/`](./releases).
 
 <!-- The release script (npm run release -- --prepare) adds new versions below this line. -->
 
+## [2.12.0] — 2026-12-27
+
+### Features
+- **structure**: remove the house structure diagram, its chat, its rules document and the structure tools
+
+
 ## [2.11.0] — 2026-12-27
 
 ### Features
@@ -451,3 +457,4 @@ First public release of MyHomeLab.
 [2.10.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.10.0
 [2.10.1]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.10.1
 [2.11.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.11.0
+[2.12.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.12.0
