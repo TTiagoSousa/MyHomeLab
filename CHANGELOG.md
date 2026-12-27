@@ -7,6 +7,12 @@ Portuguese and Spanish, in [`releases/`](./releases).
 
 <!-- The release script (npm run release -- --prepare) adds new versions below this line. -->
 
+## [2.10.0] — 2026-12-27
+
+### Features
+- **agent**: attach NetBird's own MCP read-only in Claude Code next to the netbird tools, which keep working with the API engine
+
+
 ## [2.9.0] — 2026-12-26
 
 ### Features
@@ -427,3 +433,4 @@ First public release of MyHomeLab.
 [2.7.1]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.7.1
 [2.8.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.8.0
 [2.9.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.9.0
+[2.10.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.10.0
