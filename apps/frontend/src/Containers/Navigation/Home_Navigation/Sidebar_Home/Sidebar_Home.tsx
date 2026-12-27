@@ -137,19 +137,6 @@ export const Sidebar_Home: React.FC<Sidebar_Home_Props> = ({ open = false }) => 
       <div className="Sidebar_Bottom">
         <div className="Sidebar_Divider"></div>
 
-        <div
-          className="Sidebar_Bottom_Item Theme_Toggle_Item"
-          role="button"
-          tabIndex={0}
-          onClick={toggleTheme}
-          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && toggleTheme()}
-        >
-          <div className="Icon_Box">
-            {isDark ? <Icon.Sun /> : <Icon.Moon />}
-          </div>
-          <span>{t('sidebar.theme')}</span>
-        </div>
-
         <div className="Sidebar_Bottom_Item Profile_Item">
           <div className="Profile_Info">
             <div className="Icon_Box">
@@ -157,7 +144,10 @@ export const Sidebar_Home: React.FC<Sidebar_Home_Props> = ({ open = false }) => 
             </div>
             <span>{t('sidebar.profile')}</span>
           </div>
-          <button className="Logout_Button" onClick={logout} title={t('sidebar.logout')}>
+          <button className="Logout_Button" onClick={toggleTheme} title={t('sidebar.theme')} aria-label={t('sidebar.theme')}>
+            {isDark ? <Icon.Sun /> : <Icon.Moon />}
+          </button>
+          <button className="Logout_Button Logout_Button_Exit" onClick={logout} title={t('sidebar.logout')} aria-label={t('sidebar.logout')}>
             <Icon.Logout />
           </button>
         </div>
