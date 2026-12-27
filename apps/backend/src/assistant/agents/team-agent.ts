@@ -45,6 +45,7 @@ import {
 } from './stirlingDirect';
 import { GITEA_MIRROR_SERVER, giteaMirrorDirect } from './giteaMirrorDirect';
 import { COOLIFY_SERVER, coolifyDirect } from './coolifyDirect';
+import { NETBIRD_SERVER, netbirdDirect } from './netbirdDirect';
 import { withTurnMessages } from './turnMessages';
 import {
   customMcpAction,
@@ -285,7 +286,7 @@ async function runOnce(
   // Os tokens e as listas de ferramentas guardam-se uns minutos (directCache), por
   // agente e por "ele está a falar" (que decide se as ferramentas mudam coisas).
   const directKey = `${context.userId}|${agent.key}|${userWroteThisTurn(context.source)}|${worker.tools.join(',')}`;
-  const [trek, openGym, stirling, giteaMirror, coolify, google] =
+  const [trek, openGym, stirling, giteaMirror, coolify, netbird, google] =
     await Promise.all([
       cachedDirect(`trek|${directKey}`, () =>
         trekDirect(worker.tools, context, agent.key),
@@ -302,6 +303,9 @@ async function runOnce(
       cachedDirect(`coolify|${directKey}`, () =>
         coolifyDirect(worker.tools, context, agent.key),
       ).catch(() => null),
+      cachedDirect(`netbird|${directKey}`, () =>
+        netbirdDirect(worker.tools, context, agent.key),
+      ).catch(() => null),
       cachedDirect(`google|${directKey}`, () =>
         googleMcpDirect(worker.tools, context, agent.key),
       ).catch(() => null),
@@ -317,6 +321,7 @@ async function runOnce(
     stirling,
     giteaMirror,
     coolify,
+    netbird,
     google,
     custom,
   ].filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
@@ -427,6 +432,11 @@ O Gitea Mirror: o MCP do próprio Gitea Mirror também está ligado (mcp__${GITE
 
 O Coolify: o MCP do próprio Coolify também está ligado (mcp__${COOLIFY_SERVER}__<nome>, ex.: mcp__${COOLIFY_SERVER}__get_infrastructure_overview). Para o resumo, os deploys, os logs e as variáveis usa as coolify_*; o MCP serve para o que só ele tenha (criar apps e bases de dados, backups das bases de dados, tarefas agendadas, proxy, DNS, rollback).`
       : '') +
+    (netbird
+      ? `
+
+O NetBird: o MCP do próprio NetBird também está ligado (mcp__${NETBIRD_SERVER}__<nome>, ex.: mcp__${NETBIRD_SERVER}__list_peers). Para o resumo, os peers, os grupos, as políticas, as rotas e o DNS usa as netbird_*; o MCP (só de leitura) serve para ver o que só ele mostra (utilizadores, posture checks, redes e os seus recursos e routers, zonas de DNS). Mudar é sempre pelas netbird_*.`
+      : '') +
     (google
       ? `
 
@@ -483,6 +493,9 @@ ${googleMcpPrompt(google.accounts)}`
             : null) ??
           (toolName.startsWith(`mcp__${COOLIFY_SERVER}__`)
             ? `no Coolify: ${toolName.slice(`mcp__${COOLIFY_SERVER}__`.length)}`
+            : null) ??
+          (toolName.startsWith(`mcp__${NETBIRD_SERVER}__`)
+            ? `no NetBird: ${toolName.slice(`mcp__${NETBIRD_SERVER}__`.length)}`
             : null) ??
           (toolName.startsWith(`mcp__${GITEA_MIRROR_SERVER}__`)
             ? `no Gitea Mirror: ${toolName.slice(`mcp__${GITEA_MIRROR_SERVER}__`.length)}`

@@ -138,7 +138,7 @@ POST /assistant/chat
   the tool pages (`offset`, `fromRow`, `cursor`, `page`). `chat_file_ask` runs on the agents'
   model (Sonnet), not Opus, and a pure acknowledgement in chat ("ok", "obrigado", 👍) runs the
   lead on the agents' model at low effort.
-- **Direct MCP servers** (TREK, openGym, Google, Stirling, Gitea Mirror, Coolify): the tokens and
+- **Direct MCP servers** (TREK, openGym, Google, Stirling, Gitea Mirror, Coolify, NetBird): the tokens and
   tool lists fetched before each run are cached for 5 minutes per user, agent, tool set and
   "the user is speaking" (`assistant/agents/directCache.ts`); failures and "not connected" are
   not cached.
@@ -158,7 +158,7 @@ removing tools.
 The document index is not in the system prompt: it changes whenever a document changes, so it
 travels as a `system`-role message after the request, like the per-turn notice (memory,
 pending proposals, cards, waiting updates), which Claude Code renders as "[Nota do sistema]".
-The notes about directly connected MCP servers (TREK, openGym, Stirling-PDF, Gitea Mirror, Coolify,
+The notes about directly connected MCP servers (TREK, openGym, Stirling-PDF, Gitea Mirror, Coolify, NetBird,
 Google, custom MCP servers) follow the same rule: they depend on what is connected right now, so
 they go in a `system`-role message after the index instead of the system prompt.
 
@@ -279,7 +279,7 @@ because Claude Code runs with `--permission-mode dontAsk`) and a note for the ag
 the user, only the allowed tools that the server marks read-only. The agent prompt lists them with their notes and tells the agent to check, for every question, which
 of them fit and use all that do (comparing two that give the same kind of data, even when the request
 names only one), and that they only search: give prices, times and links, never book or pay. The same page lists, read-only, the MCP
-servers of the connected apps (TREK, openGym, Coolify, Gitea Mirror, Stirling-PDF, Gmail, Drive)
+servers of the connected apps (TREK, openGym, Coolify, NetBird, Gitea Mirror, Stirling-PDF, Gmail, Drive)
 and which agents get them.
 While an agent calls a directly attached MCP (these and the app MCPs), its live activity carries the
 server name (`mcp`, from `directMcpName`), and the chat shows "MCP <name>" in green above the input
@@ -449,7 +449,12 @@ policy, create/update/toggle a route or network, update DNS, create/revoke a set
 the account settings. Every write is `ALWAYS_ASK` and a chat card (`unattendedTools`), never run
 unattended; `agent/helpers/netbirdCardSummary.ts` writes what will change on the card. The prompt
 warns that a wrong policy or route can cut MyHomeLab's own access. A migration appends the tools
-to existing `infra` agents.
+to existing `infra` agents. NetBird also serves its own MCP at `/api/mcp` (Streamable HTTP,
+stateless, the same token as Bearer) when the management server runs with `NB_MCP_ENABLED=true`;
+in Claude Code `assistant/agents/netbirdDirect.ts` attaches it to the agent as `mcp__netbird__*`,
+read tools only (the server's `readOnlyHint`, else `list_*`/`get_*`), so every change still goes
+through the `netbird_*` cards. With the API engine, or when the MCP is off, the `netbird_*` tools
+are all there is.
 
 **Jellyfin** (`jellyfin`, Jarvis): libraries, item search and details, sessions (who is watching, transcoding reasons), users, scheduled tasks and the activity log through the REST API with an API key sent as `Authorization: MediaBrowser Token="…"` (legacy `X-Emby-Token`/`api_key` auth is off by default since 10.11/12.0). Write tools scan libraries, refresh items, message/stop sessions, create/disable/delete users, run tasks, restart the server and create Jellyfin's own server-side backups (`/Backup`, 10.11+). Version comes from `/System/Info/Public`. Jellyfin has no server-side MCP.
 

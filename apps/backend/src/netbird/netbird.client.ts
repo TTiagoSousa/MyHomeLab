@@ -1,3 +1,4 @@
+import { parseMcpBody } from 'src/coolify/coolify.client';
 import { AppIntegrationError } from 'src/integrations/app-integration.error';
 import {
   describeFetchError,
@@ -11,6 +12,15 @@ import {
 // num NetBird próprio é o do management (muitas vezes o mesmo do painel, na porta 443 ou
 // 33073). O que o token pode fazer é o que o utilizador dele pode: para mudar, admin.
 // Os PUT da API substituem o objeto todo: muda-se sempre a partir do que se leu.
+// O próprio NetBird serve um MCP em <endereço>/api/mcp (Streamable HTTP, sem sessão), com o
+// mesmo token como Bearer, quando está ligado (NB_MCP_ENABLED=true no management): ligado
+// diretamente ao agente no Claude Code.
+
+export interface NetbirdMcpTool {
+  name: string;
+  description?: string;
+  annotations?: { readOnlyHint?: boolean };
+}
 
 export const NETBIRD_CLOUD_URL = 'https://api.netbird.io';
 
@@ -757,6 +767,28 @@ export function createNetbirdClient(baseUrl: string, token: string) {
       list(await call<NetbirdEvent[]>('/events/audit', 'o registo de eventos'))
         .slice()
         .sort((a, b) => String(b.timestamp).localeCompare(String(a.timestamp))),
+    /** As ferramentas do MCP do próprio NetBird; null quando está desligado ou não responde. */
+    mcpTools: async (): Promise<NetbirdMcpTool[] | null> => {
+      try {
+        const response = await fetch(`${root}/api/mcp`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/event-stream',
+          },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+          signal: AbortSignal.timeout(15_000),
+        });
+        if (!response.ok) return null;
+        const body = parseMcpBody(await response.text());
+        const result = body?.result as { tools?: NetbirdMcpTool[] } | undefined;
+        return result?.tools?.length ? result.tools : null;
+      } catch {
+        return null;
+      }
+    },
+    mcpUrl: () => `${root}/api/mcp`,
   };
 }
 
