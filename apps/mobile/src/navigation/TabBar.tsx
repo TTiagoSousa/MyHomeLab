@@ -39,14 +39,19 @@ const TabBar = () => {
             accessibilityState={{ selected: active }}
             accessibilityLabel={t(`tabs.${name}`)}
             onPress={() => setTab(name)}
+            focusable={false}
             style={styles.item}
           >
-            <View style={[styles.pill, active && { backgroundColor: colors.accentSoft }]}>
-              <Icon name={TAB_ICONS[name]} color={color} size={22} />
-            </View>
-            <Text style={[styles.label, { color: active ? colors.textStrong : colors.textFaint }]} numberOfLines={1}>
-              {t(`tabs.${name}`)}
-            </Text>
+            {({ pressed }) => (
+              <>
+                <View style={[styles.pill, (active || pressed) && { backgroundColor: colors.accentSoft }, pressed && styles.pressed]}>
+                  <Icon name={TAB_ICONS[name]} color={color} size={22} />
+                </View>
+                <Text style={[styles.label, { color: active ? colors.textStrong : colors.textFaint }]} numberOfLines={1}>
+                  {t(`tabs.${name}`)}
+                </Text>
+              </>
+            )}
           </Pressable>
         );
       })}
@@ -58,6 +63,7 @@ const styles = StyleSheet.create({
   bar: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 6 },
   item: { flex: 1, alignItems: 'center', gap: 2 },
   pill: { width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  pressed: { transform: [{ scale: 0.94 }] },
   label: { fontSize: 12, fontWeight: '600' },
 });
 

@@ -32,6 +32,9 @@ export interface QuickShortcutTotals {
 
 export interface QuickShortcutRepository {
   findAllByUser(userId: string): Promise<QuickShortcut[]>;
+  /** Se já recebeu os atalhos de origem (só acontece uma vez). */
+  wasSeeded(userId: string): Promise<boolean>;
+  markSeeded(userId: string): Promise<void>;
   findById(id: string): Promise<QuickShortcut | null>;
   maxPosition(userId: string): Promise<number | null>;
   create(

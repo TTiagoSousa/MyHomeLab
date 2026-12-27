@@ -25,6 +25,7 @@ const CalendarScreen = () => {
   const [month, setMonth] = useState(todayKey().slice(0, 7));
   const [opened, setOpened] = useState<CalendarEvent | null>(null);
   const [formDay, setFormDay] = useState<string | null>(null);
+  const [editing, setEditing] = useState<CalendarEvent | null>(null);
 
   const days = monthGrid(`${month}-01`);
   const { events, calendars, loading, refreshing, error, refresh, reload } = useCalendarRange(
@@ -53,10 +54,19 @@ const CalendarScreen = () => {
   };
 
   const saved = () => {
+    notify(t(editing ? 'calendar.form.updated' : 'calendar.form.saved'), 'success');
     setFormDay(null);
-    notify(t('calendar.form.saved'), 'success');
+    setEditing(null);
     reload();
   };
+
+  const startEdit = (event: CalendarEvent) => {
+    setOpened(null);
+    setEditing(event);
+  };
+
+  const canEdit = (event: CalendarEvent | null) =>
+    Boolean(event && calendars.some((calendar) => calendar.id === event.calendarId && !calendar.readOnly));
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]} edges={['top']}>
@@ -153,8 +163,18 @@ const CalendarScreen = () => {
         color={opened ? colorOf(opened) : colors.accent}
         calendarName={calendars.find((calendar) => calendar.id === opened?.calendarId)?.name ?? ''}
         onClose={() => setOpened(null)}
+        onEdit={canEdit(opened) ? startEdit : undefined}
       />
-      <EventForm day={formDay} calendars={calendars} onClose={() => setFormDay(null)} onSaved={saved} />
+      <EventForm
+        day={formDay}
+        event={editing}
+        calendars={calendars}
+        onClose={() => {
+          setFormDay(null);
+          setEditing(null);
+        }}
+        onSaved={saved}
+      />
     </SafeAreaView>
   );
 };

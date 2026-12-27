@@ -444,7 +444,17 @@
       "save": "Criar evento",
       "saved": "Evento criado.",
       "badTime": "Escreve as horas como 09:30.",
-      "noCalendar": "Não tens nenhum calendário onde se possa escrever. Cria um no site, em Calendário."
+      "noCalendar": "Não tens nenhum calendário onde se possa escrever. Cria um no site, em Calendário.",
+      "editTitle": "Editar evento",
+      "startDay": "Dia de início",
+      "endDay": "Dia de fim",
+      "prevDay": "Dia anterior",
+      "nextDay": "Dia seguinte",
+      "update": "Guardar",
+      "updated": "Evento guardado.",
+      "badRange": "O fim tem de ser depois do início.",
+      "edit": "Editar",
+      "onlyThis": "É um evento que se repete: muda só este dia."
     }
   },
   "today": {

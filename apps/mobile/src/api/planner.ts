@@ -49,6 +49,7 @@ export interface CalendarEvent {
   color: string | null;
   occurrenceStart: string;
   occurrenceEnd: string;
+  recurrence?: string | null;
 }
 
 export interface NewCalendarEvent {
@@ -82,5 +83,12 @@ export const calendarEvents = (from: string, to: string) =>
   request<CalendarEvent[]>('GET', `/calendar/events?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
 
 export const createCalendarEvent = (event: NewCalendarEvent) => request<CalendarEvent>('POST', '/calendar/events', event);
+
+export const updateCalendarEvent = (id: string, event: NewCalendarEvent, occurrence?: string) =>
+  request<CalendarEvent>(
+    'PATCH',
+    `/calendar/events/${id}${occurrence ? `?occurrence=${encodeURIComponent(occurrence)}` : ''}`,
+    event,
+  );
 
 export const weather = () => request<WeatherReply>('GET', '/today/weather');

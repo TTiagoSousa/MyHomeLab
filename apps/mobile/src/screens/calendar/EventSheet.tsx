@@ -12,6 +12,7 @@ interface EventSheetProps {
   color: string;
   calendarName: string;
   onClose: () => void;
+  onEdit?: (event: CalendarEvent) => void;
 }
 
 const whenText = (event: CalendarEvent, allDay: string) => {
@@ -23,7 +24,7 @@ const whenText = (event: CalendarEvent, allDay: string) => {
   return last ? `${first} ${timeLabel(event.occurrenceStart)} – ${last} ${timeLabel(event.occurrenceEnd)}` : `${first}\n${times}`;
 };
 
-const EventSheet = ({ event, color, calendarName, onClose }: EventSheetProps) => {
+const EventSheet = ({ event, color, calendarName, onClose, onEdit }: EventSheetProps) => {
   const { t } = useTranslation();
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -36,6 +37,7 @@ const EventSheet = ({ event, color, calendarName, onClose }: EventSheetProps) =>
           <View style={styles.head}>
             <View style={[styles.swatch, { backgroundColor: color }]} />
             <Text style={[styles.title, { color: colors.textStrong }]}>{event.title}</Text>
+            {onEdit ? <IconButton name='newChat' label={t('calendar.form.edit')} onPress={() => onEdit(event)} /> : null}
             <IconButton name='close' label={t('common.close')} onPress={onClose} />
           </View>
           <ScrollView contentContainerStyle={styles.body}>

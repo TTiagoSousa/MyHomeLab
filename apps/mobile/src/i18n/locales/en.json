@@ -444,7 +444,17 @@
       "save": "Create event",
       "saved": "Event created.",
       "badTime": "Write times like 09:30.",
-      "noCalendar": "You have no calendar you can write to. Create one on the site, in Calendar."
+      "noCalendar": "You have no calendar you can write to. Create one on the site, in Calendar.",
+      "editTitle": "Edit event",
+      "startDay": "Start day",
+      "endDay": "End day",
+      "prevDay": "Previous day",
+      "nextDay": "Next day",
+      "update": "Save",
+      "updated": "Event saved.",
+      "badRange": "The end must be after the start.",
+      "edit": "Edit",
+      "onlyThis": "This event repeats: only this day changes."
     }
   },
   "today": {

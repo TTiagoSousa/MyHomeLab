@@ -48,6 +48,8 @@ const repo = () => ({
   setPositions: jest.fn(),
   findIntakeItem: jest.fn(),
   totalsOf: jest.fn(() => Promise.resolve(totals())),
+  wasSeeded: jest.fn(() => Promise.resolve(false)),
+  markSeeded: jest.fn(() => Promise.resolve()),
 });
 
 describe('atalhos da app', () => {
@@ -83,6 +85,20 @@ describe('atalhos da app', () => {
     );
     expect(result.day).toBe('2026-12-26');
     expect(result.shortcuts).toHaveLength(1);
+    expect(repository.markSeeded).toHaveBeenCalledWith('user-1');
+  });
+
+  it('depois de apagar todos, os de origem não voltam', async () => {
+    const repository = repo();
+    repository.findAllByUser.mockResolvedValue([]);
+    repository.wasSeeded.mockResolvedValue(true);
+    const result = await listQuickShortcuts(
+      'user-1',
+      '2026-12-26',
+      repository as never,
+    );
+    expect(repository.createMany).not.toHaveBeenCalled();
+    expect(result.shortcuts).toEqual([]);
   });
 
   it('com atalhos não cria nada, e um dia mal escrito usa o de hoje', async () => {

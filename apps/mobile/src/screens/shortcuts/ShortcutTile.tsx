@@ -49,8 +49,8 @@ const ShortcutTile = ({ shortcut, busy, compact, onPress, onLongPress, footer }:
 };
 
 const styles = StyleSheet.create({
-  tile: { flex: 1, alignItems: 'center', gap: 6, borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 8 },
-  compact: { flex: 1, alignItems: 'center', gap: 4, borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 4 },
+  tile: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 8 },
+  compact: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 4 },
   badge: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   compactBadge: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 13, fontWeight: '600', textAlign: 'center', minHeight: 34 },

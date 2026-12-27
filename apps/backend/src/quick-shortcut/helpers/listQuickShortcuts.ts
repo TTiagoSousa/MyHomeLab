@@ -7,19 +7,19 @@ const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * Os atalhos dele com o que já registou hoje (`today` é o dia local do
- * telemóvel; sem ele, o de Portugal). Quem não tem nenhum fica com os de
- * origem — também depois de apagar todos, que um ecrã vazio não serve de nada.
+ * telemóvel; sem ele, o de Portugal). Na primeira vez fica com os de origem;
+ * depois disso, se apagar todos, fica sem nenhum (não voltam).
  */
 export async function listQuickShortcuts(
   userId: string,
   today: string | undefined,
   repository: Pick<
     QuickShortcutRepository,
-    'findAllByUser' | 'createMany' | 'totalsOf'
+    'findAllByUser' | 'createMany' | 'totalsOf' | 'wasSeeded' | 'markSeeded'
   >,
 ) {
   let shortcuts = await repository.findAllByUser(userId);
-  if (!shortcuts.length) {
+  if (!shortcuts.length && !(await repository.wasSeeded(userId))) {
     await repository.createMany(
       DEFAULT_QUICK_SHORTCUTS.map((shortcut, position) => ({
         userId,
@@ -30,6 +30,7 @@ export async function listQuickShortcuts(
         config: { ...shortcut.config },
       })),
     );
+    await repository.markSeeded(userId);
     shortcuts = await repository.findAllByUser(userId);
   }
 

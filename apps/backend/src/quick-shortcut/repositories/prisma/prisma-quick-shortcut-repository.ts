@@ -18,6 +18,21 @@ export class PrismaQuickShortcutRepository implements QuickShortcutRepository {
     });
   }
 
+  async wasSeeded(userId: string): Promise<boolean> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { quickShortcutsSeededAt: true },
+    });
+    return Boolean(user?.quickShortcutsSeededAt);
+  }
+
+  async markSeeded(userId: string): Promise<void> {
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { quickShortcutsSeededAt: new Date() },
+    });
+  }
+
   async findById(id: string): Promise<QuickShortcut | null> {
     return this.prisma.quickShortcut.findUnique({ where: { id } });
   }
