@@ -374,6 +374,11 @@
   .react-flow__edge.kind-wan .react-flow__edge-path{ stroke: var(--accent); }
   .react-flow__edge.kind-wifi .react-flow__edge-path,
   .react-flow__edge.kind-mesh .react-flow__edge-path{ stroke-dasharray: 6 5; }
+  .react-flow__edge.service .react-flow__edge-path{
+    stroke: var(--agent-hue-3);
+    stroke-dasharray: 4 6;
+    stroke-width: 1.6;
+  }
   .react-flow__edge.kind-runs .react-flow__edge-path{
     stroke-width: 1.2;
     stroke: var(--text-faint);
@@ -826,3 +831,5 @@
   .Structure_Chat .Structure_Chat_dots i{ animation: none; }
   .Structure_Chat .Structure_Chat_bubble{ transition: none; }
 }
+
+.Structure_Node .Structure_Node_side{ opacity: 0; pointer-events: none; }

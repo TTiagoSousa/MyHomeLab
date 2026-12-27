@@ -17,7 +17,7 @@ import '@xyflow/react/dist/base.css';
 import type { Diagram_Edge, Diagram_Node } from '../../../Hooks/Structure/useStructure';
 import type { House_Room } from '../../../Hooks/Settings/useHouses';
 import { Structure_Node, Structure_Room, type Structure_Flow_Node, type Structure_Room_Node } from './Structure_Node';
-import { NODE_HEIGHT, NODE_WIDTH } from './structureLayout';
+import { NODE_HEIGHT, NODE_WIDTH, isServiceEdge } from './structureLayout';
 import type { Structure_Status } from '../../../Hooks/Structure/useStructureStatus';
 import { edgeFlowState, nodeFlowStates, type Flow_State } from './structureStatus';
 import { statusText } from './structureStatusText';
@@ -33,6 +33,8 @@ const EMPTY_ROOM_GAP = 40;
 const EMPTY_ROOM_HEIGHT = NODE_HEIGHT + 2 * ROOM_PADDING + ROOM_LABEL_SPACE;
 const EMPTY_ROOM_WIDTH = NODE_WIDTH + 2 * ROOM_PADDING;
 const OUTSIDE_KINDS = new Set(['internet']);
+const EDGE_TYPE = 'smoothstep';
+const EDGE_PATH = { borderRadius: 10, offset: 18 };
 
 const MINIMAP_COLORS: Record<string, string> = {
   internet: 'var(--accent)',
@@ -166,16 +168,22 @@ const Structure_Canvas = ({ nodes, edges, rooms, houseName, fitKey, status, onCh
     setFlowNodes((current) => toFlowNodes(nodes, current, flows));
   }, [nodes, flowKey]);
 
+  const kindOf = new Map(nodes.map((node) => [node.id, node.kind as string]));
+  const xOf = new Map(nodes.map((node) => [node.id, node.x ?? 0]));
   const flowEdges: Edge[] = edges.map((edge) => {
     const flow = edgeFlowState(edge, states);
+    const service = isServiceEdge(edge, kindOf);
+    const sourceIsLeft = (xOf.get(edge.source) ?? 0) <= (xOf.get(edge.target) ?? 0);
     return {
       id: edge.id,
+      type: EDGE_TYPE,
+      pathOptions: EDGE_PATH,
       source: edge.source,
-      sourceHandle: 'out',
+      sourceHandle: service ? (sourceIsLeft ? 'right-out' : 'left-out') : 'out',
       target: edge.target,
-      targetHandle: 'in',
+      targetHandle: service ? (sourceIsLeft ? 'left-in' : 'right-in') : 'in',
       label: edge.label,
-      className: `kind-${edge.kind ?? 'lan'}${edge.manual ? ' manual' : ''}${flow ? ` flow-${flow}` : ''}`,
+      className: `kind-${edge.kind ?? 'lan'}${service ? ' service' : ''}${edge.manual ? ' manual' : ''}${flow ? ` flow-${flow}` : ''}`,
       selected: edge.id === selectedEdge,
       deletable: Boolean(edge.manual),
     };

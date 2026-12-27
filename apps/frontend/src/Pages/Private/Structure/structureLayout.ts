@@ -10,9 +10,17 @@ const BRANCH_OFFSET = 140;
 const BRANCH_GAP = 110;
 const BRANCH_DROP = 240;
 const NEW_NODES_OFFSET = 160;
+const SIDE_DEVICE_X = -(NODE_WIDTH + 2 * GAP_X);
 
 const SPINE_KINDS = new Set(['internet', 'router', 'extender', 'switch']);
 const STACKED_KINDS = new Set(['app', 'database', 'device']);
+const SERVICE_KINDS = new Set(['app', 'database']);
+
+export const isServiceEdge = (edge: Diagram_Edge, kindOf: Map<string, string>) => {
+  const source = kindOf.get(edge.source) ?? '';
+  const target = kindOf.get(edge.target) ?? '';
+  return (SERVICE_KINDS.has(source) && target === 'device') || (source === 'device' && SERVICE_KINDS.has(target));
+};
 
 interface Tree_Node {
   id: string;
@@ -26,12 +34,12 @@ type Positions = Map<string, { x: number; y: number }>;
 
 const isPlaced = (node: Diagram_Node) => typeof node.x === 'number' && typeof node.y === 'number';
 
-const childrenMap = (nodes: Diagram_Node[], edges: Diagram_Edge[]) => {
+const childrenMap = (nodes: Diagram_Node[], edges: Diagram_Edge[], kindOf: Map<string, string>) => {
   const ids = new Set(nodes.map((node) => node.id));
   const children = new Map<string, string[]>();
   const incoming = new Set<string>();
   for (const edge of edges) {
-    if (!ids.has(edge.source) || !ids.has(edge.target) || edge.source === edge.target) continue;
+    if (!ids.has(edge.source) || !ids.has(edge.target) || edge.source === edge.target || isServiceEdge(edge, kindOf)) continue;
     children.set(edge.source, [...(children.get(edge.source) ?? []), edge.target]);
     incoming.add(edge.target);
   }
@@ -64,14 +72,51 @@ const placeTree = (tree: Tree_Node, left: number, top: number, positions: Positi
   }
 };
 
+const descendantsOf = (id: string, children: Map<string, string[]>) => {
+  const found = new Set<string>([id]);
+  const queue = [id];
+  while (queue.length) {
+    for (const kid of children.get(queue.shift()!) ?? []) {
+      if (found.has(kid)) continue;
+      found.add(kid);
+      queue.push(kid);
+    }
+  }
+  return found;
+};
+
+const appsOfDevices = (edges: Diagram_Edge[], kindOf: Map<string, string>) => {
+  const linkedApps = new Map<string, string[]>();
+  for (const edge of edges.filter((item) => isServiceEdge(item, kindOf))) {
+    const [device, app] = kindOf.get(edge.source) === 'device' ? [edge.source, edge.target] : [edge.target, edge.source];
+    linkedApps.set(device, [...(linkedApps.get(device) ?? []), app]);
+  }
+  return linkedApps;
+};
+
+const besideTheirApps = (branches: { id: string; top: number }[], linkedApps: Map<string, string[]>, children: Map<string, string[]>) => {
+  const moving = branches.filter((branch) => linkedApps.has(branch.id));
+  const ordered = branches.filter((branch) => !linkedApps.has(branch.id));
+  for (const device of moving) {
+    const apps = linkedApps.get(device.id) ?? [];
+    const hostIndex = ordered.findIndex((branch) => apps.some((app) => descendantsOf(branch.id, children).has(app)));
+    if (hostIndex === -1) ordered.push(device);
+    else ordered.splice(hostIndex + 1, 0, device);
+  }
+  return ordered;
+};
+
 const houseLayout = (nodes: Diagram_Node[], edges: Diagram_Edge[]): Positions => {
   const kindOf = new Map(nodes.map((node) => [node.id, node.kind as string]));
-  const { children, incoming } = childrenMap(nodes, edges);
+  const { children, incoming } = childrenMap(nodes, edges, kindOf);
+  const linkedApps = appsOfDevices(edges, kindOf);
   const isSpine = (id: string) => SPINE_KINDS.has(kindOf.get(id) ?? '');
+  const isLooseDevice = (id: string) => kindOf.get(id) === 'device' && !linkedApps.has(id) && !(children.get(id) ?? []).length;
   const positions: Positions = new Map();
   const visited = new Set<string>();
   const branches: { id: string; top: number }[] = [];
   let spineIndex = 0;
+  let sideBottom = -Infinity;
 
   const walkSpine = (id: string) => {
     visited.add(id);
@@ -79,7 +124,13 @@ const houseLayout = (nodes: Diagram_Node[], edges: Diagram_Edge[]): Positions =>
     positions.set(id, { x: 0, y: top });
     spineIndex += 1;
     const kids = (children.get(id) ?? []).filter((kid) => !visited.has(kid));
-    kids.filter((kid) => !isSpine(kid)).forEach((kid) => branches.push({ id: kid, top: top + SPINE_STEP }));
+    kids.filter(isLooseDevice).forEach((kid) => {
+      visited.add(kid);
+      const sideTop = Math.max(top + SPINE_STEP / 2, sideBottom + STACK_GAP);
+      positions.set(kid, { x: SIDE_DEVICE_X, y: sideTop });
+      sideBottom = sideTop + NODE_HEIGHT;
+    });
+    kids.filter((kid) => !isSpine(kid) && !isLooseDevice(kid)).forEach((kid) => branches.push({ id: kid, top: top + SPINE_STEP }));
     kids.filter(isSpine).forEach((kid) => {
       if (!visited.has(kid)) walkSpine(kid);
     });
@@ -90,9 +141,9 @@ const houseLayout = (nodes: Diagram_Node[], edges: Diagram_Edge[]): Positions =>
   nodes.filter((node) => isSpine(node.id) && !visited.has(node.id)).forEach((node) => walkSpine(node.id));
   roots.filter((node) => !isSpine(node.id)).forEach((node) => branches.push({ id: node.id, top: 0 }));
 
-  const spineBottom = Math.max(0, ...[...positions.values()].map((position) => position.y));
+  const spineBottom = Math.max(0, ...[...positions.entries()].filter(([id]) => isSpine(id)).map(([, position]) => position.y));
   let previousRight: number | null = null;
-  for (const branch of branches) {
+  for (const branch of besideTheirApps(branches, linkedApps, children)) {
     if (visited.has(branch.id)) continue;
     const tree = buildTree(branch.id, children, kindOf, visited);
     const branchX = NODE_WIDTH + BRANCH_OFFSET;

@@ -52,6 +52,10 @@ export const Structure_Node = ({ data, selected }: NodeProps<Structure_Flow_Node
       </span>
       {node.manual && <span className='Structure_Node_manual'>{t('canvas.manual')}</span>}
       <Handle type='source' position={Position.Bottom} id='out' />
+      <Handle type='source' position={Position.Right} id='right-out' className='Structure_Node_side' isConnectable={false} />
+      <Handle type='target' position={Position.Right} id='right-in' className='Structure_Node_side' isConnectable={false} />
+      <Handle type='source' position={Position.Left} id='left-out' className='Structure_Node_side' isConnectable={false} />
+      <Handle type='target' position={Position.Left} id='left-in' className='Structure_Node_side' isConnectable={false} />
     </div>
   );
 };
