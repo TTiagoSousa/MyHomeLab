@@ -1,6 +1,8 @@
+import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, View, useColorScheme } from 'react-native';
 import { DarkTheme, DefaultTheme, NavigationContainer, type Theme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { startBackgroundAlerts } from '../background/backgroundAlerts';
 import { useAuth } from '../context/AuthContext';
 import { ConversationsProvider } from '../context/ConversationsContext';
 import { MenuProvider } from '../context/MenuContext';
@@ -18,6 +20,10 @@ const RootNavigator = () => {
   const { status } = useAuth();
   const colors = useColors();
   const scheme = useColorScheme();
+
+  useEffect(() => {
+    if (status === 'signedIn') startBackgroundAlerts().catch(() => undefined);
+  }, [status]);
 
   if (status === 'loading') {
     return (

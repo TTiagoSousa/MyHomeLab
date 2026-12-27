@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { ApiError, NETWORK_ERROR, onUnauthorized, setServerUrl } from '../api/client';
 import * as api from '../api/endpoints';
 import type { SessionUser } from '../api/types';
+import { stopBackgroundAlerts } from '../background/backgroundAlerts';
 import { useAppActive } from '../hooks/useAppActive';
 import { isLogoutPending, loadPrefs, saveLogoutPending, saveSignIn, saveSignOut } from '../utils/prefs';
 
@@ -102,6 +103,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       if (!(error instanceof ApiError) || error.status === NETWORK_ERROR) await saveLogoutPending(true);
     }
     await saveSignOut();
+    stopBackgroundAlerts().catch(() => undefined);
     setUser(null);
     setStatus('signedOut');
   };

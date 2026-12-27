@@ -43,9 +43,8 @@ const config: ExpoConfig = {
       foregroundImage: './assets/android-icon-foreground.png',
       monochromeImage: './assets/android-icon-monochrome.png',
     },
-    permissions: ['android.permission.VIBRATE'],
+    permissions: ['android.permission.VIBRATE', 'android.permission.POST_NOTIFICATIONS'],
     blockedPermissions: [
-      'android.permission.POST_NOTIFICATIONS',
       'android.permission.USE_EXACT_ALARM',
       'android.permission.SCHEDULE_EXACT_ALARM',
       'android.permission.RECORD_AUDIO',
@@ -60,6 +59,26 @@ const config: ExpoConfig = {
     ['expo-splash-screen', { image: './assets/splash-icon.png', imageWidth: 160, backgroundColor: '#060B12' }],
     ['./plugins/withAndroidBuild', { abis }],
     './plugins/withReleaseSigning',
+    ['expo-notifications', { icon: './assets/android-icon-monochrome.png', color: '#6B93FF' }],
+    'expo-background-task',
+    [
+      'react-native-android-widget',
+      {
+        widgets: [
+          {
+            name: 'Shortcuts',
+            label: 'MyHomeLab',
+            description: 'Atalhos e o Jarvis',
+            minWidth: '250dp',
+            minHeight: '110dp',
+            targetCellWidth: 4,
+            targetCellHeight: 2,
+            resizeMode: 'horizontal|vertical',
+            updatePeriodMillis: 1_800_000,
+          },
+        ],
+      },
+    ],
   ],
 };
 

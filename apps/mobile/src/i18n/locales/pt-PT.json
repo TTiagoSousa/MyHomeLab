@@ -477,5 +477,13 @@
       "snow": "Neve",
       "storm": "Trovoada"
     }
+  },
+  "alerts": {
+    "channel": "Avisos do servidor",
+    "releaseTitle": "Versão nova da app"
+  },
+  "widget": {
+    "jarvis": "Jarvis",
+    "empty": "Sem atalhos. Toca para abrir a app."
   }
 }

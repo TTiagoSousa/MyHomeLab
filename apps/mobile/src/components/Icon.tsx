@@ -68,6 +68,9 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 
+export const iconSvg = (name: IconName, color: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="${color}" d="${PATHS[name]}"/></svg>`;
+
 interface IconProps {
   name: IconName;
   color: string;

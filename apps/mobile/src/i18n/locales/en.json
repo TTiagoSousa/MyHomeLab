@@ -477,5 +477,13 @@
       "snow": "Snow",
       "storm": "Thunderstorm"
     }
+  },
+  "alerts": {
+    "channel": "Server alerts",
+    "releaseTitle": "New app version"
+  },
+  "widget": {
+    "jarvis": "Jarvis",
+    "empty": "No shortcuts. Tap to open the app."
   }
 }

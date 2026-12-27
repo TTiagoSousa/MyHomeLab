@@ -4,6 +4,7 @@ import { errorText } from '../../api/errorText';
 import { quickShortcuts, reorderShortcuts, type QuickShortcut, type ShortcutsReply } from '../../api/shortcuts';
 import { useNotice } from '../../context/NoticeContext';
 import { todayKey } from '../../utils/days';
+import { showOnWidget } from '../../widget/widgetData';
 import { logShortcut, type ShortcutInput, type Undo } from './logShortcut';
 import { shortcutTitle } from './shortcutLook';
 
@@ -21,8 +22,10 @@ export const useShortcuts = () => {
 
   const fetchShortcuts = async () => {
     try {
-      setReply(await quickShortcuts(todayKey()));
+      const next = await quickShortcuts(todayKey());
+      setReply(next);
       setError('');
+      showOnWidget(next.shortcuts).catch(() => undefined);
     } catch (failure) {
       setError(errorText(failure));
     } finally {

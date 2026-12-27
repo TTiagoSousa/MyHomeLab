@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { BackHandler, StyleSheet, View } from 'react-native';
+import UpdateBanner from '../components/UpdateBanner';
 import { useTab } from '../context/TabContext';
 import AssistantScreen from '../screens/assistant/AssistantScreen';
 import CalendarScreen from '../screens/calendar/CalendarScreen';
@@ -59,6 +60,9 @@ const MainTabs = () => {
           <TodosScreen />
         </View>
       )}
+      <View style={styles.update}>
+        <UpdateBanner />
+      </View>
       <TabBar />
     </View>
   );
@@ -68,6 +72,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   page: { flex: 1 },
   hidden: { display: 'none' },
+  update: { paddingHorizontal: 12 },
 });
 
 export default MainTabs;
