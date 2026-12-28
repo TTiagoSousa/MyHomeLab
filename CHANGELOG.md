@@ -7,6 +7,12 @@ Portuguese and Spanish, in [`releases/`](./releases).
 
 <!-- The release script (npm run release -- --prepare) adds new versions below this line. -->
 
+## [2.13.0] — 2026-12-28
+
+### Features
+- **home-assistant**: full Home Assistant toolset for the smart home agent: dashboards and resources, areas, floors, labels and devices, helpers, integrations and config flows, HACS, backups, history, templates and a free WebSocket command
+
+
 ## [2.12.0] — 2026-12-27
 
 ### Features
@@ -458,3 +464,4 @@ First public release of MyHomeLab.
 [2.10.1]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.10.1
 [2.11.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.11.0
 [2.12.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.12.0
+[2.13.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.13.0
