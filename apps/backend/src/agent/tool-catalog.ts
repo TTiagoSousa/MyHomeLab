@@ -532,6 +532,29 @@ export const TOOL_CATALOG: ToolDescriptor[] = [
     'write',
     'a alterar uma entidade',
   ),
+  ...(
+    [
+      ['ha_list_dashboards', 'read', 'a ver os dashboards'],
+      ['ha_get_dashboard', 'read', 'a ler um dashboard'],
+      ['ha_list_registry', 'read', 'a ver áreas, dispositivos e integrações'],
+      ['ha_list_helpers', 'read', 'a ver os helpers'],
+      ['ha_hacs_list', 'read', 'a ver o HACS'],
+      ['ha_history', 'read', 'a ver o histórico'],
+      ['ha_render_template', 'read', 'a testar um template'],
+      ['ha_save_dashboard', 'write', 'a gravar um dashboard'],
+      ['ha_manage_dashboard', 'write', 'a mexer num dashboard'],
+      ['ha_manage_registry', 'write', 'a mexer em áreas, pisos ou etiquetas'],
+      ['ha_update_device', 'write', 'a alterar um dispositivo'],
+      ['ha_manage_helper', 'write', 'a mexer num helper'],
+      ['ha_integration', 'write', 'a mexer numa integração'],
+      ['ha_config_flow', 'write', 'a acrescentar uma integração'],
+      ['ha_hacs', 'write', 'a instalar pelo HACS'],
+      ['ha_backups', 'write', 'a ver ou fazer backups do Home Assistant'],
+      ['ha_websocket', 'write', 'a correr um comando no Home Assistant'],
+    ] as const
+  ).map(([name, kind, label]) =>
+    tool(name, 'homeAssistant', 'homeAssistant', kind, label),
+  ),
 
   tool(
     'nextcloud_overview',

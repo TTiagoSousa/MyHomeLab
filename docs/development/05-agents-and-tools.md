@@ -423,6 +423,25 @@ refused unattended (schedules and workflow agent steps); workflows write through
 instead. GitHub output is external data. The tools are in the Infrastructure Engineer template, and
 a migration appends them to existing `infra` agents.
 
+**Home Assistant, full** (`ha_*`, Smart Home Engineer, area `homeAssistant`): besides entities,
+services and automations/scripts/scenes, the toolset covers the rest of what the HA UI does
+through its WebSocket and REST APIs (`command()` and `rest()` on `src/home-assistant/home-assistant.client.ts`,
+helpers in `src/assistant/tools/homeAssistantAdminTools.ts`). Read tools: `ha_list_dashboards`
+(dashboards and Lovelace resources), `ha_get_dashboard`, `ha_list_registry` (areas, floors, labels,
+devices, config entries), `ha_list_helpers`, `ha_hacs_list`, `ha_history`, `ha_render_template`.
+Write tools: `ha_save_dashboard` (`lovelace/config/save`; the previous config is kept in a LOG doc
+"Cópia · Home Assistant · dashboard …", one per dashboard, so it can be restored),
+`ha_manage_dashboard` (create/update/delete dashboards, add/remove resources), `ha_manage_registry`
+(areas, floors, labels), `ha_update_device`, `ha_manage_helper` (input_*, counter, timer, schedule),
+`ha_integration` (reload, enable, disable, delete), `ha_config_flow` (config and options flows, the
+"Add integration" wizard step by step), `ha_hacs` (install, remove, add a custom repository),
+`ha_backups` (`list` counts as a read) and `ha_websocket` (a free WebSocket command; `auth/*` is
+refused). Chat cards: deleting dashboards, resources, registry items and helpers, disabling or
+deleting integrations, every `ha_hacs` call and every `ha_websocket` call (which never gets a
+"don't ask again" rule). All of them are refused unattended. Files under `/config` (YAML,
+`custom_components`) are out of reach: HA has no API for them. A migration appends the tools to
+existing `smarthome` agents.
+
 **SONOFF Dongle** (`zigbee_dongle_status`, Smart Home Engineer, area `homeAssistant`, read): the
 SONOFF Dongle-M Zigbee coordinator (ESP32 + EFR32MG24 over Ethernet) has no public API, so
 `src/zigbee-dongle/zigbee-dongle.client.ts` speaks the WebSocket protocol of its web panel

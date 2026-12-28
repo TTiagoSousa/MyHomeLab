@@ -24,6 +24,8 @@ export const ALWAYS_ASK = new Set([
   'vaultwarden_delete_user',
   'postgres_execute',
   'clickhouse_execute',
+  // O comando livre do Home Assistant: cada um é diferente, pede sempre.
+  'ha_websocket',
   // O NetBird (a VPN): cada mudança pede o sim, também no modo Auto.
   'netbird_peer_update',
   'netbird_peer_delete',

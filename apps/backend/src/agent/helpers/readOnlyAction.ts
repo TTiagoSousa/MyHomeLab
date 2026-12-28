@@ -7,6 +7,7 @@ const READ_ACTIONS: Record<string, string[]> = {
   dispatcharr_recordings: ['list'],
   dispatcharr_backups: ['list'],
   jellyfin_server_backup: ['list'],
+  ha_backups: ['list'],
 };
 
 export function readOnlyAction(toolName: string, input: unknown): boolean {

@@ -231,6 +231,9 @@ const CHAT_CARD = new Set([
   'netbird_dns_update',
   'netbird_setup_key_create',
   'netbird_settings_update',
+  // Instala código de terceiros no Home Assistant; e o comando livre do WebSocket.
+  'ha_hacs',
+  'ha_websocket',
 ]);
 
 type Fields = Record<string, unknown>;
@@ -293,6 +296,10 @@ const ACTION_CARD: Record<string, (fields: Fields) => boolean> = {
   pve_set_resources: (fields) => Number(fields.disk_grow_gb ?? 0) > 0,
   postgres_cancel: oneOf('terminate', true),
   ha_call_service: haServiceNeedsCard,
+  ha_manage_dashboard: oneOf('action', 'delete', 'remove_resource'),
+  ha_manage_registry: oneOf('action', 'delete'),
+  ha_manage_helper: oneOf('action', 'delete'),
+  ha_integration: oneOf('action', 'delete', 'disable'),
   trek_write: oneOf('confirm', true),
   immich_set_settings: oneOf('confirm', true),
   paperless_bulk_edit: oneOf('confirm', true),
@@ -348,6 +355,14 @@ const SHOWN_FIELDS = [
   'changes',
   'settings',
   'arguments',
+  'kind',
+  'dashboard',
+  'url_path',
+  'entry',
+  'repository',
+  'version',
+  'type',
+  'data',
 ];
 
 /** O pedido numa linha, para o cartão. */

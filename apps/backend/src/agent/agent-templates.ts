@@ -201,7 +201,7 @@ const TEMPLATES: AgentTemplate[] = [
     key: 'smarthome',
     name: 'Engenheiro de Smart Home',
     description:
-      'Trata da casa no Home Assistant: vê e controla dispositivos (luzes, clima, estores, cenas), organiza entidades e áreas, e cria, afina ou apaga automações, scripts e cenas.',
+      'Trata da casa no Home Assistant: vê e controla dispositivos (luzes, clima, estores, cenas), organiza entidades, dispositivos, áreas, pisos e etiquetas, cria, afina ou apaga automações, scripts, cenas, helpers e dashboards, acrescenta integrações e instala do HACS.',
     prompt: SMARTHOME_PROMPT,
     model: 'SONNET',
     effort: 'MEDIUM',

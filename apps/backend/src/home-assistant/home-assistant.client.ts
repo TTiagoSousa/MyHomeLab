@@ -171,6 +171,20 @@ export function createHomeAssistantClient(baseUrl: string, token: string) {
       ),
 
     socket,
+    /** Um comando WebSocket sozinho: devolve o `result` dele. */
+    async command<T = unknown>(
+      type: string,
+      payload: Record<string, unknown> = {},
+    ): Promise<T> {
+      const [result] = await socket([{ ...payload, type }]);
+      return result as T;
+    },
+    /** Um pedido REST livre em /api (os fluxos de configuração, recarregar integrações…). */
+    rest: <T = unknown>(
+      method: 'get' | 'post' | 'delete',
+      path: string,
+      body?: unknown,
+    ) => request<T>(method, path, body),
     async currentUser(): Promise<HaUser> {
       const [user] = (await socket([{ type: 'auth/current_user' }])) as [
         HaUser,
