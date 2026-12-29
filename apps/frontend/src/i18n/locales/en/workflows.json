@@ -868,6 +868,11 @@
         "DISPATCHARR": "Dispatcharr",
         "FRIGATE": "Frigate",
         "JELLYFIN": "Jellyfin",
+        "RADARR": "Radarr",
+        "SONARR": "Sonarr",
+        "PROWLARR": "Prowlarr",
+        "BAZARR": "Bazarr",
+        "QBITTORRENT": "qBittorrent",
         "GITEA_MIRROR": "Gitea Mirror",
         "GAMETRACKER": "GamesTracker",
         "IMMICH": "Immich",
@@ -1192,6 +1197,20 @@
       },
       "account": "Jellyfin",
       "accountHint": "The Jellyfin connected in Connected apps.",
+      "onlyOne": "The only one connected",
+      "writeWarning": "This step opens updates in Waiting for study. In a simulated \"Test step\" it does not really run."
+    },
+    "mediaApp": {
+      "hints": {
+        "status.get": "The {{app}} version, whether the key or the login still work (if not, the step fails), what it has, what is missing, the queue and how many health warnings there are.",
+        "health.list": "The health warnings {{app}} itself gives (indexers down, folders without access, no connection…), with the level and the text.",
+        "queue.list": "What is in the {{app}} queue: title, status, progress, time left and errors.",
+        "updates.list": "The installed and latest version (GitHub releases), read now, as in the app's \"Check updates\". Saves nothing.",
+        "updates.open": "Checks for a new version and opens it in Waiting for study, in its own task. Installing belongs to the update workflows (on the {{app}} machine, with a snapshot)."
+      },
+      "app": "App",
+      "account": "Account",
+      "accountHint": "The {{app}} connected in Connected apps.",
       "onlyOne": "The only one connected",
       "writeWarning": "This step opens updates in Waiting for study. In a simulated \"Test step\" it does not really run."
     },
@@ -1540,6 +1559,8 @@
       "jellyfinRead": "Reads from Jellyfin, changes nothing",
       "frigateWrite": "Opens the Frigate update for study",
       "jellyfinWrite": "Opens the Jellyfin update for study",
+      "mediaAppRead": "Reads from the app, changes nothing",
+      "mediaAppWrite": "Opens the app update for study",
       "giteaMirrorRead": "Reads from Gitea Mirror, changes nothing",
       "giteaMirrorWrite": "Opens the Gitea Mirror update for study",
       "githubRead": "Reads from GitHub, changes nothing",
@@ -1572,6 +1593,7 @@
     "dispatcharrHint": "{{count}} actions: version, updates…",
     "frigateHint": "{{count}} actions: cameras, version, updates…",
     "jellyfinHint": "{{count}} actions: sessions, version, updates…",
+    "mediaAppHint": "Radarr, Sonarr, Prowlarr, Bazarr and qBittorrent: status, health, queue and updates",
     "giteaMirrorHint": "{{count}} actions: status, version, updates…",
     "githubHint": "{{count}} actions: issues, pull requests, Actions…",
     "zigbeeDongleHint": "{{count}} actions: status, Home Assistant connected, versions…",
@@ -1668,6 +1690,7 @@
     "dispatcharr": "Dispatcharr",
     "frigate": "Frigate",
     "jellyfin": "Jellyfin",
+    "mediaapp": "Movies and series",
     "giteamirror": "Gitea Mirror",
     "github": "GitHub",
     "zigbeedongle": "SONOFF Dongle",
@@ -2125,6 +2148,13 @@
     "status.get": "Status and version",
     "updates.list": "Check updates",
     "updates.open": "Open for study"
+  },
+  "mediaAppOps": {
+    "status.get": "{{app}}: status, version and login",
+    "health.list": "{{app}}: health warnings",
+    "queue.list": "{{app}}: view the queue",
+    "updates.list": "{{app}}: check updates",
+    "updates.open": "{{app}}: open for study"
   },
   "giteaMirrorOps": {
     "status.get": "Status and version",

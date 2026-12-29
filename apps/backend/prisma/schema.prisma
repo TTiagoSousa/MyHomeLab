@@ -48,6 +48,11 @@ enum ConnectionProvider {
   GITHUB
   ZIGBEE_DONGLE
   NETBIRD
+  RADARR
+  SONARR
+  PROWLARR
+  BAZARR
+  QBITTORRENT
 }
 
 // Onde é que o serviço corre. Serve para separar o que é do lab do que é de terceiros —

@@ -218,7 +218,7 @@ next check.
 
 The **Atualizar o Proxmox**, **Atualizar uma app**, **Atualizar o Home Assistant**,
 **Atualizar as apps do Home Assistant**, **Atualizar o Nextcloud**, **Atualizar as apps do
-Nextcloud**, **Atualizar o Forgejo**, **Atualizar o Dispatcharr**, **Atualizar o GamesTracker**, **Atualizar o Immich**, **Atualizar o ClickHouse**, **Atualizar o Nginx Proxy Manager**, **Atualizar o Coolify**, **Atualizar o PBS** and **Atualizar o Frigate** workflow templates walk an update through its phases with
+Nextcloud**, **Atualizar o Forgejo**, **Atualizar o Dispatcharr**, **Atualizar o GamesTracker**, **Atualizar o Immich**, **Atualizar o ClickHouse**, **Atualizar o Nginx Proxy Manager**, **Atualizar o Coolify**, **Atualizar o PBS**, **Atualizar o Frigate**, **Atualizar o Radarr**, **Atualizar o Sonarr**, **Atualizar o Prowlarr**, **Atualizar o Bazarr** and **Atualizar o qBittorrent** workflow templates walk an update through its phases with
 the `update` node, while the study, the question and the install stay the ones above. *Take the
 next one* (`update.next`) claims one update of the server project (`workflowId`, `workflowRunId`; one another open run holds is skipped) and follows the
 phase it is in: *Wait for the study* → (the user's decision) → *Checks* → *Install and verify*.

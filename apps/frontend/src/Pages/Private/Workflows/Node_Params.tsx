@@ -47,6 +47,8 @@ import { NGINX_GROUPS, NGINX_OPERATIONS, nginxOperation } from './nginxCatalog';
 import { PBS_GROUPS, PBS_OPERATIONS, pbsOperation } from './pbsCatalog';
 import { FRIGATE_GROUPS, FRIGATE_OPERATIONS, frigateOperation } from './frigateCatalog';
 import { JELLYFIN_GROUPS, JELLYFIN_OPERATIONS, jellyfinOperation } from './jellyfinCatalog';
+import { MEDIA_APP_OPERATIONS, mediaAppKind, mediaAppOperation } from './mediaAppCatalog';
+import { MEDIA_APPS, MEDIA_APP_KINDS } from '../Apps/mediaApps';
 import { GITEA_MIRROR_GROUPS, GITEA_MIRROR_OPERATIONS, giteaMirrorOperation } from './giteaMirrorCatalog';
 import { ZIGBEE_DONGLE_GROUPS, ZIGBEE_DONGLE_OPERATIONS, zigbeeDongleOperation } from './zigbeeDongleCatalog';
 import { NETBIRD_GROUPS, NETBIRD_OPERATIONS, netbirdOperation } from './netbirdCatalog';
@@ -784,6 +786,27 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
     );
   };
 
+  const renderMediaApp = () => {
+    const operation = mediaAppOperation(config.operation);
+    const app = mediaAppKind(config.app);
+    const accounts = options.apps.filter((item) => item.provider === app);
+    return (
+      <>
+        <Field label={t('panel.mediaApp.app')}>
+          <Global_Dropdown value={app} onChange={(value) => set({ app: value, accountId: '' })} options={MEDIA_APP_KINDS.map((kind) => ({ value: kind, label: MEDIA_APPS[kind].name }))} />
+        </Field>
+        <Field label={t('panel.gmail.operation')}>
+          <Global_Dropdown value={operation.op} onChange={(value) => set({ operation: value })} options={MEDIA_APP_OPERATIONS.map((item) => ({ value: item.op, label: t(`mediaAppOps.${item.op}`, { app: MEDIA_APPS[app].name }) }))} />
+        </Field>
+        <p className='Workflow_Panel_Hint'>{t(`panel.mediaApp.hints.${operation.op}`, { app: MEDIA_APPS[app].name })}</p>
+        <Field label={t('panel.mediaApp.account')} hint={t('panel.mediaApp.accountHint', { app: MEDIA_APPS[app].name })}>
+          <Global_Dropdown value={text('accountId')} onChange={(accountId) => set({ accountId })} options={[{ value: '', label: t('panel.mediaApp.onlyOne') }, ...accounts.map((item) => ({ value: item.id, label: item.label }))]} />
+        </Field>
+        {operation.write && <p className='Workflow_Warning'>{t('panel.mediaApp.writeWarning')}</p>}
+      </>
+    );
+  };
+
   const renderJellyfin = () => {
     const operation = jellyfinOperation(config.operation);
     const accounts = options.apps.filter((app) => app.provider === 'JELLYFIN');
@@ -1349,6 +1372,8 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
         return renderFrigate();
       case 'jellyfin':
         return renderJellyfin();
+      case 'mediaapp':
+        return renderMediaApp();
       case 'giteamirror':
         return renderGiteaMirror();
       case 'github':

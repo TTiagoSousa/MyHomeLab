@@ -44,6 +44,11 @@ const CATALOG: { kind: App_Kind; descriptionKey: string }[] = [
   { kind: 'FRIGATE', descriptionKey: 'apps.frigate.description' },
   { kind: 'DISPATCHARR', descriptionKey: 'apps.dispatcharr.description' },
   { kind: 'JELLYFIN', descriptionKey: 'apps.jellyfin.description' },
+  { kind: 'RADARR', descriptionKey: 'apps.media.kinds.RADARR.description' },
+  { kind: 'SONARR', descriptionKey: 'apps.media.kinds.SONARR.description' },
+  { kind: 'PROWLARR', descriptionKey: 'apps.media.kinds.PROWLARR.description' },
+  { kind: 'BAZARR', descriptionKey: 'apps.media.kinds.BAZARR.description' },
+  { kind: 'QBITTORRENT', descriptionKey: 'apps.media.kinds.QBITTORRENT.description' },
   { kind: 'PROXMOX', descriptionKey: 'apps.proxmox.description' },
 ];
 

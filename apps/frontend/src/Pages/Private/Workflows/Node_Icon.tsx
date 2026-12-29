@@ -1,6 +1,8 @@
 import type { WorkflowNode } from '../../../Hooks/Workflows/workflowTypes';
 import * as Icon from '../../../Imports/icons';
 import { nodeKind } from './nodeCatalog';
+import { mediaAppKind } from './mediaAppCatalog';
+import { MEDIA_APPS } from '../Apps/mediaApps';
 import './Node_Icon.scss';
 
 interface Node_Icon_Props {
@@ -72,6 +74,10 @@ const Node_Icon = ({ node, agentColor, agentName }: Node_Icon_Props) => {
         return <Icon.Frigate />;
       case 'jellyfin':
         return <Icon.Jellyfin />;
+      case 'mediaapp': {
+        const MediaIcon = MEDIA_APPS[mediaAppKind(node.config.app)].icon;
+        return <MediaIcon />;
+      }
       case 'giteamirror':
         return <Icon.GiteaMirror />;
       case 'github':

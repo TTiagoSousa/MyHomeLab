@@ -75,6 +75,7 @@
     "giteaMirrorConnected": "Gitea Mirror ligado",
     "githubConnected": "GitHub ligado",
     "jellyfinConnected": "Jellyfin ligado",
+    "mediaAppConnected": "App ligada",
     "dispatcharrConnected": "Dispatcharr ligado",
     "frigateConnected": "Frigate ligado",
     "coolifyConnected": "Coolify ligado",
@@ -1925,6 +1926,67 @@
       "replaceKey": "Trocar a chave",
       "updateChip": "Nova {{version}}"
     },
+    "media": {
+      "connect": "Ligar {{app}}",
+      "updateChip": "Nova {{version}}",
+      "workflowNote": "O {{app}} entra nos workflows (passo Filmes e séries) e nas atualizações: a versão, os avisos de saúde, a fila e se o login ainda entra.",
+      "notFound": "Este {{app}} não existe ou já foi desligado.",
+      "noLogin": "Sem login (a WebUI deixa entrar)",
+      "apiKeyUser": "Chave de API",
+      "access": "Acesso",
+      "healthy": "Sem avisos de saúde.",
+      "transfer": "↓ {{down}} · ↑ {{up}}",
+      "queueItem": "{{title}} · {{status}} · {{progress}}%",
+      "credentialsHint": {
+        "apiKey": "O endereço e a chave de API. Para trocar a chave, liga outra vez com uma nova.",
+        "login": "O endereço, o utilizador e a palavra-passe da WebUI. Para os trocar, liga outra vez."
+      },
+      "accountDescription": {
+        "apiKey": "A ligação ao {{app}}, com a chave de API de Settings → General. A chave dá acesso total à app.",
+        "login": "A ligação ao {{app}}, com o utilizador e a palavra-passe da WebUI (ficam cifrados)."
+      },
+      "replace": {
+        "apiKey": "Trocar a chave",
+        "login": "Trocar o login"
+      },
+      "kinds": {
+        "RADARR": {
+          "title": "Radarr",
+          "description": "Filmes: vê a versão, os avisos de saúde, os filmes em falta e a fila de downloads, e avisa quando há versão nova.",
+          "items": "Filmes",
+          "missing": "Em falta",
+          "queue": "Na fila"
+        },
+        "SONARR": {
+          "title": "Sonarr",
+          "description": "Séries: vê a versão, os avisos de saúde, os episódios em falta e a fila de downloads, e avisa quando há versão nova.",
+          "items": "Séries",
+          "missing": "Episódios em falta",
+          "queue": "Na fila"
+        },
+        "PROWLARR": {
+          "title": "Prowlarr",
+          "description": "Indexadores: vê a versão, os avisos de saúde e os indexadores parados, e avisa quando há versão nova.",
+          "items": "Indexadores",
+          "missing": "Parados",
+          "queue": "Avisos"
+        },
+        "BAZARR": {
+          "title": "Bazarr",
+          "description": "Legendas: vê a versão, os avisos de saúde e as legendas em falta, e avisa quando há versão nova.",
+          "items": "Fornecedores",
+          "missing": "Legendas em falta",
+          "queue": "Avisos"
+        },
+        "QBITTORRENT": {
+          "title": "qBittorrent",
+          "description": "Torrents: entra com o login da WebUI e vê a versão, a ligação, o que está a descarregar e o que dá erro, e avisa quando há versão nova.",
+          "items": "Torrents",
+          "missing": "Com erro",
+          "queue": "A descarregar"
+        }
+      }
+    },
     "dispatcharr": {
       "title": "Dispatcharr",
       "description": "IPTV: o Jarvis vê os canais, os streams, as listas M3U, o EPG e quem está a ver, muda canais, atualiza as listas e agenda gravações.",
@@ -2787,6 +2849,18 @@
     "urlPlaceholder": "https://jellyfin.exemplo.com",
     "apiKey": "Chave de API",
     "apiKeyHint": "No Jellyfin: Painel de controlo → Chaves de API → + (dá-lhe o nome MyHomeLab). Fica cifrada no MyHomeLab.",
+    "connect": "Ligar"
+  },
+  "mediaAppModal": {
+    "title": "Ligar {{app}}",
+    "name": "Nome (opcional)",
+    "namePlaceholder": "Ex: Casa",
+    "url": "Endereço",
+    "apiKey": "Chave de API",
+    "apiKeyHint": "No {{app}}: Settings → General → API Key. Fica cifrada no MyHomeLab.",
+    "username": "Utilizador da WebUI",
+    "password": "Palavra-passe",
+    "loginHint": "O login da WebUI do qBittorrent (Tools → Options → WebUI). Deixa o utilizador vazio se a WebUI não pede login nesta rede. Fica cifrada no MyHomeLab.",
     "connect": "Ligar"
   },
   "dispatcharrModal": {

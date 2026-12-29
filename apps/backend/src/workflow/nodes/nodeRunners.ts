@@ -21,6 +21,7 @@ import { runForgejo } from './runForgejo';
 import { runDispatcharr } from './runDispatcharr';
 import { runFrigate } from './runFrigate';
 import { runJellyfin } from './runJellyfin';
+import { runMediaApp } from './runMediaApp';
 import { runGiteaMirror } from './runGiteaMirror';
 import { runGithub } from './runGithub';
 import { runZigbeeDongle } from './runZigbeeDongle';
@@ -74,6 +75,7 @@ export const NODE_RUNNERS: Record<NodeType, NodeRunner> = {
   pbs: runPbs,
   frigate: runFrigate,
   jellyfin: runJellyfin,
+  mediaapp: runMediaApp,
   giteamirror: runGiteaMirror,
   github: runGithub,
   zigbeedongle: runZigbeeDongle,

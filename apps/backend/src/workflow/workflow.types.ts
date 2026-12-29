@@ -9,6 +9,7 @@ import { frigateOperation } from './frigateOperations';
 import { zigbeeDongleOperation } from './zigbeeDongleOperations';
 import { netbirdOperation } from './netbirdOperations';
 import { jellyfinOperation } from './jellyfinOperations';
+import { mediaAppOperation } from './mediaAppOperations';
 import { giteaMirrorOperation } from './giteaMirrorOperations';
 import { githubOperation } from './githubOperations';
 import { gameTrackerOperation } from './gametrackerOperations';
@@ -61,6 +62,7 @@ export const NODE_TYPES = [
   'pbs',
   'frigate',
   'jellyfin',
+  'mediaapp',
   'giteamirror',
   'github',
   'zigbeedongle',
@@ -426,6 +428,8 @@ export function isWriteNode(node: Pick<WorkflowNode, 'type' | 'config'>) {
     return frigateOperation(node.config.operation)?.write !== false;
   if (node.type === 'jellyfin')
     return jellyfinOperation(node.config.operation)?.write !== false;
+  if (node.type === 'mediaapp')
+    return mediaAppOperation(node.config.operation)?.write !== false;
   if (node.type === 'giteamirror')
     return giteaMirrorOperation(node.config.operation)?.write !== false;
   if (node.type === 'github')
@@ -495,6 +499,7 @@ export const NODE_LABELS: Record<NodeType, string> = {
   pbs: 'PBS',
   frigate: 'Frigate',
   jellyfin: 'Jellyfin',
+  mediaapp: 'Filmes e séries',
   giteamirror: 'Gitea Mirror',
   github: 'GitHub',
   zigbeedongle: 'SONOFF Dongle',

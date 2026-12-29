@@ -75,6 +75,7 @@
     "giteaMirrorConnected": "Gitea Mirror connected",
     "githubConnected": "GitHub connected",
     "jellyfinConnected": "Jellyfin connected",
+    "mediaAppConnected": "App connected",
     "dispatcharrConnected": "Dispatcharr connected",
     "frigateConnected": "Frigate connected",
     "coolifyConnected": "Coolify connected",
@@ -1925,6 +1926,67 @@
       "replaceKey": "Replace the key",
       "updateChip": "New {{version}}"
     },
+    "media": {
+      "connect": "Connect {{app}}",
+      "updateChip": "New {{version}}",
+      "workflowNote": "{{app}} works in workflows (the Movies and series step) and in updates: the version, the health warnings, the queue and whether the login still works.",
+      "notFound": "This {{app}} does not exist or was disconnected.",
+      "noLogin": "No login (the WebUI lets you in)",
+      "apiKeyUser": "API key",
+      "access": "Access",
+      "healthy": "No health warnings.",
+      "transfer": "↓ {{down}} · ↑ {{up}}",
+      "queueItem": "{{title}} · {{status}} · {{progress}}%",
+      "credentialsHint": {
+        "apiKey": "The address and the API key. To change the key, connect again with a new one.",
+        "login": "The address, the WebUI username and password. To change them, connect again."
+      },
+      "accountDescription": {
+        "apiKey": "The connection to {{app}}, with the API key from Settings → General. The key gives full access to the app.",
+        "login": "The connection to {{app}}, with the WebUI username and password (stored encrypted)."
+      },
+      "replace": {
+        "apiKey": "Change the key",
+        "login": "Change the login"
+      },
+      "kinds": {
+        "RADARR": {
+          "title": "Radarr",
+          "description": "Movies: sees the version, health warnings, missing movies and the download queue, and tells you when there is a new version.",
+          "items": "Movies",
+          "missing": "Missing",
+          "queue": "In queue"
+        },
+        "SONARR": {
+          "title": "Sonarr",
+          "description": "Series: sees the version, health warnings, missing episodes and the download queue, and tells you when there is a new version.",
+          "items": "Series",
+          "missing": "Missing episodes",
+          "queue": "In queue"
+        },
+        "PROWLARR": {
+          "title": "Prowlarr",
+          "description": "Indexers: sees the version, health warnings and stopped indexers, and tells you when there is a new version.",
+          "items": "Indexers",
+          "missing": "Stopped",
+          "queue": "Warnings"
+        },
+        "BAZARR": {
+          "title": "Bazarr",
+          "description": "Subtitles: sees the version, health warnings and missing subtitles, and tells you when there is a new version.",
+          "items": "Providers",
+          "missing": "Missing subtitles",
+          "queue": "Warnings"
+        },
+        "QBITTORRENT": {
+          "title": "qBittorrent",
+          "description": "Torrents: signs in with the WebUI login and sees the version, the connection, what is downloading and what has errors, and tells you when there is a new version.",
+          "items": "Torrents",
+          "missing": "With errors",
+          "queue": "Downloading"
+        }
+      }
+    },
     "dispatcharr": {
       "title": "Dispatcharr",
       "description": "IPTV: Jarvis sees the channels, streams, M3U lists, EPG and who is watching, edits channels, refreshes the lists and schedules recordings.",
@@ -2787,6 +2849,18 @@
     "urlPlaceholder": "https://jellyfin.example.com",
     "apiKey": "API key",
     "apiKeyHint": "In Jellyfin: Dashboard → API Keys → + (name it MyHomeLab). It is stored encrypted in MyHomeLab.",
+    "connect": "Connect"
+  },
+  "mediaAppModal": {
+    "title": "Connect {{app}}",
+    "name": "Name (optional)",
+    "namePlaceholder": "E.g. Home",
+    "url": "Address",
+    "apiKey": "API key",
+    "apiKeyHint": "In {{app}}: Settings → General → API Key. It is stored encrypted in MyHomeLab.",
+    "username": "WebUI username",
+    "password": "Password",
+    "loginHint": "The qBittorrent WebUI login (Tools → Options → WebUI). Leave the username empty if the WebUI does not ask for a login on this network. It is stored encrypted in MyHomeLab.",
     "connect": "Connect"
   },
   "dispatcharrModal": {

@@ -132,6 +132,16 @@ const Private_Routes = () => {
       <Route path='MyHomeLab/Apps/Dispatcharr/:accountId' element={ <Private_Page.DispatcharrAccount /> } />
       <Route path='MyHomeLab/Apps/Jellyfin' element={ <Private_Page.JellyfinAccounts /> } />
       <Route path='MyHomeLab/Apps/Jellyfin/:accountId' element={ <Private_Page.JellyfinAccount /> } />
+      <Route path='MyHomeLab/Apps/Radarr' element={ <Private_Page.MediaAppAccounts key='RADARR' kind='RADARR' /> } />
+      <Route path='MyHomeLab/Apps/Radarr/:accountId' element={ <Private_Page.MediaAppAccount key='RADARR' kind='RADARR' /> } />
+      <Route path='MyHomeLab/Apps/Sonarr' element={ <Private_Page.MediaAppAccounts key='SONARR' kind='SONARR' /> } />
+      <Route path='MyHomeLab/Apps/Sonarr/:accountId' element={ <Private_Page.MediaAppAccount key='SONARR' kind='SONARR' /> } />
+      <Route path='MyHomeLab/Apps/Prowlarr' element={ <Private_Page.MediaAppAccounts key='PROWLARR' kind='PROWLARR' /> } />
+      <Route path='MyHomeLab/Apps/Prowlarr/:accountId' element={ <Private_Page.MediaAppAccount key='PROWLARR' kind='PROWLARR' /> } />
+      <Route path='MyHomeLab/Apps/Bazarr' element={ <Private_Page.MediaAppAccounts key='BAZARR' kind='BAZARR' /> } />
+      <Route path='MyHomeLab/Apps/Bazarr/:accountId' element={ <Private_Page.MediaAppAccount key='BAZARR' kind='BAZARR' /> } />
+      <Route path='MyHomeLab/Apps/Qbittorrent' element={ <Private_Page.MediaAppAccounts key='QBITTORRENT' kind='QBITTORRENT' /> } />
+      <Route path='MyHomeLab/Apps/Qbittorrent/:accountId' element={ <Private_Page.MediaAppAccount key='QBITTORRENT' kind='QBITTORRENT' /> } />
       <Route path='MyHomeLab/Apps/StirlingPDF' element={ <Private_Page.StirlingAccounts /> } />
       <Route path='MyHomeLab/Apps/StirlingPDF/:accountId' element={ <Private_Page.StirlingAccount /> } />
       <Route path='MyHomeLab/Apps/StirlingPDF/:accountId/Connections' element={ <Private_Page.StirlingConnections /> } />

@@ -1234,7 +1234,7 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
 
 /**
  * Um "Atualizar uma app" só para uma app ou umas partes dela (Home Assistant, Nextcloud,
- * Forgejo, Dispatcharr, GamesTracker, Immich, ClickHouse, Nginx Proxy Manager, Coolify, PBS, Frigate, Jellyfin, Gitea Mirror): começa como o "Atualizar o Proxmox", com o nó da app a ver as atualizações e
+ * Forgejo, Dispatcharr, GamesTracker, Immich, ClickHouse, Nginx Proxy Manager, Coolify, PBS, Frigate, Jellyfin, Radarr, Sonarr, Prowlarr, Bazarr, qBittorrent, Gitea Mirror): começa como o "Atualizar o Proxmox", com o nó da app a ver as atualizações e
  * a abrir as novas para estudo.
  */
 function appInstallFor(
@@ -1265,7 +1265,10 @@ function appInstallFor(
       | 'pbs'
       | 'frigate'
       | 'jellyfin'
+      | 'mediaapp'
       | 'giteamirror';
+    /** O que mais vai na config do nó da app (no Filmes e séries, qual das apps). */
+    nodeConfig?: Record<string, unknown>;
   },
 ): WorkflowTemplate {
   const appNode = options.node ?? 'homeassistant';
@@ -1310,6 +1313,7 @@ function appInstallFor(
       config: {
         operation: 'updates.list',
         onFail: 'continue',
+        ...options.nodeConfig,
         accountId: '',
         ...(options.groups.length ? { groups: options.groups } : {}),
       },
@@ -1330,6 +1334,7 @@ function appInstallFor(
       name: 'Abrir para estudo',
       config: {
         operation: 'updates.open',
+        ...options.nodeConfig,
         accountId: '',
         ...(options.groups.length ? { groups: options.groups } : {}),
       },
@@ -1877,6 +1882,76 @@ WORKFLOW_TEMPLATES.splice(
     node: 'jellyfin',
   }),
   appInstallFor(appInstall, {
+    key: 'radarr-install',
+    name: 'Atualizar o Radarr',
+    description:
+      'De 6 em 6 horas o nó Filmes e séries vê se há versão nova do Radarr e abre-a em Espera por estudo. Depois: o agente estuda (as notas das versões pelo meio, as breaking changes e as migrações da base de dados), pergunta-te quando é preciso, as validações passam (janela 02:00–06:00, porque os downloads e as pesquisas param enquanto reinicia; salto major só com a tua aprovação) e instala-a na máquina do Radarr (Apps ligadas → Radarr → Onde corre) da forma como lá está instalado (imagem Docker ou pacote), com snapshot antes e volta ao snapshot se falhar (no fim a versão, os filmes e os avisos de saúde batem certo).',
+    providers: ['RADARR'],
+    parts: ['app'],
+    everyMinutes: 360,
+    trigger: 'De 6 em 6 horas',
+    window: '02:00-06:00',
+    groups: [],
+    node: 'mediaapp',
+    nodeConfig: { app: 'RADARR' },
+  }),
+  appInstallFor(appInstall, {
+    key: 'sonarr-install',
+    name: 'Atualizar o Sonarr',
+    description:
+      'De 6 em 6 horas o nó Filmes e séries vê se há versão nova do Sonarr e abre-a em Espera por estudo. Depois: o agente estuda (as notas das versões pelo meio, as breaking changes e as migrações da base de dados), pergunta-te quando é preciso, as validações passam (janela 02:00–06:00, porque os downloads e as pesquisas param enquanto reinicia; salto major só com a tua aprovação) e instala-a na máquina do Sonarr (Apps ligadas → Sonarr → Onde corre) da forma como lá está instalado (imagem Docker ou pacote), com snapshot antes e volta ao snapshot se falhar (no fim a versão, as séries e os avisos de saúde batem certo).',
+    providers: ['SONARR'],
+    parts: ['app'],
+    everyMinutes: 360,
+    trigger: 'De 6 em 6 horas',
+    window: '02:00-06:00',
+    groups: [],
+    node: 'mediaapp',
+    nodeConfig: { app: 'SONARR' },
+  }),
+  appInstallFor(appInstall, {
+    key: 'prowlarr-install',
+    name: 'Atualizar o Prowlarr',
+    description:
+      'De 6 em 6 horas o nó Filmes e séries vê se há versão nova do Prowlarr e abre-a em Espera por estudo. Depois: o agente estuda (as notas das versões pelo meio, as breaking changes e as migrações da base de dados), pergunta-te quando é preciso, as validações passam (janela 02:00–06:00, porque o Radarr e o Sonarr ficam sem indexadores enquanto reinicia; salto major só com a tua aprovação) e instala-a na máquina do Prowlarr (Apps ligadas → Prowlarr → Onde corre) da forma como lá está instalado (imagem Docker ou pacote), com snapshot antes e volta ao snapshot se falhar (no fim a versão, os indexadores e as apps sincronizadas batem certo).',
+    providers: ['PROWLARR'],
+    parts: ['app'],
+    everyMinutes: 360,
+    trigger: 'De 6 em 6 horas',
+    window: '02:00-06:00',
+    groups: [],
+    node: 'mediaapp',
+    nodeConfig: { app: 'PROWLARR' },
+  }),
+  appInstallFor(appInstall, {
+    key: 'bazarr-install',
+    name: 'Atualizar o Bazarr',
+    description:
+      'De 6 em 6 horas o nó Filmes e séries vê se há versão nova do Bazarr e abre-a em Espera por estudo. Depois: o agente estuda (as notas das versões pelo meio, as breaking changes e as migrações da base de dados), pergunta-te quando é preciso, as validações passam (janela 02:00–06:00, porque as legendas param enquanto reinicia; salto major só com a tua aprovação) e instala-a na máquina do Bazarr (Apps ligadas → Bazarr → Onde corre) da forma como lá está instalado (imagem Docker ou pacote), com snapshot antes e volta ao snapshot se falhar (no fim a versão, os fornecedores e a ligação ao Radarr e ao Sonarr batem certo).',
+    providers: ['BAZARR'],
+    parts: ['app'],
+    everyMinutes: 360,
+    trigger: 'De 6 em 6 horas',
+    window: '02:00-06:00',
+    groups: [],
+    node: 'mediaapp',
+    nodeConfig: { app: 'BAZARR' },
+  }),
+  appInstallFor(appInstall, {
+    key: 'qbittorrent-install',
+    name: 'Atualizar o qBittorrent',
+    description:
+      'De 6 em 6 horas o nó Filmes e séries vê se há versão nova do qBittorrent e abre-a em Espera por estudo. Depois: o agente estuda (as notas das versões pelo meio, as breaking changes e as migrações da base de dados), pergunta-te quando é preciso, as validações passam (janela 02:00–06:00, porque os torrents param enquanto reinicia; salto major só com a tua aprovação) e instala-a na máquina do qBittorrent (Apps ligadas → qBittorrent → Onde corre) da forma como lá está instalado (imagem Docker ou pacote), com snapshot antes e volta ao snapshot se falhar (no fim a versão, o login da WebUI e os torrents a retomar batem certo).',
+    providers: ['QBITTORRENT'],
+    parts: ['app'],
+    everyMinutes: 360,
+    trigger: 'De 6 em 6 horas',
+    window: '02:00-06:00',
+    groups: [],
+    node: 'mediaapp',
+    nodeConfig: { app: 'QBITTORRENT' },
+  }),
+  appInstallFor(appInstall, {
     key: 'gitea-mirror-install',
     name: 'Atualizar o Gitea Mirror',
     description:
@@ -1981,6 +2056,11 @@ for (const key of [
   'pbs-install',
   'frigate-install',
   'jellyfin-install',
+  'radarr-install',
+  'sonarr-install',
+  'prowlarr-install',
+  'bazarr-install',
+  'qbittorrent-install',
   'gitea-mirror-install',
 ]) {
   const index = WORKFLOW_TEMPLATES.findIndex((item) => item.key === key);

@@ -94,6 +94,9 @@ import { refreshFrigateAccount } from './helpers/refreshFrigateAccount';
 import { CreateJellyfinAccountDto } from './dto/create-jellyfin-account.dto';
 import { createJellyfinAccount } from './helpers/createJellyfinAccount';
 import { refreshJellyfinAccount } from './helpers/refreshJellyfinAccount';
+import { CreateMediaAppAccountDto } from './dto/create-media-app-account.dto';
+import { createMediaAppAccount } from './helpers/createMediaAppAccount';
+import { refreshMediaAppAccount } from './helpers/refreshMediaAppAccount';
 import { createSolidtimeAccount } from './helpers/createSolidtimeAccount';
 import { refreshSolidtimeAccount } from './helpers/refreshSolidtimeAccount';
 import { CreateSolidtimeAccountDto } from './dto/create-solidtime-account.dto';
@@ -703,6 +706,38 @@ export class ConnectedAccountService {
   /** O estado do GitHub agora: de quem é o token, os âmbitos, a validade e o limite de pedidos. */
   async githubStatus(id: string, userId: string) {
     return refreshGithubAccount(id, userId, this.connectedAccountRepository);
+  }
+
+  async createMediaApp(dto: CreateMediaAppAccountDto, userId: string) {
+    await assertOwnServer(
+      userId,
+      dto.serverConnectionId,
+      this.connectedAccountRepository,
+    );
+    return this.connectView(
+      await createMediaAppAccount(dto, userId, this.connectedAccountRepository),
+      dto,
+    );
+  }
+
+  /** O estado do Radarr, Sonarr, Prowlarr, Bazarr ou qBittorrent e a versão. */
+  async mediaAppStatus(id: string, userId: string) {
+    const { account: checked, ...status } = await refreshMediaAppAccount(
+      id,
+      userId,
+      this.connectedAccountRepository,
+    );
+    const account = await checkAppVersion(
+      checked,
+      this.connectedAccountRepository,
+      this.notifications,
+      this.updates,
+    );
+    return {
+      ...status,
+      latestVersion: account.appLatestVersion,
+      latestUrl: account.appLatestUrl,
+    };
   }
 
   async createJellyfin(dto: CreateJellyfinAccountDto, userId: string) {

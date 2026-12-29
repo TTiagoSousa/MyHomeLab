@@ -52,6 +52,7 @@ const NODE_AREA: Record<string, string> = {
   pbs: 'backups',
   frigate: 'updates',
   jellyfin: 'jellyfin',
+  mediaapp: 'updates',
   giteamirror: 'giteaMirror',
   github: 'github',
   zigbeedongle: 'homeAssistant',

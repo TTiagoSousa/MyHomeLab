@@ -50,6 +50,12 @@ import {
   jellyfinVersion,
 } from 'src/jellyfin/jellyfin.client';
 import {
+  latestQbittorrentRelease,
+  MEDIA_APPS,
+  MediaAppKind,
+  mediaAppVersion,
+} from 'src/media-stack/media-stack.client';
+import {
   DISPATCHARR_REPOSITORY,
   dispatcharrVersion,
 } from 'src/dispatcharr/dispatcharr.client';
@@ -174,6 +180,25 @@ export const VERSION_SOURCES: Partial<
     installed: (account) => jellyfinVersion(account.baseUrl ?? ''),
     latest: () => latestGithubRelease(JELLYFIN_REPOSITORY),
   },
+  ...Object.fromEntries(
+    (Object.keys(MEDIA_APPS) as MediaAppKind[]).map((kind) => [
+      kind,
+      {
+        appName: MEDIA_APPS[kind].name,
+        repository: { host: 'github', repo: MEDIA_APPS[kind].repository },
+        installed: (account: ConnectedAccount) =>
+          mediaAppVersion(kind, account.baseUrl ?? '', {
+            apiKey: account.accessToken,
+            username: account.username,
+            password: account.appPassword,
+          }),
+        latest: () =>
+          kind === 'QBITTORRENT'
+            ? latestQbittorrentRelease()
+            : latestGithubRelease(MEDIA_APPS[kind].repository),
+      } satisfies VersionSource,
+    ]),
+  ),
   [ConnectionProvider.DISPATCHARR]: {
     appName: 'Dispatcharr',
     repository: { host: 'github', repo: DISPATCHARR_REPOSITORY },

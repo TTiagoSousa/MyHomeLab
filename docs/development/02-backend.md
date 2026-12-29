@@ -422,6 +422,18 @@ and spaces, so `{{set.Ação}}` reads the `Acao` that **Set values** writes.
   container restarts and the cameras stop recording for a few minutes), installing with
   `docker compose pull` and `up -d` on the Frigate machine with a snapshot, following the Frigate
   rules (a copy of `config.yml` before; afterwards every camera shows an image again).
+- `mediaapp` ("Movies and series", `nodes/runMediaApp.ts`, operations in `mediaAppOperations.ts`,
+  no AI): Radarr, Sonarr, Prowlarr, Bazarr or qBittorrent (`app` = `RADARR` | `SONARR` |
+  `PROWLARR` | `BAZARR` | `QBITTORRENT`; `accountId`, empty when only one of that app is
+  connected). The client is `media-stack/media-stack.client.ts`: the Servarr API (`/api/v3`, `/api/v1`
+  in Prowlarr) with `X-Api-Key`, Bazarr's `/api` with `X-API-KEY`, and the qBittorrent WebUI API v2
+  with a session cookie from `/api/v2/auth/login` (with a `Referer`). `status.get` (version,
+  `loggedIn`, items, missing, queue, issue counts, qBittorrent transfer), `health.list` (the app's own
+  health warnings; in qBittorrent the connection and torrents in error), `queue.list` and updates:
+  `updates.list` / `updates.open` through the `VERSION_SOURCES` entry (GitHub releases; qBittorrent
+  only has `release-x.y.z` tags). Templates `radarr-install`, `sonarr-install`, `prowlarr-install`,
+  `bazarr-install` and `qbittorrent-install` (every 6 hours, 02:00–06:00 window). Permission area:
+  `updates`.
 - `jellyfin` (`nodes/runJellyfin.ts`, operations in `jellyfinOperations.ts`, no AI): the connected
   Jellyfin (`accountId`; empty when only one is connected), with the API key from Connected apps.
   `status.get` (the version and server name from `/System/Info`, how many sessions are playing from

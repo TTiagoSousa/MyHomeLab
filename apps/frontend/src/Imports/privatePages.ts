@@ -58,6 +58,8 @@ export const DispatcharrAccounts = lazy(() => import('../Pages/Private/Apps/Disp
 export const DispatcharrAccount = lazy(() => import('../Pages/Private/Apps/Dispatcharr_Account'));
 export const JellyfinAccounts = lazy(() => import('../Pages/Private/Apps/Jellyfin_Accounts'));
 export const JellyfinAccount = lazy(() => import('../Pages/Private/Apps/Jellyfin_Account'));
+export const MediaAppAccounts = lazy(() => import('../Pages/Private/Apps/Media_App_Accounts'));
+export const MediaAppAccount = lazy(() => import('../Pages/Private/Apps/Media_App_Account'));
 export const StirlingAccounts = lazy(() => import('../Pages/Private/Apps/Stirling_Accounts'));
 export const StirlingAccount = lazy(() => import('../Pages/Private/Apps/Stirling_Account'));
 export const StirlingConnections = lazy(() => import('../Pages/Private/Apps/Stirling_Connections'));

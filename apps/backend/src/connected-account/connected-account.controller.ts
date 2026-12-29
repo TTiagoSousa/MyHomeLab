@@ -41,6 +41,7 @@ import { CreatePbsAccountDto } from './dto/create-pbs-account.dto';
 import { CreateDispatcharrAccountDto } from './dto/create-dispatcharr-account.dto';
 import { CreateFrigateAccountDto } from './dto/create-frigate-account.dto';
 import { CreateJellyfinAccountDto } from './dto/create-jellyfin-account.dto';
+import { CreateMediaAppAccountDto } from './dto/create-media-app-account.dto';
 import { CreateTrekAccountDto } from './dto/create-trek-account.dto';
 import { SetTrekMcpDto } from './dto/set-trek-mcp.dto';
 import { SetOpenGymMcpDto } from './dto/set-opengym-mcp.dto';
@@ -399,6 +400,26 @@ export class ConnectedAccountController {
     @Req() req: Request & { user: JwtPayload },
   ) {
     return this.connectedAccountService.githubStatus(id, req.user.id);
+  }
+
+  /** Liga um Radarr, Sonarr, Prowlarr, Bazarr ou qBittorrent. */
+  @UseGuards(JwtAuthGuard)
+  @Post('media-app')
+  connectMediaApp(
+    @Body() dto: CreateMediaAppAccountDto,
+    @Req() req: Request & { user: JwtPayload },
+  ) {
+    return this.connectedAccountService.createMediaApp(dto, req.user.id);
+  }
+
+  /** O estado do Radarr, Sonarr, Prowlarr, Bazarr ou qBittorrent agora. */
+  @UseGuards(JwtAuthGuard)
+  @Get(':id/media-app-status')
+  mediaAppStatus(
+    @Param('id') id: string,
+    @Req() req: Request & { user: JwtPayload },
+  ) {
+    return this.connectedAccountService.mediaAppStatus(id, req.user.id);
   }
 
   @UseGuards(JwtAuthGuard)

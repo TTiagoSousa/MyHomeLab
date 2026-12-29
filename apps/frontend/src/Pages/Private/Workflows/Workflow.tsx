@@ -38,6 +38,7 @@ import {
 } from './nodeCatalog';
 import { RUN_FILTERS, formatDateTime, triggerLabel } from './workflowFormat';
 import * as Icon from '../../../Imports/icons';
+import { mediaAppName } from './mediaAppCatalog';
 import './Workflows.scss';
 
 const WORKFLOWS_PATH = '/MyHomeLab/Workflows';
@@ -300,6 +301,8 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
         return t(`frigateOps.${configString(config, 'operation') || 'status.get'}`);
       case 'jellyfin':
         return t(`jellyfinOps.${configString(config, 'operation') || 'status.get'}`);
+      case 'mediaapp':
+        return t(`mediaAppOps.${configString(config, 'operation') || 'status.get'}`, { app: mediaAppName(config.app) });
       case 'giteamirror':
         return t(`giteaMirrorOps.${configString(config, 'operation') || 'status.get'}`);
       case 'zigbeedongle':

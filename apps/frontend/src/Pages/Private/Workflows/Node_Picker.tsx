@@ -20,6 +20,8 @@ import { NGINX_GROUPS, NGINX_OPERATIONS } from './nginxCatalog';
 import { PBS_GROUPS, PBS_OPERATIONS } from './pbsCatalog';
 import { FRIGATE_GROUPS, FRIGATE_OPERATIONS } from './frigateCatalog';
 import { JELLYFIN_GROUPS, JELLYFIN_OPERATIONS } from './jellyfinCatalog';
+import { MEDIA_APP_OPERATIONS } from './mediaAppCatalog';
+import { MEDIA_APPS, MEDIA_APP_KINDS } from '../Apps/mediaApps';
 import { GITEA_MIRROR_GROUPS, GITEA_MIRROR_OPERATIONS } from './giteaMirrorCatalog';
 import { ZIGBEE_DONGLE_GROUPS, ZIGBEE_DONGLE_OPERATIONS } from './zigbeeDongleCatalog';
 import { NETBIRD_GROUPS, NETBIRD_OPERATIONS } from './netbirdCatalog';
@@ -86,6 +88,9 @@ const NGINX_ENTRIES: Picker_Entry[] = NGINX_OPERATIONS.map((operation) => entry(
 const COOLIFY_ENTRIES: Picker_Entry[] = COOLIFY_OPERATIONS.map((operation) => entry(`coolify-${operation.op}`, 'coolify', { operation: operation.op, accountId: '' }, `coolifyOps.${operation.op}`));
 const PBS_ENTRIES: Picker_Entry[] = PBS_OPERATIONS.map((operation) => entry(`pbs-${operation.op}`, 'pbs', { operation: operation.op, accountId: '' }, `pbsOps.${operation.op}`));
 const FRIGATE_ENTRIES: Picker_Entry[] = FRIGATE_OPERATIONS.map((operation) => entry(`frigate-${operation.op}`, 'frigate', { operation: operation.op, accountId: '' }, `frigateOps.${operation.op}`));
+const MEDIA_APP_ENTRIES: Picker_Entry[] = MEDIA_APP_KINDS.flatMap((app) =>
+  MEDIA_APP_OPERATIONS.map((operation) => ({ ...entry(`mediaapp-${app}-${operation.op}`, 'mediaapp', { app, operation: operation.op, accountId: '' }, `mediaAppOps.${operation.op}`), nameValues: { app: MEDIA_APPS[app].name } })),
+);
 const JELLYFIN_ENTRIES: Picker_Entry[] = JELLYFIN_OPERATIONS.map((operation) => entry(`jellyfin-${operation.op}`, 'jellyfin', { operation: operation.op, accountId: '' }, `jellyfinOps.${operation.op}`));
 const ZIGBEE_DONGLE_ENTRIES: Picker_Entry[] = ZIGBEE_DONGLE_OPERATIONS.map((operation) => entry(`zigbeedongle-${operation.op}`, 'zigbeedongle', { operation: operation.op, accountId: '' }, `zigbeeDongleOps.${operation.op}`));
 const NETBIRD_ENTRIES: Picker_Entry[] = NETBIRD_OPERATIONS.map((operation) => entry(`netbird-${operation.op}`, 'netbird', { operation: operation.op, accountId: '' }, `netbirdOps.${operation.op}`));
@@ -95,7 +100,7 @@ const GITHUB_ENTRIES: Picker_Entry[] = GITHUB_OPERATIONS.map((operation) => entr
 const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
   const { t } = useTranslation('workflows');
   const [query, setQuery] = useState('');
-  const [view, setView] = useState<'root' | 'gmail' | 'proxmox' | 'homeassistant' | 'opengym' | 'trek' | 'adguard' | 'nextcloud' | 'forgejo' | 'dispatcharr' | 'gametracker' | 'immich' | 'stirling' | 'clickhouse' | 'nginx' | 'coolify' | 'pbs' | 'frigate' | 'jellyfin' | 'giteamirror' | 'github' | 'zigbeedongle' | 'netbird'>('root');
+  const [view, setView] = useState<'root' | 'gmail' | 'proxmox' | 'homeassistant' | 'opengym' | 'trek' | 'adguard' | 'nextcloud' | 'forgejo' | 'dispatcharr' | 'gametracker' | 'immich' | 'stirling' | 'clickhouse' | 'nginx' | 'coolify' | 'pbs' | 'frigate' | 'jellyfin' | 'mediaapp' | 'giteamirror' | 'github' | 'zigbeedongle' | 'netbird'>('root');
 
   const sections: Section[] = [
     {
@@ -156,8 +161,8 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
   const label = (item: Picker_Entry) => t(item.nameKey, item.nameValues);
   const words = query.trim().toLowerCase();
   const matches = words
-    ? [...GMAIL_ENTRIES, ...PROXMOX_ENTRIES, ...HA_ENTRIES, ...OPENGYM_ENTRIES, ...TREK_ENTRIES, ...ADGUARD_ENTRIES, ...NEXTCLOUD_ENTRIES, ...FORGEJO_ENTRIES, ...DISPATCHARR_ENTRIES, ...GAMETRACKER_ENTRIES, ...IMMICH_ENTRIES, ...STIRLING_ENTRIES, ...CLICKHOUSE_ENTRIES, ...NGINX_ENTRIES, ...COOLIFY_ENTRIES, ...PBS_ENTRIES, ...FRIGATE_ENTRIES, ...JELLYFIN_ENTRIES, ...GITEA_MIRROR_ENTRIES, ...GITHUB_ENTRIES, ...ZIGBEE_DONGLE_ENTRIES, ...sections.flatMap((section) => section.entries)].filter((item) =>
-        `${label(item)} ${item.type === 'gmail' ? 'gmail email' : item.type === 'homeassistant' ? 'home assistant ha' : item.type === 'proxmox' ? 'proxmox pve' : item.type === 'opengym' ? 'opengym gym ginásio treino' : item.type === 'trek' ? 'trek viagens travel' : item.type === 'adguard' ? 'adguard dns listas bloqueio' : item.type === 'nextcloud' ? 'nextcloud apps cloud ficheiros files' : item.type === 'forgejo' ? 'forgejo git gitea repositórios repos' : item.type === 'dispatcharr' ? 'dispatcharr iptv tv canais channels streams' : item.type === 'gametracker' ? 'gamestracker gametracker jogos games' : item.type === 'immich' ? 'immich fotos photos vídeos videos álbuns albums' : item.type === 'stirling' ? 'stirling pdf documentos documents versão version' : item.type === 'clickhouse' ? 'clickhouse bases de dados databases ping' : item.type === 'nginx' ? 'nginx proxy manager npm proxy certificados certificates' : item.type === 'coolify' ? 'coolify docker deploy recursos resources' : item.type === 'pbs' ? 'pbs proxmox backup server backups datastores cópias' : item.type === 'frigate' ? 'frigate nvr câmaras cameras deteção detection' : item.type === 'jellyfin' ? 'jellyfin media filmes séries movies tv' : item.type === 'giteamirror' ? 'gitea mirror espelhos mirrors github repositórios repos' : item.type === 'github' ? 'github git issues pull requests actions ci repositórios repos' : item.type === 'zigbeedongle' ? 'sonoff dongle zigbee coordenador z2m zigbee2mqtt' : item.type === 'netbird' ? 'netbird vpn wireguard peers rede network' : ''}`.toLowerCase().includes(words),
+    ? [...GMAIL_ENTRIES, ...PROXMOX_ENTRIES, ...HA_ENTRIES, ...OPENGYM_ENTRIES, ...TREK_ENTRIES, ...ADGUARD_ENTRIES, ...NEXTCLOUD_ENTRIES, ...FORGEJO_ENTRIES, ...DISPATCHARR_ENTRIES, ...GAMETRACKER_ENTRIES, ...IMMICH_ENTRIES, ...STIRLING_ENTRIES, ...CLICKHOUSE_ENTRIES, ...NGINX_ENTRIES, ...COOLIFY_ENTRIES, ...PBS_ENTRIES, ...FRIGATE_ENTRIES, ...JELLYFIN_ENTRIES, ...MEDIA_APP_ENTRIES, ...GITEA_MIRROR_ENTRIES, ...GITHUB_ENTRIES, ...ZIGBEE_DONGLE_ENTRIES, ...sections.flatMap((section) => section.entries)].filter((item) =>
+        `${label(item)} ${item.type === 'gmail' ? 'gmail email' : item.type === 'homeassistant' ? 'home assistant ha' : item.type === 'proxmox' ? 'proxmox pve' : item.type === 'opengym' ? 'opengym gym ginásio treino' : item.type === 'trek' ? 'trek viagens travel' : item.type === 'adguard' ? 'adguard dns listas bloqueio' : item.type === 'nextcloud' ? 'nextcloud apps cloud ficheiros files' : item.type === 'forgejo' ? 'forgejo git gitea repositórios repos' : item.type === 'dispatcharr' ? 'dispatcharr iptv tv canais channels streams' : item.type === 'gametracker' ? 'gamestracker gametracker jogos games' : item.type === 'immich' ? 'immich fotos photos vídeos videos álbuns albums' : item.type === 'stirling' ? 'stirling pdf documentos documents versão version' : item.type === 'clickhouse' ? 'clickhouse bases de dados databases ping' : item.type === 'nginx' ? 'nginx proxy manager npm proxy certificados certificates' : item.type === 'coolify' ? 'coolify docker deploy recursos resources' : item.type === 'pbs' ? 'pbs proxmox backup server backups datastores cópias' : item.type === 'frigate' ? 'frigate nvr câmaras cameras deteção detection' : item.type === 'jellyfin' ? 'jellyfin media filmes séries movies tv' : item.type === 'mediaapp' ? `${String(item.config.app).toLowerCase()} arr radarr sonarr prowlarr bazarr qbittorrent torrents filmes séries legendas indexadores` : item.type === 'giteamirror' ? 'gitea mirror espelhos mirrors github repositórios repos' : item.type === 'github' ? 'github git issues pull requests actions ci repositórios repos' : item.type === 'zigbeedongle' ? 'sonoff dongle zigbee coordenador z2m zigbee2mqtt' : item.type === 'netbird' ? 'netbird vpn wireguard peers rede network' : ''}`.toLowerCase().includes(words),
       )
     : [];
 
@@ -173,6 +178,7 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
     if (item.type === 'stirling') return STIRLING_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'stirlingWrite' : 'stirlingRead';
     if (item.type === 'pbs') return PBS_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'pbsWrite' : 'pbsRead';
     if (item.type === 'frigate') return FRIGATE_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'frigateWrite' : 'frigateRead';
+    if (item.type === 'mediaapp') return MEDIA_APP_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'mediaAppWrite' : 'mediaAppRead';
     if (item.type === 'jellyfin') return JELLYFIN_OPERATIONS.find((operation) => operation.op === item.config.operation)?.write ? 'jellyfinWrite' : 'jellyfinRead';
     if (item.type === 'zigbeedongle') return 'zigbeeDongleRead';
     if (item.type === 'netbird') return 'netbirdRead';
@@ -205,7 +211,7 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
         {view !== 'root' ? (
           <button type='button' className='Workflow_Drawer_back' onClick={() => setView('root')}>
             <Icon.Chevron />
-            <span>{view === 'gmail' ? 'Gmail' : view === 'homeassistant' ? 'Home Assistant' : view === 'opengym' ? 'openGym' : view === 'trek' ? 'TREK' : view === 'adguard' ? 'AdGuard' : view === 'nextcloud' ? 'Nextcloud' : view === 'forgejo' ? 'Forgejo' : view === 'dispatcharr' ? 'Dispatcharr' : view === 'gametracker' ? 'GamesTracker' : view === 'immich' ? 'Immich' : view === 'stirling' ? 'Stirling-PDF' : view === 'clickhouse' ? 'ClickHouse' : view === 'nginx' ? 'Nginx Proxy Manager' : view === 'coolify' ? 'Coolify' : view === 'pbs' ? 'Proxmox Backup Server' : view === 'frigate' ? 'Frigate' : view === 'jellyfin' ? 'Jellyfin' : view === 'giteamirror' ? 'Gitea Mirror' : view === 'github' ? 'GitHub' : view === 'zigbeedongle' ? 'SONOFF Dongle' : view === 'netbird' ? 'NetBird' : 'Proxmox'}</span>
+            <span>{view === 'gmail' ? 'Gmail' : view === 'homeassistant' ? 'Home Assistant' : view === 'opengym' ? 'openGym' : view === 'trek' ? 'TREK' : view === 'adguard' ? 'AdGuard' : view === 'nextcloud' ? 'Nextcloud' : view === 'forgejo' ? 'Forgejo' : view === 'dispatcharr' ? 'Dispatcharr' : view === 'gametracker' ? 'GamesTracker' : view === 'immich' ? 'Immich' : view === 'stirling' ? 'Stirling-PDF' : view === 'clickhouse' ? 'ClickHouse' : view === 'nginx' ? 'Nginx Proxy Manager' : view === 'coolify' ? 'Coolify' : view === 'pbs' ? 'Proxmox Backup Server' : view === 'frigate' ? 'Frigate' : view === 'jellyfin' ? 'Jellyfin' : view === 'mediaapp' ? t('types.mediaapp') : view === 'giteamirror' ? 'Gitea Mirror' : view === 'github' ? 'GitHub' : view === 'zigbeedongle' ? 'SONOFF Dongle' : view === 'netbird' ? 'NetBird' : 'Proxmox'}</span>
           </button>
         ) : (
           <span className='Workflow_Drawer_title'>{t('picker.title')}</span>
@@ -295,6 +301,13 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
             <section key={group}>
               <span className='Workflow_Field_label'>{t(`frigateGroups.${group}`)}</span>
               <ul className='Node_Picker_list'>{FRIGATE_ENTRIES.filter((item) => FRIGATE_OPERATIONS.find((operation) => `frigate-${operation.op}` === item.key)?.group === group).map(renderEntry)}</ul>
+            </section>
+          ))
+        ) : view === 'mediaapp' ? (
+          MEDIA_APP_KINDS.map((app) => (
+            <section key={app}>
+              <span className='Workflow_Field_label'>{MEDIA_APPS[app].name}</span>
+              <ul className='Node_Picker_list'>{MEDIA_APP_ENTRIES.filter((item) => item.config.app === app).map(renderEntry)}</ul>
             </section>
           ))
         ) : view === 'jellyfin' ? (
@@ -572,6 +585,18 @@ const Node_Picker = ({ agents, onPick, onClose }: Node_Picker_Props) => {
                     <span className='Node_Picker_text'>
                       <b>Frigate</b>
                       <small>{t('picker.frigateHint', { count: FRIGATE_ENTRIES.length })}</small>
+                    </span>
+                    <span className='Node_Picker_more'>
+                      <Icon.Chevron />
+                    </span>
+                  </button>
+                </li>
+                <li>
+                  <button type='button' onClick={() => setView('mediaapp')}>
+                    <Node_Icon node={{ type: 'mediaapp', config: { app: 'RADARR' }, name: t('types.mediaapp') }} />
+                    <span className='Node_Picker_text'>
+                      <b>{t('types.mediaapp')}</b>
+                      <small>{t('picker.mediaAppHint')}</small>
                     </span>
                     <span className='Node_Picker_more'>
                       <Icon.Chevron />

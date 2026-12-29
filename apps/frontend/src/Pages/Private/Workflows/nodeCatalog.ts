@@ -15,6 +15,7 @@ import { frigateOperation } from './frigateCatalog';
 import { zigbeeDongleOperation } from './zigbeeDongleCatalog';
 import { netbirdOperation } from './netbirdCatalog';
 import { jellyfinOperation } from './jellyfinCatalog';
+import { mediaAppOperation } from './mediaAppCatalog';
 import { giteaMirrorOperation } from './giteaMirrorCatalog';
 import { GITHUB_TRIGGER_OUTPUTS, githubOperation } from './githubCatalog';
 import { coolifyOperation } from './coolifyCatalog';
@@ -65,6 +66,7 @@ export const NODE_KIND: Record<string, NodeKind> = {
   pbs: 'app',
   frigate: 'app',
   jellyfin: 'app',
+  mediaapp: 'app',
   giteamirror: 'app',
   github: 'app',
   zigbeedongle: 'app',
@@ -176,7 +178,7 @@ export const updateOperation = (op: unknown) => UPDATE_OPERATIONS.find((item) =>
 
 export const UPDATE_PARTS = ['app', 'system', 'addons', 'hacs', 'firmware', 'other', 'apps'] as const;
 
-export const UPDATE_PROVIDERS = ['', 'HOME_ASSISTANT', 'NEXTCLOUD', 'FORGEJO', 'DISPATCHARR', 'GAMETRACKER', 'FRIGATE', 'JELLYFIN', 'GITEA_MIRROR'] as const;
+export const UPDATE_PROVIDERS = ['', 'HOME_ASSISTANT', 'NEXTCLOUD', 'FORGEJO', 'DISPATCHARR', 'GAMETRACKER', 'FRIGATE', 'JELLYFIN', 'RADARR', 'SONARR', 'PROWLARR', 'BAZARR', 'QBITTORRENT', 'GITEA_MIRROR'] as const;
 
 export const proxmoxOperation = (op: unknown) => PROXMOX_OPERATIONS.find((item) => item.op === op) ?? PROXMOX_OPERATIONS.find((item) => item.op === 'disks.list')!;
 
@@ -380,6 +382,8 @@ export const nodeOutputs = (node: Pick<WorkflowNode, 'type' | 'config'>): string
       return [...frigateOperation(node.config.operation).outputs];
     case 'jellyfin':
       return [...jellyfinOperation(node.config.operation).outputs];
+    case 'mediaapp':
+      return [...mediaAppOperation(node.config.operation).outputs];
     case 'giteamirror':
       return [...giteaMirrorOperation(node.config.operation).outputs];
     case 'github':
@@ -416,6 +420,7 @@ export const isWriteNode = (node: Pick<WorkflowNode, 'type' | 'config'>) =>
   (node.type === 'pbs' && pbsOperation(node.config.operation).write) ||
   (node.type === 'frigate' && frigateOperation(node.config.operation).write) ||
   (node.type === 'jellyfin' && jellyfinOperation(node.config.operation).write) ||
+  (node.type === 'mediaapp' && mediaAppOperation(node.config.operation).write) ||
   (node.type === 'giteamirror' && giteaMirrorOperation(node.config.operation).write) ||
   (node.type === 'github' && githubOperation(node.config.operation).write) ||
   (node.type === 'zigbeedongle' && zigbeeDongleOperation(node.config.operation).write) ||
@@ -465,6 +470,7 @@ const ID_BASE: Record<string, string> = {
   pbs: 'pbs',
   frigate: 'frigate',
   jellyfin: 'jellyfin',
+  mediaapp: 'media',
   giteamirror: 'giteaMirror',
   github: 'github',
   zigbeedongle: 'dongle',

@@ -58,6 +58,15 @@ export interface CreateGiteaMirrorAccountPayload extends AppLocationPayload {
   apiKey: string;
 }
 
+export interface CreateMediaAppAccountPayload extends AppLocationPayload {
+  kind: 'RADARR' | 'SONARR' | 'PROWLARR' | 'BAZARR' | 'QBITTORRENT';
+  displayName?: string;
+  baseUrl: string;
+  apiKey?: string;
+  username?: string;
+  password?: string;
+}
+
 export interface CreateJellyfinAccountPayload extends AppLocationPayload {
   displayName?: string;
   baseUrl: string;
@@ -358,6 +367,21 @@ export const useConnectedAccount = () => {
     try {
       await http.post(End_Points.Connected_Account_Github_Endpoint(), data, { withCredentials: true });
       setAlert({ open: true, message: i18n.t('addons:alerts.githubConnected'), type: 'success' });
+      return true;
+    } catch (error: any) {
+      const msg = error.response?.data?.message || error.message || i18n.t('common:errors.generic');
+      setAlert({ open: true, message: msg, type: 'error' });
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const createMediaAppAccount = async (data: CreateMediaAppAccountPayload) => {
+    setLoading(true);
+    try {
+      await http.post(End_Points.Connected_Account_Media_App_Endpoint(), data, { withCredentials: true });
+      setAlert({ open: true, message: i18n.t('addons:alerts.mediaAppConnected'), type: 'success' });
       return true;
     } catch (error: any) {
       const msg = error.response?.data?.message || error.message || i18n.t('common:errors.generic');
@@ -725,6 +749,7 @@ export const useConnectedAccount = () => {
     createDispatcharrAccount,
     createFrigateAccount,
     createJellyfinAccount,
+    createMediaAppAccount,
     createSolidtimeAccount,
     createTrekAccount,
     createHomeAssistantAccount,
