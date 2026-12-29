@@ -7,6 +7,12 @@ Portuguese and Spanish, in [`releases/`](./releases).
 
 <!-- The release script (npm run release -- --prepare) adds new versions below this line. -->
 
+## [2.14.0] — 2026-12-29
+
+### Features
+- **media-stack**: connect Radarr, Sonarr, Prowlarr, Bazarr and qBittorrent with status pages, health, queue and version checks, a Movies and series workflow step and update templates for each
+
+
 ## [2.13.0] — 2026-12-28
 
 ### Features
@@ -465,3 +471,4 @@ First public release of MyHomeLab.
 [2.11.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.11.0
 [2.12.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.12.0
 [2.13.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.13.0
+[2.14.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.14.0
