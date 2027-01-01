@@ -1,0 +1,6 @@
+v2.15.0 — Claude API y modo Mixto, MCP locales y Google Cloud
+
+### Novedades
+- **Cómo funciona el asistente**: en Ajustes → IA eliges Claude Code (la suscripción), Claude API (la clave de la API) o Mixto, que responde por la API y pasa la petición a Claude Code cuando necesita un MCP. En el chat se ve qué motor y qué apps y MCP se están usando.
+- **MCP locales**: en Apps conectadas → MCP un administrador puede añadir un MCP que se ejecuta como programa en el servidor de MyHomeLab (comando, argumentos y variables cifradas), además de los remotos.
+- **Google Cloud**: nueva app conectada con la clave de una cuenta de servicio, mediante los MCP oficiales de Google (gcloud, Resource Manager, Cloud Run, Compute Engine, GKE, Storage, Cloud SQL, BigQuery, Firestore, Pub/Sub, Logging, Monitoring, Billing e IAM). Conectas la cuenta entera (todos los proyectos a los que llega) o un proyecto, y eliges si los agentes pueden borrar. La página muestra qué MCP responden, los proyectos y lo que la cuenta puede hacer (activar APIs, IAM, borrar y crear proyectos, facturación). El Ingeniero de Infraestructura lo usa en Claude Code; en una ejecución programada o con acceso de lectura solo las herramientas que leen, y borrar solo con "Puede borrar", contigo hablando y después de que confirmes.

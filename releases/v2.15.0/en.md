@@ -1,0 +1,6 @@
+v2.15.0 — Claude API and Mixed mode, local MCP servers and Google Cloud
+
+### Features
+- **How the assistant runs**: in Settings → AI choose Claude Code (the subscription), Claude API (the API key) or Mixed, which answers with the API and hands the request to Claude Code when it needs an MCP server. The chat shows which engine and which apps and MCP servers are being used.
+- **Local MCP servers**: in Connected apps → MCP an administrator can add an MCP server that runs as a program on the MyHomeLab server (command, arguments and encrypted variables), besides the remote ones.
+- **Google Cloud**: a new connected app with a service account key, using Google's official MCP servers (gcloud, Resource Manager, Cloud Run, Compute Engine, GKE, Storage, Cloud SQL, BigQuery, Firestore, Pub/Sub, Logging, Monitoring, Billing and IAM). Connect the whole account (every project it can reach) or one project, and choose whether agents may delete. The page shows which servers answer, the projects and what the account can do (enable APIs, IAM, delete and create projects, billing). The Infrastructure Engineer uses it in Claude Code; unattended or with read access only the tools that read, and deleting only with "Can delete", while you are talking and after you confirm.

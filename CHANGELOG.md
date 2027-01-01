@@ -7,6 +7,12 @@ Portuguese and Spanish, in [`releases/`](./releases).
 
 <!-- The release script (npm run release -- --prepare) adds new versions below this line. -->
 
+## [2.15.0] — 2027-01-01
+
+### Features
+- **assistant**: Claude API, Claude Code and Mixed modes with the engine shown in chat, local stdio MCP servers, and a Google Cloud connected app using Google's MCP servers with whole-account or per-project scope and an opt-in delete permission
+
+
 ## [2.14.0] — 2026-12-29
 
 ### Features
@@ -472,3 +478,4 @@ First public release of MyHomeLab.
 [2.12.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.12.0
 [2.13.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.13.0
 [2.14.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.14.0
+[2.15.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.15.0
