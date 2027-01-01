@@ -31,6 +31,8 @@
         "Los agentes gastan del mismo límite que usas en claude.ai y en Claude Code (la ventana de 5 horas y la semanal). Lo ves en claude.ai → Ajustes → Uso.",
         "Si la suscripción llega al límite, Jarvis avisa y vuelve a funcionar cuando se renueve el límite.",
         "Cada ejecución es limpia: Claude Code solo tiene las herramientas de MyHomeLab, sin terminal, archivos ni skills, y nunca ve las claves del servidor.",
+        "La Claude API también sirve: pega la clave en Ajustes → IA y elige el modo. Se paga por uso, pero casi no gasta memoria en el servidor.",
+        "Modo Mixto (necesita la clave de la API): todo va por la API y, cuando un agente necesita un MCP conectado directamente (TREK, Google, tus MCP…), pasa la petición a Claude Code. En el chat ves cuál de los dos está respondiendo.",
         "Cada trabajo en Claude Code lanza procesos que gastan cientos de MB. En Ajustes → IA eliges cuántos corren a la vez (2 por defecto); los demás esperan su turno."
       ],
       "goTo": "Ir a Ajustes"
@@ -247,6 +249,17 @@
         "En la página ves los peers (conectados o no), los grupos, las políticas, las redes y rutas y la configuración.",
         "Pide a Jarvis que vea o cambie NetBird: cada cambio aparece en una tarjeta con lo que va a cambiar y solo avanza con tu sí.",
         "En Workflows, la plantilla «Peer caído en NetBird» avisa cuando un dispositivo se desconecta."
+      ]
+    },
+    "googleCloud": {
+      "title": "Google Cloud",
+      "summary": "Tu proyecto de Google Cloud con los MCP oficiales de Google, con una cuenta de servicio.",
+      "steps": [
+        "En la consola de Google Cloud, en IAM y administración → Cuentas de servicio, crea una cuenta para los agentes y dale el rol MCP Tool User (roles/mcp.toolUser) y los roles de lo que pueden hacer (p. ej. Lector para solo ver).",
+        "En la cuenta, en Claves → Agregar clave → Crear clave nueva → JSON, descarga la clave.",
+        "Activa en el proyecto las APIs de los servicios que quieras usar (p. ej. gcloud services enable run.googleapis.com logging.googleapis.com).",
+        "En MyHomeLab, en Apps conectadas → Google Cloud → Conectar Google Cloud, pega la clave o elige el archivo. En la página eliges los MCP de Google (gcloud, Cloud Run, Compute Engine, Logging, Monitoring…) y ves cuáles responden.",
+        "Pide a Jarvis lo que quieras en Google Cloud: el Ingeniero de Infraestructura usa los MCP de Google en Claude Code (en modo Mixto, la API le pasa la petición). Antes de cambiar recursos dice lo que va a hacer."
       ]
     },
     "adguard": {

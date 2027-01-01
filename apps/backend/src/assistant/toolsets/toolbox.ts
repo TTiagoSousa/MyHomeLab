@@ -41,6 +41,7 @@ import { buildNginxProxyManagerTools } from './nginx-proxy-manager-tools';
 import { buildTplinkRouterTools } from './tplink-router-tools';
 import { buildZigbeeDongleTools } from './zigbee-dongle-tools';
 import { buildNetbirdTools } from './netbird-tools';
+import { buildGoogleCloudTools } from './google-cloud-tools';
 import { buildCoolifyTools } from './coolify-tools';
 import { buildDispatcharrTools } from './dispatcharr-tools';
 import { buildJellyfinTools } from './jellyfin-tools';
@@ -86,6 +87,7 @@ const TOOL_SETS: Record<
   tplinkRouter: buildTplinkRouterTools,
   zigbeeDongle: buildZigbeeDongleTools,
   netbird: buildNetbirdTools,
+  googleCloud: buildGoogleCloudTools,
   coolify: buildCoolifyTools,
   dispatcharr: buildDispatcharrTools,
   jellyfin: buildJellyfinTools,

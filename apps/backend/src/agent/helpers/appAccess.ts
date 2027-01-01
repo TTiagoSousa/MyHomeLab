@@ -44,6 +44,7 @@ export const SET_TARGET: Partial<
   tplinkRouter: ConnectionProvider.TPLINK_ROUTER,
   zigbeeDongle: ConnectionProvider.ZIGBEE_DONGLE,
   netbird: ConnectionProvider.NETBIRD,
+  googleCloud: ConnectionProvider.GOOGLE_CLOUD,
   coolify: ConnectionProvider.COOLIFY,
   dispatcharr: ConnectionProvider.DISPATCHARR,
   jellyfin: ConnectionProvider.JELLYFIN,

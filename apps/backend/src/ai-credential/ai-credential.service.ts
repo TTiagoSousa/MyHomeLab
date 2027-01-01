@@ -6,8 +6,10 @@ import {
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { PrismaService } from 'src/prisma/prisma.service';
+import Anthropic from '@anthropic-ai/sdk';
 import {
   AiCredential,
+  AiMode,
   AiProvider,
   Role,
 } from 'src/generated/prisma/client/client';
@@ -26,19 +28,36 @@ import {
   DEFAULT_MODELS,
   createAiClient,
 } from './ai-client';
+import { createApiClient, testApiKey } from './claudeApiClient';
 
 const run = promisify(execFile);
 
-export type AiProviderId = 'claude-code';
+export type AiProviderId = 'claude-code' | 'claude-api';
+
+/** Por onde corre a IA: só o Claude Code, só a API, ou a API com o Claude Code para os MCP. */
+export type AiModeId = 'claude-code' | 'claude-api' | 'mixed';
+
+const MODE_OF: Record<AiModeId, AiMode> = {
+  'claude-code': AiMode.CLAUDE_CODE,
+  'claude-api': AiMode.CLAUDE_API,
+  mixed: AiMode.MIXED,
+};
+
+const modeId = (mode: AiMode | undefined): AiModeId =>
+  mode === AiMode.CLAUDE_API
+    ? 'claude-api'
+    : mode === AiMode.MIXED
+      ? 'mixed'
+      : 'claude-code';
 
 export interface AiCredentialView {
   provider: AiProviderId;
-  /** Os últimos 4 do token guardado; vazio = nenhum (o login da máquina). */
+  /** Os últimos 4 do token ou da chave guardada; vazio = nenhum (no Claude Code, o login da máquina). */
   keyHint: string;
   usesMachineLogin: boolean;
   /** Sem token e sem direito ao login da máquina (só o admin o usa): tem de guardar o seu. */
   needsToken: boolean;
-  /** Se dá para o usar: o Claude Code tem sempre o login da máquina. */
+  /** Se dá para o usar: o Claude Code com o token ou o login da máquina; a API com a chave. */
   configured: boolean;
   updatedAt: Date | null;
   isActive: boolean;
@@ -60,8 +79,11 @@ export interface ClaudeCodeStatus {
 export const DEFAULT_MAX_CLAUDE_CODE_RUNS = 2;
 export const MAX_CLAUDE_CODE_RUNS = 6;
 
-/** Quantos trabalhos do Claude Code correm ao mesmo tempo, por utilizador. */
+/** O modo da IA e quantos trabalhos do Claude Code correm ao mesmo tempo, por utilizador. */
 export interface AiRoutingView {
+  mode: AiModeId;
+  /** Se a API (e o modo Misto) se pode escolher: precisa da chave guardada. */
+  apiAvailable: boolean;
   maxClaudeCodeRuns: number;
   /** Agora, no Claude Code: os trabalhos a correr e os à espera de vez. */
   claudeCode: { running: number; waiting: number };
@@ -69,6 +91,7 @@ export interface AiRoutingView {
 
 export const PROVIDER_OF: Record<AiProviderId, AiProvider> = {
   'claude-code': AiProvider.CLAUDE_CODE,
+  'claude-api': AiProvider.CLAUDE_API,
 };
 
 const modelsOf = (row: AiCredential | null): AiModels => ({
@@ -80,11 +103,14 @@ const tokenOf = (row: AiCredential | null) =>
   row?.apiKey ? decryptToken(row.apiKey) : null;
 
 /**
- * A IA de cada utilizador: o Claude Code desta máquina, com a subscrição dele — o login
- * da máquina (`claude auth login`) ou um token de longa duração (`claude setup-token`).
- * O token guarda-se cifrado e nunca volta ao browser — só os últimos 4 caracteres.
- * As linhas antigas da API da Anthropic (CLAUDE_API) e do modo Misto (AiRouting.mixed,
- * routes) ficam na base de dados, sem uso.
+ * A IA de cada utilizador, num de três modos (AiRouting.mode):
+ * - o Claude Code desta máquina, com a subscrição dele: o login da máquina (`claude auth
+ *   login`) ou um token de longa duração (`claude setup-token`);
+ * - a API da Anthropic, com a chave dele (paga ao uso);
+ * - o Misto: a API para tudo, e o Claude Code só quando um agente precisa de um MCP
+ *   ligado diretamente (a API não chega a eles) — o agente passa-lhe o pedido.
+ * O token e a chave guardam-se cifrados e nunca voltam ao browser — só os últimos 4
+ * caracteres. O limite de custo é o da linha ativa (a API no modo API, o Claude Code nos outros).
  */
 @Injectable()
 export class AiCredentialService {
@@ -109,11 +135,14 @@ export class AiCredentialService {
   }
 
   async list(userId: string): Promise<AiCredentialView[]> {
-    const [code, machine] = await Promise.all([
+    const [code, api, machine, routing] = await Promise.all([
       this.row(userId, AiProvider.CLAUDE_CODE),
+      this.row(userId, AiProvider.CLAUDE_API),
       this.mayUseMachineLogin(userId),
+      this.routingRow(userId),
     ]);
     const needsToken = !code?.apiKey && !machine;
+    const mode = this.modeOf(routing?.mode, api);
     return [
       {
         provider: 'claude-code',
@@ -122,24 +151,54 @@ export class AiCredentialService {
         needsToken,
         configured: !needsToken,
         updatedAt: code?.updatedAt ?? null,
-        isActive: true,
+        isActive: mode !== 'claude-api',
         models: modelsOf(code),
+        defaultModels: DEFAULT_MODELS,
+      },
+      {
+        provider: 'claude-api',
+        keyHint: api?.keyHint ?? '',
+        usesMachineLogin: false,
+        needsToken: false,
+        configured: Boolean(api?.apiKey),
+        updatedAt: api?.updatedAt ?? null,
+        isActive: mode !== 'claude-code',
+        models: modelsOf(api),
         defaultModels: DEFAULT_MODELS,
       },
     ];
   }
 
+  /** O modo guardado; sem a chave da API, só o Claude Code. */
+  private modeOf(mode: AiMode | undefined, api: AiCredential | null) {
+    return api?.apiKey ? modeId(mode) : 'claude-code';
+  }
+
   /**
-   * A IA do utilizador (o Claude Code), com o token e os modelos escolhidos. Leva a vez
-   * na fila (claudeCodeQueue).
+   * A IA do utilizador, pelo modo escolhido, com a chave e os modelos de cada fornecedor.
+   * O Claude Code leva a vez na fila (claudeCodeQueue). No modo Misto é a API, com o
+   * Claude Code ao lado (handoff) para os pedidos que precisam de um MCP — se ele o puder
+   * usar (com token, ou o admin com o login da máquina).
    */
   async getClient(userId: string): Promise<AiClient> {
-    const [code, routing, machine] = await Promise.all([
+    const [code, api, routing, machine] = await Promise.all([
       this.row(userId, AiProvider.CLAUDE_CODE),
+      this.row(userId, AiProvider.CLAUDE_API),
       this.routingRow(userId),
       this.mayUseMachineLogin(userId),
     ]);
     const token = tokenOf(code);
+    const mode = this.modeOf(routing?.mode, api);
+    const claudeCode = () =>
+      createAiClient(token, modelsOf(code), {
+        key: userId,
+        max: routing?.maxClaudeCodeRuns ?? DEFAULT_MAX_CLAUDE_CODE_RUNS,
+      });
+    if (mode !== 'claude-code') {
+      const client = createApiClient(tokenOf(api)!, modelsOf(api));
+      if (mode === 'mixed' && (token || machine)) client.handoff = claudeCode();
+      return client;
+    }
     if (!token && !machine) {
       throw new PreconditionFailedException({
         code: AI_ERRORS.KEY_MISSING,
@@ -147,10 +206,7 @@ export class AiCredentialService {
           'Sem token do Claude Code. Guarda o teu em Definições → IA (claude setup-token).',
       });
     }
-    return createAiClient(token, modelsOf(code), {
-      key: userId,
-      max: routing?.maxClaudeCodeRuns ?? DEFAULT_MAX_CLAUDE_CODE_RUNS,
-    });
+    return claudeCode();
   }
 
   async requireClient(userId: string): Promise<AiClient> {
@@ -162,28 +218,115 @@ export class AiCredentialService {
   }
 
   async routing(userId: string): Promise<AiRoutingView> {
-    const routing = await this.routingRow(userId);
+    const [routing, api] = await Promise.all([
+      this.routingRow(userId),
+      this.row(userId, AiProvider.CLAUDE_API),
+    ]);
     return {
+      mode: this.modeOf(routing?.mode, api),
+      apiAvailable: Boolean(api?.apiKey),
       maxClaudeCodeRuns:
         routing?.maxClaudeCodeRuns ?? DEFAULT_MAX_CLAUDE_CODE_RUNS,
       claudeCode: turnState(userId),
     };
   }
 
-  /** Muda o limite do Claude Code (quantos trabalhos ao mesmo tempo). */
+  /**
+   * Muda o modo (a API e o Misto precisam da chave) e o limite do Claude Code. A linha
+   * ativa (a do limite de custo) passa a ser a da API no modo API, a do Claude Code nos outros.
+   */
   async saveRouting(
     userId: string,
-    input: { maxClaudeCodeRuns?: number },
+    input: { mode?: AiModeId; maxClaudeCodeRuns?: number },
   ): Promise<AiRoutingView> {
-    if (input.maxClaudeCodeRuns !== undefined) {
-      const data = { maxClaudeCodeRuns: input.maxClaudeCodeRuns };
+    if (input.mode && input.mode !== 'claude-code') {
+      const api = await this.row(userId, AiProvider.CLAUDE_API);
+      if (!api?.apiKey) {
+        throw new BadRequestException({
+          code: AI_ERRORS.KEY_MISSING,
+          message: 'Guarda primeiro a chave da API da Anthropic.',
+        });
+      }
+    }
+    const data = {
+      ...(input.mode ? { mode: MODE_OF[input.mode] } : {}),
+      ...(input.maxClaudeCodeRuns !== undefined
+        ? { maxClaudeCodeRuns: input.maxClaudeCodeRuns }
+        : {}),
+    };
+    if (Object.keys(data).length) {
       await this.prisma.aiRouting.upsert({
         where: { userId },
         create: { userId, ...data },
         update: data,
       });
     }
+    if (input.mode) {
+      await this.activate(
+        userId,
+        input.mode === 'claude-api' ? 'claude-api' : 'claude-code',
+      );
+    }
     return this.routing(userId);
+  }
+
+  /** A linha ativa (só uma): a do limite de custo. */
+  private async activate(userId: string, provider: AiProviderId) {
+    const chosen = PROVIDER_OF[provider];
+    await this.prisma.$transaction([
+      this.prisma.aiCredential.updateMany({
+        where: { userId, provider: { not: chosen } },
+        data: { isActive: false },
+      }),
+      this.prisma.aiCredential.upsert({
+        where: { userId_provider: { userId, provider: chosen } },
+        create: {
+          userId,
+          provider: chosen,
+          apiKey: '',
+          keyHint: '',
+          isActive: true,
+        },
+        update: { isActive: true },
+      }),
+    ]);
+  }
+
+  /** Guarda a chave da API depois de a testar (o modo não muda: escolhe-se à parte). */
+  async saveApiKey(
+    userId: string,
+    rawKey: string,
+  ): Promise<AiCredentialView[]> {
+    const key = rawKey.trim();
+    try {
+      await testApiKey(key);
+    } catch (error) {
+      throw new BadRequestException({
+        provider: 'claude-api',
+        code:
+          error instanceof Anthropic.AuthenticationError ||
+          error instanceof Anthropic.PermissionDeniedError
+            ? AI_ERRORS.KEY_INVALID
+            : AI_ERRORS.KEY_UNVERIFIED,
+        message:
+          error instanceof Error
+            ? error.message
+            : 'Não foi possível testar a chave.',
+      });
+    }
+    await this.store(userId, AiProvider.CLAUDE_API, key);
+    return this.list(userId);
+  }
+
+  /** Tira a chave da API: o modo volta ao Claude Code. */
+  async removeApiKey(userId: string): Promise<void> {
+    const api = await this.row(userId, AiProvider.CLAUDE_API);
+    if (!api) return;
+    await this.prisma.aiCredential.update({
+      where: { id: api.id },
+      data: { apiKey: '', keyHint: '', isActive: false },
+    });
+    await this.saveRouting(userId, { mode: 'claude-code' });
   }
 
   /**
@@ -250,7 +393,7 @@ export class AiCredentialService {
         provider: chosen,
         apiKey: '',
         keyHint: '',
-        isActive: true,
+        isActive: chosen === AiProvider.CLAUDE_CODE,
         ...data,
       },
       update: data,

@@ -48,6 +48,12 @@ export interface AgentContext {
   /** Cliente com a chave de IA deste utilizador. */
   ai: AiClient;
 
+  /**
+   * Um chefe desta cadeia já tem a vez na fila do Claude Code: os subagentes no Claude
+   * Code correm dentro dela (se esperassem, o chefe nunca a largava).
+   */
+  inClaudeCodeTurn?: boolean;
+
   connectedAccountRepository: PrismaConnectedAccountRepository;
   emailRuleRepository: PrismaEmailRuleRepository;
   agentRepository: PrismaAgentRepository;

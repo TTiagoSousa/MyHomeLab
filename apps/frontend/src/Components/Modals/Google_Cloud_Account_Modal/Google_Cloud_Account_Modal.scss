@@ -1,0 +1,76 @@
+@use '../../../Styles/Fonts.scss' as Font;
+@use '../../../Styles/Mixins.scss' as Mixin;
+
+.Forgejo_Account_Modal_Overlay .Forgejo_Account_Modal{
+  .Google_Cloud_Modal_Key{
+    box-sizing: border-box;
+    width: 100%;
+    resize: vertical;
+    padding: 10px 12px;
+    border-radius: var(--ctrl-radius);
+    border: var(--card-border);
+    background-color: var(--card-global-header-background);
+    color: var(--card-global-header-title-color);
+    font-family: Font.$font_family_mono;
+    font-size: 11.5px;
+    line-height: 1.45;
+  }
+
+  .Google_Cloud_Modal_File{
+    @include Mixin.Ghost_Button;
+    align-self: flex-start;
+    min-height: 32px;
+    padding: 5px 12px;
+    font-size: 12px;
+    cursor: pointer;
+
+    input{
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    &:focus-within{
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+  }
+
+  .Google_Cloud_Modal_Label{
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .Google_Cloud_Modal_Scopes{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+
+    button{
+      @include Mixin.Ghost_Button;
+      min-height: 34px;
+      padding: 5px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+
+      &.active{
+        border-color: var(--accent-deep);
+        background: var(--accent-soft);
+        color: var(--accent-bright);
+      }
+    }
+  }
+
+  .Google_Cloud_Modal_Check{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+
+    input{ accent-color: var(--accent); }
+  }
+}

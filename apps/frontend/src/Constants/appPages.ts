@@ -34,6 +34,7 @@ export const APP_PAGES: Record<string, string> = {
   TPLINK_ROUTER: '/MyHomeLab/Apps/TplinkRouter',
   ZIGBEE_DONGLE: '/MyHomeLab/Apps/ZigbeeDongle',
   NETBIRD: '/MyHomeLab/Apps/Netbird',
+  GOOGLE_CLOUD: '/MyHomeLab/Apps/GoogleCloud',
   STIRLING_PDF: '/MyHomeLab/Apps/StirlingPDF',
   CUSTOM_APP: '/MyHomeLab/Apps/Custom',
 };

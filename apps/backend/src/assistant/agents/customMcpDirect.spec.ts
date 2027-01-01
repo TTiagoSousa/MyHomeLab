@@ -6,12 +6,21 @@ jest.mock('src/utils/crypto/token-cipher', () => ({
   decryptToken: (value: string) => `claro:${value}`,
 }));
 
+jest.mock('src/mcp-server/helpers/mcpEnv', () => ({
+  decodeMcpEnv: (value: string | null) =>
+    value ? { CLOUDSDK_CORE_PROJECT: 'demo' } : {},
+}));
+
 const server = (patch: Partial<McpServer>): McpServer =>
   ({
     id: 's',
     key: 'kiwi',
     name: 'Kiwi.com',
     url: 'https://mcp.example.com',
+    transport: 'HTTP',
+    command: '',
+    args: [],
+    env: null,
     secret: null,
     builtin: 'kiwi',
     enabled: true,
@@ -26,6 +35,29 @@ const server = (patch: Partial<McpServer>): McpServer =>
   }) as McpServer;
 
 describe('MCP do MyHomeLab nos agentes', () => {
+  it('um MCP local vai como programa, com as variáveis dele', () => {
+    const direct = customMcpDirect(
+      [
+        server({
+          key: 'gcloud',
+          transport: 'STDIO',
+          url: '',
+          command: 'npx',
+          args: ['-y', '@google-cloud/gcloud-mcp'],
+          env: 'cifrado',
+        }),
+      ],
+      'travel',
+      'chat',
+    )!;
+    expect(direct.servers.gcloud).toEqual({
+      type: 'stdio',
+      command: 'npx',
+      args: ['-y', '@google-cloud/gcloud-mcp'],
+      env: { CLOUDSDK_CORE_PROJECT: 'demo' },
+    });
+  });
+
   it('só os agentes escolhidos, só as ferramentas marcadas', () => {
     expect(customMcpDirect([server({})], 'infra', 'chat')).toBeNull();
     expect(

@@ -51,6 +51,10 @@ import { CreateTplinkRouterAccountDto } from './dto/create-tplink-router-account
 import { TplinkRouterActionDto } from './dto/tplink-router-action.dto';
 import { CreateZigbeeDongleAccountDto } from './dto/create-zigbee-dongle-account.dto';
 import { CreateNetbirdAccountDto } from './dto/create-netbird-account.dto';
+import {
+  CreateGoogleCloudAccountDto,
+  UpdateGoogleCloudAccountDto,
+} from './dto/create-google-cloud-account.dto';
 import { SetAdguardSettingsDto } from './dto/set-adguard-settings.dto';
 import { googleKind } from './google/google-oauth.client';
 import {
@@ -617,6 +621,36 @@ export class ConnectedAccountController {
     @Req() req: Request & { user: JwtPayload },
   ) {
     return this.connectedAccountService.createNetbird(dto, req.user.id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('google-cloud')
+  connectGoogleCloud(
+    @Body() dto: CreateGoogleCloudAccountDto,
+    @Req() req: Request & { user: JwtPayload },
+  ) {
+    return this.connectedAccountService.createGoogleCloud(dto, req.user.id);
+  }
+
+  /** O Google Cloud agora (só lê): o projeto e o estado de cada MCP da Google. */
+  @UseGuards(JwtAuthGuard)
+  @Get(':id/google-cloud-status')
+  googleCloudStatus(
+    @Param('id') id: string,
+    @Req() req: Request & { user: JwtPayload },
+  ) {
+    return this.connectedAccountService.googleCloudStatus(id, req.user.id);
+  }
+
+  /** Ligar ou desligar MCP da Google, ou mudar o projeto. */
+  @UseGuards(JwtAuthGuard)
+  @Patch(':id/google-cloud')
+  updateGoogleCloud(
+    @Param('id') id: string,
+    @Body() dto: UpdateGoogleCloudAccountDto,
+    @Req() req: Request & { user: JwtPayload },
+  ) {
+    return this.connectedAccountService.updateGoogleCloud(id, dto, req.user.id);
   }
 
   /** O NetBird agora (só lê): peers, grupos, políticas, rotas e redes, DNS e as definições da conta. */

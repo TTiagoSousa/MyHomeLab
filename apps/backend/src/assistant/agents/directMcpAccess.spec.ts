@@ -49,6 +49,16 @@ describe('os MCP diretos', () => {
     expect(directAllowedTools('trek', tools, 'none', isRead)).toEqual([]);
   });
 
+  it('com "Pode apagar" entram as de apagar, mas só no modo de escrita', () => {
+    const none = new Set<string>();
+    expect(
+      directAllowedTools('gcp', tools, 'write', isRead, none, true),
+    ).toContain('mcp__gcp__delete_trip');
+    expect(
+      directAllowedTools('gcp', tools, 'read', isRead, none, true),
+    ).not.toContain('mcp__gcp__delete_trip');
+  });
+
   it('enviar, reencaminhar, responder, lixo e apagar contam como destrutivas', () => {
     for (const name of [
       'send_message',

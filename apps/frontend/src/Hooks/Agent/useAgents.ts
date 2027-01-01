@@ -34,6 +34,8 @@ export interface Agent extends AgentConfig {
   status: AgentStatus;
   action: string | null;
   mcp?: string | null;
+  api?: string | null;
+  engine?: 'CLAUDE_API' | 'CLAUDE_CODE' | null;
   since: string | null;
   lastActiveAt: string | null;
 }

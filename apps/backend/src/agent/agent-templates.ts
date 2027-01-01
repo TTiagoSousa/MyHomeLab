@@ -127,6 +127,7 @@ const TEMPLATES: AgentTemplate[] = [
         'giteaMirror',
         'github',
         'netbird',
+        'googleCloud',
         'infisical',
         'vaultwarden',
         'postgres',

@@ -35,13 +35,13 @@ export class McpServerController {
 
   @Post('probe')
   @HttpCode(200)
-  probe(@Body() dto: ProbeMcpServerDto) {
-    return this.servers.probe(dto.url, dto.secret);
+  probe(@Body() dto: ProbeMcpServerDto, @Req() req: AuthedRequest) {
+    return this.servers.probe(req.user.role, dto);
   }
 
   @Post()
   create(@Body() dto: CreateMcpServerDto, @Req() req: AuthedRequest) {
-    return this.servers.create(req.user.id, dto);
+    return this.servers.create(req.user.id, req.user.role, dto);
   }
 
   @Patch(':id')
@@ -50,7 +50,7 @@ export class McpServerController {
     @Body() dto: UpdateMcpServerDto,
     @Req() req: AuthedRequest,
   ) {
-    return this.servers.update(req.user.id, id, dto);
+    return this.servers.update(req.user.id, req.user.role, id, dto);
   }
 
   @Post(':id/test')

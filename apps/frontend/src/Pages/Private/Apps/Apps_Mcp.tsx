@@ -46,7 +46,7 @@ const Apps_Mcp = ({ search, onSearch }: Apps_Mcp_Props) => {
       group: server.builtin ? ('builtin' as const) : ('custom' as const),
       description: `${t('mcp.toolsCount', { count: server.allowedTools.length, total: server.tools.length })} · ${agentNames(server.agentKeys)}`,
     }))
-    .filter((row) => (!group || row.group === group) && matches(`${row.server.name} ${row.server.url} ${row.server.instructions} ${row.description}`));
+    .filter((row) => (!group || row.group === group) && matches(`${row.server.name} ${row.server.url} ${row.server.command} ${row.server.args.join(' ')} ${row.server.instructions} ${row.description}`));
 
   const appRows = apps
     .map((app) => ({ app, kind: APP_KINDS[app.provider] }))
@@ -68,7 +68,7 @@ const Apps_Mcp = ({ search, onSearch }: Apps_Mcp_Props) => {
         {rows.map(({ server, description }) => (
           <App_Row
             key={server.id}
-            icon={server.builtin ? <Icon.Spark /> : <Icon.World />}
+            icon={server.builtin ? <Icon.Spark /> : server.transport === 'stdio' ? <Icon.Server /> : <Icon.World />}
             name={server.name}
             description={description}
             status={statusOf(server)}

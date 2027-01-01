@@ -9,16 +9,25 @@ export interface McpToolInfo {
   readOnly: boolean;
 }
 
-interface RawTool {
+export interface RawTool {
   name: string;
   title?: string;
   description?: string;
   annotations?: { readOnlyHint?: boolean; title?: string };
 }
 
-const PROTOCOL_VERSION = '2025-03-26';
+export const PROTOCOL_VERSION = '2025-03-26';
 const TIMEOUT_MS = 20_000;
 const DESCRIPTION_MAX = 300;
+
+/** Uma ferramenta como o servidor a deu → como fica guardada. */
+export const toolInfoOf = (tool: RawTool): McpToolInfo => ({
+  name: tool.name,
+  description: (tool.title ?? tool.description ?? '')
+    .split('\n')[0]
+    .slice(0, DESCRIPTION_MAX),
+  readOnly: Boolean(tool.annotations?.readOnlyHint),
+});
 
 /**
  * Lê as ferramentas de um MCP remoto (HTTP, com ou sem sessão): initialize →
@@ -61,13 +70,7 @@ export async function probeMcp(
     });
     await post('notifications/initialized', {}).catch(() => null);
     const result = (await post('tools/list', {})) as { tools?: RawTool[] };
-    return (result.tools ?? []).map((tool) => ({
-      name: tool.name,
-      description: (tool.title ?? tool.description ?? '')
-        .split('\n')[0]
-        .slice(0, DESCRIPTION_MAX),
-      readOnly: Boolean(tool.annotations?.readOnlyHint),
-    }));
+    return (result.tools ?? []).map(toolInfoOf);
   } catch (error) {
     if (error instanceof AppIntegrationError) throw error;
     const detail = axios.isAxiosError(error)

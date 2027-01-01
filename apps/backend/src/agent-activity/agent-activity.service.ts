@@ -17,6 +17,8 @@ export type AgentKey = string;
 
 export type AgentStatus = 'IDLE' | 'ACTIVE';
 
+export type AgentEngine = 'CLAUDE_API' | 'CLAUDE_CODE';
+
 export interface AgentActivity {
   agent: AgentKey;
   status: AgentStatus;
@@ -24,6 +26,10 @@ export interface AgentActivity {
   action: string | null;
   /** O MCP ligado diretamente que está a usar agora ("Trivago", "TREK"). Null no resto. */
   mcp: string | null;
+  /** A API de uma app que a ferramenta em curso usa ("Home Assistant"). Null no resto. */
+  api: string | null;
+  /** Onde corre o modelo deste trabalho: a API da Anthropic ou o Claude Code. */
+  engine: AgentEngine | null;
   /** Quando começou o trabalho em curso. Null quando parado. */
   since: string | null;
   /** Fim do último trabalho, para a página poder dizer "há 3 minutos". */
@@ -179,6 +185,7 @@ export class AgentActivityService {
       status: 'ACTIVE',
       action,
       mcp: null,
+      api: null,
       since: this.current(userId, agent).since ?? new Date().toISOString(),
     });
   }
@@ -193,6 +200,7 @@ export class AgentActivityService {
     agent: AgentKey,
     action: string,
     mcp: string | null = null,
+    api: string | null = null,
   ): void {
     const { running } = this.forUser(userId);
     if ((running.get(agent) ?? 0) === 0) return;
@@ -204,8 +212,16 @@ export class AgentActivityService {
     this.write(userId, agent, {
       action: count > 1 ? `${action} ×${count}` : action,
       mcp,
+      api,
     });
     this.log({ userId, agent, kind: 'ACTION', text: action });
+  }
+
+  /** Onde corre o modelo do trabalho em curso (muda quando o modo Misto passa ao Claude Code). */
+  engine(userId: string, agent: AgentKey, engine: AgentEngine): void {
+    const { running } = this.forUser(userId);
+    if ((running.get(agent) ?? 0) === 0) return;
+    this.write(userId, agent, { engine });
   }
 
   /**
@@ -268,6 +284,8 @@ export class AgentActivityService {
       status: 'IDLE',
       action: null,
       mcp: null,
+      api: null,
+      engine: null,
       since: null,
       lastActiveAt: new Date().toISOString(),
     });
@@ -399,6 +417,8 @@ export class AgentActivityService {
         status: 'IDLE',
         action: null,
         mcp: null,
+        api: null,
+        engine: null,
         since: null,
         lastActiveAt: null,
       }

@@ -29,6 +29,8 @@ const account: ConnectedAccount = {
   baseUrl: 'http://192.168.1.1',
   username: 'admin',
   isAdmin: true,
+  accountWide: false,
+  allowDelete: false,
   apiClientId: 'client-id',
   tlsFingerprint: 'AA:BB',
   appVersion: '1.0',

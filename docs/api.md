@@ -174,6 +174,9 @@ The places where the user has equipment, and the rooms inside them. Proxmox serv
 | GET | `/connected-account/:id/zigbee-dongle-status` | JWT | `{ online, loggedIn, passwordRequired, passwordSaved, reachable, error, checkedAt, version, dongle, raw }`: `dongle` has `name`, `model`, `hostname`, `esp32Version`/`esp32Latest`, `mg24Mode`, `mg24Firmware`/`mg24Latest`, `mg24Sdk`, `baudrate`, `ieee`, `serialConnected`, `haConnected` (someone — Home Assistant or Zigbee2MQTT — on the Zigbee port), `connectedFor` and `uptime` (seconds), `ip`, `mac`, `network` and the last `notifications` (`null` when it could not log in); `raw` holds the panel messages as received. Offline is not an error (`online: false` with `error`). Each read opens the WebSocket, reads for up to ~4 s and closes it (the dongle accepts few connections) |
 | POST | `/connected-account/netbird` | JWT | Connect NetBird (WireGuard mesh VPN) with a service user's personal access token: `{ token, baseUrl?, displayName?, houseId?, roomId? }`. `baseUrl` defaults to the cloud (`https://api.netbird.io`); for a self-hosted NetBird use the management address. The token is checked against the management API (`Authorization: Token …`) before it is stored encrypted. |
 | GET | `/connected-account/:id/netbird-status` | JWT | Read-only: `{ checkedAt, user, account (domain, dnsDomain, networkRange, login expiration, peer approval), peers [{ id, name, hostname, ip, connected, lastSeen, os, version, groups, sshEnabled, loginExpired, approvalRequired }], peersOnline, groups, policies, routes, networks, nameserverGroups, setupKeys }`. Parts the token cannot read come back empty. |
+| POST | `/connected-account/google-cloud` | JWT | Connect Google Cloud with a service account key: `{ serviceAccount (the key JSON), projectId?, displayName?, servers?, scope? (account|project), allowDelete? }`. Checks that Google issues a token for it; the key is stored encrypted, `servers` defaults to gcloud, Resource Manager, Cloud Run, Compute Engine, Logging and Monitoring |
+| GET | `/connected-account/:id/google-cloud-status` | JWT | Read-only: `{ serviceAccount, scope, allowDelete, project { projectId, displayName, state, parent, error }, projects [{ projectId, displayName, state }] | null, projectsError, permissions { view, enableApis, manageIam, deleteProject, createProjects, billing } (true/false/null, via testIamPermissions), servers [{ key, name, url, service, enabled, tools, readTools, error }], checkedAt }` |
+| PATCH | `/connected-account/:id/google-cloud` | JWT | `{ servers?, projectId?, scope?, allowDelete? }`: turn Google MCP servers on or off, change the project, the scope or whether agents may delete; returns the status |
 | POST | `/connected-account/:id/tplink-router-action` | JWT | An action: `wifi`, `block`, `unblock`, `accessControl`, `reservationAdd`, `reservationDelete`, `portForwardAdd`, `portForwardDelete`, `wanRenew`, `reboot` → `{ ok, message, connection }` (`ok: false` = disconnected, not an error) |
 | POST | `/connected-account/clickhouse` | JWT | Connect a ClickHouse (`baseUrl`, `username`, `password`, optional `displayName`, `serverConnectionId`, `guestVmid`) |
 | GET | `/connected-account/:id/clickhouse-status` | JWT | Current ClickHouse status (user, uptime, databases, tables, rows, bytes, disk, running queries, version) |
@@ -281,14 +284,17 @@ with that question; the same note is saved on the reply (`ChatMessage.memoryNote
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/ai/providers` | The AI provider (`claude-code`, the only one): key hint and models |
+| GET | `/ai/providers` | The two AI providers (`claude-code`, `claude-api`): key hint, models and whether each is in use |
 | GET | `/ai/providers/claude-code/status` | Whether the Claude CLI is installed and signed in |
 | PUT | `/ai/providers/claude-code` | Save a subscription token (tested first) |
 | DELETE | `/ai/providers/claude-code` | Remove the token (admins fall back to the machine login; other users have no AI until they save one) |
 | GET | `/ai/providers/claude-code/models` | Models available to the subscription |
 | PUT | `/ai/providers/claude-code/models` | Choose the main and agent models |
-| GET | `/ai/providers/routing` | The Claude Code concurrency limit and what is running or waiting now |
-| PUT | `/ai/providers/routing` | `{ maxClaudeCodeRuns? (1–6) }` |
+| PUT | `/ai/providers/claude-api` | Save an Anthropic API key (tested first) |
+| DELETE | `/ai/providers/claude-api` | Remove the API key (the mode goes back to Claude Code) |
+| GET / PUT | `/ai/providers/claude-api/models` | The API's models |
+| GET | `/ai/providers/routing` | The mode (`claude-code`, `claude-api` or `mixed`), whether the API can be chosen, the Claude Code concurrency limit and what is running or waiting now |
+| PUT | `/ai/providers/routing` | `{ mode?, maxClaudeCodeRuns? (1–6) }` — the API and Mixed modes need the API key |
 | GET | `/ai/usage` | Token usage and estimated cost for a month, by agent, source and day, with `budget` and `hardStop` |
 | PUT | `/ai/usage/budget` | `{ monthlyBudget, hardStop? }` — set or clear the monthly budget (alerts at 80% and 100%); `hardStop` (default on) stops automatic work at 100%: triggers, AI cron jobs, workflow AI and agent steps and update studies are refused with a clear error and one notification; chat keeps working |
 
@@ -330,8 +336,8 @@ SSH uses trust on first use: the first connection stores the server's host key f
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/mcp-servers` | `{ servers, apps }`: the MyHomeLab MCP servers (built-in ones created on first read) and, read-only, the connected apps' MCPs |
-| POST | `/mcp-servers/probe` | Tools of an address, without saving |
-| POST · PATCH · DELETE | `/mcp-servers` · `/mcp-servers/:id` | Add, change, delete (built-in ones cannot be deleted) |
+| POST | `/mcp-servers/probe` | Tools of an address, or of a local program (`transport: 'stdio'`, `command`, `args`, `env`; ADMIN only), without saving |
+| POST · PATCH · DELETE | `/mcp-servers` · `/mcp-servers/:id` | Add, change, delete (built-in ones cannot be deleted; local programs are ADMIN only, `env` is stored encrypted and only its names come back as `envKeys`) |
 | POST | `/mcp-servers/:id/test` | Read and save the tools |
 
 ## Service monitors · `/service-monitors`

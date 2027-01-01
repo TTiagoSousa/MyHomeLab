@@ -69,6 +69,7 @@ export { default as Qbittorrent } from '../Assets/Icons/Qbittorrent/Qbittorrent'
 export { default as TplinkRouter } from '../Assets/Icons/TplinkRouter/TplinkRouter';
 export { default as ZigbeeDongle } from '../Assets/Icons/ZigbeeDongle/ZigbeeDongle';
 export { default as Netbird } from '../Assets/Icons/Netbird/Netbird';
+export { default as GoogleCloud } from '../Assets/Icons/GoogleCloud/GoogleCloud';
 export { default as StirlingPdf } from '../Assets/Icons/StirlingPdf/StirlingPdf';
 export { default as Trek } from '../Assets/Icons/Trek/Trek';
 export { default as HomeAssistant } from '../Assets/Icons/HomeAssistant/HomeAssistant';

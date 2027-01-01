@@ -9,7 +9,7 @@ export interface AiModels {
   agent: string;
 }
 
-export type AiProviderId = 'claude-code';
+export type AiProviderId = 'claude-code' | 'claude-api';
 
 export interface AiProviderEntry {
   provider: AiProviderId;
@@ -36,6 +36,7 @@ export interface ClaudeCodeStatus {
 
 export const aiErrorMessage = (error: any): string => {
   const code = error?.response?.data?.code ?? error?.code;
+  if (error?.response?.data?.provider === 'claude-api' && code && i18n.exists(`settings:ai.apiErrors.${code}`)) return i18n.t(`settings:ai.apiErrors.${code}`);
   if (code && i18n.exists(`settings:ai.errors.${code}`)) return i18n.t(`settings:ai.errors.${code}`);
   return error?.response?.data?.message || error?.message || i18n.t('common:errors.generic');
 };
@@ -81,7 +82,7 @@ export const useAiProviders = () => {
       await http.put(End_Points.Ai_Provider_Endpoint(provider), { apiKey }, { withCredentials: true });
       await fetchProviders();
       await fetchStatus();
-      setAlert({ open: true, message: i18n.t('settings:ai.saved'), type: 'success' });
+      setAlert({ open: true, message: i18n.t(provider === 'claude-api' ? 'settings:ai.api.saved' : 'settings:ai.saved'), type: 'success' });
       return null;
     } catch (error: any) {
       return aiErrorMessage(error);
@@ -95,7 +96,7 @@ export const useAiProviders = () => {
       await http.delete(End_Points.Ai_Provider_Endpoint(provider), { withCredentials: true });
       await fetchProviders();
       await fetchStatus();
-      setAlert({ open: true, message: i18n.t('settings:ai.removed'), type: 'success' });
+      setAlert({ open: true, message: i18n.t(provider === 'claude-api' ? 'settings:ai.api.removed' : 'settings:ai.removed'), type: 'success' });
     } catch (error: any) {
       setAlert({ open: true, message: aiErrorMessage(error), type: 'error' });
     }

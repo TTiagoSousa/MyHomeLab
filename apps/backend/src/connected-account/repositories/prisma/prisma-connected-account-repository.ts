@@ -164,6 +164,8 @@ export class PrismaConnectedAccountRepository implements ConnectedAccountReposit
     username?: string;
     appPassword?: string;
     isAdmin?: boolean;
+    accountWide?: boolean;
+    allowDelete?: boolean;
     apiClientId?: string;
     apiClientSecret?: string;
     tlsFingerprint?: string;
@@ -356,6 +358,8 @@ export class PrismaConnectedAccountRepository implements ConnectedAccountReposit
       baseUrl: string;
       disconnectedAt: Date | null;
       isAdmin: boolean;
+      accountWide: boolean;
+      allowDelete: boolean;
       appVersion: string | null;
       appLatestVersion: string | null;
       appLatestUrl: string | null;

@@ -35,6 +35,8 @@ export interface ConnectedAccountRepository {
     baseUrl?: string;
     username?: string;
     isAdmin?: boolean;
+    accountWide?: boolean;
+    allowDelete?: boolean;
   }): Promise<ConnectedAccount>;
   update(
     id: string,
@@ -53,6 +55,8 @@ export interface ConnectedAccountRepository {
       baseUrl: string;
       disconnectedAt: Date | null;
       isAdmin: boolean;
+      accountWide: boolean;
+      allowDelete: boolean;
     }>,
   ): Promise<ConnectedAccount>;
   disconnect(id: string): Promise<void>;

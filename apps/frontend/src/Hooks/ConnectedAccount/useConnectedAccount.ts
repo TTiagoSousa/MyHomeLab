@@ -4,6 +4,7 @@ import http from "../../Service/httpService";
 import i18n from "../../i18n";
 import { useAlert } from "../../Contexts/Alert_Context";
 import { BASE_URL } from "../../config/urls";
+import type { GoogleCloudScope } from "./useGoogleCloudStatus";
 
 interface AppLocationPayload {
   serverConnectionId?: string;
@@ -122,6 +123,15 @@ export interface CreateNetbirdAccountPayload {
   token: string;
   houseId?: string;
   roomId?: string;
+}
+
+export interface CreateGoogleCloudAccountPayload {
+  displayName?: string;
+  projectId?: string;
+  serviceAccount: string;
+  servers?: string[];
+  scope?: GoogleCloudScope;
+  allowDelete?: boolean;
 }
 
 export interface CreateZigbeeDongleAccountPayload {
@@ -512,6 +522,21 @@ export const useConnectedAccount = () => {
     }
   };
 
+  const createGoogleCloudAccount = async (data: CreateGoogleCloudAccountPayload) => {
+    setLoading(true);
+    try {
+      await http.post(End_Points.Connected_Account_Google_Cloud_Create_Endpoint(), data, { withCredentials: true });
+      setAlert({ open: true, message: i18n.t('addons:alerts.googleCloudConnected'), type: 'success' });
+      return true;
+    } catch (error: any) {
+      const msg = error.response?.data?.message || error.message || i18n.t('common:errors.generic');
+      setAlert({ open: true, message: msg, type: 'error' });
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const createZigbeeDongleAccount = async (data: CreateZigbeeDongleAccountPayload) => {
     setLoading(true);
     try {
@@ -744,6 +769,7 @@ export const useConnectedAccount = () => {
     createTplinkRouterAccount,
     createZigbeeDongleAccount,
     createNetbirdAccount,
+    createGoogleCloudAccount,
     createCoolifyAccount,
     createPbsAccount,
     createDispatcharrAccount,

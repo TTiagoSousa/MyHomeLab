@@ -128,12 +128,14 @@ and tools.
   1. the tools assigned to the agent (Team page);
   2. per-area permissions for the whole assistant (Assistant → Settings → Permissions);
   3. per-app / per-server access for each agent: none, read or write.
-- **AI provider**: Anthropic's Claude through **Claude Code** only — the Claude CLI (`claude`)
-  installed on the server, signed in with the user's Claude subscription (or a token pasted in
-  Settings → AI). Each agent only gets the MyHomeLab tools, exposed through a local MCP bridge,
-  plus the MCP servers of the apps that have one (TREK, openGym, …); nothing from the machine
-  (shell, files, web) is available to it. Settings → AI also sets how many Claude Code jobs run
-  at the same time per user. Token usage is recorded per agent and source, with an optional
+- **AI provider**: Anthropic's Claude, in one of three modes per user (Settings → AI):
+  **Claude Code** — the Claude CLI (`claude`) installed on the server, signed in with the user's
+  Claude subscription (or a token pasted in Settings → AI); the **Claude API**, with the user's
+  pay-as-you-go key; or **Mixed** — the API for everything, and an agent that needs a directly
+  connected MCP hands the request to Claude Code. Each agent only gets the MyHomeLab tools
+  (on Claude Code exposed through a local MCP bridge) plus, on Claude Code, the MCP servers of the
+  apps that have one (TREK, openGym, …); nothing from the machine (shell, files, web) is
+  available to it. Settings → AI also sets how many Claude Code jobs run at the same time per user. Token usage is recorded per agent and source, with an optional
   monthly budget alert.
 - **Cron jobs**: fixed tasks written in code (`cron-job/cron-job.registry.ts`) that MyHomeLab runs
   on its own, without AI, at the interval each user picks on the app's Cron jobs page (off, hourly,

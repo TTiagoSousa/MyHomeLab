@@ -54,8 +54,9 @@ export const isDestructiveMcpTool = (name: string) =>
 
 /**
  * A lista explícita das ferramentas permitidas de um MCP (mcp__<servidor>__<nome>), nunca
- * um *: as que leem e, no modo de escrita, as que mudam sem apagar. As de `never` (que
- * devolvem segredos, por exemplo) ficam sempre de fora.
+ * um *: as que leem e, no modo de escrita, as que mudam sem apagar (com allowDestructive,
+ * no modo de escrita, também as de apagar). As de `never` (que devolvem segredos, por
+ * exemplo) ficam sempre de fora.
  */
 export function directAllowedTools<T extends { name: string }>(
   server: string,
@@ -63,13 +64,15 @@ export function directAllowedTools<T extends { name: string }>(
   mode: DirectMcpMode,
   isRead: (tool: T) => boolean,
   never: ReadonlySet<string> = new Set(),
+  allowDestructive = false,
 ): string[] {
   if (mode === 'none') return [];
   return tools
     .filter(
       (tool) =>
         !never.has(tool.name) &&
-        !isDestructiveMcpTool(tool.name) &&
+        (!isDestructiveMcpTool(tool.name) ||
+          (allowDestructive && mode === 'write')) &&
         (mode === 'write' || isRead(tool)),
     )
     .map((tool) => `mcp__${server}__${tool.name}`);

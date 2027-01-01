@@ -1122,7 +1122,10 @@ Responde-me agora a isto (o que a equipa já fez está na tua resposta anterior)
           : []),
         request,
       ];
-      const resume = Boolean(sessionMeta.sessionId);
+      // A sessão contínua é do Claude Code: na API (e no modo Misto, que pode passar ao
+      // Claude Code a meio) a conversa vai sempre inteira, com o histórico.
+      const usesSession = ai.provider === 'CLAUDE_CODE';
+      const resume = usesSession && Boolean(sessionMeta.sessionId);
       const conversation = resume ? resumed : fresh;
 
       // Uma volta de conversa = uma mensagem dele e a resposta que se lhe segue.
@@ -1156,11 +1159,13 @@ Responde-me agora a isto (o que a equipa já fez está na tua resposta anterior)
       context.liveInput = turn.input;
       context.flat = true;
       const cwd = sessionDir(thread.id);
-      context.session = {
-        id: sessionMeta.sessionId ?? randomUUID(),
-        resume: Boolean(sessionMeta.sessionId),
-        cwd,
-      };
+      context.session = usesSession
+        ? {
+            id: sessionMeta.sessionId ?? randomUUID(),
+            resume,
+            cwd,
+          }
+        : undefined;
 
       // Estado que muda de volta para volta entra aqui, no fim das mensagens — e
       // nunca no system prompt, que tem de ficar byte a byte igual para a cache

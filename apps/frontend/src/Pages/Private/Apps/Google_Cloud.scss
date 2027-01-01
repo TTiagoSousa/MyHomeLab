@@ -1,0 +1,148 @@
+@use '../../../Styles/Mixins.scss' as Mixin;
+@use '../../../Styles/Breakpoints.scss' as Breakpoint;
+
+.Google_Cloud{
+  .Google_Cloud_Box{
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--hud-line);
+    border-radius: var(--ctrl-radius);
+
+    .Apps_section_note{ margin: 0; }
+  }
+
+  .Google_Cloud_Box_Head{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .Google_Cloud_Box_Title{
+    @include Mixin.Hud_Label(9.5px);
+    color: var(--text-soft);
+  }
+
+  .Google_Cloud_Save{
+    @include Mixin.Ghost_Button;
+    min-height: 32px;
+    padding: 5px 12px;
+    font-size: 12px;
+    font-weight: 700;
+
+    &:disabled{ opacity: 0.5; cursor: default; }
+  }
+
+  .Google_Cloud_Servers{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .Google_Cloud_Server{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    min-height: 30px;
+    font-size: 13px;
+    cursor: pointer;
+
+    input{ accent-color: var(--accent); }
+  }
+
+  .Google_Cloud_Server_Name{
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+  }
+
+  .Google_Cloud_Dot{
+    flex: 0 0 auto;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+
+    &.on{ background: var(--stat-positive); }
+    &.error{ background: var(--danger-color); }
+    &.off{ background: var(--text-soft); opacity: 0.5; }
+  }
+
+  .Google_Cloud_Soft{
+    flex: 0 0 auto;
+    font-size: 12px;
+    color: var(--text-soft);
+  }
+
+  .Google_Cloud_Error{
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0 0 4px 24px;
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--danger-color);
+    overflow-wrap: anywhere;
+
+    span{ color: var(--text-soft); }
+  }
+
+  .Google_Cloud_Scopes{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+
+    button{
+      @include Mixin.Ghost_Button;
+      min-height: 32px;
+      padding: 5px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+
+      &.active{
+        border-color: var(--accent-deep);
+        background: var(--accent-soft);
+        color: var(--accent-bright);
+      }
+    }
+  }
+
+  .Google_Cloud_Permissions,
+  .Google_Cloud_Projects{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li{
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      min-height: 26px;
+      font-size: 13px;
+    }
+  }
+
+  .Google_Cloud_Projects{
+    max-height: 240px;
+    overflow-y: auto;
+  }
+
+  @media (max-width: Breakpoint.$tablet){
+    .Google_Cloud_Servers,
+    .Google_Cloud_Permissions,
+    .Google_Cloud_Projects{ grid-template-columns: minmax(0, 1fr); }
+  }
+}

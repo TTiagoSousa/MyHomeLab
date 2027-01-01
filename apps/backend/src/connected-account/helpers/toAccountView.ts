@@ -28,6 +28,9 @@ export function toAccountView(account: ConnectedAccount) {
       ? account.baseUrl.replace(/\/\/[^/@]*@/, '//')
       : null,
     isAdmin: account.isAdmin,
+    // Google Cloud: a conta toda ou um projeto, e se os agentes podem apagar.
+    accountWide: account.accountWide,
+    allowDelete: account.allowDelete,
     // PBS: a impressão digital do certificado em que se confia (não é segredo).
     tlsFingerprint: account.tlsFingerprint,
     appVersion: account.appVersion,

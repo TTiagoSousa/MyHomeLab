@@ -24,6 +24,7 @@ export type ToolSet =
   | 'tplinkRouter'
   | 'zigbeeDongle'
   | 'netbird'
+  | 'googleCloud'
   | 'coolify'
   | 'dispatcharr'
   | 'jellyfin'
@@ -68,6 +69,7 @@ export type ToolGroup =
   | 'tplinkRouter'
   | 'zigbeeDongle'
   | 'netbird'
+  | 'googleCloud'
   | 'coolify'
   | 'dispatcharr'
   | 'jellyfin'
@@ -1446,6 +1448,13 @@ export const TOOL_CATALOG: ToolDescriptor[] = [
     'a ver o dongle Zigbee',
   ),
   tool('netbird_overview', 'netbird', 'netbird', 'read', 'a ver o NetBird'),
+  tool(
+    'gcloud_overview',
+    'googleCloud',
+    'googleCloud',
+    'read',
+    'a ver o Google Cloud',
+  ),
   tool(
     'netbird_peers',
     'netbird',

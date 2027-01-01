@@ -10,11 +10,17 @@ export interface McpTool {
   readOnly: boolean;
 }
 
+export type McpTransport = 'http' | 'stdio';
+
 export interface McpServer {
   id: string;
   key: string;
   name: string;
+  transport: McpTransport;
   url: string;
+  command: string;
+  args: string[];
+  envKeys: string[];
   hasSecret: boolean;
   builtin: string | null;
   selfHosted: boolean;
@@ -37,7 +43,11 @@ export interface AppMcp {
 
 export interface McpServerInput {
   name?: string;
+  transport?: McpTransport;
   url?: string;
+  command?: string;
+  args?: string[];
+  env?: Record<string, string>;
   secret?: string;
   instructions?: string;
   enabled?: boolean;
@@ -91,8 +101,7 @@ export const useMcpServerActions = () => {
     }
   };
 
-  const probe = (url: string, secret: string) =>
-    run(async () => (await http.post<McpTool[]>(End_Points.Mcp_Servers_Probe_Endpoint(), { url, secret: secret || undefined }, { withCredentials: true })).data);
+  const probe = (input: McpServerInput) => run(async () => (await http.post<McpTool[]>(End_Points.Mcp_Servers_Probe_Endpoint(), input, { withCredentials: true })).data);
 
   const create = (input: McpServerInput) => run(async () => (await http.post<McpServer>(End_Points.Mcp_Servers_Endpoint(), input, { withCredentials: true })).data);
 

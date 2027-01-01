@@ -34,7 +34,7 @@
   },
   "ai": {
     "title": "AI",
-    "description": "Your assistant runs on this machine’s Claude Code, with your Claude subscription.",
+    "description": "Your assistant runs on this machine's Claude Code (with your Claude subscription), on the Claude API (with a pay-as-you-go key) or in Mixed mode. Pick it in Mode, below.",
     "state": {
       "on": "Connected",
       "off": "Not signed in",
@@ -85,7 +85,31 @@
     "saveModels": "Save models",
     "modelsSaved": "Models saved.",
     "noToken": "No token saved",
-    "tokenHint": "This machine's login is for the admin only. Save your own subscription token (claude setup-token) to use Jarvis."
+    "tokenHint": "This machine's login is for the admin only. Save your own subscription token (claude setup-token) to use Jarvis.",
+    "api": {
+      "ready": "Key saved",
+      "noKey": "No key",
+      "cost": "Pay as you go, separate from the subscription: each request uses the balance of your Anthropic API account.",
+      "addKey": "Add the key",
+      "replaceKey": "Replace the key",
+      "removeKey": "Remove the key",
+      "saved": "Key saved.",
+      "removed": "Key removed: the mode goes back to Claude Code.",
+      "modal": {
+        "title": "Use the {{name}}",
+        "replaceTitle": "Replace the {{name}} key",
+        "where": "Create a key in Settings → API Keys, in the Anthropic console, and paste it here:",
+        "label": "API key"
+      }
+    },
+    "apiErrors": {
+      "AI_KEY_INVALID": "The API key was refused. Check it or create another one in the Anthropic console.",
+      "AI_KEY_UNVERIFIED": "The key could not be tested right now. Try again in a moment.",
+      "AI_KEY_MISSING": "Save the API key first in Settings → AI.",
+      "AI_NO_CREDIT": "The Anthropic API account has no balance. Add credits in the console.",
+      "AI_RATE_LIMITED": "The Anthropic API asked to wait a moment (rate limit).",
+      "AI_UNAVAILABLE": "The Anthropic API is not responding. Try again in a moment."
+    }
   },
   "servers": {
     "saved": "Server saved.",
@@ -277,6 +301,26 @@
       "events_other": "events",
       "health_one": "Health entry",
       "health_other": "Health entries"
+    }
+  },
+  "aiMode": {
+    "title": "Mode",
+    "hint": "Where Jarvis, the agents, the scheduled runs and the workflows run.",
+    "needsKey": "The Claude API and Mixed mode need the API key: add it on the Claude API card.",
+    "saved": "Mode saved.",
+    "options": {
+      "claude-code": {
+        "name": "Claude Code",
+        "hint": "Everything on Claude Code, with the subscription. Directly connected MCPs work."
+      },
+      "claude-api": {
+        "name": "Claude API",
+        "hint": "Everything on the API, pay as you go, with almost no memory on the server. Directly connected MCPs are out of reach: the MyHomeLab tools remain."
+      },
+      "mixed": {
+        "name": "Mixed",
+        "hint": "Everything on the API; when an agent needs a directly connected MCP, it hands the request to Claude Code."
+      }
     }
   }
 }

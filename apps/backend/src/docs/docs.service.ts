@@ -99,6 +99,7 @@ export const PROVIDER_NAMES: Record<ConnectionProvider, string> = {
   GITHUB: 'GitHub',
   ZIGBEE_DONGLE: 'SONOFF Dongle',
   NETBIRD: 'NetBird',
+  GOOGLE_CLOUD: 'Google Cloud',
 };
 
 /** O nome de uma app ligada como aparece nas ligações: "Home Assistant · Casa" (sem repetir "Forgejo · Forgejo"). */

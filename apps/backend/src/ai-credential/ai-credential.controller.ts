@@ -29,7 +29,10 @@ const providerId = (value: string): AiProviderId => {
   throw new BadRequestException('Fornecedor de IA desconhecido');
 };
 
-/** A IA de quem tem a sessão aberta: o Claude Code desta máquina (com a subscrição). */
+/**
+ * A IA de quem tem a sessão aberta: o Claude Code desta máquina (com a subscrição), a API
+ * da Anthropic (com a chave dele) ou o modo Misto.
+ */
 @Controller('ai/providers')
 @UseGuards(JwtAuthGuard)
 export class AiCredentialController {
@@ -40,7 +43,7 @@ export class AiCredentialController {
     return this.service.list(req.user.id);
   }
 
-  /** O limite do Claude Code (quantos trabalhos ao mesmo tempo) e o que está a correr. */
+  /** O modo, o limite do Claude Code (quantos trabalhos ao mesmo tempo) e o que está a correr. */
   @Get('routing')
   routing(@Req() req: AuthedRequest) {
     return this.service.routing(req.user.id);
@@ -70,7 +73,20 @@ export class AiCredentialController {
     await this.service.remove(req.user.id);
   }
 
-  /** Os modelos que se podem escolher. */
+  /** Guarda a chave da API da Anthropic, depois de a testar. */
+  @Put('claude-api')
+  saveApiKey(@Body() dto: SaveAiCredentialDto, @Req() req: AuthedRequest) {
+    return this.service.saveApiKey(req.user.id, dto.apiKey);
+  }
+
+  /** Tira a chave da API: o modo volta ao Claude Code. */
+  @Delete('claude-api')
+  @HttpCode(204)
+  async removeApiKey(@Req() req: AuthedRequest) {
+    await this.service.removeApiKey(req.user.id);
+  }
+
+  /** Os modelos que se podem escolher (os mesmos nos dois fornecedores). */
   @Get(':provider/models')
   models(@Param('provider') provider: string) {
     providerId(provider);

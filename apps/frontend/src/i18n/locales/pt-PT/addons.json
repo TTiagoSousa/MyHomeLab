@@ -83,6 +83,7 @@
     "tplinkRouterConnected": "TP-Link Archer ligado",
     "zigbeeDongleConnected": "SONOFF Dongle ligado",
     "netbirdConnected": "NetBird ligado",
+    "googleCloudConnected": "Google Cloud ligado",
     "clickhouseConnected": "ClickHouse ligado.",
     "postgresConnected": "PostgreSQL ligado.",
     "vaultwardenConnected": "Vaultwarden ligado",
@@ -2413,6 +2414,56 @@
       "peersOnline": "Peers ligados",
       "peersOffline": "Em baixo"
     },
+    "googleCloud": {
+      "title": "Google Cloud",
+      "description": "O teu projeto no Google Cloud pelos MCP oficiais da Google: gcloud, Cloud Run, VMs, registos e métricas.",
+      "connect": "Ligar Google Cloud",
+      "kind": "Conta de serviço",
+      "agentsNote": "Os agentes com o Google Cloud (o Engenheiro de Infraestrutura) usam os MCP oficiais da Google, só no Claude Code. O que podem é o que a conta de serviço pode no IAM: dá-lhe só os papéis de que precisas.",
+      "notFound": "Este Google Cloud já não está ligado.",
+      "accountDescription": "Ligado com a chave de uma conta de serviço, guardada cifrada. O token de acesso é pedido à Google a cada hora.",
+      "credentialsHint": "A conta de serviço e o projeto",
+      "replaceHint": "Colar uma chave nova ou mudar o projeto",
+      "replaceKey": "Trocar a chave",
+      "serviceAccount": "Conta de serviço",
+      "project": "Projeto",
+      "projectError": "O nome do projeto não abriu ({{error}}). Os MCP funcionam na mesma; para o ver, dá à conta o papel Leitor (roles/viewer).",
+      "serversOn": "MCP ligados",
+      "serversAnswering": "A responder",
+      "servers": "MCP da Google",
+      "saveServers": "Guardar",
+      "serversHint": "Marca os que os agentes podem usar. Num disparo, ou com acesso só de leitura, só as ferramentas que leem; apagar só com \"Pode apagar\".",
+      "serverOff": "Desligado",
+      "serverError": "Não responde",
+      "serverTools_one": "{{count}} ferramenta ({{reads}} só leem)",
+      "serverTools_other": "{{count}} ferramentas ({{reads}} só leem)",
+      "serverFix": "Ativa a API no projeto (gcloud services enable {{service}}) e dá à conta o papel MCP Tool User (roles/mcp.toolUser).",
+      "access": "Alcance e permissões",
+      "scope": "Alcance",
+      "projectsCount": "Projetos",
+      "yes": "Sim",
+      "no": "Não",
+      "permissionsTitle": "O que a conta consegue em {{project}}",
+      "permissions": {
+        "view": "Ver o projeto",
+        "enableApis": "Ativar APIs",
+        "manageIam": "Mudar o IAM",
+        "deleteProject": "Apagar o projeto",
+        "createProjects": "Criar projetos",
+        "billing": "Usar a faturação"
+      },
+      "permissionStates": {
+        "on": "Sim",
+        "off": "Não",
+        "unknown": "Não se sabe"
+      },
+      "permissionsHint": "Perguntado à Google, não muda nada. Para mais, dá papéis à conta de serviço no IAM. Criar projetos precisa de uma organização; a faturação, da API Cloud Billing ativa.",
+      "projects_one": "{{count}} projeto",
+      "projects_other": "{{count}} projetos",
+      "projectsError": "Os projetos não vieram: {{error}}",
+      "defaultProject": "De omissão",
+      "projectDeleting": "A apagar (recuperável 30 dias)"
+    },
     "clickhouse": {
       "title": "ClickHouse",
       "description": "Base de dados analítica: o Jarvis vê as bases, as tabelas e as consultas, corre consultas de leitura e, quando pedires, SQL de escrita no ClickHouse.",
@@ -2944,6 +2995,31 @@
     "houseHint": "A casa a que pertence. As casas criam-se em Definições → Casas.",
     "connect": "Ligar"
   },
+  "googleCloudModal": {
+    "title": "Ligar Google Cloud",
+    "name": "Nome",
+    "namePlaceholder": "O meu projeto",
+    "key": "Chave da conta de serviço (JSON)",
+    "file": "Escolher o ficheiro",
+    "keyHint": "Na consola: IAM e administração → Contas de serviço → a conta → Chaves → Adicionar chave → JSON. Dá-lhe o papel MCP Tool User e só os papéis de que os agentes precisam. Fica cifrada.",
+    "project": "Projeto",
+    "projectPlaceholder": "O da chave",
+    "projectHint": "O ID do projeto onde os agentes trabalham. Vazio: o da chave.",
+    "connect": "Ligar",
+    "scope": "Alcance",
+    "scopes": {
+      "account": "Conta toda",
+      "project": "Um projeto"
+    },
+    "scopeHints": {
+      "account": "Todos os projetos a que a conta de serviço tem acesso. Cria projetos se tiver o papel Project Creator na organização.",
+      "project": "Só trabalha no projeto abaixo. Para o limite ser real, dá à conta de serviço papéis só nesse projeto."
+    },
+    "defaultProject": "Projeto de omissão",
+    "defaultProjectHint": "Onde vai a quota dos pedidos e onde trabalha quando não disseres outro. Vazio: o da chave.",
+    "allowDelete": "Pode apagar",
+    "allowDeleteHint": "Recursos, APIs e projetos. Só contigo a falar e depois de confirmares; nunca nos disparos."
+  },
   "clickhouseModal": {
     "title": "Ligar ClickHouse",
     "name": "Nome (opcional)",
@@ -3059,7 +3135,20 @@
       "removeConfirm": "Remover de vez?",
       "disable": "Desligar",
       "enable": "Ligar",
-      "save": "Guardar"
+      "save": "Guardar",
+      "transport": "Como se liga",
+      "transports": {
+        "http": "Por endereço",
+        "stdio": "Programa local"
+      },
+      "command": "Comando",
+      "commandHint": "Corre no servidor do MyHomeLab só enquanto um agente o usa (o Claude Code arranca-o e fecha-o). Não abre portas. Só administradores.",
+      "env": "Variáveis",
+      "envKept": "Guardadas: {{names}} (escreve para trocar todas)",
+      "envHint": "Uma por linha, NOME=valor. Ficam cifradas. O programa não vê os segredos do MyHomeLab.",
+      "envRemove": "Tirar as variáveis",
+      "envInvalid": "As variáveis têm de ser NOME=valor, uma por linha.",
+      "requiredCommand": "Falta o nome ou o comando."
     },
     "search": "Procurar um MCP",
     "allGroups": "Todos os MCP",

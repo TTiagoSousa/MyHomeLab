@@ -48,6 +48,8 @@ export const ZigbeeDongleAccounts = lazy(() => import('../Pages/Private/Apps/Zig
 export const ZigbeeDongleAccount = lazy(() => import('../Pages/Private/Apps/Zigbee_Dongle_Account'));
 export const NetbirdAccounts = lazy(() => import('../Pages/Private/Apps/Netbird_Accounts'));
 export const NetbirdAccount = lazy(() => import('../Pages/Private/Apps/Netbird_Account'));
+export const GoogleCloudAccounts = lazy(() => import('../Pages/Private/Apps/Google_Cloud_Accounts'));
+export const GoogleCloudAccount = lazy(() => import('../Pages/Private/Apps/Google_Cloud_Account'));
 export const CoolifyAccounts = lazy(() => import('../Pages/Private/Apps/Coolify_Accounts'));
 export const CoolifyAccount = lazy(() => import('../Pages/Private/Apps/Coolify_Account'));
 export const PbsAccounts = lazy(() => import('../Pages/Private/Apps/Pbs_Accounts'));

@@ -83,6 +83,7 @@
     "tplinkRouterConnected": "TP-Link Archer conectado",
     "zigbeeDongleConnected": "SONOFF Dongle conectado",
     "netbirdConnected": "NetBird conectado",
+    "googleCloudConnected": "Google Cloud conectado",
     "clickhouseConnected": "ClickHouse conectado.",
     "postgresConnected": "PostgreSQL conectado.",
     "vaultwardenConnected": "Vaultwarden conectado",
@@ -2413,6 +2414,56 @@
       "peersOnline": "Peers conectados",
       "peersOffline": "Caídos"
     },
+    "googleCloud": {
+      "title": "Google Cloud",
+      "description": "Tu proyecto de Google Cloud con los MCP oficiales de Google: gcloud, Cloud Run, VMs, registros y métricas.",
+      "connect": "Conectar Google Cloud",
+      "kind": "Cuenta de servicio",
+      "agentsNote": "Los agentes con Google Cloud (el Ingeniero de Infraestructura) usan los MCP oficiales de Google, solo en Claude Code. Pueden lo que la cuenta de servicio puede en IAM: dale solo los roles que necesites.",
+      "notFound": "Este Google Cloud ya no está conectado.",
+      "accountDescription": "Conectado con la clave de una cuenta de servicio, guardada cifrada. El token de acceso se pide a Google cada hora.",
+      "credentialsHint": "La cuenta de servicio y el proyecto",
+      "replaceHint": "Pegar una clave nueva o cambiar el proyecto",
+      "replaceKey": "Cambiar la clave",
+      "serviceAccount": "Cuenta de servicio",
+      "project": "Proyecto",
+      "projectError": "No se pudo leer el nombre del proyecto ({{error}}). Los MCP funcionan igual; para verlo, da a la cuenta el rol Lector (roles/viewer).",
+      "serversOn": "MCP conectados",
+      "serversAnswering": "Responden",
+      "servers": "MCP de Google",
+      "saveServers": "Guardar",
+      "serversHint": "Marca los que los agentes pueden usar. En una ejecución programada, o con acceso solo de lectura, solo las herramientas que leen; borrar solo con \"Puede borrar\".",
+      "serverOff": "Desconectado",
+      "serverError": "No responde",
+      "serverTools_one": "{{count}} herramienta ({{reads}} solo leen)",
+      "serverTools_other": "{{count}} herramientas ({{reads}} solo leen)",
+      "serverFix": "Activa la API en el proyecto (gcloud services enable {{service}}) y da a la cuenta el rol MCP Tool User (roles/mcp.toolUser).",
+      "access": "Alcance y permisos",
+      "scope": "Alcance",
+      "projectsCount": "Proyectos",
+      "yes": "Sí",
+      "no": "No",
+      "permissionsTitle": "Lo que la cuenta puede en {{project}}",
+      "permissions": {
+        "view": "Ver el proyecto",
+        "enableApis": "Activar APIs",
+        "manageIam": "Cambiar el IAM",
+        "deleteProject": "Borrar el proyecto",
+        "createProjects": "Crear proyectos",
+        "billing": "Usar la facturación"
+      },
+      "permissionStates": {
+        "on": "Sí",
+        "off": "No",
+        "unknown": "No se sabe"
+      },
+      "permissionsHint": "Preguntado a Google, no cambia nada. Para más, da roles a la cuenta de servicio en IAM. Crear proyectos necesita una organización; la facturación, la API Cloud Billing activa.",
+      "projects_one": "{{count}} proyecto",
+      "projects_other": "{{count}} proyectos",
+      "projectsError": "Los proyectos no llegaron: {{error}}",
+      "defaultProject": "Por defecto",
+      "projectDeleting": "Borrándose (recuperable 30 días)"
+    },
     "clickhouse": {
       "title": "ClickHouse",
       "description": "Base de datos analítica: Jarvis ve las bases, las tablas y las consultas, ejecuta consultas de lectura y, cuando lo pidas, SQL de escritura en ClickHouse.",
@@ -2944,6 +2995,31 @@
     "houseHint": "La casa a la que pertenece. Las casas se crean en Ajustes → Casas.",
     "connect": "Conectar"
   },
+  "googleCloudModal": {
+    "title": "Conectar Google Cloud",
+    "name": "Nombre",
+    "namePlaceholder": "Mi proyecto",
+    "key": "Clave de la cuenta de servicio (JSON)",
+    "file": "Elegir el archivo",
+    "keyHint": "En la consola: IAM y administración → Cuentas de servicio → la cuenta → Claves → Agregar clave → JSON. Dale el rol MCP Tool User y solo los roles que necesitan los agentes. Se guarda cifrada.",
+    "project": "Proyecto",
+    "projectPlaceholder": "El de la clave",
+    "projectHint": "El ID del proyecto donde trabajan los agentes. Vacío: el de la clave.",
+    "connect": "Conectar",
+    "scope": "Alcance",
+    "scopes": {
+      "account": "Cuenta entera",
+      "project": "Un proyecto"
+    },
+    "scopeHints": {
+      "account": "Todos los proyectos a los que la cuenta de servicio tiene acceso. Crea proyectos si tiene el rol Project Creator en la organización.",
+      "project": "Solo trabaja en el proyecto de abajo. Para que el límite sea real, da a la cuenta de servicio roles solo en ese proyecto."
+    },
+    "defaultProject": "Proyecto por defecto",
+    "defaultProjectHint": "Adonde va la cuota de las peticiones y donde trabaja cuando no indiques otro. Vacío: el de la clave.",
+    "allowDelete": "Puede borrar",
+    "allowDeleteHint": "Recursos, APIs y proyectos. Solo contigo hablando y después de que confirmes; nunca en las ejecuciones programadas."
+  },
   "clickhouseModal": {
     "title": "Conectar ClickHouse",
     "name": "Nombre (opcional)",
@@ -3059,7 +3135,20 @@
       "removeConfirm": "¿Quitar para siempre?",
       "disable": "Desactivar",
       "enable": "Activar",
-      "save": "Guardar"
+      "save": "Guardar",
+      "transport": "Cómo se conecta",
+      "transports": {
+        "http": "Por dirección",
+        "stdio": "Programa local"
+      },
+      "command": "Comando",
+      "commandHint": "Se ejecuta en el servidor de MyHomeLab solo mientras un agente lo usa (Claude Code lo arranca y lo cierra). No abre puertos. Solo administradores.",
+      "env": "Variables",
+      "envKept": "Guardadas: {{names}} (escribe para cambiarlas todas)",
+      "envHint": "Una por línea, NOMBRE=valor. Se guardan cifradas. El programa no ve los secretos de MyHomeLab.",
+      "envRemove": "Quitar las variables",
+      "envInvalid": "Las variables tienen que ser NOMBRE=valor, una por línea.",
+      "requiredCommand": "Falta el nombre o el comando."
     },
     "search": "Buscar un MCP",
     "allGroups": "Todos los MCP",

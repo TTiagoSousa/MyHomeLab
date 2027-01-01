@@ -93,7 +93,7 @@
       "memory": "Memoria"
     },
     "hints": {
-      "ai": "Claude Code, modelos y consumo",
+      "ai": "El modo (Claude Code, API o Mixto), los modelos y el consumo",
       "permissions": "Lo que Jarvis puede leer y modificar",
       "memory": "Lo que Jarvis sabe de ti"
     },
@@ -282,6 +282,10 @@
         "coolify": {
           "name": "Coolify",
           "description": "Apps, servicios y bases de datos en Coolify: estado, deploys, iniciar y parar, logs y variables."
+        },
+        "googleCloud": {
+          "name": "Google Cloud",
+          "description": "El proyecto de Google Cloud con los MCP oficiales de Google: ver y, cuando lo pidas, cambiar recursos."
         },
         "nginxProxyManager": {
           "name": "Nginx Proxy Manager",
@@ -938,5 +942,10 @@
     "rulesHint": "Olvida las respuestas \"Sí, y no vuelvas a preguntar\" de esta conversación.",
     "autoUntil": "Auto activado hasta",
     "autoUntilHint": "El modo Auto se desactiva solo a esta hora y vuelve a Preguntar. Para seguir, vuelve a elegir Auto."
+  },
+  "apiInUse": "API de {{name}}",
+  "engineInUse": {
+    "CLAUDE_API": "Claude API",
+    "CLAUDE_CODE": "Claude Code"
   }
 }

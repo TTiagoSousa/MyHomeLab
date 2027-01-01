@@ -16,6 +16,19 @@ import {
 import { templatePrompt } from 'src/agent/agent-templates';
 import { TOOL_CATALOG, toolAction } from 'src/agent/tool-catalog';
 import { directMcpName } from './directMcpName';
+import { toolApiName } from './toolApiName';
+import {
+  Directs,
+  HANDOFF_ACTION,
+  HANDOFF_TOOL,
+  HandoffRequest,
+  NO_DIRECT,
+  directNames,
+  handoffContinuation,
+  handoffNote,
+  handoffTool,
+} from './mixedHandoff';
+import type { AiClient } from 'src/ai-credential/ai-client';
 import {
   AGENT_MODEL,
   AgentTool,
@@ -46,6 +59,11 @@ import {
 import { GITEA_MIRROR_SERVER, giteaMirrorDirect } from './giteaMirrorDirect';
 import { COOLIFY_SERVER, coolifyDirect } from './coolifyDirect';
 import { NETBIRD_SERVER, netbirdDirect } from './netbirdDirect';
+import {
+  googleCloudAction,
+  googleCloudDirect,
+  googleCloudPrompt,
+} from './googleCloudDirect';
 import { withTurnMessages } from './turnMessages';
 import {
   customMcpAction,
@@ -279,15 +297,25 @@ async function runOnce(
     }
   }
   // O TREK, o openGym e os outros MCP ligados diretamente ao agente (mcp__trek__*,
-  // mcp__opengym__*, …). Entra na fila do Claude Code só o de topo de cada cadeia: os
-  // subagentes correm dentro da vez do chefe.
+  // mcp__opengym__*, …): só no Claude Code. Na API ficam as ferramentas do MyHomeLab que
+  // fazem o mesmo (a API não chega às apps da rede de casa); no modo Misto, se este agente
+  // tem MCP, pode passar o pedido ao Claude Code (claude_code_handoff).
   const ai = context.ai;
-  const queued = depth === 0;
+  const onApi = ai.provider === 'CLAUDE_API';
   // Os tokens e as listas de ferramentas guardam-se uns minutos (directCache), por
   // agente e por "ele está a falar" (que decide se as ferramentas mudam coisas).
   const directKey = `${context.userId}|${agent.key}|${userWroteThisTurn(context.source)}|${worker.tools.join(',')}`;
-  const [trek, openGym, stirling, giteaMirror, coolify, netbird, google] =
-    await Promise.all([
+  const fetchDirects = async (): Promise<Directs> => {
+    const [
+      trek,
+      openGym,
+      stirling,
+      giteaMirror,
+      coolify,
+      netbird,
+      google,
+      googleCloud,
+    ] = await Promise.all([
       cachedDirect(`trek|${directKey}`, () =>
         trekDirect(worker.tools, context, agent.key),
       ),
@@ -309,254 +337,340 @@ async function runOnce(
       cachedDirect(`google|${directKey}`, () =>
         googleMcpDirect(worker.tools, context, agent.key),
       ).catch(() => null),
+      cachedDirect(`gcloud|${directKey}`, () =>
+        googleCloudDirect(worker.tools, context, agent.key),
+      ).catch(() => null),
     ]);
-  const custom = customMcpDirect(
-    await loadCustomMcps(context),
-    agent.key,
-    context.source,
-  );
-  const direct = [
-    trek,
-    openGym,
-    stirling,
-    giteaMirror,
-    coolify,
-    netbird,
-    google,
-    custom,
-  ].filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
-  const toolNames = worker.tools.filter(
-    (tool) =>
-      !(trek && TREK_PROXY_TOOLS.has(tool)) &&
-      !(openGym && tool.startsWith('opengym_')) &&
-      !(stirling && STIRLING_PROXY_TOOLS.has(tool)) &&
-      !(!stirling && STIRLING_MCP_BRIDGE.has(tool)),
-  );
-  const read = context.docsUsed ?? new Map<string, string>();
-  const toRead = new Map<string, string>();
-  const parallel = limitParallel(MAX_PARALLEL);
-  const tools = [
-    ...markExternalOutput(
-      await buildToolbox(toolNames, {
-        ...context,
-        agentKey: agent.key,
-        docsUsed: read,
-        depth,
-      }),
-    ),
-    ...delegates.map((member) =>
-      delegationTool(agent, member, context, depth, parallel),
-    ),
-  ];
-  const docs = usesDocs(worker)
-    ? await context.docs.agentContext(context.userId, agent.key)
-    : null;
-  const chat = context.source === 'chat';
-  const smallTalk =
-    depth === 0 &&
-    chat &&
-    !context.filesInTurn &&
-    SMALL_TALK.test(context.userMessage ?? '');
-  // O índice dos documentos muda sempre que um documento muda: vai no pedido, depois
-  // da conversa, e não nas instruções — assim as instruções ficam iguais e a cache vale.
-  const docsIndex = docs
-    ? [
-        {
-          role: 'system',
-          content: docsSection(docs),
-        } as unknown as MessageParam,
-      ]
-    : [];
-
-  const live = context.live;
-  const confirm = {
-    ...context,
-    agentKey: agent.key,
-    live: live
-      ? {
-          agent: agent.name,
-          waiting: (who: string, tool: string, id: string) =>
-            live.waiting(who, tool, id),
-          decided: (id: string, approved: boolean) =>
-            live.decided(id, approved),
-        }
-      : undefined,
-  };
-  // Cada ferramenta com as permissões de quem a tem: as que o Jarvis recebeu da Infra ou
-  // da Rede valem pelo acesso deles às apps.
-  const guarded = (
-    google ? mcpFirstTools(tools, google.accounts) : tools
-  ).flatMap((tool) =>
-    guardTools(
-      [tool],
-      context.deniedPermissions,
-      {
-        agentKey: ownerOf.get(tool.name) ?? agent.key,
-        targets: context.appAccess,
-      },
+    const custom = customMcpDirect(
+      await loadCustomMcps(context),
+      agent.key,
       context.source,
-      confirm,
-      Boolean(context.installs),
-    ),
-  );
-  // As notas dos MCP ligados diretamente dependem do que está ligado agora (as contas
-  // Google, os MCP próprios…): vão no pedido, depois da conversa, como o índice dos
-  // documentos — as instruções ficam iguais byte a byte e a cache vale.
-  const mcpNotes = (
-    (trek
-      ? `
+    );
+    return {
+      trek,
+      openGym,
+      stirling,
+      giteaMirror,
+      coolify,
+      netbird,
+      google,
+      googleCloud,
+      custom,
+    };
+  };
+  const fetched = onApi && !ai.handoff ? NO_DIRECT : await fetchDirects();
 
-O TREK: as ferramentas do próprio TREK estão ligadas diretamente (mcp__${TREK_SERVER}__<nome>, ex.: mcp__${TREK_SERVER}__list_trips). Usa-as em vez de trek_tools/trek_read/trek_write.`
-      : agent.tools.some((tool) => TREK_PROXY_TOOLS.has(tool))
+  /** Uma corrida do agente num motor, com estes MCP e as ferramentas a mais. */
+  const attempt = async (
+    engine: AiClient,
+    directs: Directs,
+    extra: {
+      tools: AgentTool[];
+      note: string;
+      stopAfterTools?: () => boolean;
+    },
+  ): Promise<RunAgentResult> => {
+    const {
+      trek,
+      openGym,
+      stirling,
+      giteaMirror,
+      coolify,
+      netbird,
+      google,
+      googleCloud,
+      custom,
+    } = directs;
+    const onClaudeCode = engine.provider === 'CLAUDE_CODE';
+    // Entra na fila do Claude Code só o primeiro no Claude Code de cada cadeia: os
+    // subagentes dele correm dentro da vez do chefe.
+    const queued = onClaudeCode && !context.inClaudeCodeTurn;
+    const teamContext: AgentContext = onClaudeCode
+      ? { ...context, inClaudeCodeTurn: true }
+      : context;
+    context.activity.engine(context.userId, agent.key, engine.provider);
+    const direct = [
+      trek,
+      openGym,
+      stirling,
+      giteaMirror,
+      coolify,
+      netbird,
+      google,
+      googleCloud,
+      custom,
+    ].filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
+    const toolNames = worker.tools.filter(
+      (tool) =>
+        !(trek && TREK_PROXY_TOOLS.has(tool)) &&
+        !(openGym && tool.startsWith('opengym_')) &&
+        !(stirling && STIRLING_PROXY_TOOLS.has(tool)) &&
+        !(!stirling && STIRLING_MCP_BRIDGE.has(tool)),
+    );
+    const read = context.docsUsed ?? new Map<string, string>();
+    const toRead = new Map<string, string>();
+    const parallel = limitParallel(MAX_PARALLEL);
+    const tools = [
+      ...markExternalOutput(
+        await buildToolbox(toolNames, {
+          ...context,
+          agentKey: agent.key,
+          docsUsed: read,
+          depth,
+        }),
+      ),
+      ...delegates.map((member) =>
+        delegationTool(agent, member, teamContext, depth, parallel),
+      ),
+    ];
+    const docs = usesDocs(worker)
+      ? await context.docs.agentContext(context.userId, agent.key)
+      : null;
+    const chat = context.source === 'chat';
+    const smallTalk =
+      depth === 0 &&
+      chat &&
+      !context.filesInTurn &&
+      SMALL_TALK.test(context.userMessage ?? '');
+    // O índice dos documentos muda sempre que um documento muda: vai no pedido, depois
+    // da conversa, e não nas instruções — assim as instruções ficam iguais e a cache vale.
+    const docsIndex = docs
+      ? [
+          {
+            role: 'system',
+            content: docsSection(docs),
+          } as unknown as MessageParam,
+        ]
+      : [];
+
+    const live = context.live;
+    const confirm = {
+      ...context,
+      agentKey: agent.key,
+      live: live
+        ? {
+            agent: agent.name,
+            waiting: (who: string, tool: string, id: string) =>
+              live.waiting(who, tool, id),
+            decided: (id: string, approved: boolean) =>
+              live.decided(id, approved),
+          }
+        : undefined,
+    };
+    // Cada ferramenta com as permissões de quem a tem: as que o Jarvis recebeu da Infra ou
+    // da Rede valem pelo acesso deles às apps.
+    const guarded = (
+      google ? mcpFirstTools(tools, google.accounts) : tools
+    ).flatMap((tool) =>
+      guardTools(
+        [tool],
+        context.deniedPermissions,
+        {
+          agentKey: ownerOf.get(tool.name) ?? agent.key,
+          targets: context.appAccess,
+        },
+        context.source,
+        confirm,
+        Boolean(context.installs),
+      ),
+    );
+    // As notas dos MCP ligados diretamente dependem do que está ligado agora (as contas
+    // Google, os MCP próprios…): vão no pedido, depois da conversa, como o índice dos
+    // documentos — as instruções ficam iguais byte a byte e a cache vale.
+    const mcpNotes = (
+      (trek
         ? `
 
+O TREK: as ferramentas do próprio TREK estão ligadas diretamente (mcp__${TREK_SERVER}__<nome>, ex.: mcp__${TREK_SERVER}__list_trips). Usa-as em vez de trek_tools/trek_read/trek_write.`
+        : agent.tools.some((tool) => TREK_PROXY_TOOLS.has(tool))
+          ? `
+
 O TREK: usa as ferramentas do MyHomeLab — trek_tools para ver o que há, trek_tool_help para os argumentos de uma, trek_read para ler e trek_write para mudar.`
-        : '') +
-    (openGym
-      ? `
+          : '') +
+      (openGym
+        ? `
 
 O openGym: as ferramentas do próprio openGym estão ligadas diretamente (mcp__${OPENGYM_SERVER}__<nome>, ex.: mcp__${OPENGYM_SERVER}__list_routines). Usa só essas; as opengym_* não estão disponíveis.`
-      : '') +
-    (stirling
-      ? `
+        : '') +
+      (stirling
+        ? `
 
 O Stirling-PDF: as operações correm pelo MCP do próprio Stirling (mcp__${STIRLING_SERVER}__<nome>); stirling_operations, stirling_describe e stirling_run não estão disponíveis. Os ficheiros entram com stirling_file_in (chat_file, paperless_id, nextcloud_path ou result → fileId) e o resultado sai com stirling_file_out (fileId + save: chat, paperless ou nextcloud).`
-      : '') +
-    (giteaMirror
-      ? `
+        : '') +
+      (giteaMirror
+        ? `
 
 O Gitea Mirror: o MCP do próprio Gitea Mirror também está ligado (mcp__${GITEA_MIRROR_SERVER}__<nome>, ex.: mcp__${GITEA_MIRROR_SERVER}__list_failures). Para o resumo, a atividade e importar do GitHub usa as gitea_mirror_*; o MCP serve para o que só ele tenha.`
-      : '') +
-    (coolify
-      ? `
+        : '') +
+      (coolify
+        ? `
 
 O Coolify: o MCP do próprio Coolify também está ligado (mcp__${COOLIFY_SERVER}__<nome>, ex.: mcp__${COOLIFY_SERVER}__get_infrastructure_overview). Para o resumo, os deploys, os logs e as variáveis usa as coolify_*; o MCP serve para o que só ele tenha (criar apps e bases de dados, backups das bases de dados, tarefas agendadas, proxy, DNS, rollback).`
-      : '') +
-    (netbird
-      ? `
+        : '') +
+      (netbird
+        ? `
 
 O NetBird: o MCP do próprio NetBird também está ligado (mcp__${NETBIRD_SERVER}__<nome>, ex.: mcp__${NETBIRD_SERVER}__list_peers). Para o resumo, os peers, os grupos, as políticas, as rotas e o DNS usa as netbird_*; o MCP (só de leitura) serve para ver o que só ele mostra (utilizadores, posture checks, redes e os seus recursos e routers, zonas de DNS). Mudar é sempre pelas netbird_*.`
-      : '') +
-    (google
-      ? `
+        : '') +
+      (google
+        ? `
 
 ${googleMcpPrompt(google.accounts)}`
-      : '') +
-    (custom ? custom.prompt : '')
-  ).trim();
-  const mcpSection = mcpNotes
-    ? [{ role: 'system', content: mcpNotes } as unknown as MessageParam]
-    : [];
+        : '') +
+      (googleCloud
+        ? `
 
-  // No chat ao vivo, as mensagens dele chegam ao Jarvis pelo stdin do Claude Code; os
-  // subagentes continuam a lê-las com o resultado da ferramenta seguinte.
-  const nativeInput = depth === 0 && Boolean(context.liveInput);
+${googleCloudPrompt(googleCloud.entries)}`
+        : '') +
+      (custom ? custom.prompt : '') +
+      extra.note
+    ).trim();
+    const mcpSection = mcpNotes
+      ? [{ role: 'system', content: mcpNotes } as unknown as MessageParam]
+      : [];
 
-  return runAgent(
-    ai,
-    composeAgentPrompt(
-      worker,
-      context.team.filter((member) => !absorbed.includes(member)),
-    ) + flatSection(absorbed),
-    withTurnMessages(
-      readFirst(guarded, toRead, read),
-      nativeInput ? undefined : context.turnMessages,
-      agent.name,
-      depth === 0,
-    ),
-    docs
-      ? [
-          ...(await withDocsToRead(
-            messages,
-            {
-              ...context,
-              agentKey: agent.key,
-              docsUsed: read,
-              // Os documentos do disparo são do agente que ele chama, não de quem esse delega.
-              scheduleIds: depth ? [] : context.scheduleIds,
-            },
-            toRead,
-          )),
-          ...docsIndex,
-          ...mcpSection,
-        ]
-      : [...messages, ...mcpSection],
-    {
-      onToolUse: (toolName, input) => {
-        const action =
-          toolAction(toolName) ??
-          (toolName.startsWith(`mcp__${TREK_SERVER}__`)
-            ? `no TREK: ${toolName.slice(`mcp__${TREK_SERVER}__`.length)}`
-            : null) ??
-          (toolName.startsWith(`mcp__${OPENGYM_SERVER}__`)
-            ? `no openGym: ${toolName.slice(`mcp__${OPENGYM_SERVER}__`.length)}`
-            : null) ??
-          (toolName.startsWith(`mcp__${COOLIFY_SERVER}__`)
-            ? `no Coolify: ${toolName.slice(`mcp__${COOLIFY_SERVER}__`.length)}`
-            : null) ??
-          (toolName.startsWith(`mcp__${NETBIRD_SERVER}__`)
-            ? `no NetBird: ${toolName.slice(`mcp__${NETBIRD_SERVER}__`.length)}`
-            : null) ??
-          (toolName.startsWith(`mcp__${GITEA_MIRROR_SERVER}__`)
-            ? `no Gitea Mirror: ${toolName.slice(`mcp__${GITEA_MIRROR_SERVER}__`.length)}`
-            : null) ??
-          (toolName.startsWith(`mcp__${STIRLING_SERVER}__`)
-            ? `no Stirling-PDF: ${toolName.slice(`mcp__${STIRLING_SERVER}__`.length)}`
-            : null) ??
-          (google ? googleMcpAction(toolName, google.accounts) : null) ??
-          customMcpAction(toolName, custom) ??
-          delegationAction(toolName, members) ??
-          `a usar ${toolName}`;
-        const detail = actionDetail(input);
-        context.actionsDone?.push(
-          `${agent.name}: ${action}${detail ? ` (${detail})` : ''}`,
-        );
-        context.activity.update(
-          context.userId,
-          agent.key,
-          action,
-          directMcpName(toolName, action),
-        );
+    // No chat ao vivo, as mensagens dele chegam ao Jarvis pelo stdin do Claude Code; os
+    // subagentes continuam a lê-las com o resultado da ferramenta seguinte.
+    const nativeInput =
+      depth === 0 && Boolean(context.liveInput) && onClaudeCode;
+
+    return runAgent(
+      engine,
+      composeAgentPrompt(
+        worker,
+        context.team.filter((member) => !absorbed.includes(member)),
+      ) + flatSection(absorbed),
+      withTurnMessages(
+        [...readFirst(guarded, toRead, read), ...extra.tools],
+        nativeInput ? undefined : context.turnMessages,
+        agent.name,
+        depth === 0,
+      ),
+      docs
+        ? [
+            ...(await withDocsToRead(
+              messages,
+              {
+                ...context,
+                agentKey: agent.key,
+                docsUsed: read,
+                // Os documentos do disparo são do agente que ele chama, não de quem esse delega.
+                scheduleIds: depth ? [] : context.scheduleIds,
+              },
+              toRead,
+            )),
+            ...docsIndex,
+            ...mcpSection,
+          ]
+        : [...messages, ...mcpSection],
+      {
+        onToolUse: (toolName, input) => {
+          const action =
+            toolAction(toolName) ??
+            (toolName.startsWith(`mcp__${TREK_SERVER}__`)
+              ? `no TREK: ${toolName.slice(`mcp__${TREK_SERVER}__`.length)}`
+              : null) ??
+            (toolName.startsWith(`mcp__${OPENGYM_SERVER}__`)
+              ? `no openGym: ${toolName.slice(`mcp__${OPENGYM_SERVER}__`.length)}`
+              : null) ??
+            (toolName.startsWith(`mcp__${COOLIFY_SERVER}__`)
+              ? `no Coolify: ${toolName.slice(`mcp__${COOLIFY_SERVER}__`.length)}`
+              : null) ??
+            (toolName.startsWith(`mcp__${NETBIRD_SERVER}__`)
+              ? `no NetBird: ${toolName.slice(`mcp__${NETBIRD_SERVER}__`.length)}`
+              : null) ??
+            (toolName.startsWith(`mcp__${GITEA_MIRROR_SERVER}__`)
+              ? `no Gitea Mirror: ${toolName.slice(`mcp__${GITEA_MIRROR_SERVER}__`.length)}`
+              : null) ??
+            (toolName.startsWith(`mcp__${STIRLING_SERVER}__`)
+              ? `no Stirling-PDF: ${toolName.slice(`mcp__${STIRLING_SERVER}__`.length)}`
+              : null) ??
+            (google ? googleMcpAction(toolName, google.accounts) : null) ??
+            (googleCloud
+              ? googleCloudAction(toolName, googleCloud.entries)
+              : null) ??
+            customMcpAction(toolName, custom) ??
+            (toolName === HANDOFF_TOOL ? HANDOFF_ACTION : null) ??
+            delegationAction(toolName, members) ??
+            `a usar ${toolName}`;
+          const detail = actionDetail(input);
+          context.actionsDone?.push(
+            `${agent.name}: ${action}${detail ? ` (${detail})` : ''}`,
+          );
+          context.activity.update(
+            context.userId,
+            agent.key,
+            action,
+            directMcpName(toolName, action),
+            toolApiName(toolName),
+          );
+        },
+        mcpServers: direct.length
+          ? direct.reduce<Record<string, unknown>>(
+              (all, entry) => ({ ...all, ...entry.servers }),
+              {},
+            )
+          : undefined,
+        allowedTools: direct.length
+          ? direct.flatMap((entry) => entry.allowedTools)
+          : undefined,
+        onUsage: (usage) => {
+          context.onUsage?.(usage);
+          context.recordUsage?.(agent.key, usage);
+          context.activity.addUsage(context.userId, agent.key, usage);
+        },
+        queued,
+        // O chat passa à frente dos disparos na fila e não espera para sempre.
+        turn: {
+          priority: chat ? 'chat' : 'background',
+          label: `${SOURCE_LABEL[context.source ?? ''] ?? 'um trabalho'} (${agent.name})`,
+          waitMs: chat ? CHAT_WAIT_MS : undefined,
+          onPosition: context.onQueuePosition,
+        },
+        signal: context.signal,
+        timeoutMs: timeoutForDepth(depth),
+        session: depth === 0 && onClaudeCode ? context.session : undefined,
+        input: nativeInput ? context.liveInput : undefined,
+        stopAfterTools: extra.stopAfterTools,
+        onLive: live?.sink(agent.name, depth),
+        model:
+          agent.model === 'OPUS' && !smallTalk ? AGENT_MODEL : SUBAGENT_MODEL,
+        // Com ficheiros na mensagem, o Jarvis pensa a sério: é para os analisar bem.
+        effort: smallTalk
+          ? 'low'
+          : agent.effort === 'HIGH' || (depth === 0 && context.filesInTurn)
+            ? 'high'
+            : agent.effort === 'MEDIUM'
+              ? 'medium'
+              : 'low',
       },
-      mcpServers: direct.length
-        ? direct.reduce<Record<string, unknown>>(
-            (all, entry) => ({ ...all, ...entry.servers }),
-            {},
-          )
-        : undefined,
-      allowedTools: direct.length
-        ? direct.flatMap((entry) => entry.allowedTools)
-        : undefined,
-      onUsage: (usage) => {
-        context.onUsage?.(usage);
-        context.recordUsage?.(agent.key, usage);
-        context.activity.addUsage(context.userId, agent.key, usage);
-      },
-      queued,
-      // O chat passa à frente dos disparos na fila e não espera para sempre.
-      turn: {
-        priority: chat ? 'chat' : 'background',
-        label: `${SOURCE_LABEL[context.source ?? ''] ?? 'um trabalho'} (${agent.name})`,
-        waitMs: chat ? CHAT_WAIT_MS : undefined,
-        onPosition: context.onQueuePosition,
-      },
-      signal: context.signal,
-      timeoutMs: timeoutForDepth(depth),
-      session: depth === 0 ? context.session : undefined,
-      input: nativeInput ? context.liveInput : undefined,
-      onLive: live?.sink(agent.name, depth),
-      model:
-        agent.model === 'OPUS' && !smallTalk ? AGENT_MODEL : SUBAGENT_MODEL,
-      // Com ficheiros na mensagem, o Jarvis pensa a sério: é para os analisar bem.
-      effort: smallTalk
-        ? 'low'
-        : agent.effort === 'HIGH' || (depth === 0 && context.filesInTurn)
-          ? 'high'
-          : agent.effort === 'MEDIUM'
-            ? 'medium'
-            : 'low',
-    },
+    );
+  };
+
+  const none = { tools: [], note: '' };
+  if (!onApi) return attempt(ai, fetched, none);
+  const names = directNames(fetched);
+  if (!ai.handoff || !names.length) return attempt(ai, NO_DIRECT, none);
+  // Modo Misto: na API, com a ferramenta de passar ao Claude Code; se o agente a usar,
+  // o mesmo pedido corre de novo no Claude Code, com os MCP.
+  const asked: HandoffRequest[] = [];
+  const done = context.actionsDone?.length ?? 0;
+  const first = await attempt(ai, NO_DIRECT, {
+    tools: [handoffTool(names, asked)],
+    note: handoffNote(names),
+    stopAfterTools: () => asked.length > 0,
+  });
+  if (!asked.length) return first;
+  const before = (context.actionsDone ?? [])
+    .slice(done)
+    .filter((line) => !line.includes(HANDOFF_ACTION));
+  context.actionsDone?.push(
+    `${agent.name}: passou ao Claude Code (${asked[0].mcp})`,
   );
+  return attempt(ai.handoff, fetched, {
+    tools: [],
+    note: handoffContinuation(asked[0], before),
+  });
 }
 
 /**

@@ -53,6 +53,7 @@ enum ConnectionProvider {
   PROWLARR
   BAZARR
   QBITTORRENT
+  GOOGLE_CLOUD
 }
 
 // Onde é que o serviço corre. Serve para separar o que é do lab do que é de terceiros —
@@ -213,6 +214,11 @@ model User {
 /// Um servidor MCP do MyHomeLab que não é de uma app ligada (Apps ligadas → MCP do
 /// MyHomeLab): os de origem (`builtin`: kiwi, trivago) e os que ele acrescenta. Liga-se
 /// diretamente aos agentes escolhidos, só com as ferramentas marcadas.
+enum McpTransport {
+  HTTP
+  STDIO
+}
+
 model McpServer {
   id           String    @id @default(uuid())
   userId       String
@@ -220,7 +226,14 @@ model McpServer {
   /// O nome no Claude Code (mcp__<key>__<ferramenta>): minúsculas, números e _.
   key          String
   name         String
+  /// HTTP (endereço) ou STDIO (um programa que corre no servidor do MyHomeLab; só ADMIN).
+  transport    McpTransport @default(HTTP)
   url          String
+  /// Só STDIO: o programa e os argumentos.
+  command      String       @default("")
+  args         String[]     @default([])
+  /// Só STDIO: as variáveis de ambiente (JSON { NOME: valor }), cifradas.
+  env          String?
   /// A chave (Bearer), cifrada; null = sem chave.
   secret       String?
   /// "kiwi" ou "trivago": os de origem (não se apagam, só se desligam).
@@ -314,7 +327,13 @@ model ConnectedAccount {
   accessToken    String?   @db.Text
   refreshToken   String?   @db.Text
   tokenExpiresAt DateTime?
+  /// No Google Cloud: os MCP da Google que ele ligou (cloudcli, run, logging…).
   scopes         String[]
+  /// No Google Cloud: a conta toda (todos os projetos a que a conta de serviço tem acesso)
+  /// em vez de só o projeto em username.
+  accountWide    Boolean   @default(false)
+  /// No Google Cloud: os agentes podem apagar (só com ele a falar e depois de confirmar).
+  allowDelete    Boolean   @default(false)
 
   // Nextcloud: o endereço (CalDAV/WebDAV), o utilizador e a password de app.
   caldavUrl      String?
@@ -676,13 +695,21 @@ model AiCredential {
   @@unique([userId, provider])
 }
 
-// O modo Misto: cada tipo de trabalho com o seu fornecedor (precisa da chave da API).
-// Fora do modo Misto vale o fornecedor ativo do AiCredential, como antes.
+// Por onde corre a IA de cada utilizador: o Claude Code, a API da Anthropic ou o modo Misto
+// (a API, e o Claude Code só quando um agente precisa de um MCP ligado diretamente).
+enum AiMode {
+  CLAUDE_CODE
+  CLAUDE_API
+  MIXED
+}
+
 model AiRouting {
   userId            String  @id
   user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mode              AiMode  @default(CLAUDE_CODE)
+  /// Antigo (o Misto por tipo de trabalho): sem uso.
   mixed             Boolean @default(false)
-  /// { chat, study, install, schedule, delegation }: "CLAUDE_CODE" ou "CLAUDE_API"; o que falta é o da app.
+  /// Antigo (o Misto por tipo de trabalho): sem uso.
   routes            Json?
   /// Quantos trabalhos podem correr ao mesmo tempo no Claude Code (cada um lança processos `claude`).
   maxClaudeCodeRuns Int     @default(2)

@@ -122,6 +122,8 @@ const Private_Routes = () => {
       <Route path='MyHomeLab/Apps/ZigbeeDongle/:accountId' element={ <Private_Page.ZigbeeDongleAccount /> } />
       <Route path='MyHomeLab/Apps/Netbird' element={ <Private_Page.NetbirdAccounts /> } />
       <Route path='MyHomeLab/Apps/Netbird/:accountId' element={ <Private_Page.NetbirdAccount /> } />
+      <Route path='MyHomeLab/Apps/GoogleCloud' element={ <Private_Page.GoogleCloudAccounts /> } />
+      <Route path='MyHomeLab/Apps/GoogleCloud/:accountId' element={ <Private_Page.GoogleCloudAccount /> } />
       <Route path='MyHomeLab/Apps/Coolify' element={ <Private_Page.CoolifyAccounts /> } />
       <Route path='MyHomeLab/Apps/Coolify/:accountId' element={ <Private_Page.CoolifyAccount /> } />
       <Route path='MyHomeLab/Apps/PBS' element={ <Private_Page.PbsAccounts /> } />

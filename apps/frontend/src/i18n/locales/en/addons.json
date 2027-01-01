@@ -83,6 +83,7 @@
     "tplinkRouterConnected": "TP-Link Archer connected",
     "zigbeeDongleConnected": "SONOFF Dongle connected",
     "netbirdConnected": "NetBird connected",
+    "googleCloudConnected": "Google Cloud connected",
     "clickhouseConnected": "ClickHouse connected.",
     "postgresConnected": "PostgreSQL connected.",
     "vaultwardenConnected": "Vaultwarden connected",
@@ -2413,6 +2414,56 @@
       "peersOnline": "Peers online",
       "peersOffline": "Offline"
     },
+    "googleCloud": {
+      "title": "Google Cloud",
+      "description": "Your Google Cloud project through Google's official MCP servers: gcloud, Cloud Run, VMs, logs and metrics.",
+      "connect": "Connect Google Cloud",
+      "kind": "Service account",
+      "agentsNote": "Agents with Google Cloud (the Infrastructure Engineer) use Google's official MCP servers, on Claude Code only. They can do what the service account can do in IAM: give it only the roles you need.",
+      "notFound": "This Google Cloud is no longer connected.",
+      "accountDescription": "Connected with a service account key, stored encrypted. The access token is requested from Google every hour.",
+      "credentialsHint": "The service account and the project",
+      "replaceHint": "Paste a new key or change the project",
+      "replaceKey": "Replace the key",
+      "serviceAccount": "Service account",
+      "project": "Project",
+      "projectError": "The project name could not be read ({{error}}). The MCP servers still work; to see it, give the account the Viewer role (roles/viewer).",
+      "serversOn": "MCP servers on",
+      "serversAnswering": "Answering",
+      "servers": "Google MCP servers",
+      "saveServers": "Save",
+      "serversHint": "Tick the ones agents may use. In a schedule, or with read-only access, only the tools that read; deleting only with \"Can delete\".",
+      "serverOff": "Off",
+      "serverError": "Not answering",
+      "serverTools_one": "{{count}} tool ({{reads}} read-only)",
+      "serverTools_other": "{{count}} tools ({{reads}} read-only)",
+      "serverFix": "Enable the API in the project (gcloud services enable {{service}}) and give the account the MCP Tool User role (roles/mcp.toolUser).",
+      "access": "Scope and permissions",
+      "scope": "Scope",
+      "projectsCount": "Projects",
+      "yes": "Yes",
+      "no": "No",
+      "permissionsTitle": "What the account can do in {{project}}",
+      "permissions": {
+        "view": "View the project",
+        "enableApis": "Enable APIs",
+        "manageIam": "Change IAM",
+        "deleteProject": "Delete the project",
+        "createProjects": "Create projects",
+        "billing": "Use billing"
+      },
+      "permissionStates": {
+        "on": "Yes",
+        "off": "No",
+        "unknown": "Unknown"
+      },
+      "permissionsHint": "Asked from Google, nothing changes. For more, grant the service account roles in IAM. Creating projects needs an organization; billing needs the Cloud Billing API enabled.",
+      "projects_one": "{{count}} project",
+      "projects_other": "{{count}} projects",
+      "projectsError": "The projects did not load: {{error}}",
+      "defaultProject": "Default",
+      "projectDeleting": "Being deleted (recoverable for 30 days)"
+    },
     "clickhouse": {
       "title": "ClickHouse",
       "description": "Analytics database: Jarvis sees the databases, tables and queries, runs read queries and, when you ask, write SQL on ClickHouse.",
@@ -2944,6 +2995,31 @@
     "houseHint": "The house it belongs to. Houses are created in Settings → Houses.",
     "connect": "Connect"
   },
+  "googleCloudModal": {
+    "title": "Connect Google Cloud",
+    "name": "Name",
+    "namePlaceholder": "My project",
+    "key": "Service account key (JSON)",
+    "file": "Choose the file",
+    "keyHint": "In the console: IAM & Admin → Service accounts → the account → Keys → Add key → JSON. Give it the MCP Tool User role and only the roles the agents need. Stored encrypted.",
+    "project": "Project",
+    "projectPlaceholder": "The key's one",
+    "projectHint": "The ID of the project the agents work in. Empty: the key's one.",
+    "connect": "Connect",
+    "scope": "Scope",
+    "scopes": {
+      "account": "Whole account",
+      "project": "One project"
+    },
+    "scopeHints": {
+      "account": "Every project the service account can access. Creates projects if it has the Project Creator role in the organization.",
+      "project": "Works only in the project below. For a real limit, give the service account roles in that project only."
+    },
+    "defaultProject": "Default project",
+    "defaultProjectHint": "Where request quota goes and where it works when you name no other. Empty: the key's project.",
+    "allowDelete": "Can delete",
+    "allowDeleteHint": "Resources, APIs and projects. Only while you are talking and after you confirm; never in schedules."
+  },
   "clickhouseModal": {
     "title": "Connect ClickHouse",
     "name": "Name (optional)",
@@ -3059,7 +3135,20 @@
       "removeConfirm": "Remove for good?",
       "disable": "Turn off",
       "enable": "Turn on",
-      "save": "Save"
+      "save": "Save",
+      "transport": "How it connects",
+      "transports": {
+        "http": "By address",
+        "stdio": "Local program"
+      },
+      "command": "Command",
+      "commandHint": "Runs on the MyHomeLab server only while an agent uses it (Claude Code starts and stops it). No ports are opened. Admins only.",
+      "env": "Variables",
+      "envKept": "Saved: {{names}} (type to replace them all)",
+      "envHint": "One per line, NAME=value. Stored encrypted. The program never sees the MyHomeLab secrets.",
+      "envRemove": "Remove the variables",
+      "envInvalid": "Variables must be NAME=value, one per line.",
+      "requiredCommand": "The name or the command is missing."
     },
     "search": "Search an MCP",
     "allGroups": "All MCP",

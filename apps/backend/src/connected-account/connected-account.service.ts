@@ -76,6 +76,15 @@ import { refreshZigbeeDongleAccount } from './helpers/refreshZigbeeDongleAccount
 import { CreateNetbirdAccountDto } from './dto/create-netbird-account.dto';
 import { createNetbirdAccount } from './helpers/createNetbirdAccount';
 import { refreshNetbirdAccount } from './helpers/refreshNetbirdAccount';
+import {
+  CreateGoogleCloudAccountDto,
+  UpdateGoogleCloudAccountDto,
+} from './dto/create-google-cloud-account.dto';
+import { createGoogleCloudAccount } from './helpers/createGoogleCloudAccount';
+import {
+  refreshGoogleCloudAccount,
+  updateGoogleCloudAccount,
+} from './helpers/refreshGoogleCloudAccount';
 import { createNginxProxyManagerAccount } from './helpers/createNginxProxyManagerAccount';
 import { refreshNginxProxyManagerAccount } from './helpers/refreshNginxProxyManagerAccount';
 import { CreateCoolifyAccountDto } from './dto/create-coolify-account.dto';
@@ -1065,6 +1074,39 @@ export class ConnectedAccountService {
   /** O NetBird agora: peers, grupos, políticas, rotas e redes, DNS e as definições (só lê). */
   async netbirdStatus(id: string, userId: string) {
     return refreshNetbirdAccount(id, userId, this.connectedAccountRepository);
+  }
+
+  /** O Google Cloud: a chave de uma conta de serviço; os MCP da Google vão diretos aos agentes. */
+  async createGoogleCloud(dto: CreateGoogleCloudAccountDto, userId: string) {
+    return this.connectView(
+      await createGoogleCloudAccount(
+        dto,
+        userId,
+        this.connectedAccountRepository,
+      ),
+      {},
+    );
+  }
+
+  async googleCloudStatus(id: string, userId: string) {
+    return refreshGoogleCloudAccount(
+      id,
+      userId,
+      this.connectedAccountRepository,
+    );
+  }
+
+  async updateGoogleCloud(
+    id: string,
+    dto: UpdateGoogleCloudAccountDto,
+    userId: string,
+  ) {
+    return updateGoogleCloudAccount(
+      id,
+      userId,
+      dto,
+      this.connectedAccountRepository,
+    );
   }
 
   async createClickHouse(dto: CreateClickHouseAccountDto, userId: string) {

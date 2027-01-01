@@ -342,6 +342,7 @@ const FIXED: Record<string, Requirement> = {
   zigbee_dongle_status: read('homeAssistant'),
   // O NetBird (a VPN): cada escrita pede ainda o sim dele num cartão (unattendedTools).
   netbird_overview: read('netbird'),
+  gcloud_overview: read('googleCloud'),
   netbird_peers: read('netbird'),
   netbird_groups: read('netbird'),
   netbird_policies: read('netbird'),

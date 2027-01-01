@@ -181,6 +181,13 @@ const Assistant = () => {
   const working = agents.filter((agent) => agent.status === 'ACTIVE');
   const busyCount = working.length;
   const mcpsInUse = [...new Set(working.map((agent) => agent.mcp).filter((name): name is string => Boolean(name)))];
+  const apisInUse = [...new Set(working.map((agent) => agent.api).filter((name): name is string => Boolean(name)))];
+  const enginesInUse = [...new Set(working.map((agent) => agent.engine).filter((engine): engine is 'CLAUDE_API' | 'CLAUDE_CODE' => Boolean(engine)))];
+  const inUse = [
+    ...enginesInUse.map((engine) => t(`engineInUse.${engine}`)),
+    ...mcpsInUse.map((name) => t('mcpInUse', { name })),
+    ...apisInUse.map((name) => t('apiInUse', { name })),
+  ];
 
   const thinkingText = (() => {
     if (stopping) return t('turn.stopping');
@@ -431,10 +438,10 @@ const Assistant = () => {
                 )}
               </div>
             )}
-            {mcpsInUse.length > 0 && (
+            {inUse.length > 0 && (
               <div className='Assistant_Mcps' aria-live='polite'>
-                {mcpsInUse.map((name) => (
-                  <span key={name}>{t('mcpInUse', { name })}</span>
+                {inUse.map((label) => (
+                  <span key={label}>{label}</span>
                 ))}
               </div>
             )}

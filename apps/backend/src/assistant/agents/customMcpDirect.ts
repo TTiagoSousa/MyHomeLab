@@ -1,5 +1,6 @@
 import { userWroteThisTurn } from 'src/agent/helpers/userIsSpeaking';
 import { McpServer } from 'src/generated/prisma/client/client';
+import { decodeMcpEnv } from 'src/mcp-server/helpers/mcpEnv';
 import { McpToolInfo } from 'src/mcp-server/helpers/mcpRemote';
 import { decryptToken } from 'src/utils/crypto/token-cipher';
 import { AgentContext } from './agent-context';
@@ -45,20 +46,7 @@ export function customMcpDirect(
   if (!mine.length) return null;
   return {
     servers: Object.fromEntries(
-      mine.map(({ server }) => [
-        server.key,
-        {
-          type: 'http',
-          url: server.url,
-          ...(server.secret
-            ? {
-                headers: {
-                  Authorization: `Bearer ${decryptToken(server.secret)}`,
-                },
-              }
-            : {}),
-        },
-      ]),
+      mine.map(({ server }) => [server.key, connectionOf(server)]),
     ),
     allowedTools: mine.flatMap(({ server, allowed }) =>
       allowed.map((name) => `mcp__${server.key}__${name}`),
@@ -72,6 +60,24 @@ export function customMcpDirect(
       PROMPT_TAIL,
     ].join('\n'),
     names: new Map(mine.map(({ server }) => [server.key, server.name])),
+  };
+}
+
+/** Como o Claude Code se liga a ele: pelo endereço, ou arrancando o programa (local). */
+function connectionOf(server: McpServer) {
+  if (server.transport === 'STDIO')
+    return {
+      type: 'stdio',
+      command: server.command,
+      args: server.args,
+      env: decodeMcpEnv(server.env),
+    };
+  return {
+    type: 'http',
+    url: server.url,
+    ...(server.secret
+      ? { headers: { Authorization: `Bearer ${decryptToken(server.secret)}` } }
+      : {}),
   };
 }
 

@@ -114,7 +114,14 @@ POST /assistant/chat
   (`ChatMessage.steps`); secret-looking values are redacted from the steps
   (`redactSecrets`), and a tool called with `reveal: true` shows the value live but is not saved. In the chat Jarvis also has the infrastructure and network agents' tools
   and rules itself instead of delegating to them; each tool keeps its owner's app access.
-- **The engine** is Claude Code (`AiCredentialService.getClient(userId)`): the Claude
+- **The engine** follows the user's mode (`AiCredentialService.getClient(userId)`,
+  `AiRouting.mode`). On the Claude API, `runAgent` hands the run to `assistant/apiAgent.ts`: the
+  same prompt and tools, its own tool loop (streamed, prompt caching, adaptive thinking), with
+  the full history instead of the Claude Code session and the MyHomeLab proxy tools instead of
+  the direct MCPs. In Mixed mode an agent with direct MCPs also gets `claude_code_handoff`
+  (`assistant/agents/mixedHandoff.ts`): calling it ends the API run and the same request runs
+  again on Claude Code (`AiClient.handoff`) with the MCPs. The chat shows the engine, the MCP
+  and the app API in use (`AgentActivity.engine`, `mcp`, `api`). On Claude Code it is the Claude
   CLI (`claude -p`), run with a clean configuration: no user
   settings, plugins or built-in tools. The agent's tools are exposed through a local MCP
   bridge (`/internal/mcp/:id`, loopback only, per-run token). Tool errors return to the
@@ -138,7 +145,7 @@ POST /assistant/chat
   the tool pages (`offset`, `fromRow`, `cursor`, `page`). `chat_file_ask` runs on the agents'
   model (Sonnet), not Opus, and a pure acknowledgement in chat ("ok", "obrigado", 👍) runs the
   lead on the agents' model at low effort.
-- **Direct MCP servers** (TREK, openGym, Google, Stirling, Gitea Mirror, Coolify, NetBird): the tokens and
+- **Direct MCP servers** (TREK, openGym, Google, Google Cloud, Stirling, Gitea Mirror, Coolify, NetBird): the tokens and
   tool lists fetched before each run are cached for 5 minutes per user, agent, tool set and
   "the user is speaking" (`assistant/agents/directCache.ts`); failures and "not connected" are
   not cached.
@@ -262,7 +269,11 @@ composition in one weigh-in (fat, muscle, bone, water, protein, visceral fat, BM
 the backend.
 
 **MyHomeLab MCP** (Connected apps → MCP tab, with its own search and group filter, `McpServer`, module `mcp-server`): MCP
-servers that do not belong to a connected app. Five come built in, created the first time the list is
+servers that do not belong to a connected app, reached by address (HTTP) or, for an admin, as a local program
+(stdio: `command`, `args` and encrypted `env`, e.g. `npx -y @google-cloud/gcloud-mcp`). A local one runs on the
+MyHomeLab server only while an agent uses it: Claude Code starts it from its own config, with the basic system
+variables plus its own, never the MyHomeLab `.env`; "Test connection" starts it once to read the tools. On the API
+it counts as a direct MCP, so Mixed hands the request to Claude Code. Five come built in, created the first time the list is
 opened and given to the agents that have `trek_*` tools: Kiwi.com for flights
 (`https://mcp.kiwi.com`, only `search-flight`; `feedback-to-devs` stays off) Trivago for hotels
 (`https://mcp.trivago.com/mcp`) and Blue Pillow for any kind of stay with the price on each booking site
@@ -474,6 +485,23 @@ in Claude Code `assistant/agents/netbirdDirect.ts` attaches it to the agent as `
 read tools only (the server's `readOnlyHint`, else `list_*`/`get_*`), so every change still goes
 through the `netbird_*` cards. With the API engine, or when the MCP is off, the `netbird_*` tools
 are all there is.
+
+**Google Cloud** (`gcloud_overview`, Infrastructure Engineer, area `googleCloud`): a connected app with a
+service account key (`GOOGLE_CLOUD`; the JSON encrypted in `accessToken`, the project in `username`, the chosen
+Google MCP servers in `scopes`). `src/google-cloud/googleCloud.client.ts` signs a JWT with the key and trades it
+for a one-hour `cloud-platform` token (cached), and lists the tools of Google's remote MCP servers (stateless
+protocol 2026-07-28, `x-goog-user-project`). The only MyHomeLab tool is the read-only summary; the work goes
+through `assistant/agents/googleCloudDirect.ts`, which in Claude Code attaches each chosen server as
+`mcp__gcp_<key>__*` (gcloud, Resource Manager, Cloud Run, Compute Engine, GKE, Storage, Cloud SQL, BigQuery,
+Firestore, Pub/Sub, Logging, Monitoring, Billing, IAM). Unattended or with read access only the tools marked
+`readOnlyHint`; while the user is talking also the ones that change, and the ones named like delete only when the
+account has `allowDelete` ("Can delete"). A connection is either the whole account (`accountWide`: every project the
+service account can see, `projects:search`; `username` is only the default project) or one project; the prompt
+keeps a one-project connection to its project and asks for confirmation before deleting. The status page asks
+Google what the account can do (`testIamPermissions` on the project and on its organization or folder, and the
+open billing accounts). What an agent can really do is what the service account can do in IAM — `run_gcloud_command`
+runs any gcloud command the account allows, so deleting through it is held back only by the prompt. On the API it is a direct MCP, so Mixed hands
+the request to Claude Code.
 
 **Jellyfin** (`jellyfin`, Jarvis): libraries, item search and details, sessions (who is watching, transcoding reasons), users, scheduled tasks and the activity log through the REST API with an API key sent as `Authorization: MediaBrowser Token="…"` (legacy `X-Emby-Token`/`api_key` auth is off by default since 10.11/12.0). Write tools scan libraries, refresh items, message/stop sessions, create/disable/delete users, run tasks, restart the server and create Jellyfin's own server-side backups (`/Backup`, 10.11+). Version comes from `/System/Info/Public`. Jellyfin has no server-side MCP.
 

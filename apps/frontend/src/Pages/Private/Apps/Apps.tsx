@@ -39,6 +39,7 @@ const CATALOG: { kind: App_Kind; descriptionKey: string }[] = [
   { kind: 'TPLINK_ROUTER', descriptionKey: 'apps.tplinkRouter.description' },
   { kind: 'ZIGBEE_DONGLE', descriptionKey: 'apps.zigbeeDongle.description' },
   { kind: 'NETBIRD', descriptionKey: 'apps.netbird.description' },
+  { kind: 'GOOGLE_CLOUD', descriptionKey: 'apps.googleCloud.description' },
   { kind: 'COOLIFY', descriptionKey: 'apps.coolify.description' },
   { kind: 'PBS', descriptionKey: 'apps.pbs.description' },
   { kind: 'FRIGATE', descriptionKey: 'apps.frigate.description' },

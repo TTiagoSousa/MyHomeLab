@@ -34,7 +34,7 @@
   },
   "ai": {
     "title": "IA",
-    "description": "Tu asistente funciona con el Claude Code de esta máquina, con tu suscripción de Claude.",
+    "description": "Tu asistente funciona con el Claude Code de esta máquina (con tu suscripción de Claude), con la Claude API (con una clave de pago por uso) o en modo Mixto. Lo eliges en Modo, aquí abajo.",
     "state": {
       "on": "Conectado",
       "off": "Sin sesión",
@@ -85,7 +85,31 @@
     "saveModels": "Guardar modelos",
     "modelsSaved": "Modelos guardados.",
     "noToken": "Sin token guardado",
-    "tokenHint": "El inicio de sesión de esta máquina es solo del admin. Guarda el token de tu suscripción (claude setup-token) para usar Jarvis."
+    "tokenHint": "El inicio de sesión de esta máquina es solo del admin. Guarda el token de tu suscripción (claude setup-token) para usar Jarvis.",
+    "api": {
+      "ready": "Clave guardada",
+      "noKey": "Sin clave",
+      "cost": "Pago por uso, aparte de la suscripción: cada petición gasta del saldo de tu cuenta en la API de Anthropic.",
+      "addKey": "Poner la clave",
+      "replaceKey": "Cambiar la clave",
+      "removeKey": "Quitar la clave",
+      "saved": "Clave guardada.",
+      "removed": "Clave quitada: el modo vuelve a Claude Code.",
+      "modal": {
+        "title": "Usar la {{name}}",
+        "replaceTitle": "Cambiar la clave de la {{name}}",
+        "where": "Crea una clave en Settings → API Keys, en la consola de Anthropic, y pégala aquí:",
+        "label": "Clave de la API"
+      }
+    },
+    "apiErrors": {
+      "AI_KEY_INVALID": "La clave de la API fue rechazada. Compruébala o crea otra en la consola de Anthropic.",
+      "AI_KEY_UNVERIFIED": "No se pudo probar la clave ahora. Inténtalo de nuevo en un momento.",
+      "AI_KEY_MISSING": "Guarda primero la clave de la API en Ajustes → IA.",
+      "AI_NO_CREDIT": "La cuenta de la API de Anthropic no tiene saldo. Recarga créditos en la consola.",
+      "AI_RATE_LIMITED": "La API de Anthropic pidió esperar un poco (límite de peticiones).",
+      "AI_UNAVAILABLE": "La API de Anthropic no responde. Inténtalo en un momento."
+    }
   },
   "servers": {
     "saved": "Servidor guardado.",
@@ -277,6 +301,26 @@
       "events_other": "eventos",
       "health_one": "registro de Salud",
       "health_other": "registros de Salud"
+    }
+  },
+  "aiMode": {
+    "title": "Modo",
+    "hint": "Dónde funcionan Jarvis, los agentes, los disparos y los workflows.",
+    "needsKey": "La Claude API y el modo Mixto necesitan la clave de la API: ponla en la tarjeta de la Claude API.",
+    "saved": "Modo guardado.",
+    "options": {
+      "claude-code": {
+        "name": "Claude Code",
+        "hint": "Todo en Claude Code, con la suscripción. Los MCP conectados directamente funcionan."
+      },
+      "claude-api": {
+        "name": "Claude API",
+        "hint": "Todo por la API, pago por uso, casi sin memoria en el servidor. Los MCP conectados directamente no llegan: quedan las herramientas de MyHomeLab."
+      },
+      "mixed": {
+        "name": "Mixto",
+        "hint": "Todo por la API; cuando un agente necesita un MCP conectado directamente, pasa la petición a Claude Code."
+      }
     }
   }
 }
