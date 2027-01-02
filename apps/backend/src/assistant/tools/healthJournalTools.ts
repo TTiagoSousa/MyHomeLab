@@ -196,15 +196,15 @@ export async function journalMetric(
               `${a.at.toISOString()} | ${a.specialty} | ${dash(a.doctor)} | ${dash(a.place)} | ${dash(a.reason)} | ${dash(a.notes)} | ${dash(a.followUpDate)}`,
           ),
         ),
-        'Vacinas (data | nome | dose | próximo reforço):',
+        'Boletim de vacinas (estado TAKEN tomada / PLANNED marcada / SKIPPED saltada | data tomada | data recomendada | nome | dose | lote | local):',
         ...data.vaccines.map(
           (v) =>
-            `${v.date} | ${v.name} | ${dash(v.dose)} | ${dash(v.nextDueDate)}`,
+            `${v.status} | ${dash(v.date)} | ${dash(v.dueDate)} | ${v.name} | ${dash(v.dose)} | ${dash(v.lot)} | ${dash(v.place)}`,
         ),
-        'Exames (data | tipo | título | zona | conclusão | resumo):',
+        'Exames (estado REQUESTED pedido / SCHEDULED marcado / DONE feito | data | marcado para | tipo | título | zona | conclusão | resumo | imagens):',
         ...data.exams.map(
           (e) =>
-            `${e.date} | ${e.kind} | ${e.title} | ${dash(e.bodyPart)} | ${dash(e.findings)} | ${dash(e.summary)}`,
+            `${e.status} | ${dash(e.date)} | ${e.scheduledAt ? e.scheduledAt.toISOString() : '—'} | ${e.kind} | ${e.title} | ${dash(e.bodyPart)} | ${dash(e.findings)} | ${dash(e.summary)} | ${e.files.length}`,
         ),
         'Doenças (início → fim | nome | sintomas | medicação | notas):',
         ...data.illnesses.map(

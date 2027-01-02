@@ -179,6 +179,7 @@
     "mail": "Email",
     "shortcuts": "Shortcuts",
     "today": "Today",
+    "health": "Health",
     "calendar": "Calendar",
     "todos": "Tasks"
   },
@@ -485,5 +486,58 @@
   "widget": {
     "jarvis": "Jarvis",
     "empty": "No shortcuts. Tap to open the app."
+  },
+  "health": {
+    "channel": "Health: doses and appointments",
+    "doseAt": "Dose at {{time}}",
+    "appointmentSoon": "Appointment at {{time}}",
+    "examSoon": "Exam at {{time}}",
+    "take": "Taken",
+    "snooze": "Snooze {{count}} min",
+    "skip": "Skip"
+  },
+  "healthDay": {
+    "today": "Today",
+    "previous": "Previous day",
+    "next": "Next day",
+    "backToToday": "Back to today",
+    "timeline": "The day",
+    "empty": "Nothing logged on this day.",
+    "note": "How the day went",
+    "addWater": "+{{ml}} ml",
+    "waterValue": "{{ml}} of {{goal}} ml",
+    "waterGroup_one": "{{ml}} ml · 1 entry",
+    "waterGroup_other": "{{ml}} ml · {{count}} entries",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "summary": {
+      "sleep": "Sleep",
+      "steps": "Steps",
+      "doses": "Doses",
+      "workout": "Workout"
+    },
+    "states": {
+      "TAKEN": "Taken",
+      "SKIPPED": "Skipped",
+      "MISSED": "Missed",
+      "DUE": "Now",
+      "PENDING": "To take"
+    },
+    "kinds": {
+      "SLEEP": "Sleep",
+      "WEIGHT": "Weigh-in",
+      "DOSE": "Dose",
+      "INTAKE": "Drink",
+      "WATER": "Water",
+      "MEAL": "Meal",
+      "WORKOUT": "Workout",
+      "DIARY": "Diary",
+      "FAST_START": "Fast started",
+      "FAST_END": "Fast ended",
+      "VITAL": "Reading",
+      "APPOINTMENT": "Appointment",
+      "EXAM": "Exam",
+      "VACCINE": "Vaccine"
+    }
   }
 }

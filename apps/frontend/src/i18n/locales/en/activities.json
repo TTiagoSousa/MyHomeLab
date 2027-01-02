@@ -1,0 +1,201 @@
+{
+  "title": "Activities",
+  "loading": "Loading activities…",
+  "actions": {
+    "edit": "Edit",
+    "remove": "Delete",
+    "confirmRemove": "Confirm",
+    "save": "Save",
+    "saving": "Saving…",
+    "close": "Close"
+  },
+  "saved": {
+    "category": "Category saved",
+    "activity": "Activity saved",
+    "goal": "Commitment saved",
+    "session": "Session saved"
+  },
+  "timer": {
+    "start": "▶ Start",
+    "stop": "Stop",
+    "tooShort": "It lasted under 30 seconds, so it was not saved."
+  },
+  "units": {
+    "times_one": "{{count}} time",
+    "times_other": "{{count}} times"
+  },
+  "when": {
+    "today": "Today",
+    "yesterday": "Yesterday"
+  },
+  "summary": {
+    "time": "Time",
+    "thisWeek": "this week",
+    "sessions": "Sessions",
+    "goals": "Commitments on track",
+    "goalsHint": "in the current period",
+    "running": "Running",
+    "noneRunning": "no timer"
+  },
+  "goals": {
+    "title": "Commitments",
+    "description": "What you must do per day, week or month. Shows what is left and when you missed it.",
+    "summary": "{{met}} of {{total}} done in the current period",
+    "add": "+ New commitment",
+    "empty": "No commitments yet. Add one, for example \"5 h of piano per week\".",
+    "emptyNoActivity": "Create an activity first to give it a commitment.",
+    "notToday": "Today does not count",
+    "met": "✓ Done",
+    "missingToday": "{{value}} left today",
+    "missing_one": "{{value}} left · last day",
+    "missing_other": "{{value}} left · {{count}} days",
+    "periodOf": {
+      "DAY": "{{day}}",
+      "WEEK": "Week of {{day}}",
+      "MONTH": "Month of {{day}}"
+    },
+    "notCounted": "did not count",
+    "every": {
+      "DAY": "{{value}} per day",
+      "WEEK": "{{value}} per week",
+      "MONTH": "{{value}} per month"
+    },
+    "history": "History",
+    "rate": "You met {{value}}% of the periods",
+    "noHistory": "No closed periods yet",
+    "streak": {
+      "DAY_one": "{{count}} day in a row",
+      "DAY_other": "{{count}} days in a row",
+      "WEEK_one": "{{count}} week in a row",
+      "WEEK_other": "{{count}} weeks in a row",
+      "MONTH_one": "{{count}} month in a row",
+      "MONTH_other": "{{count}} months in a row"
+    }
+  },
+  "list": {
+    "title": "Your activities",
+    "description": "By category. Start the timer or log a session you already did.",
+    "addCategory": "+ New category",
+    "empty": "Start by creating a category, such as Music or Reading.",
+    "week_one": "{{count}} session · {{time}} this week",
+    "week_other": "{{count}} sessions · {{time}} this week",
+    "weekNone": "nothing this week",
+    "last": "last: {{when}} ({{time}})",
+    "addActivity": "+ New activity",
+    "removeCategoryHint": "Deletes the category with its activities, sessions and commitments.",
+    "noActivities": "No activities in this category.",
+    "register": "Log",
+    "goal": "+ Commitment",
+    "registerSession": "+ Log session"
+  },
+  "recent": {
+    "title": "Latest sessions",
+    "description": "Open one to see your watch heart rate and stress at that time.",
+    "heart": "♥ {{avg}} bpm · peak {{max}}",
+    "noHeart": "no watch data"
+  },
+  "category": {
+    "editTitle": "Edit category",
+    "addTitle": "New category",
+    "subtitle": "Groups your activities (Music, Reading, Health…).",
+    "name": "Name",
+    "namePlaceholder": "Music",
+    "color": "Colour"
+  },
+  "activity": {
+    "editTitle": "Edit {{name}}",
+    "addTitle": "New activity",
+    "subtitle": "Choose how you log it: from X to Y, or at X for some time.",
+    "name": "Name",
+    "namePlaceholder": "Piano",
+    "category": "Category",
+    "mode": "How you log it",
+    "archived": "Archived (stops counting and is hidden from starting)",
+    "confirmRemove": "Delete with its sessions?"
+  },
+  "modes": {
+    "RANGE": {
+      "label": "From X to Y",
+      "hint": "Piano from 18:00 to 19:00"
+    },
+    "DURATION": {
+      "label": "At X, for Y",
+      "hint": "Cold shower at 08:10, 3 min"
+    }
+  },
+  "goal": {
+    "editTitle": "Edit commitment",
+    "addTitle": "New commitment",
+    "subtitle": "How much you must do and in which period.",
+    "activity": "Activity",
+    "mustDo": "I must do",
+    "amount": "Amount",
+    "units": {
+      "HOURS": "hours",
+      "MINUTES": "minutes",
+      "TIMES": "times"
+    },
+    "per": "per",
+    "periods": {
+      "DAY": "day",
+      "WEEK": "week",
+      "MONTH": "month"
+    },
+    "weekdays": "Only on these days",
+    "weekdaysHint": "With none chosen, every day counts.",
+    "remind": {
+      "DAY": "Remind me at 19:00 if it is still missing that day",
+      "WEEK": "Remind me on Sunday at 19:00 if it is still missing",
+      "MONTH": "Remind me on the last day of the month at 19:00 if it is still missing"
+    }
+  },
+  "weekdays": {
+    "0": "Mon",
+    "1": "Tue",
+    "2": "Wed",
+    "3": "Thu",
+    "4": "Fri",
+    "5": "Sat",
+    "6": "Sun"
+  },
+  "session": {
+    "editTitle": "Edit session",
+    "addTitle": "Log session",
+    "subtitle": "A time you already did the activity.",
+    "activity": "Activity",
+    "day": "Day",
+    "from": "From",
+    "at": "At",
+    "to": "To",
+    "duration": "Lasted (min)",
+    "durationPlaceholder": "3",
+    "nextDay": "It ends the next day.",
+    "notes": "Notes",
+    "future": "The session cannot end in the future."
+  },
+  "detail": {
+    "title": "Session",
+    "loading": "Loading the session…",
+    "series": {
+      "heart": "Heart rate",
+      "stress": "Stress",
+      "hrv": "HRV",
+      "oxygen": "Oxygen"
+    },
+    "during": "during",
+    "margin_one": "Shows {{count}} minute before and after the session.",
+    "margin_other": "Shows {{count}} minutes before and after the session.",
+    "noData": "No watch data for this time. If it has not synced yet, it shows up when it arrives.",
+    "stats": {
+      "heart": "Average heart rate",
+      "heartRange": "from {{min}} to {{max}} bpm",
+      "before": "Before",
+      "diff": "{{value}} bpm during",
+      "stress": "Average stress",
+      "max": "max {{value}}",
+      "hrv": "Average HRV",
+      "oxygen": "Average oxygen",
+      "min": "min {{value}}%"
+    }
+  }
+}

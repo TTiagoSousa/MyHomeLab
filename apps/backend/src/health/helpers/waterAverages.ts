@@ -14,7 +14,10 @@ export interface WaterAverages {
 }
 
 /** As médias de um período de água, a partir dos totais por dia. */
-export function waterAverages(days: WaterDay[]): WaterAverages {
+export function waterAverages(
+  days: WaterDay[],
+  goalMl: number = WATER_GOAL_ML,
+): WaterAverages {
   const sorted = [...days].sort((a, b) => a.day.localeCompare(b.day));
   const best = sorted.reduce<WaterDay | null>(
     (top, day) => (!top || day.ml > top.ml ? day : top),
@@ -27,8 +30,8 @@ export function waterAverages(days: WaterDay[]): WaterAverages {
     from: sorted[0]?.day ?? null,
     to: sorted[sorted.length - 1]?.day ?? null,
     avgMl: sorted.length ? Math.round(totalMl / sorted.length) : null,
-    goalMl: WATER_GOAL_ML,
-    goalDays: sorted.filter((day) => day.ml >= WATER_GOAL_ML).length,
+    goalMl,
+    goalDays: sorted.filter((day) => day.ml >= goalMl).length,
     bestDay: best?.day ?? null,
     bestMl: best?.ml ?? null,
     totalMl,

@@ -24,8 +24,14 @@ const Health = () => {
         </div>
 
         <div className='Left_Side'>
+          <button type='button' className='Health_devices' onClick={() => navigate('/MyHomeLab/Health/Day')}>
+            {t('day.title')}
+          </button>
           <button type='button' className='Health_devices' onClick={() => navigate('/MyHomeLab/Health/Devices')}>
             {t('devices.title')}
+          </button>
+          <button type='button' className='Health_devices' onClick={() => navigate('/MyHomeLab/Health/Settings')}>
+            {t('settings.title')}
           </button>
           <button type='button' className='Health_add' onClick={() => setImportOpen(true)}>
             <Icon.Plus />

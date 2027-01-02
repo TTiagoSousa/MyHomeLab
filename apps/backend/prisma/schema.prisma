@@ -156,6 +156,9 @@ model User {
   healthProfile       HealthProfile?
   labReports          LabReport[]
   medications         Medication[]
+  medicationDoses     MedicationDose[]
+  healthSettings      HealthSettings?
+  healthFiles         HealthFile[]
   healthConditions    HealthCondition[]
   healthDiaryEntries  HealthDiaryEntry[]
   meals               Meal[]
@@ -173,6 +176,11 @@ model User {
   moodEntries         MoodEntry[]
   habits              Habit[]
   fasts               Fast[]
+  activityCategories  ActivityCategory[]
+  activities          Activity[]
+  activitySessions    ActivitySession[]
+  activityGoals       ActivityGoal[]
+  intakeLimits        IntakeLimit[]
   medicalAppointments MedicalAppointment[]
   vaccines            Vaccine[]
   medicalExams        MedicalExam[]
@@ -220,9 +228,9 @@ enum McpTransport {
 }
 
 model McpServer {
-  id           String    @id @default(uuid())
+  id           String       @id @default(uuid())
   userId       String
-  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   /// O nome no Claude Code (mcp__<key>__<ferramenta>): minúsculas, números e _.
   key          String
   name         String
@@ -238,18 +246,18 @@ model McpServer {
   secret       String?
   /// "kiwi" ou "trivago": os de origem (não se apagam, só se desligam).
   builtin      String?
-  enabled      Boolean   @default(true)
+  enabled      Boolean      @default(true)
   /// O que o agente deve saber dele (vai nas instruções do agente).
-  instructions String    @default("") @db.Text
-  agentKeys    String[]  @default([])
+  instructions String       @default("") @db.Text
+  agentKeys    String[]     @default([])
   /// As ferramentas que podem correr (as outras ficam bloqueadas).
-  allowedTools String[]  @default([])
+  allowedTools String[]     @default([])
   /// [{ name, description, readOnly }] lidas do servidor no último teste.
   tools        Json?
   checkedAt    DateTime?
   lastError    String?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
 
   @@unique([userId, key])
   @@index([userId])
@@ -1329,9 +1337,11 @@ model Workout {
   parentId String?
   parent   Workout?  @relation("WorkoutParts", fields: [parentId], references: [id], onDelete: SetNull)
   parts    Workout[] @relation("WorkoutParts")
-  partRole String? // WARMUP, COOLDOWN ou PART (só nos que têm parentId)
+  partRole String? // WARMUP, COOLDOWN ou PART (nos que têm parentId); SOLO = tirado à mão de uma sessão
 
   heartZones Json? // segundos por zona: {easy, moderate, hard, peak}
+  zonesMaxHr Int? // a FC máxima com que se calcularam as zonas (muda o perfil → recalcula)
+  hidden     Boolean @default(false) // escondido: não conta nas médias (ex: um treino gravado por engano)
   heartRate  Json? // [[segundos desde o início, bpm]]
   cadence    Json? // [[segundos, passos/min]]
   altitude   Json? // [[segundos, m]]
@@ -1506,6 +1516,7 @@ model HealthProfile {
   emergencyContact String?
   notes            String?
   averageTabs      String[]  @default([]) // os separadores das médias em Saúde; vazio = os que têm dados
+  maxHeartRate     Int? // FC máxima indicada; sem ela estima-se pela idade (zonas dos treinos)
 
   updatedAt DateTime @updatedAt
 }
@@ -1577,10 +1588,58 @@ model Medication {
   conditionId String? // a alergia ou doença do perfil para que se toma
   condition   HealthCondition? @relation(fields: [conditionId], references: [id], onDelete: SetNull)
 
+  // O horário: nos dias da semana escolhidos (0 = domingo; vazio = todos), de
+  // everyDays em everyDays a contar do início (1 = todos os dias, 2 = dia sim dia
+  // não), às horas de `times`. asNeeded = SOS (sem horas, no máximo maxPerDay).
+  weekdays       Int[]   @default([])
+  everyDays      Int     @default(1)
+  asNeeded       Boolean @default(false)
+  maxPerDay      Int?
+  reminders      Boolean @default(true) // avisos das tomas (na app, à hora)
+  unitsPerDose   Float   @default(1) // quantos comprimidos/cápsulas/ml gasta uma toma (para o stock)
+  stockUnits     Float? // quantos há em casa; null = não se conta
+  stockAlertDays Int     @default(5) // avisar quando o stock dá para menos de N dias
+
+  doses MedicationDose[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([userId])
+}
+
+/// Uma toma registada: feita ou saltada. As que não têm registo e já passaram
+/// da hora contam como falhadas (não se guardam). As SOS não têm scheduledAt.
+model MedicationDose {
+  id           String     @id @default(uuid())
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  medicationId String
+  medication   Medication @relation(fields: [medicationId], references: [id], onDelete: Cascade)
+  scheduledAt  DateTime? // a hora marcada; null = SOS
+  takenAt      DateTime? // quando se tomou (só nas TAKEN)
+  status       String // TAKEN ou SKIPPED
+  note         String?
+
+  createdAt DateTime @default(now())
+
+  @@unique([medicationId, scheduledAt])
+  @@index([userId, createdAt])
+}
+
+/// As preferências da Saúde: o calendário das consultas, os avisos e as metas.
+model HealthSettings {
+  userId            String   @id
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  calendarName      String? // o calendário onde entram consultas e vacinas; null = não entram
+  calendarReminders Int[]    @default([1440, 120]) // minutos antes de cada consulta
+  disabledReminders String[] @default([]) // tipos de aviso desligados (DOSE, APPOINTMENT, VACCINE, LENS, FOLLOW_UP, STOCK…)
+  quietStart        String? // "23:00": a partir daqui não há avisos (salvo tomas)
+  quietEnd          String? // "08:00"
+  waterGoalMl       Int?
+  goals             Json? // as outras metas: {steps, sleepMin, exerciseMinWeek, weightKg, kcal, proteinG}
+
+  updatedAt DateTime @updatedAt
 }
 
 /// Uma alergia conhecida ou uma doença crónica do perfil, com o estado (ativa,
@@ -1590,7 +1649,7 @@ model HealthCondition {
   id         String    @id @default(uuid())
   userId     String
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  kind       String // ALLERGY ou CONDITION
+  kind       String // ALLERGY, CONDITION ou INJURY
   name       String
   status     String // ACTIVE, TREATING, CONTROLLED ou RESOLVED
   severity   String? // MILD, MODERATE ou SEVERE
@@ -1600,7 +1659,12 @@ model HealthCondition {
   treatment  String? // como se trata ou tratou
   notes      String?
 
-  medications Medication[]
+  medications  Medication[]
+  appointments MedicalAppointment[]
+  exams        MedicalExam[]
+  illnesses    IllnessEpisode[]
+  diaryEntries HealthDiaryEntry[]
+  files        HealthFile[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1612,17 +1676,19 @@ model HealthCondition {
 /// sintoma, uma alergia (zona, intensidade e a causa suspeita), o registo do dia
 /// (o que se comeu e fez, para cruzar com as alergias) ou uma nota.
 model HealthDiaryEntry {
-  id        String   @id @default(uuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  at        DateTime
-  day       DateTime @db.Date
-  timeZone  String?
-  kind      String // PAIN, SYMPTOM, ALLERGY, DAY ou NOTE
-  bodyArea  String? // head, back_lower… (nas dores); skin, eyes… (nas alergias)
-  intensity Int? // 0–10 (nas dores, sintomas e alergias)
-  trigger   String? // a causa suspeita (nas alergias)
-  text      String?
+  id          String           @id @default(uuid())
+  userId      String
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  at          DateTime
+  day         DateTime         @db.Date
+  timeZone    String?
+  kind        String // PAIN, SYMPTOM, ALLERGY, DAY ou NOTE
+  bodyArea    String? // head, back_lower… (nas dores); skin, eyes… (nas alergias)
+  intensity   Int? // 0–10 (nas dores, sintomas e alergias)
+  trigger     String? // a causa suspeita (nas alergias)
+  text        String?
+  conditionId String? // o problema a que pertence
+  condition   HealthCondition? @relation(fields: [conditionId], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1826,12 +1892,100 @@ model Fast {
   @@index([userId, startAt])
 }
 
+/// Uma categoria das atividades pessoais (Música, Leitura…).
+model ActivityCategory {
+  id         String     @id @default(uuid())
+  userId     String
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  color      String?
+  position   Int        @default(0)
+  activities Activity[]
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+/// Uma atividade pessoal (Piano, Banho de água fria…). O modo diz como se regista: RANGE (das X às Y) ou DURATION (às X, durou Y).
+model Activity {
+  id         String            @id @default(uuid())
+  userId     String
+  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  categoryId String
+  category   ActivityCategory  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name       String
+  mode       String            @default("RANGE") // RANGE ou DURATION
+  position   Int               @default(0)
+  archived   Boolean           @default(false)
+  sessions   ActivitySession[]
+  goals      ActivityGoal[]
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+/// Uma vez que se fez a atividade. Sem endAt = o cronómetro está a correr.
+model ActivitySession {
+  id         String    @id @default(uuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activityId String
+  activity   Activity  @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  startAt    DateTime
+  endAt      DateTime?
+  timeZone   String?
+  notes      String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@index([userId, startAt])
+  @@index([activityId, startAt])
+}
+
+/// Uma obrigação de uma atividade: fazer target (minutos ou vezes) por dia, semana ou mês.
+model ActivityGoal {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activityId String
+  activity   Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  period     String // DAY, WEEK ou MONTH
+  unit       String // MINUTES ou TIMES
+  target     Float
+  weekdays   Int[]    @default([]) // só no DAY: 0 = segunda … 6 = domingo; vazio = todos os dias
+  remind     Boolean  @default(true)
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+/// Um limite de consumo além dos dois principais das IntakeSettings: cafeína (mg), álcool (bebidas padrão) ou um predefinido/item (doses), por dia, semana ou mês.
+model IntakeLimit {
+  id       String  @id @default(uuid())
+  userId   String
+  user     User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  target   String // CAFFEINE, ALCOHOL, PRESET ou ITEM
+  ref      String? // o presetId ou o itemId
+  label    String
+  max      Float
+  period   String // DAY, WEEK ou MONTH
+  position Int     @default(0)
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
 /// Uma consulta, passada ou marcada. O followUpDate é quando voltar (ex: a
 /// limpeza no dentista daqui a 6 meses) e dá um lembrete.
 model MedicalAppointment {
-  id           String    @id @default(uuid())
+  id           String           @id @default(uuid())
   userId       String
-  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   at           DateTime
   timeZone     String?
   specialty    String // GENERAL, DENTIST, EYES, DERMATOLOGY, CARDIOLOGY, ORTHOPEDICS, PHYSIOTHERAPY, PSYCHOLOGY ou OTHER
@@ -1839,7 +1993,12 @@ model MedicalAppointment {
   place        String?
   reason       String?
   notes        String? // o que foi dito
-  followUpDate DateTime? @db.Date
+  followUpDate DateTime?        @db.Date
+  durationMin  Int? // para o calendário (sem ela, 30 min)
+  conditionId  String? // o problema de que se tratou
+  condition    HealthCondition? @relation(fields: [conditionId], references: [id], onDelete: SetNull)
+
+  requestedExams MedicalExam[] @relation("ExamRequestedBy")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1848,35 +2007,59 @@ model MedicalAppointment {
 }
 
 /// Uma vacina tomada, com a data do próximo reforço.
+// Uma dose do boletim de vacinas: tomada (date), saltada ou só marcada para uma data
+// recomendada (dueDate). As doses da mesma vacina juntam-se pelo nome.
 model Vaccine {
-  id          String    @id @default(uuid())
-  userId      String
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name        String
-  date        DateTime  @db.Date
-  dose        String? // 1.ª dose, reforço…
-  nextDueDate DateTime? @db.Date
-  notes       String?
+  id             String    @id @default(uuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name           String
+  status         String    @default("TAKEN") // PLANNED, TAKEN ou SKIPPED
+  date           DateTime? @db.Date // quando se tomou
+  dueDate        DateTime? @db.Date // a data recomendada (a que te deram)
+  dueSource      String? // BOOKLET, DOCTOR, NURSE, NATIONAL_PLAN ou OTHER
+  dose           String? // 1.ª dose, reforço…
+  lot            String?
+  place          String? // centro de saúde, farmácia…
+  administeredBy String?
+  site           String? // LEFT_ARM, RIGHT_ARM, LEFT_LEG, RIGHT_LEG, ORAL ou OTHER
+  reaction       String?
+  notes          String?
+
+  files HealthFile[]
 
   createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
 
   @@index([userId, date])
+  @@index([userId, name])
 }
 
 /// Um exame (RX, ecografia, TAC…): o relatório em PDF pode ser lido pelo Claude,
 /// que preenche a conclusão e um resumo em palavras simples.
 model MedicalExam {
-  id       String   @id @default(uuid())
-  userId   String
-  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  date     DateTime @db.Date
-  kind     String // XRAY, ULTRASOUND, CT, MRI, ECG, ENDOSCOPY ou OTHER
-  title    String
-  bodyPart String?
-  findings String? // a conclusão do relatório
-  summary  String? // em palavras simples
-  pdf      Bytes?
-  fileName String?
+  id            String              @id @default(uuid())
+  userId        String
+  user          User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status        String              @default("DONE") // REQUESTED, SCHEDULED ou DONE
+  date          DateTime?           @db.Date // quando se fez (DONE)
+  scheduledAt   DateTime? // quando está marcado (SCHEDULED)
+  kind          String // XRAY, ULTRASOUND, CT, MRI, ECG, ENDOSCOPY ou OTHER
+  title         String
+  bodyPart      String?
+  bodyArea      String? // o vocabulário das dores do Diário (knee, back_lower…)
+  requestedBy   String? // quem pediu
+  appointmentId String? // a consulta que o pediu
+  appointment   MedicalAppointment? @relation("ExamRequestedBy", fields: [appointmentId], references: [id], onDelete: SetNull)
+  conditionId   String? // o problema a que diz respeito
+  condition     HealthCondition?    @relation(fields: [conditionId], references: [id], onDelete: SetNull)
+  illnessId     String?
+  illness       IllnessEpisode?     @relation(fields: [illnessId], references: [id], onDelete: SetNull)
+  files         HealthFile[]
+  findings      String? // a conclusão do relatório
+  summary       String? // em palavras simples
+  pdf           Bytes?
+  fileName      String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1886,19 +2069,51 @@ model MedicalExam {
 
 /// Um episódio de doença (gripe de 3 a 8 de março), com sintomas e medicação.
 model IllnessEpisode {
-  id         String    @id @default(uuid())
-  userId     String
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name       String
-  startDate  DateTime  @db.Date
-  endDate    DateTime? @db.Date
-  symptoms   String?
-  medication String?
-  notes      String?
+  id          String           @id @default(uuid())
+  userId      String
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  startDate   DateTime         @db.Date
+  endDate     DateTime?        @db.Date
+  symptoms    String?
+  medication  String?
+  notes       String?
+  conditionId String? // o problema a que pertence
+  condition   HealthCondition? @relation(fields: [conditionId], references: [id], onDelete: SetNull)
+
+  exams MedicalExam[]
+  files HealthFile[]
 
   createdAt DateTime @default(now())
 
   @@index([userId, startDate])
+}
+
+// Um ficheiro da Saúde (imagem de exame, foto do boletim…) guardado em disco, fora da
+// base: aqui só o caminho relativo à pasta dos ficheiros (HEALTH_FILES_DIR).
+model HealthFile {
+  id           String           @id @default(uuid())
+  userId       String
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  path         String
+  thumbPath    String?
+  mime         String
+  size         Int
+  originalName String?
+  caption      String?
+  takenOn      DateTime?        @db.Date
+  examId       String?
+  exam         MedicalExam?     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  vaccineId    String?
+  vaccine      Vaccine?         @relation(fields: [vaccineId], references: [id], onDelete: Cascade)
+  illnessId    String?
+  illness      IllnessEpisode?  @relation(fields: [illnessId], references: [id], onDelete: Cascade)
+  conditionId  String?
+  condition    HealthCondition? @relation(fields: [conditionId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
 }
 
 /// Uma graduação (óculos ou lentes) por olho: esfera, cilindro e eixo.

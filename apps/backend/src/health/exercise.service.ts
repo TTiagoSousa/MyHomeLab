@@ -20,6 +20,13 @@ import { estimateWorkoutCalories } from './helpers/estimateWorkoutCalories';
 import { ageOn } from './helpers/ageOn';
 import { mergeWorkoutParts } from './helpers/mergeWorkoutParts';
 import { SetWorkoutPartsDto } from './dto/set-workout-parts.dto';
+import {
+  HeartZoneLimits,
+  heartZoneLimits,
+  heartZonesOf,
+  typicalStep,
+} from './helpers/heartZones';
+import { localToday } from './helpers/localToday';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SOURCE_HUAWEI = 'HUAWEI';
@@ -27,16 +34,52 @@ const SOURCE_MANUAL = 'MANUAL';
 const SOURCE_OPENGYM = 'OPENGYM';
 const OTHER_TYPE = 'other';
 
+/** Um treino que se tirou de uma sessão à mão: não volta a juntar-se sozinho ao do relógio. */
+const SOLO_ROLE = 'SOLO';
+
 /** Só se juntam numa sessão treinos que começam até 12 h antes ou depois do principal. */
 const PART_WINDOW_MS = 12 * 60 * 60 * 1000;
 
 /** Os treinos que se cruzam com o batimento importado (os da Huawei já o trazem). */
 const HEART_SOURCES = [SOURCE_MANUAL, SOURCE_OPENGYM];
 
-/** Um treino do openGym junta-se ao da Huawei quando se sobrepõem em pelo menos metade. */
+/** Um treino do openGym ou manual junta-se ao da Huawei quando se sobrepõem em pelo menos metade. */
 const MIN_OVERLAP = 0.5;
 
+/** Um treino solto mais curto do que isto não conta nas médias (ex: um teste no openGym). */
+const MIN_COUNTED_SECONDS = 120;
+
+/** O buraco máximo entre leituras ao recalcular as zonas: o mesmo da importação de cada origem. */
+const ZONE_GAP_SECONDS: Record<string, number> = {
+  [SOURCE_HUAWEI]: 60,
+  [SOURCE_MANUAL]: 300,
+  [SOURCE_OPENGYM]: 300,
+};
+
+/**
+ * Os treinos que contam nas médias: sem os escondidos (nem as partes de uma
+ * sessão escondida) e sem os soltos muito curtos.
+ */
+export const countedWorkouts = (workouts: Workout[]) => {
+  const hidden = new Set(
+    workouts.filter((workout) => workout.hidden).map((workout) => workout.id),
+  );
+  const mains = new Set(
+    workouts.map((workout) => workout.parentId).filter(Boolean),
+  );
+  return workouts.filter(
+    (workout) =>
+      !workout.hidden &&
+      !(workout.parentId && hidden.has(workout.parentId)) &&
+      (workout.parentId ||
+        mains.has(workout.id) ||
+        workout.durationSec >= MIN_COUNTED_SECONDS),
+  );
+};
+
 const dayOf = (entry: { day: Date }) => entry.day.toISOString().slice(0, 10);
+
+const todayDate = () => new Date(`${localToday()}T00:00:00Z`);
 
 /** Um treino para a tabela: sem as séries nem os exercícios, que só fazem falta ao abrir o treino. */
 const toListView = (workout: Workout) => {
@@ -88,7 +131,8 @@ export class ExerciseService {
       });
     }
 
-    const workouts = parseHuaweiWorkouts(payload);
+    const limits = await this.zoneLimits(userId);
+    const workouts = parseHuaweiWorkouts(payload, limits);
     if (!workouts.length) {
       throw new BadRequestException({
         code: 'HEALTH_NO_EXERCISE',
@@ -106,6 +150,18 @@ export class ExerciseService {
       sports.flatMap((type) => type.huaweiCodes.map((code) => [code, type.id])),
     );
 
+    const existingIds = new Map(
+      (
+        await this.prisma.workout.findMany({
+          where: {
+            userId,
+            source: SOURCE_HUAWEI,
+            externalId: { in: workouts.map((workout) => workout.externalId) },
+          },
+          select: { id: true, externalId: true },
+        })
+      ).map((row) => [row.externalId, row]),
+    );
     let created = 0;
     for (const workout of workouts) {
       const data = {
@@ -118,17 +174,9 @@ export class ExerciseService {
         altitude: json(workout.altitude),
         route: json(workout.route),
         splits: json(workout.splits),
+        zonesMaxHr: limits.maxHeartRate,
       };
-      const existing = await this.prisma.workout.findUnique({
-        where: {
-          userId_source_externalId: {
-            userId,
-            source: SOURCE_HUAWEI,
-            externalId: workout.externalId,
-          },
-        },
-        select: { id: true },
-      });
+      const existing = existingIds.get(workout.externalId);
       if (existing) {
         await this.prisma.workout.update({ where: { id: existing.id }, data });
       } else {
@@ -139,6 +187,7 @@ export class ExerciseService {
       }
     }
     await this.linkOpenGymWorkouts(userId);
+    await this.linkToWatch(userId, SOURCE_MANUAL);
 
     return {
       workouts: workouts.length,
@@ -172,7 +221,8 @@ export class ExerciseService {
       },
     });
     const sync = await this.syncWorkout(created);
-    return { id: created.id, sync };
+    const linked = await this.linkToWatch(userId, SOURCE_MANUAL, [created.id]);
+    return { id: created.id, sync, linked: linked > 0 };
   }
 
   /** Muda um treino manual. */
@@ -183,7 +233,8 @@ export class ExerciseService {
       data: manualWorkoutData(dto, await this.prisma.exerciseType.findMany()),
     });
     const sync = await this.syncWorkout(updated);
-    return { id, sync };
+    const linked = await this.linkToWatch(userId, SOURCE_MANUAL, [id]);
+    return { id, sync, linked: linked > 0 };
   }
 
   /** Volta a cruzar um treino manual ou do openGym com o batimento importado. */
@@ -224,7 +275,8 @@ export class ExerciseService {
       where: { userId: workout.userId, day: { in: workoutDays(workout) } },
       select: { day: true, points: true },
     });
-    const heart = workoutHeartRate(workout, heartDays);
+    const limits = await this.zoneLimits(workout.userId);
+    const heart = workoutHeartRate(workout, heartDays, limits);
 
     let calories = workout.caloriesEstimated ? null : workout.calories;
     let caloriesEstimated = false;
@@ -243,6 +295,7 @@ export class ExerciseService {
         maxHeartRate: heart?.max ?? null,
         calories,
         caloriesEstimated,
+        zonesMaxHr: limits.maxHeartRate,
         syncedAt: new Date(),
       },
     });
@@ -254,13 +307,23 @@ export class ExerciseService {
    * sobrepõe (o relógio gravou a mesma sessão): o da Huawei fica o principal e
    * o do openGym uma parte, e a sessão mostra o batimento com os exercícios.
    */
-  async linkOpenGymWorkouts(userId: string, ids?: string[]) {
+  linkOpenGymWorkouts(userId: string, ids?: string[]) {
+    return this.linkToWatch(userId, SOURCE_OPENGYM, ids);
+  }
+
+  /**
+   * Junta os treinos soltos de uma origem (openGym ou manuais) ao treino da
+   * Huawei que se lhes sobrepõe em pelo menos metade: o relógio gravou a mesma
+   * sessão e, soltos, contavam a dobrar. Separa-se com "Tirar da sessão".
+   */
+  async linkToWatch(userId: string, source: string, ids?: string[]) {
     const openGym = await this.prisma.workout.findMany({
       where: {
         userId,
-        source: SOURCE_OPENGYM,
+        source,
         parentId: null,
         parts: { none: {} },
+        OR: [{ partRole: null }, { partRole: { not: SOLO_ROLE } }],
         ...(ids ? { id: { in: ids } } : {}),
       },
     });
@@ -347,15 +410,21 @@ export class ExerciseService {
     return { deleted: true };
   }
 
-  /** Para o cartão de médias da página Saúde: últimos 7, 30 e 90 dias. */
+  /**
+   * Para o cartão de médias da página Saúde: últimos 7, 30 e 90 dias. Ao
+   * contrário das métricas importadas, conta a partir de hoje (treinar é do dia
+   * a dia: sem treinos esta semana, a semana mostra zero).
+   */
   async summary(userId: string) {
     const latest = await this.latestDay(userId);
     if (!latest) return null;
+    await this.refreshZones(userId);
 
-    const last90 = await this.workoutsSince(userId, latest, 90);
+    const today = todayDate();
+    const last90 = countedWorkouts(await this.workoutsSince(userId, today, 90));
     const within = (days: number) =>
       last90.filter(
-        (entry) => entry.day.getTime() > latest.getTime() - days * DAY_MS,
+        (entry) => entry.day.getTime() > today.getTime() - days * DAY_MS,
       );
     return {
       latestDay: dayOf({ day: latest }),
@@ -365,21 +434,101 @@ export class ExerciseService {
     };
   }
 
-  /** O dashboard: médias do período e os treinos (sem as séries). */
+  /**
+   * O dashboard: médias do período (a contar de hoje), os treinos (sem as
+   * séries; os escondidos vêm marcados, para se poderem mostrar outra vez) e os
+   * limites das zonas de batimento.
+   */
   async exercise(userId: string, days: number) {
     const latest = await this.latestDay(userId);
-    if (!latest) return { averages: null, workouts: [] };
+    const zoneLimits = await this.refreshZones(userId);
+    if (!latest) return { averages: null, workouts: [], zoneLimits };
 
     const workouts =
       days > 0
-        ? await this.workoutsSince(userId, latest, days)
+        ? await this.workoutsSince(userId, todayDate(), days)
         : await this.prisma.workout.findMany({ where: { userId } });
     workouts.sort((a, b) => b.startAt.getTime() - a.startAt.getTime());
+    const counted = countedWorkouts(workouts);
     return {
-      averages: exerciseAverages(workouts, days),
-      moves: exerciseTotals(workouts),
+      latestDay: dayOf({ day: latest }),
+      averages: exerciseAverages(counted, days),
+      moves: exerciseTotals(counted),
       workouts: workouts.map(toListView),
+      zoneLimits,
     };
+  }
+
+  /** Esconde (ou volta a mostrar) um treino de qualquer origem: deixa de contar nas médias. */
+  async setHidden(userId: string, id: string, hidden: boolean) {
+    await this.findWorkout(userId, id);
+    await this.prisma.workout.update({ where: { id }, data: { hidden } });
+    return { id, hidden };
+  }
+
+  /**
+   * Os limites das zonas de batimento do utilizador: pela FC máxima do perfil
+   * ou, sem ela, pela idade.
+   */
+  async zoneLimits(userId: string): Promise<HeartZoneLimits> {
+    const profile = await this.prisma.healthProfile.findUnique({
+      where: { userId },
+      select: { birthDate: true, maxHeartRate: true },
+    });
+    return heartZoneLimits({
+      maxHeartRate: profile?.maxHeartRate ?? null,
+      age: profile?.birthDate ? ageOn(profile.birthDate, localToday()) : null,
+    });
+  }
+
+  /**
+   * Recalcula as zonas dos treinos calculados com outra FC máxima (mudou a
+   * idade ou o perfil), a partir da série de batimento guardada. Devolve os
+   * limites em uso.
+   */
+  async refreshZones(userId: string) {
+    const limits = await this.zoneLimits(userId);
+    const stale = await this.prisma.workout.findMany({
+      where: {
+        userId,
+        OR: [
+          { zonesMaxHr: null },
+          { zonesMaxHr: { not: limits.maxHeartRate } },
+        ],
+      },
+      select: {
+        id: true,
+        source: true,
+        durationSec: true,
+        heartRate: true,
+        heartZones: true,
+      },
+    });
+    for (const workout of stale) {
+      const points = Array.isArray(workout.heartRate)
+        ? (workout.heartRate as [number, number][])
+        : [];
+      const maxGap = Math.max(
+        ZONE_GAP_SECONDS[workout.source] ?? 60,
+        typicalStep(points) * 2,
+      );
+      const zones = points.length
+        ? heartZonesOf(
+            points,
+            limits,
+            maxGap,
+            workout.source === SOURCE_HUAWEI ? undefined : workout.durationSec,
+          )
+        : null;
+      await this.prisma.workout.update({
+        where: { id: workout.id },
+        data: {
+          zonesMaxHr: limits.maxHeartRate,
+          ...(zones ? { heartZones: json(zones) } : {}),
+        },
+      });
+    }
+    return limits;
   }
 
   /** Os treinos do openGym num período (a contar de hoje), com os exercícios e as séries. */
@@ -464,7 +613,7 @@ export class ExerciseService {
     await this.prisma.$transaction([
       this.prisma.workout.updateMany({
         where: { parentId: id, id: { notIn: ids } },
-        data: { parentId: null, partRole: null },
+        data: { parentId: null, partRole: SOLO_ROLE },
       }),
       ...ids.map((partId) =>
         this.prisma.workout.update({
@@ -476,12 +625,12 @@ export class ExerciseService {
     return this.workout(userId, id);
   }
 
-  /** Tira um treino da sessão em que está (volta a ser um treino solto). */
+  /** Tira um treino da sessão em que está (volta a ser um treino solto, e fica solto). */
   async detachPart(userId: string, id: string) {
     await this.findWorkout(userId, id);
     await this.prisma.workout.update({
       where: { id },
-      data: { parentId: null, partRole: null },
+      data: { parentId: null, partRole: SOLO_ROLE },
     });
     return { detached: true };
   }
@@ -504,6 +653,7 @@ export class ExerciseService {
     });
     if (!workout) throw new NotFoundException('Treino não encontrado');
     const { parts, parent } = workout;
+    const zoneLimits = await this.zoneLimits(userId);
     const session = parts.length
       ? mergeWorkoutParts([workout, ...parts])[0]
       : null;
@@ -532,6 +682,7 @@ export class ExerciseService {
           exercises: part.exercises,
         })),
       context: workoutContext(workout, { heart, skin, oxygen, stress }),
+      zoneLimits,
       parent: parent ? { ...parent, day: dayOf(parent) } : null,
       parts: parts.map(toListView),
       session: session && {
@@ -588,12 +739,28 @@ export class ExerciseService {
     return latest?.day ?? null;
   }
 
-  private workoutsSince(userId: string, latest: Date, days: number) {
-    return this.prisma.workout.findMany({
+  /**
+   * Os treinos de um período, com as sessões inteiras: se o aquecimento ficou
+   * no dia antes do corte (perto da meia-noite), vem na mesma com o principal.
+   */
+  private async workoutsSince(userId: string, latest: Date, days: number) {
+    const rows = await this.prisma.workout.findMany({
       where: {
         userId,
         day: { gt: new Date(latest.getTime() - days * DAY_MS) },
       },
     });
+    const ids = rows.map((row) => row.id);
+    const parentIds = rows
+      .map((row) => row.parentId)
+      .filter((id): id is string => Boolean(id) && !ids.includes(id!));
+    const missing = await this.prisma.workout.findMany({
+      where: {
+        userId,
+        id: { notIn: ids },
+        OR: [{ id: { in: parentIds } }, { parentId: { in: ids } }],
+      },
+    });
+    return [...rows, ...missing];
   }
 }

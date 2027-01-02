@@ -18,6 +18,22 @@ import {
   HealthChangeInput,
   healthChange,
 } from '../tools/healthChangeTools';
+import {
+  HealthDoseInput,
+  healthDose,
+  healthToday,
+} from '../tools/healthTodayTools';
+import {
+  ACTIVITY_LOG_ACTIONS,
+  ActivityLogInput,
+  activityLog,
+  activityStatus,
+} from '../tools/activityTools';
+import {
+  HealthAppointmentInput,
+  healthAppointment,
+  healthVisitPrep,
+} from '../tools/healthVisitTools';
 
 const METRIC_SCHEMA = {
   type: 'string' as const,
@@ -89,6 +105,28 @@ export function buildHealthTools(context: AgentContext): AgentTool[] {
       },
       handler: (input: { metric: HealthMetric; id: string }) =>
         healthDetail(health, userId, input.metric, input.id),
+    },
+    {
+      name: 'health_today',
+      description:
+        'O dia de saúde do utilizador. Sem date é hoje: a prontidão (sono, VFC e repouso contra ' +
+        'os 14 dias antes), a forma (carga de 7 dias contra a média de 28), as metas com o ' +
+        'valor de hoje e da semana, o que falta (tomas, água, humor, stock), as próximas ' +
+        'consultas, exames e vacinas, o último treino, as sequências e correlações simples ' +
+        '(cafeína ou álcool e o sono, treino e humor…) com os dias de cada lado, mais a linha do ' +
+        'tempo do dia. Com date (AAAA-MM-DD) é esse dia: linha do tempo, água, tomas, humor, ' +
+        'nota e hábitos. As correlações podem ser coincidência: di-lo.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          date: {
+            type: 'string',
+            description: 'AAAA-MM-DD, se não for hoje.',
+          },
+        },
+      },
+      handler: (input: { date?: string }) =>
+        healthToday(health, userId, input.date),
     },
     {
       name: 'health_log',
@@ -288,7 +326,7 @@ export function buildHealthTools(context: AgentContext): AgentTool[] {
           },
           conditionKind: {
             type: 'string',
-            enum: ['ALLERGY', 'CONDITION'],
+            enum: ['ALLERGY', 'CONDITION', 'INJURY'],
             description: 'condition: alergia ou doença crónica.',
           },
           status: {
@@ -350,6 +388,141 @@ export function buildHealthTools(context: AgentContext): AgentTool[] {
         required: ['kind'],
       },
       handler: (input: HealthLogInput) => healthLog(health, userId, input),
+    },
+    {
+      name: 'activity_status',
+      description:
+        'As atividades pessoais do utilizador (página Atividades: piano, leitura, banho de água ' +
+        'fria…): as obrigações por dia, semana ou mês com o período atual, o que falta, as falhas ' +
+        'recentes, a taxa e a sequência; as atividades por categoria com as sessões e o tempo desta ' +
+        'semana; os cronómetros a correr; e as últimas sessões com o batimento do relógio.',
+      inputSchema: { type: 'object', properties: {} },
+      handler: () => activityStatus(health, userId),
+    },
+    {
+      name: 'activity_log',
+      description:
+        'Regista uma atividade pessoal que o utilizador disse ("toquei piano das 18 às 19", ' +
+        '"banho de água fria às 8h10, 3 minutos") ou começa/para o cronómetro dela. A atividade ' +
+        'vai pelo nome (tem de existir; não cria atividades novas: essas fazem-se na página ' +
+        'Atividades). LOG precisa de from e de to ou durationMin; as horas são de Portugal.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          activity: {
+            type: 'string',
+            description: 'O nome da atividade (ou o id do activity_status).',
+          },
+          action: {
+            type: 'string',
+            enum: [...ACTIVITY_LOG_ACTIONS],
+            description:
+              'LOG (registar uma sessão feita, por omissão), START ou STOP (o cronómetro).',
+          },
+          date: {
+            type: 'string',
+            description: 'AAAA-MM-DD; hoje por omissão.',
+          },
+          from: { type: 'string', description: 'HH:MM em que começou.' },
+          to: { type: 'string', description: 'HH:MM em que acabou.' },
+          durationMin: {
+            type: 'number',
+            description: 'Quantos minutos durou (em vez de to).',
+          },
+          notes: { type: 'string', description: 'Notas da sessão.' },
+        },
+        required: ['activity'],
+      },
+      handler: (input: ActivityLogInput) => activityLog(health, userId, input),
+    },
+    {
+      name: 'health_dose',
+      description:
+        'Regista uma toma da medicação (medicamento, vitamina ou suplemento) que o utilizador ' +
+        'disse: "tomei o Ben-u-ron" (TAKEN) ou "hoje não tomo a vitamina D" (SKIPPED). ' +
+        'medication = o nome (ou parte dele) ou o id. Com tomas marcadas no dia, fica a da ' +
+        'hora dada (time) ou a primeira por registar; um SOS fica como tomado agora (ou à ' +
+        'hora dada). Se o nome servir a mais do que um, devolve-os para perguntares qual.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          medication: { type: 'string' },
+          status: { type: 'string', enum: ['TAKEN', 'SKIPPED'] },
+          date: { type: 'string', description: 'AAAA-MM-DD, se não for hoje.' },
+          time: {
+            type: 'string',
+            description:
+              'HH:MM: a toma marcada dessa hora e, se tomada, a hora a que se tomou.',
+          },
+          note: { type: 'string' },
+        },
+        required: ['medication'],
+      },
+      handler: (input: HealthDoseInput) => healthDose(health, userId, input),
+    },
+    {
+      name: 'health_visit_prep',
+      description:
+        'Preparar a consulta: o que levar ao médico. Junta as queixas do diário (dores, ' +
+        'sintomas, alergias) desde a última consulta da mesma especialidade (ou dos últimos ' +
+        '6 meses), agrupadas com quantas vezes, a intensidade máxima e as notas, o que o médico ' +
+        'disse da última vez, a medicação atual, os exames (e os pedidos por fazer), as análises ' +
+        'com valores fora e as doenças do período. Sem appointmentId usa a próxima consulta da ' +
+        'especialidade (ou a próxima de todas). Transforma-o numa lista curta para levar.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          appointmentId: { type: 'string' },
+          specialty: {
+            type: 'string',
+            description:
+              'GENERAL, DENTIST, EYES, DERMATOLOGY, CARDIOLOGY, ORTHOPEDICS, PHYSIOTHERAPY, PSYCHOLOGY ou OTHER.',
+          },
+        },
+      },
+      handler: (input: { appointmentId?: string; specialty?: string }) =>
+        healthVisitPrep(health, userId, input),
+    },
+    {
+      name: 'health_appointment',
+      description:
+        'Marca uma consulta (action create: specialty e date, time HH:MM de Portugal) ou ' +
+        'completa-a depois ("o médico disse…", action update: id ou a especialidade): notes ' +
+        '(juntam-se às que havia), followUpDate (AAAA-MM-DD, o regresso), requestedExams (os ' +
+        'exames pedidos: title, kind XRAY/ULTRASOUND/CT/MRI/ECG/ENDOSCOPY/OTHER, bodyArea) e ' +
+        'doctor/place/reason. Medicação nova que o médico passou vai à parte, com health_log ' +
+        'kind medication. Só muda o que vier.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          action: { type: 'string', enum: ['create', 'update'] },
+          id: { type: 'string' },
+          specialty: { type: 'string' },
+          date: { type: 'string' },
+          time: { type: 'string' },
+          doctor: { type: 'string' },
+          place: { type: 'string' },
+          reason: { type: 'string' },
+          notes: { type: 'string' },
+          followUpDate: { type: 'string' },
+          durationMin: { type: 'number' },
+          requestedExams: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                title: { type: 'string' },
+                kind: { type: 'string' },
+                bodyArea: { type: 'string' },
+              },
+              required: ['title'],
+            },
+          },
+        },
+        required: ['action'],
+      },
+      handler: (input: HealthAppointmentInput) =>
+        healthAppointment(health, userId, input),
     },
     {
       name: 'health_change',

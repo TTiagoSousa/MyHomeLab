@@ -13,24 +13,23 @@ interface Profile_Conditions_Card_Props {
 
 const Profile_Conditions_Card = ({ kind, conditions, loading, onAdd, onEdit, onRemove }: Profile_Conditions_Card_Props) => {
   const { t } = useTranslation('health');
-  const isAllergy = kind === 'ALLERGY';
 
   return (
     <section className='Health_card'>
       <div className='Health_card_head'>
         <div>
-          <span className='Health_card_title'>{t(isAllergy ? 'conditions.allergiesTitle' : 'conditions.conditionsTitle')}</span>
+          <span className='Health_card_title'>{t(`conditions.cards.${kind}.title`)}</span>
           <p className='Health_card_description'>
-            {t(isAllergy ? 'conditions.allergiesDescription' : 'conditions.conditionsDescription')}
+            {t(`conditions.cards.${kind}.description`)}
           </p>
         </div>
         <button type='button' className='Health_see_all' onClick={onAdd}>
-          {t(isAllergy ? 'conditions.addAllergy' : 'conditions.addCondition')}
+          {t(`conditions.cards.${kind}.add`)}
         </button>
       </div>
 
       {!loading && !conditions.length && (
-        <span className='Health_chart_empty'>{t(isAllergy ? 'conditions.emptyAllergies' : 'conditions.emptyConditions')}</span>
+        <span className='Health_chart_empty'>{t(`conditions.cards.${kind}.empty`)}</span>
       )}
 
       {conditions.length > 0 && (

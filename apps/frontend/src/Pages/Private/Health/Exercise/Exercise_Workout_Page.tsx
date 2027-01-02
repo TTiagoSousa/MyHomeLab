@@ -24,7 +24,7 @@ const Exercise_Workout_Page = () => {
   const { t } = useTranslation('health');
   const navigate = useNavigate();
   const { workoutId } = useParams();
-  const { workout, loading, syncing, syncResult, error, fetchWorkout, syncWorkout, saveParts, detachPart } = useWorkout(
+  const { workout, loading, syncing, syncResult, error, fetchWorkout, syncWorkout, saveParts, detachPart, setHidden } = useWorkout(
     workoutId ?? null,
   );
   const { deleteWorkout } = useManualWorkout();
@@ -45,6 +45,9 @@ const Exercise_Workout_Page = () => {
       workout?.context.oxygenSummary ||
       workout?.context.stressSummary,
   );
+  const heartReadings = workout?.heartRate?.length ?? 0;
+  const sparseHeart = recorded && heartReadings > 0 && heartReadings < Math.max(3, (workout?.durationSec ?? 0) / 600);
+  const tooShort = Boolean(workout && !workout.parentId && !workout.parts.length && workout.durationSec < 120);
   const hasHeartChart = Boolean(workout?.heartRate?.length || workout?.altitude?.length || zonesTotal(workout?.heartZones ?? null));
 
   const handleDelete = async () => {
@@ -67,19 +70,26 @@ const Exercise_Workout_Page = () => {
           <span>{workout ? (workout.title ?? typeName(t, workout.typeId)) : t('exercise.workoutTitle')}</span>
         </div>
 
-        {manual && (
+        {workout && (
           <div className='Left_Side'>
-            <button type='button' className='Health_see_all' onClick={() => setEditOpen(true)}>
-              {t('exercise.manual.edit')}
+            <button type='button' className='Health_see_all' onClick={() => void setHidden(!workout.hidden)}>
+              {workout.hidden ? t('exercise.hidden.show') : t('exercise.hidden.hide')}
             </button>
-            <button
-              type='button'
-              className={`Health_see_all danger${confirmDelete ? ' confirm' : ''}`}
-              onClick={() => void handleDelete()}
-              onBlur={() => setConfirmDelete(false)}
-            >
-              {confirmDelete ? t('exercise.manual.confirmDelete') : t('exercise.manual.delete')}
-            </button>
+            {manual && (
+              <button type='button' className='Health_see_all' onClick={() => setEditOpen(true)}>
+                {t('exercise.manual.edit')}
+              </button>
+            )}
+            {manual && (
+              <button
+                type='button'
+                className={`Health_see_all danger${confirmDelete ? ' confirm' : ''}`}
+                onClick={() => void handleDelete()}
+                onBlur={() => setConfirmDelete(false)}
+              >
+                {confirmDelete ? t('exercise.manual.confirmDelete') : t('exercise.manual.delete')}
+              </button>
+            )}
           </div>
         )}
       </header>
@@ -100,6 +110,9 @@ const Exercise_Workout_Page = () => {
                   })}
                   {openGym ? ` · ${t('exercise.openGym.fromOpenGym', { type: typeName(t, workout.typeId) })}` : ''}
                 </p>
+                {workout.hidden && <p className='Health_card_description'>{t('exercise.hidden.notice')}</p>}
+                {!workout.hidden && tooShort && <p className='Health_card_description'>{t('exercise.shortNotCounted')}</p>}
+                {sparseHeart && <p className='Health_card_description'>{t('exercise.sparseHeart', { count: heartReadings })}</p>}
               </div>
             </div>
 
@@ -266,7 +279,7 @@ const Exercise_Workout_Page = () => {
                   </span>
                 ) : null}
               </div>
-              <Exercise_Effort_Bar zones={workout.heartZones} showLegend />
+              <Exercise_Effort_Bar zones={workout.heartZones} limits={workout.zoneLimits} showLegend />
             </div>
           </section>
           )}

@@ -93,6 +93,11 @@ export const OWN_DATA_TOOLS = new Set([
   'health_metric',
   'health_log',
   'health_change',
+  'health_today',
+  'health_dose',
+  'activity_status',
+  'activity_log',
+  'health_appointment',
 
   'list_team',
   'list_available_tools',

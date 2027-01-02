@@ -1,4 +1,11 @@
 import { localDay } from '../helpers/timeZone';
+import {
+  HeartZoneLimits,
+  HeartZoneSeconds,
+  heartZonesOf,
+} from '../helpers/heartZones';
+
+export type { HeartZoneSeconds } from '../helpers/heartZones';
 
 /**
  * Um treino da pasta "Motion path detail data", como o browser o manda: o
@@ -17,13 +24,6 @@ export interface HuaweiWorkoutRecord {
 
 export interface HuaweiWorkoutsPayload {
   workouts: HuaweiWorkoutRecord[];
-}
-
-export interface HeartZoneSeconds {
-  easy: number;
-  moderate: number;
-  hard: number;
-  peak: number;
 }
 
 export interface ParsedWorkout {
@@ -55,9 +55,6 @@ export interface ParsedWorkout {
   splits: [number, number][] | null;
 }
 
-/** Zonas de esforço por batimento: abaixo de 120, até 139, até 159 e daí para cima. */
-const ZONE_LIMITS = { moderate: 120, hard: 140, peak: 160 };
-
 /** Os gráficos não precisam de mais pontos do que isto; as séries maiores fazem-se médias. */
 const MAX_POINTS = 300;
 
@@ -74,13 +71,6 @@ const positive = (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value) && value > 0
     ? value
     : null;
-
-const zoneOf = (bpm: number): keyof HeartZoneSeconds => {
-  if (bpm >= ZONE_LIMITS.peak) return 'peak';
-  if (bpm >= ZONE_LIMITS.hard) return 'hard';
-  if (bpm >= ZONE_LIMITS.moderate) return 'moderate';
-  return 'easy';
-};
 
 /** Lê as linhas "tp=h-r;k=<ms>;v=<valor>;" de um tipo, como [segundos desde o início, valor]. */
 const series = (
@@ -120,16 +110,6 @@ const downsample = (points: [number, number][], digits = 0) => {
     result.push([block[0][0], Math.round(mean * factor) / factor]);
   }
   return result;
-};
-
-const heartZones = (heartRate: [number, number][]) => {
-  if (heartRate.length < 2) return null;
-  const zones: HeartZoneSeconds = { easy: 0, moderate: 0, hard: 0, peak: 0 };
-  for (let index = 1; index < heartRate.length; index++) {
-    const gap = heartRate[index][0] - heartRate[index - 1][0];
-    zones[zoneOf(heartRate[index - 1][1])] += Math.min(gap, MAX_GAP_SECONDS);
-  }
-  return zones;
 };
 
 /**
@@ -189,10 +169,12 @@ const orNull = <T>(points: T[]) => (points.length ? points : null);
  * Lê o resumo de cada treino (summaryData: totalTime em ms, totalDistance em
  * m, totalCalories em cal, ritmos em s/km, creepingWave = subida) e as séries
  * do detalhe. O efeito de treino e a recuperação vêm de wearSportData
- * (etraining_effect em décimas, recovery_time em minutos).
+ * (etraining_effect em décimas, recovery_time em minutos). As zonas de
+ * batimento saem dos limites do utilizador (ver heartZoneLimits).
  */
 export function parseHuaweiWorkouts(
   payload: HuaweiWorkoutsPayload,
+  limits: HeartZoneLimits,
 ): ParsedWorkout[] {
   const workouts: ParsedWorkout[] = [];
 
@@ -242,7 +224,7 @@ export function parseHuaweiWorkouts(
       descentM: positive(summary.mTotalDescent),
       trainingEffect: effect != null ? effect / 10 : null,
       recoveryMin: positive(wear.recovery_time),
-      heartZones: heartZones(heartRate),
+      heartZones: heartZonesOf(heartRate, limits, MAX_GAP_SECONDS),
       heartRate: orNull(downsample(heartRate)),
       cadence: orNull(downsample(series(detail, 's-r', record.startTime))),
       altitude: orNull(downsample(series(detail, 'alti', record.startTime), 1)),

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 const RECORDS = [
   { key: 'profile', path: '/MyHomeLab/Health/Profile' },
   { key: 'conditions', path: '/MyHomeLab/Health/Conditions' },
+  { key: 'medical', path: '/MyHomeLab/Health/Medical' },
   { key: 'labs', path: '/MyHomeLab/Health/Labs' },
   { key: 'medication', path: '/MyHomeLab/Health/Medication' },
   { key: 'diary', path: '/MyHomeLab/Health/Diary' },
@@ -12,6 +13,7 @@ const RECORDS = [
   { key: 'vitals', path: '/MyHomeLab/Health/Vitals' },
   { key: 'intakes', path: '/MyHomeLab/Health/Intakes' },
   { key: 'wellbeing', path: '/MyHomeLab/Health/Wellbeing' },
+  { key: 'settings', path: '/MyHomeLab/Health/Settings' },
 ];
 
 const Health_Records_Card = () => {

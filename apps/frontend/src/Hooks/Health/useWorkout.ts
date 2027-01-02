@@ -76,5 +76,20 @@ export const useWorkout = (id: string | null) => {
     }
   };
 
-  return { workout, loading, syncing, syncResult, error, fetchWorkout, syncWorkout, saveParts, detachPart };
+  const setHidden = async (hidden: boolean) => {
+    if (!id) return;
+    try {
+      await http.put(End_Points.Health_Workout_Hidden_Endpoint(id), { hidden }, { withCredentials: true });
+      setAlert({
+        open: true,
+        message: i18n.t(hidden ? 'health:exercise.hidden.hiddenDone' : 'health:exercise.hidden.shownDone'),
+        type: 'success',
+      });
+      await fetchWorkout();
+    } catch (error: any) {
+      setAlert({ open: true, message: healthErrorMessage(error), type: 'error' });
+    }
+  };
+
+  return { workout, loading, syncing, syncResult, error, fetchWorkout, syncWorkout, saveParts, detachPart, setHidden };
 };

@@ -21,6 +21,7 @@ const Private_Routes = () => {
       <Route path='MyHomeLab/Email/:accountId' element={ <Private_Page.LegacyEmailRedirect to='rules' /> } />
       <Route path='MyHomeLab/Email/:accountId/proposals' element={ <Private_Page.LegacyEmailRedirect to='account' /> } />
       <Route path='MyHomeLab/Health' element={ <Private_Page.Health /> } />
+      <Route path='MyHomeLab/Activities' element={ <Private_Page.Activities /> } />
       <Route path='MyHomeLab/Health/Sleep' element={ <Private_Page.Sleep /> } />
       <Route path='MyHomeLab/Health/Heart' element={ <Private_Page.Heart /> } />
       <Route path='MyHomeLab/Health/Skin' element={ <Private_Page.Skin /> } />
@@ -46,6 +47,10 @@ const Private_Routes = () => {
       <Route path='MyHomeLab/Health/Conditions' element={ <Private_Page.Conditions /> } />
       <Route path='MyHomeLab/Health/Vitals' element={ <Private_Page.Vitals /> } />
       <Route path='MyHomeLab/Health/Devices' element={ <Private_Page.HealthDevices /> } />
+      <Route path='MyHomeLab/Health/Settings' element={ <Private_Page.HealthSettings /> } />
+      <Route path='MyHomeLab/Health/Medical' element={ <Private_Page.Medical /> } />
+      <Route path='MyHomeLab/Health/Day' element={ <Private_Page.HealthDay /> } />
+      <Route path='MyHomeLab/Health/Problems/:problemId' element={ <Private_Page.HealthProblem /> } />
       <Route path='MyHomeLab/Servers' element={ <Private_Page.Servers /> } />
       <Route path='MyHomeLab/Docs' element={ <Private_Page.Docs /> } />
       <Route path='MyHomeLab/Docs/:docId' element={ <Private_Page.Docs /> } />

@@ -40,7 +40,9 @@ export function composeAgentPrompt(
           )
           .join('\n') +
         '\nAo pedir, passa o pedido completo, com as datas, horas, nomes e quantidades. ' +
-        'Cada um devolve-te um relatório; se faltar alguma coisa, pede outra vez.',
+        'Cada um devolve-te um relatório; se faltar alguma coisa, pede outra vez. ' +
+        'Se um relatório disser que o trabalho é de outro membro da tua equipa, passa-o tu a ' +
+        'esse membro em vez de o devolveres por fazer.',
     );
   }
 
@@ -51,7 +53,11 @@ export function composeAgentPrompt(
         `Trabalhas para ${boss.name}. Não falas com o utilizador: o que escreves é um ` +
         'relatório para quem te pediu o trabalho. Escreve-o em português europeu, curto e ' +
         'factual: o que fizeste, o que encontraste (com os números), o que falhou e, se ' +
-        'faltar uma informação ou uma decisão do utilizador, a pergunta exata. Sem markdown.',
+        'faltar uma informação ou uma decisão do utilizador, a pergunta exata. Sem markdown. ' +
+        'Faz sempre a parte que as tuas ferramentas (e a tua equipa) permitem. O que não for ' +
+        'da tua área não recusas: diz no relatório, numa linha, "Para outra área:" com o que ' +
+        'falta fazer e de quem parece ser (ex.: rede, Proxmox, casa, saúde), para quem te ' +
+        'pediu o passar a quem deve.',
     );
   }
 

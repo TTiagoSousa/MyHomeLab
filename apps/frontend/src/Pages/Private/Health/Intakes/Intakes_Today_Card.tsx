@@ -1,20 +1,24 @@
 import { useTranslation } from 'react-i18next';
-import type { IntakeDay, IntakeSettings } from '../../../../Hooks/Health/intakesTypes';
+import type { IntakeDay, IntakeLimit, IntakeSettings } from '../../../../Hooks/Health/intakesTypes';
 import Health_Stat from '../Shared/Health_Stat';
 import Intakes_Limit_Bar from './Intakes_Limit_Bar';
 import { formatDrinks, formatNumber } from './intakesFormat';
+import { limitAmount, limitLabel } from './intakeLimitFormat';
 
 interface Intakes_Today_Card_Props {
   today: IntakeDay | null;
   weekDrinks: number;
   settings: IntakeSettings;
+  limits: IntakeLimit[];
 }
 
-const Intakes_Today_Card = ({ today, weekDrinks, settings }: Intakes_Today_Card_Props) => {
+const Intakes_Today_Card = ({ today, weekDrinks, settings, limits }: Intakes_Today_Card_Props) => {
   const { t } = useTranslation('health');
   const caffeine = today?.caffeineMg ?? 0;
   const caffeineOver = settings.caffeineLimitMg > 0 && caffeine > settings.caffeineLimitMg;
   const alcoholOver = settings.alcoholLimitWeek > 0 && weekDrinks > settings.alcoholLimitWeek;
+  const own = limits.filter((limit) => !limit.base);
+  const overTimes = limits.reduce((sum, limit) => sum + limit.overCount, 0);
 
   return (
     <section className='Health_card'>
@@ -57,8 +61,28 @@ const Intakes_Today_Card = ({ today, weekDrinks, settings }: Intakes_Today_Card_
         />
       )}
 
+      {own.map((limit) => (
+        <Intakes_Limit_Bar
+          key={limit.id}
+          label={t(`intakes.limits.bar.${limit.period}`, {
+            label: limitLabel(t, limit),
+            value: limitAmount(t, limit.target, limit.value),
+            max: limitAmount(t, limit.target, limit.max),
+          })}
+          value={limit.value}
+          limit={limit.max}
+          className='intakes-custom'
+        />
+      ))}
+
+      {own.filter((limit) => limit.over).map((limit) => (
+        <p key={limit.id} className='Intakes_Warning'>
+          {t('intakes.limits.over', { label: limitLabel(t, limit), value: limitAmount(t, limit.target, Math.round((limit.value - limit.max) * 10) / 10) })}
+        </p>
+      ))}
       {caffeineOver && <p className='Intakes_Warning'>{t('intakes.today.caffeineOver', { value: formatNumber(caffeine - settings.caffeineLimitMg, 0) })}</p>}
       {alcoholOver && <p className='Intakes_Warning'>{t('intakes.today.alcoholOver', { value: formatNumber(weekDrinks - settings.alcoholLimitWeek) })}</p>}
+      {overTimes > 0 && <p className='Intakes_Note'>{t('intakes.limits.history', { count: overTimes })}</p>}
     </section>
   );
 };

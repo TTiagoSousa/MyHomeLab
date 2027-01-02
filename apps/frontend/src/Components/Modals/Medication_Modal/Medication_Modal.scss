@@ -194,3 +194,40 @@
 }
 
 .Medication_Modal_Overlay .Medication_Modal .Medication_Modal_Kinds{ grid-template-columns: repeat(3, 1fr); }
+
+.Medication_Modal_Overlay .Medication_Modal .Medication_Modal_Weekdays{
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+
+  button{
+    @include Mixin.Ghost_Button;
+    min-height: 32px;
+    padding: 4px 0;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: capitalize;
+
+    &.active{
+      border-color: var(--accent-deep);
+      background: var(--accent-soft);
+      color: var(--accent-bright);
+    }
+  }
+}
+
+.Medication_Modal_Overlay .Medication_Modal .Medication_Modal_Check{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  cursor: pointer;
+
+  input{ accent-color: var(--accent-bright); }
+}
+
+.Medication_Modal_Overlay .Medication_Modal .Medication_Modal_Row.three{
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+
+  @media (max-width: 600px){ grid-template-columns: 1fr; }
+}

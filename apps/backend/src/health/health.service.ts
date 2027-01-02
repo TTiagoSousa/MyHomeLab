@@ -158,6 +158,49 @@ export class HealthService {
       exercise: await this.exercise.summary(userId),
       weight: await this.weight.summary(userId),
       water: await this.water.summary(userId),
+      imports: await this.imports(userId),
+    };
+  }
+
+  /**
+   * Até que dia chegou cada importação da Huawei e como está o openGym: a
+   * página inicial avisa quando os dados ficam velhos (a Huawei é manual).
+   */
+  async imports(userId: string) {
+    const where = { userId };
+    const [sleep, heart, skin, oxygen, stress, steps, workouts, openGym] =
+      await Promise.all([
+        this.prisma.sleepSession.aggregate({ where, _max: { night: true } }),
+        this.prisma.heartRateDay.aggregate({ where, _max: { day: true } }),
+        this.prisma.skinTemperatureDay.aggregate({
+          where,
+          _max: { day: true },
+        }),
+        this.prisma.bloodOxygenDay.aggregate({ where, _max: { day: true } }),
+        this.prisma.stressDay.aggregate({ where, _max: { day: true } }),
+        this.prisma.activityDay.aggregate({ where, _max: { day: true } }),
+        this.prisma.workout.aggregate({
+          where: { userId, source: 'HUAWEI' },
+          _max: { day: true },
+        }),
+        this.prisma.openGymConnection.findUnique({
+          where: { userId },
+          select: { isActive: true, lastSuccessAt: true, lastError: true },
+        }),
+      ]);
+    const day = (value: Date | null) =>
+      value?.toISOString().slice(0, 10) ?? null;
+    return {
+      huawei: [
+        { key: 'sleep', lastDay: day(sleep._max.night) },
+        { key: 'heart', lastDay: day(heart._max.day) },
+        { key: 'skinTemperature', lastDay: day(skin._max.day) },
+        { key: 'bloodOxygen', lastDay: day(oxygen._max.day) },
+        { key: 'stress', lastDay: day(stress._max.day) },
+        { key: 'steps', lastDay: day(steps._max.day) },
+        { key: 'exercise', lastDay: day(workouts._max.day) },
+      ].filter((entry) => entry.lastDay),
+      openGym,
     };
   }
 

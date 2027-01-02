@@ -14,7 +14,7 @@ import { appVersion } from '../utils/version';
 
 const hostOf = (server: string) => server.replace(/^https?:\/\//i, '');
 
-const PAGE_ICONS: Record<MenuPage, IconName> = { today: 'today', calendar: 'calendar', todos: 'todos' };
+const PAGE_ICONS: Record<MenuPage, IconName> = { today: 'today', health: 'health', calendar: 'calendar', todos: 'todos' };
 
 interface MenuRowProps {
   icon: IconName;

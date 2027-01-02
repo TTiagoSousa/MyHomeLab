@@ -18,6 +18,7 @@ import { Request } from 'express';
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import { JwtPayload } from 'src/auth/jwt-payload.interface';
 import { MedicalService } from './medical.service';
+import { HealthVisitPrepService } from './health-visit-prep.service';
 import {
   SaveAppointmentDto,
   SaveContactLensDto,
@@ -39,7 +40,10 @@ const MAX_PDF_SIZE = 15 * 1024 * 1024;
 @Controller('health/medical')
 @UseGuards(JwtAuthGuard)
 export class MedicalController {
-  constructor(private readonly medical: MedicalService) {}
+  constructor(
+    private readonly medical: MedicalService,
+    private readonly visitPrep: HealthVisitPrepService,
+  ) {}
 
   @Get()
   overview(@Req() req: AuthedRequest) {
@@ -52,6 +56,11 @@ export class MedicalController {
     @Req() req: AuthedRequest,
   ) {
     return this.medical.createAppointment(req.user.id, dto);
+  }
+
+  @Get('appointments/:id/prep')
+  prepareAppointment(@Param('id') id: string, @Req() req: AuthedRequest) {
+    return this.visitPrep.prep(req.user.id, id);
   }
 
   @Put('appointments/:id')

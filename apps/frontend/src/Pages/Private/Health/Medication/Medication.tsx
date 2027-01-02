@@ -5,18 +5,21 @@ import '../Shared/Health_Dashboard.scss';
 import './Medication.scss';
 import { useMedications } from '../../../../Hooks/Health/useMedications';
 import { useHealthConditions } from '../../../../Hooks/Health/useHealthConditions';
+import { useMedicationToday } from '../../../../Hooks/Health/useMedicationToday';
 import type { Medication as MedicationEntry, MedicationKind } from '../../../../Hooks/Health/healthTypes';
 import Medication_Modal from '../../../../Components/Modals/Medication_Modal/Medication_Modal';
 import Medication_Active_Card from './Medication_Active_Card';
 import Medication_Past_Row from './Medication_Past_Row';
-import { MEDICATION_KINDS, formatDose, formatFrequency, hasStarted, isStillTaking, stopDate, toPayload } from './medicationFormat';
+import Medication_Today_Card from './Medication_Today_Card';
+import { MEDICATION_KINDS, isStillTaking, stopDate, toPayload } from './medicationFormat';
 
 type Editing = { medication: MedicationEntry | null } | null;
 
 const Medication = () => {
   const { t } = useTranslation('health');
   const navigate = useNavigate();
-  const { medications, loading, saving, error, saveMedication, stopMedication, removeMedication } = useMedications();
+  const { medications, loading, saving, error, fetchMedications, saveMedication, stopMedication, removeMedication } = useMedications();
+  const { today, busy, fetchToday, recordDose, undoDose, restock } = useMedicationToday(() => void fetchMedications());
   const [editing, setEditing] = useState<Editing>(null);
   const [kindFilter, setKindFilter] = useState<MedicationKind | null>(null);
   const { conditions } = useHealthConditions();
@@ -25,11 +28,6 @@ const Medication = () => {
   const past = visible
     .filter((medication) => !isStillTaking(medication))
     .sort((a, b) => (b.endDate ?? '').localeCompare(a.endDate ?? ''));
-  const started = active.filter((medication) => hasStarted(medication));
-  const schedule = started
-    .flatMap((medication) => medication.times.map((time) => ({ time, medication })))
-    .sort((a, b) => a.time.localeCompare(b.time));
-  const withoutTime = started.filter((medication) => !medication.times.length);
 
   return (
     <div className='Health_Dashboard'>
@@ -94,6 +92,9 @@ const Medication = () => {
                 key={medication.id}
                 medication={medication}
                 saving={saving}
+                adherence={today?.adherence[medication.id] ?? null}
+                restocking={busy === `restock|${medication.id}`}
+                onRestock={(units) => restock(medication.id, units)}
                 onEdit={() => setEditing({ medication })}
                 onStop={() => void stopMedication(medication.id, toPayload(medication, { endDate: stopDate(medication) }))}
                 onRemove={() => void removeMedication(medication.id)}
@@ -103,33 +104,8 @@ const Medication = () => {
         </section>
       )}
 
-      {started.length > 0 && (
-        <section className='Health_card'>
-          <div className='Health_card_head'>
-            <div>
-              <span className='Health_card_title'>{t('medication.todayTitle')}</span>
-              <p className='Health_card_description'>{t('medication.todayDescription')}</p>
-            </div>
-          </div>
-          <div className='Medication_Schedule'>
-            {schedule.map(({ time, medication }) => (
-              <div key={`${time}-${medication.id}`} className='Medication_Dose'>
-                <em>{time}</em>
-                <span>{medication.name}</span>
-                <small>{formatDose(t, medication)}</small>
-              </div>
-            ))}
-            {withoutTime.map((medication) => (
-              <div key={medication.id} className='Medication_Dose'>
-                <em>—</em>
-                <span>{medication.name}</span>
-                <small>
-                  {formatDose(t, medication)} · {formatFrequency(t, medication)}
-                </small>
-              </div>
-            ))}
-          </div>
-        </section>
+      {today && (today.doses.length > 0 || today.asNeeded.length > 0) && (
+        <Medication_Today_Card today={today} busy={busy} onRecord={recordDose} onUndo={undoDose} />
       )}
 
       {past.length > 0 && (
@@ -160,7 +136,11 @@ const Medication = () => {
           existing={editing.medication}
           conditions={conditions}
           saving={saving}
-          onSave={(payload) => saveMedication(payload, editing.medication?.id)}
+          onSave={async (payload) => {
+            const failure = await saveMedication(payload, editing.medication?.id);
+            if (!failure) void fetchToday();
+            return failure;
+          }}
           onClose={() => setEditing(null)}
         />
       )}

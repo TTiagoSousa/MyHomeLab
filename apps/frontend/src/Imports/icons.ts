@@ -25,6 +25,7 @@ export { default as Database } from '../Assets/Icons/Database/Database';
 export { default as Bell } from '../Assets/Icons/Bell/Bell';
 export { default as Help } from '../Assets/Icons/Help/Help';
 export { default as Heart } from '../Assets/Icons/Heart/Heart';
+export { default as Target } from '../Assets/Icons/Target/Target';
 export { default as House } from '../Assets/Icons/House/House';
 export { default as Shield } from '../Assets/Icons/Shield/Shield';
 export { default as Board } from '../Assets/Icons/Board/Board';

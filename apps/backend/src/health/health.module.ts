@@ -33,9 +33,23 @@ import { HealthMetricsController } from './health-metrics.controller';
 import { HealthMetricsService } from './health-metrics.service';
 import { MeasurementDevicesService } from './measurement-devices.service';
 import { HealthFormsService } from './health-forms.service';
+import { CalendarModule } from 'src/calendar/calendar.module';
+import { HealthAgendaController } from './health-agenda.controller';
+import { HealthAgendaService } from './health-agenda.service';
+
+import { HealthDayService } from './health-day.service';
+
+import { HealthTodayService } from './health-today.service';
+import { HealthVisitPrepService } from './health-visit-prep.service';
+import { HealthCalendarService } from './health-calendar.service';
+import { HealthSettingsService } from './health-settings.service';
+import { MedicationDosesService } from './medication-doses.service';
+import { HealthFilesController } from './health-files.controller';
+import { HealthFilesService } from './health-files.service';
+import { HealthProblemsService } from './health-problems.service';
 
 @Module({
-  imports: [AiCredentialModule, NotificationModule],
+  imports: [AiCredentialModule, NotificationModule, CalendarModule],
   controllers: [
     HealthController,
     HealthRecordsController,
@@ -46,6 +60,8 @@ import { HealthFormsService } from './health-forms.service';
     IntakesController,
     OpenGymController,
     HealthMetricsController,
+    HealthAgendaController,
+    HealthFilesController,
   ],
   providers: [
     HealthService,
@@ -71,6 +87,17 @@ import { HealthFormsService } from './health-forms.service';
     HealthMetricsService,
     MeasurementDevicesService,
     HealthFormsService,
+    HealthAgendaService,
+
+    HealthDayService,
+
+    HealthTodayService,
+    HealthVisitPrepService,
+    HealthCalendarService,
+    HealthSettingsService,
+    MedicationDosesService,
+    HealthFilesService,
+    HealthProblemsService,
   ],
   exports: [
     HealthService,
@@ -93,6 +120,12 @@ import { HealthFormsService } from './health-forms.service';
     HealthRemindersService,
     HealthMetricsService,
     HealthFormsService,
+    HealthAgendaService,
+    HealthSettingsService,
+    MedicationDosesService,
+    HealthDayService,
+    HealthTodayService,
+    HealthVisitPrepService,
   ],
 })
 export class HealthModule {}

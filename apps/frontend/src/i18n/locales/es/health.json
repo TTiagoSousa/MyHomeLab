@@ -498,10 +498,10 @@
       "effort": "Esfuerzo"
     },
     "effort": {
-      "easy": "Suave (<120)",
-      "moderate": "Moderado (120–139)",
-      "hard": "Intenso (140–159)",
-      "peak": "Máximo (≥160)"
+      "easy": "Suave",
+      "moderate": "Moderado",
+      "hard": "Intenso",
+      "peak": "Máximo"
     },
     "metrics": {
       "byType": "Entrenamientos por tipo",
@@ -525,7 +525,7 @@
       "totalTime": "Tiempo de entrenamiento",
       "avgTime": "{{duration}} por entrenamiento",
       "intense": "Tiempo intenso",
-      "intenseSub": "por encima de 140 lpm",
+      "intenseSub": "por encima de {{bpm}} lpm",
       "longest": "Entrenamiento más largo",
       "peakHeart": "Frecuencia más alta",
       "totalDistance": "Distancia en entrenamiento"
@@ -646,7 +646,31 @@
       "statVolume": "Volumen levantado",
       "statVolumeSub": "series × repeticiones × peso",
       "statRecords": "Récords"
-    }
+    },
+    "effortRange": {
+      "easy": "Suave (<{{moderate}})",
+      "moderate": "Moderado ({{moderate}}–{{moderateEnd}})",
+      "hard": "Intenso ({{hard}}–{{hardEnd}})",
+      "peak": "Máximo (≥{{peak}})"
+    },
+    "zonesHint": "Zonas según una FC máxima de {{max}} lpm ({{how}}). Cámbiala en el Perfil.",
+    "zonesHow": {
+      "estimated": "estimada por la edad",
+      "set": "indicada en el perfil"
+    },
+    "lastWorkout_one": "Último entrenamiento el {{day}}, hace {{count}} día.",
+    "lastWorkout_other": "Último entrenamiento el {{day}}, hace {{count}} días.",
+    "lastWorkoutToday": "Último entrenamiento hoy.",
+    "hidden": {
+      "badge": "Oculto",
+      "hide": "Ocultar",
+      "show": "Mostrar",
+      "notice": "Este entrenamiento está oculto: no cuenta en las medias.",
+      "hiddenDone": "Entrenamiento oculto: ya no cuenta en las medias.",
+      "shownDone": "El entrenamiento vuelve a contar en las medias."
+    },
+    "shortNotCounted": "Con menos de 2 minutos, este entrenamiento no cuenta en las medias.",
+    "sparseHeart": "Solo {{count}} lecturas de pulso en este entrenamiento: fuera del modo entrenamiento el reloj mide cada pocos minutos, así que la media y las calorías son aproximadas."
   },
   "steps": {
     "title": "Pasos",
@@ -841,6 +865,14 @@
     "vitals": {
       "title": "Mediciones",
       "text": "Tensión arterial, glucemia y temperatura, con el historial."
+    },
+    "medical": {
+      "title": "Médico",
+      "text": "Consultas, pruebas con imágenes, cartilla de vacunación, enfermedades y visión."
+    },
+    "settings": {
+      "title": "Ajustes",
+      "text": "Recordatorios, horas de silencio, agenda y calendario."
     }
   },
   "labs": {
@@ -1199,7 +1231,8 @@
     "noMatchTitle": "Nada con estos filtros",
     "noMatchText": "Cambia el período, el tipo o la búsqueda.",
     "contextTitle": "Ese día y el anterior",
-    "contextEmpty": "Sin registros del día ni notas ese día ni el anterior — registra tu día para cruzar."
+    "contextEmpty": "Sin registros del día ni notas ese día ni el anterior — registra tu día para cruzar.",
+    "condition": "Vincular a un problema"
   },
   "personal": {
     "title": "Perfil",
@@ -1222,7 +1255,10 @@
     "emergencyContact": "Contacto de emergencia",
     "emergencyPlaceholder": "Ej: Nombre · 612 345 678",
     "notes": "Notas",
-    "heightInvalid": "La altura debe estar entre 50 y 250 cm."
+    "heightInvalid": "La altura debe estar entre 50 y 250 cm.",
+    "maxHeartRate": "FC máxima (lpm)",
+    "maxHeartRateHint": "Vacío = estimada por la edad ({{value}} lpm). Define las zonas de los entrenamientos.",
+    "maxHeartRateInvalid": "La FC máxima debe estar entre 120 y 230."
   },
   "body": {
     "title": "Cuerpo",
@@ -1608,6 +1644,49 @@
       "gin_tonic": "Gin-tonic",
       "cocktail": "Cóctel",
       "liqueur": "Licor"
+    },
+    "limits": {
+      "title": "Límites propios",
+      "description": "Además de la cafeína al día y el alcohol a la semana: por producto (Expreso, Coca-Cola…) o con otro periodo. Te avisamos cuando te pasas.",
+      "add": "+ Nuevo límite",
+      "saved": "Límite guardado",
+      "on": "Sobre",
+      "max": "Máximo ({{unit}})",
+      "per": "Por",
+      "periods": {
+        "DAY": "día",
+        "WEEK": "semana",
+        "MONTH": "mes"
+      },
+      "every": {
+        "DAY": "hasta {{value}} al día",
+        "WEEK": "hasta {{value}} a la semana",
+        "MONTH": "hasta {{value}} al mes"
+      },
+      "targets": {
+        "CAFFEINE": "Cafeína",
+        "ALCOHOL": "Alcohol"
+      },
+      "units": {
+        "CAFFEINE": "mg",
+        "ALCOHOL": "bebidas",
+        "PRESET": "dosis",
+        "ITEM": "dosis"
+      },
+      "periodWord": {
+        "DAY": "hoy",
+        "WEEK": "esta semana",
+        "MONTH": "este mes"
+      },
+      "bar": {
+        "DAY": "{{label}} hoy: {{value}} de {{max}}",
+        "WEEK": "{{label}} esta semana: {{value}} de {{max}}",
+        "MONTH": "{{label}} este mes: {{value}} de {{max}}"
+      },
+      "over": "{{label}}: te pasaste {{value}} del límite.",
+      "history_one": "Te pasaste de un límite {{count}} vez en los últimos 30 días.",
+      "history_other": "Te pasaste de los límites {{count}} veces en los últimos 30 días.",
+      "warning": "⚠️ {{label}}: {{value}} {{unit}} {{period}}, por encima del límite de {{max}}."
     }
   },
   "wellbeing": {
@@ -1779,19 +1858,12 @@
       "noHeart": "Aún no hay pulso importado para esa hora. Cuando importes los datos del reloj, abre el entrenamiento y usa \"obtener datos\".",
       "calories": "Las calorías se han estimado a partir del pulso, la edad, el sexo y el peso.",
       "noCalories": "Las calorías no se han estimado (se quedaron las que indicaste, o falta la edad, el sexo o el peso en el perfil).",
-      "close": "Cerrar"
+      "close": "Cerrar",
+      "linked": "Lo he unido al entrenamiento del reloj a la misma hora: la sesión cuenta una sola vez. Para separarlo, abre la sesión y quítalo."
     },
     "openGymHint": "Los entrenamientos de gimnasio (ejercicios y series) vienen de openGym. Aquí solo se registra un entrenamiento simple, sin el reloj."
   },
   "conditions": {
-    "allergiesTitle": "Alergias conocidas",
-    "allergiesDescription": "Cada alergia con su estado, la gravedad, lo que provoca y cómo se trata.",
-    "conditionsTitle": "Enfermedades crónicas",
-    "conditionsDescription": "Cada enfermedad con su estado (activa, en tratamiento, controlada o tratada), desde cuándo y el tratamiento.",
-    "addAllergy": "Añadir alergia",
-    "addCondition": "Añadir enfermedad",
-    "emptyAllergies": "Aún no hay alergias.",
-    "emptyConditions": "Aún no hay enfermedades.",
     "edit": "Editar",
     "remove": "Borrar",
     "confirmRemove": "Confirmar",
@@ -1810,7 +1882,8 @@
     },
     "kinds": {
       "ALLERGY": "alergia",
-      "CONDITION": "enfermedad"
+      "CONDITION": "enfermedad",
+      "INJURY": "lesión"
     },
     "since": "desde {{date}}",
     "resolvedOn": "tratada el {{date}}",
@@ -1819,13 +1892,9 @@
     "medications": "Medicamentos",
     "stoppedMedication": "ya no lo toma",
     "modal": {
-      "addAllergyTitle": "Nueva alergia",
-      "addConditionTitle": "Nueva enfermedad crónica",
       "editTitle": "Editar {{name}}",
       "subtitle": "Se queda en tu perfil; en Medicación puedes indicar que un medicamento es para ella.",
       "name": "Nombre",
-      "allergyPlaceholder": "P. ej.: penicilina, ácaros, marisco",
-      "conditionPlaceholder": "P. ej.: asma, hipertensión",
       "status": "Estado",
       "severity": "Gravedad",
       "noSeverity": "Sin indicar",
@@ -1834,14 +1903,47 @@
       "reaction": "Lo que provoca",
       "reactionPlaceholder": "P. ej.: picor, hinchazón, falta de aire",
       "treatment": "Tratamiento",
-      "treatmentPlaceholder": "P. ej.: inhalador diario, revisión cada 6 meses",
-      "allergyTreatmentPlaceholder": "P. ej.: antihistamínico en las crisis, vacunas",
       "notes": "Notas",
       "datesInvalid": "La fecha en que quedó tratada es anterior a la de inicio.",
       "save": "Guardar",
-      "saving": "Guardando…"
+      "saving": "Guardando…",
+      "addTitles": {
+        "ALLERGY": "Nueva alergia",
+        "CONDITION": "Nueva enfermedad crónica",
+        "INJURY": "Nueva lesión"
+      },
+      "namePlaceholders": {
+        "ALLERGY": "P. ej.: penicilina, ácaros, marisco",
+        "CONDITION": "P. ej.: asma, hipertensión",
+        "INJURY": "P. ej.: esguince de tobillo, tendinitis en el hombro"
+      },
+      "treatmentPlaceholders": {
+        "ALLERGY": "P. ej.: antihistamínico en las crisis, vacunas",
+        "CONDITION": "P. ej.: inhalador diario, revisión cada 6 meses",
+        "INJURY": "P. ej.: hielo y reposo, fisioterapia 2 veces por semana"
+      }
     },
-    "pageTitle": "Enfermedades y alergias"
+    "pageTitle": "Enfermedades y alergias",
+    "cards": {
+      "ALLERGY": {
+        "title": "Alergias conocidas",
+        "description": "Cada alergia con su estado, la gravedad, lo que provoca y cómo se trata.",
+        "add": "Añadir alergia",
+        "empty": "Aún no hay alergias."
+      },
+      "CONDITION": {
+        "title": "Enfermedades crónicas",
+        "description": "Cada enfermedad con su estado (activa, en tratamiento, controlada o tratada), desde cuándo y el tratamiento.",
+        "add": "Añadir enfermedad",
+        "empty": "Aún no hay enfermedades."
+      },
+      "INJURY": {
+        "title": "Lesiones",
+        "description": "Esguinces, fracturas, tendinitis… con el estado, desde cuándo y el tratamiento.",
+        "add": "Añadir lesión",
+        "empty": "Aún no hay lesiones."
+      }
+    }
   },
   "sessions": {
     "roles": {
@@ -2032,5 +2134,679 @@
     "order": "Orden de los campos",
     "moveUp": "Subir",
     "moveDown": "Bajar"
+  },
+  "dataStatus": {
+    "staleTitle": "Datos del reloj desactualizados",
+    "until_one": "{{name}} hasta el {{day}} (hace {{count}} día)",
+    "until_other": "{{name}} hasta el {{day}} (hace {{count}} días)",
+    "import": "Importar exportación nueva",
+    "openGymError": "openGym no se ha sincronizado"
+  },
+  "doses": {
+    "asNeeded": "Cuando lo necesito",
+    "asNeededMax": "Cuando lo necesito · hasta {{count}} al día",
+    "everyDays_one": "todos los días",
+    "everyDays_other": "cada {{count}} días",
+    "overLimit": "Has superado el máximo de tomas diarias de este medicamento.",
+    "restocked": "Stock actualizado.",
+    "takenAt": "Tomado a las {{time}}",
+    "states": {
+      "TAKEN": "Tomado",
+      "SKIPPED": "Saltado",
+      "MISSED": "Olvidado",
+      "DUE": "Ahora",
+      "PENDING": "Por tomar"
+    },
+    "take": "Tomado",
+    "skip": "Saltar",
+    "undo": "Deshacer",
+    "progress": "{{done}} de {{count}} tomas hechas hoy.",
+    "noneScheduled": "No hay tomas programadas para hoy.",
+    "lowStock_one": "{{name}}: el stock da para 1 día.",
+    "lowStock_other": "{{name}}: el stock da para {{count}} días.",
+    "asNeededTitle": "Cuando lo necesito",
+    "sos": "SOS",
+    "takenToday_one": "1 toma hoy",
+    "takenToday_other": "{{count}} tomas hoy",
+    "takenTodayMax": "{{count}} de {{max}} hoy",
+    "lastAt": "la última a las {{time}}",
+    "atLimit": "Ya has llegado al máximo de hoy",
+    "takeNow": "Tomé una ahora",
+    "adherence": "Tomas hechas en los últimos 7 días:",
+    "stockUnknown": "Stock: sin contar",
+    "stockUnits": "Stock: {{count}} unidades",
+    "stockDays_one": "Stock: {{units}} unidades · da para 1 día",
+    "stockDays_other": "Stock: {{units}} unidades · da para {{count}} días",
+    "restock": "Compré más",
+    "restockPlaceholder": "Unidades",
+    "restockUnits": "Unidades compradas",
+    "restockAdd": "Sumar",
+    "modal": {
+      "mode": "Cómo se toma",
+      "scheduled": "A horas fijas",
+      "asNeeded": "Cuando lo necesito",
+      "maxPerDay": "Máximo al día",
+      "maxPerDayHint": "Avisa si registras más tomas que esto en un mismo día.",
+      "weekdays": "Días de la semana",
+      "weekdaysHint": "Sin ninguno elegido, es todos los días.",
+      "everyDays": "Cada cuántos días",
+      "everyDaysHint": "1 = todos los días; 2 = un día sí y otro no (desde la fecha de inicio).",
+      "reminders": "Avisar en el móvil a la hora de cada toma",
+      "stock": "Stock",
+      "stockHint": "Opcional. Cada toma hecha se descuenta del stock y avisamos cuando se esté acabando.",
+      "stockUnits": "Unidades en casa",
+      "unitsPerDose": "Unidades por toma",
+      "stockAlertDays": "Avisar con (días)"
+    }
+  },
+  "settings": {
+    "title": "Ajustes",
+    "saved": "Ajustes de Salud guardados.",
+    "save": "Guardar ajustes",
+    "calendarTitle": "Calendario",
+    "calendarDescription": "Las citas, las revisiones y las vacunas pendientes aparecen en un calendario de MyHomeLab. Va en un solo sentido: lo que cambies en el evento lo repone Salud.",
+    "calendar": "Poner en el calendario",
+    "noCalendar": "No poner en el calendario",
+    "newCalendar": "{{name}} (crear)",
+    "calendarReminders": "Recordar antes de la cita:",
+    "daysBefore_one": "1 día antes",
+    "daysBefore_other": "{{count}} días antes",
+    "hoursBefore_one": "1 hora antes",
+    "hoursBefore_other": "{{count}} horas antes",
+    "minutesBefore_one": "1 minuto antes",
+    "minutesBefore_other": "{{count}} minutos antes",
+    "remindersTitle": "Avisos",
+    "remindersDescription": "Lo que te avisa en el móvil y en el sitio. Desactiva lo que no quieras recibir.",
+    "kinds": {
+      "DOSE": "Tomas de medicamentos",
+      "APPOINTMENT": "Citas",
+      "FOLLOW_UP": "Volver al médico",
+      "VACCINE": "Vacunas",
+      "LENS": "Lentillas",
+      "STOCK": "Stock bajo"
+    },
+    "kindsHint": {
+      "DOSE": "A la hora de cada toma, con Tomado, Posponer y Saltar.",
+      "APPOINTMENT": "La víspera a las 20:00 y 2 horas antes.",
+      "FOLLOW_UP": "El día en que deberías pedir la próxima cita, a las 9:00.",
+      "VACCINE": "14 días antes del refuerzo y el mismo día.",
+      "LENS": "La víspera y el día de cambiarlas.",
+      "STOCK": "Por la mañana, cuando un medicamento se esté acabando."
+    },
+    "quietTitle": "Horas de silencio",
+    "quietDescription": "En este intervalo no hay avisos: pasan al final. Las tomas de medicamentos suenan siempre.",
+    "quietStart": "Desde",
+    "quietEnd": "Hasta",
+    "quietInvalid": "Indica las dos horas o deja las dos en blanco.",
+    "waterTitle": "Meta de agua",
+    "waterDescription": "En blanco, se calcula con tu último peso (~33 ml por kg), o 2 l sin peso.",
+    "waterGoal": "Meta diaria (ml)",
+    "waterAuto": "Automática",
+    "waterInvalid": "La meta debe estar entre 250 y 8000 ml.",
+    "goalsTitle": "Metas",
+    "goalsDescription": "Jarvis las usa para decirte cómo vas. En blanco = sin meta.",
+    "goalNone": "Sin meta",
+    "goalsInvalid": "Hay una meta fuera de los límites.",
+    "goals": {
+      "steps": "Pasos al día",
+      "sleepMin": "Horas de sueño",
+      "exerciseMinWeek": "Minutos de ejercicio por semana",
+      "workoutsWeek": "Entrenos por semana",
+      "weightKg": "Peso objetivo (kg)",
+      "kcal": "kcal al día",
+      "proteinG": "Proteína al día (g)"
+    }
+  },
+  "medical": {
+    "title": "Médico",
+    "saved": "Guardado.",
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "edit": "Editar",
+    "remove": "Borrar",
+    "confirmRemove": "Confirmar",
+    "errors": {
+      "HEALTH_VACCINE_DATES": "El próximo refuerzo tiene que ser posterior a la fecha de la vacuna.",
+      "HEALTH_ILLNESS_DATES": "La fecha de fin no puede ser anterior al inicio."
+    },
+    "tabs": {
+      "appointments": "Citas",
+      "vaccines": "Vacunas",
+      "exams": "Pruebas",
+      "illnesses": "Enfermedades",
+      "vision": "Visión"
+    },
+    "specialties": {
+      "GENERAL": "Medicina general",
+      "DENTIST": "Dentista",
+      "EYES": "Oftalmología",
+      "DERMATOLOGY": "Dermatología",
+      "CARDIOLOGY": "Cardiología",
+      "ORTHOPEDICS": "Traumatología",
+      "PHYSIOTHERAPY": "Fisioterapia",
+      "PSYCHOLOGY": "Psicología",
+      "OTHER": "Otra"
+    },
+    "examKinds": {
+      "XRAY": "Radiografía",
+      "ULTRASOUND": "Ecografía",
+      "CT": "TAC",
+      "MRI": "Resonancia",
+      "ECG": "ECG",
+      "ENDOSCOPY": "Endoscopia",
+      "OTHER": "Otra"
+    },
+    "fields": {
+      "date": "Fecha",
+      "time": "Hora",
+      "specialty": "Especialidad",
+      "doctor": "Médico",
+      "place": "Lugar",
+      "reason": "Motivo",
+      "saidNotes": "Lo que te dijeron",
+      "followUp": "Volver antes del",
+      "vaccine": "Vacuna",
+      "dose": "Dosis",
+      "nextDue": "Próximo refuerzo",
+      "notes": "Notas",
+      "examKind": "Tipo de prueba",
+      "examTitle": "Prueba",
+      "bodyPart": "Zona del cuerpo",
+      "summary": "Resumen en palabras sencillas",
+      "findings": "Informe",
+      "illness": "Enfermedad",
+      "startDate": "Inicio",
+      "endDate": "Fin",
+      "symptoms": "Síntomas",
+      "medication": "Medicación"
+    },
+    "quick": {
+      "months_one": "+{{count}} mes",
+      "months_other": "+{{count}} meses",
+      "years_one": "+{{count}} año",
+      "years_other": "+{{count}} años",
+      "none": "Sin fecha"
+    },
+    "relative": {
+      "today": "hoy",
+      "in_one": "dentro de {{count}} día",
+      "in_other": "dentro de {{count}} días",
+      "ago_one": "hace {{count}} día",
+      "ago_other": "hace {{count}} días"
+    },
+    "upcoming": {
+      "title": "Lo que viene",
+      "telegram": "Citas, revisiones pendientes, refuerzos de vacunas y cambio de lentillas. Si tienes el bot de Telegram vinculado, los recordatorios también te llegan allí a las 9h y a las 20h.",
+      "empty": "Nada previsto para los próximos 60 días.",
+      "overdue": "Atrasado · {{when}}",
+      "appointment": "{{name}}",
+      "followUp": "Pedir cita de {{name}} — volver antes del {{date}}",
+      "vaccine": "Refuerzo de {{name}}",
+      "lens": "Cambiar las lentillas",
+      "kinds": {
+        "APPOINTMENT": "Cita",
+        "FOLLOW_UP": "Pedir cita",
+        "VACCINE": "Vacuna",
+        "LENS": "Lentillas",
+        "EXAM": "Prueba"
+      },
+      "exam": "Prueba: {{name}}"
+    },
+    "appointments": {
+      "title": "Citas",
+      "description": "Las programadas y las que ya tuviste, con lo que dijo el médico. Para el dentista o revisiones, pon una fecha en «Volver antes del» y el recordatorio aparece en «Lo que viene».",
+      "add": "Nueva cita",
+      "addTitle": "Nueva cita",
+      "editTitle": "Editar cita",
+      "formDescription": "Programa una cita futura o registra una que ya pasó.",
+      "scheduled_one": "Programada ({{count}})",
+      "scheduled_other": "Programadas ({{count}})",
+      "past_one": "Pasada ({{count}})",
+      "past_other": "Pasadas ({{count}})",
+      "empty": "Aún no hay citas.",
+      "doctorPlaceholder": "Dra. Ana García",
+      "placePlaceholder": "Centro de salud, hospital…",
+      "reasonPlaceholder": "Revisión anual, dolor de rodilla…",
+      "notesPlaceholder": "Diagnóstico, consejos, pruebas pedidas…",
+      "followUpHint": "Si tienes que volver (p. ej., dentista cada 6 meses), elige la fecha y recibirás el recordatorio.",
+      "duration": "Duración (min)"
+    },
+    "vaccines": {
+      "title": "Vacunas",
+      "description": "Tu cartilla: las dosis puestas y las próximas, con la fecha recomendada.",
+      "editTitle": "Editar vacuna",
+      "empty": "Aún no hay vacunas registradas.",
+      "namePlaceholder": "Elige o escribe",
+      "dosePlaceholder": "1.ª dosis, refuerzo…",
+      "common": {
+        "tetanus": "Tétanos/Difteria",
+        "flu": "Gripe",
+        "covid": "COVID-19",
+        "hepatitisA": "Hepatitis A",
+        "hepatitisB": "Hepatitis B",
+        "hpv": "VPH",
+        "measles": "Sarampión (triple vírica)",
+        "pneumococcal": "Neumocócica",
+        "yellowFever": "Fiebre amarilla"
+      },
+      "formDescription": "Cada registro es una dosis. Una dosis planificada te avisa cuando se acerca la fecha recomendada.",
+      "addTitles": {
+        "TAKEN": "Registrar dosis puesta",
+        "PLANNED": "Planificar la próxima dosis",
+        "SKIPPED": "Registrar dosis no puesta"
+      },
+      "statusLabel": "Estado de la dosis",
+      "statuses": {
+        "TAKEN": "Puesta",
+        "PLANNED": "Planificada",
+        "SKIPPED": "No puesta"
+      },
+      "takenOn": "Puesta el",
+      "skippedOn": "Decidido el",
+      "dueDate": "Fecha recomendada",
+      "dueSource": "Recomendado por",
+      "dueSources": {
+        "BOOKLET": "Cartilla",
+        "DOCTOR": "Médico",
+        "NURSE": "Enfermero",
+        "NATIONAL_PLAN": "Calendario nacional de vacunación",
+        "OTHER": "Otro"
+      },
+      "placePlaceholder": "Centro de salud, farmacia…",
+      "lot": "Lote",
+      "administeredBy": "Administrada por",
+      "site": "Lugar de la inyección",
+      "sites": {
+        "LEFT_ARM": "Brazo izquierdo",
+        "RIGHT_ARM": "Brazo derecho",
+        "LEFT_LEG": "Pierna izquierda",
+        "RIGHT_LEG": "Pierna derecha",
+        "ORAL": "Oral",
+        "OTHER": "Otro"
+      },
+      "reaction": "Reacción",
+      "reactionPlaceholder": "Fiebre, dolor en el brazo… o nada",
+      "nextDue": "Próxima dosis recomendada",
+      "nextDueHint": "Si pones una fecha, queda planificada la próxima dosis de esta vacuna.",
+      "photoHint": "Después de guardar, abre la dosis para añadir la foto del comprobante.",
+      "removeDose": "Borrar esta dosis",
+      "took": "Me la puse",
+      "skip": "No me la pondré",
+      "addTaken": "Dosis puesta",
+      "addPlanned": "Planificar dosis",
+      "overdue_one": "Atrasada ({{count}})",
+      "overdue_other": "Atrasadas ({{count}})",
+      "next_one": "Próxima ({{count}})",
+      "next_other": "Próximas ({{count}})",
+      "history": "Historial por vacuna",
+      "print": {
+        "action": "Imprimir cartilla",
+        "title": "Cartilla de vacunación",
+        "printedOn": "Impreso el {{date}}",
+        "columns": {
+          "vaccine": "Vacuna",
+          "status": "Estado",
+          "date": "Puesta el",
+          "dueDate": "Recomendada",
+          "dose": "Dosis",
+          "lot": "Lote",
+          "place": "Lugar"
+        }
+      }
+    },
+    "exams": {
+      "title": "Pruebas",
+      "description": "Radiografías, ecografías, TAC, resonancias… Sube el PDF y Claude lee el informe y te lo explica en palabras sencillas.",
+      "readPdf": "Leer PDF con Claude",
+      "addManual": "Añadir a mano",
+      "reading": {
+        "title": "Leyendo el informe…",
+        "text": "Claude está leyendo el PDF. Tarda entre 10 y 30 segundos; después lo revisas todo antes de guardar."
+      },
+      "addTitle": "Nueva prueba",
+      "editTitle": "Editar prueba",
+      "reviewTitle": "Revisar la prueba",
+      "reviewHint": "Comprueba lo que leyó Claude antes de guardar. El PDF queda adjunto a la prueba.",
+      "empty": "Aún no hay pruebas.",
+      "titlePlaceholder": "Ecografía abdominal",
+      "bodyPartPlaceholder": "Rodilla derecha, abdomen…",
+      "summaryPlaceholder": "Qué quiere decir el informe, sin tecnicismos.",
+      "findingsPlaceholder": "El texto del informe.",
+      "attachPdf": "Adjuntar PDF",
+      "replacePdf": "Cambiar PDF",
+      "hasPdf": "PDF adjunto",
+      "noPdf": "Sin PDF",
+      "openPdf": "Abrir PDF",
+      "showFindings": "Ver informe",
+      "statusLabel": "Estado de la prueba",
+      "statuses": {
+        "REQUESTED": "Pedido",
+        "SCHEDULED": "Programado",
+        "DONE": "Hecho"
+      },
+      "scheduledDay": "Día programado",
+      "bodyArea": "Zona del cuerpo",
+      "requestedBy": "Pedido por",
+      "requestedByPlaceholder": "Médico que lo pidió",
+      "requestedByValue": "Pedido por {{name}}",
+      "imagesHint": "Después de guardar, añade las imágenes (rayos X, ecografía, fotos del informe) desde la lista de pruebas."
+    },
+    "illnesses": {
+      "title": "Enfermedades",
+      "description": "Gripes, infecciones y similares: cuánto duraron, los síntomas y lo que tomaste.",
+      "add": "Nueva enfermedad",
+      "addTitle": "Nueva enfermedad",
+      "editTitle": "Editar enfermedad",
+      "formDescription": "Registra un episodio, aunque todavía siga.",
+      "empty": "Aún no hay enfermedades registradas.",
+      "namePlaceholder": "Gripe, amigdalitis…",
+      "symptomsPlaceholder": "Fiebre, dolor de garganta…",
+      "medicationPlaceholder": "Paracetamol 1 g cada 8 horas…",
+      "endHint": "Deja el fin vacío mientras sigas enfermo.",
+      "duration_one": "{{count}} día",
+      "duration_other": "{{count}} días",
+      "ongoing_one": "En curso · {{count}} día",
+      "ongoing_other": "En curso · {{count}} días"
+    },
+    "vision": {
+      "title": "Graduaciones",
+      "description": "Las recetas de gafas y lentillas, de la más reciente a la más antigua.",
+      "add": "Nueva graduación",
+      "addTitle": "Nueva graduación",
+      "editTitle": "Editar graduación",
+      "formDescription": "Copia los valores de la receta. Usa el signo en la esfera y el cilindro (p. ej., -1.25).",
+      "empty": "Aún no hay graduaciones.",
+      "invalidNumber": "Hay un valor que no es un número.",
+      "kinds": {
+        "GLASSES": "Gafas",
+        "CONTACTS": "Lentillas"
+      },
+      "eyes": {
+        "right": "Ojo derecho (OD)",
+        "left": "Ojo izquierdo (OI)"
+      },
+      "fields": {
+        "sphere": "Esfera",
+        "cylinder": "Cilindro",
+        "axis": "Eje (°)",
+        "addition": "Adición",
+        "pupillary": "Distancia pupilar (mm)"
+      },
+      "placeholders": {
+        "sphere": "-1.25",
+        "cylinder": "-0.50",
+        "axis": "180",
+        "addition": "+1.00",
+        "pupillary": "62"
+      },
+      "columns": {
+        "kind": "Tipo",
+        "right": "OD",
+        "left": "OI",
+        "extra": "Adición · DP"
+      },
+      "additionShort": "Adición {{value}}",
+      "pupillaryShort": "DP {{value}} mm"
+    },
+    "lenses": {
+      "title": "Lentillas",
+      "description": "Cuándo empezaste con las lentillas actuales y cuándo tienes que cambiarlas.",
+      "add": "Nuevo ciclo",
+      "addTitle": "Nuevo ciclo de lentillas",
+      "editTitle": "Editar ciclo",
+      "empty": "Aún no hay lentillas registradas.",
+      "startDate": "Empecé a usarlas",
+      "replaceDays": "Cambiar cada (días)",
+      "brand": "Marca",
+      "brandPlaceholder": "Acuvue Oasys…",
+      "cycle_one": "{{count}} día",
+      "cycle_other": "{{count}} días",
+      "cycleLabel": "Ciclo",
+      "replaceOn": "Cambiar el",
+      "daysLeft": "Días que faltan",
+      "today": "Toca cambiar hoy",
+      "overdue_one": "{{count}} día de retraso",
+      "overdue_other": "{{count}} días de retraso",
+      "replacedToday": "Las cambié hoy",
+      "history": "Historial"
+    },
+    "links": {
+      "none": "Ninguno",
+      "condition": "Problema",
+      "conditionOf": "Forma parte de un problema",
+      "appointment": "Pedido en la consulta",
+      "illness": "Episodio de enfermedad"
+    },
+    "prep": {
+      "open": "Preparar",
+      "title": "Preparar la consulta",
+      "description": "Qué llevar al médico: quejas del diario, medicación, pruebas y análisis desde la última consulta.",
+      "loading": "Reuniendo…",
+      "sincePrevious": "Desde la última consulta de esta especialidad ({{date}}).",
+      "sinceDefault": "Sin consulta anterior de esta especialidad: desde {{date}} (6 meses).",
+      "lastTime": "Lo que se dijo la última vez",
+      "complaints": "Quejas",
+      "complaintStats_one": "1 vez ({{last}})",
+      "complaintStats_other": "{{count}} veces, del {{first}} al {{last}}",
+      "maxIntensity": "máx. {{value}}/10",
+      "triggers": "causas: {{list}}",
+      "noComplaints": "Nada registrado en el diario en este período.",
+      "medications": "Medicación actual",
+      "asNeeded": "si es necesario",
+      "noMedications": "Sin medicación activa.",
+      "exams": "Pruebas",
+      "labs": "Análisis con valores fuera de rango",
+      "illnesses": "Enfermedades en el período",
+      "ongoing": "aún en curso",
+      "questions": "Preguntas para hacer",
+      "questionsHint": "Escríbelas en la copia impresa o pide a Jarvis que prepare la lista.",
+      "close": "Cerrar",
+      "print": "Imprimir"
+    }
+  },
+  "problem": {
+    "open": "Ver todo",
+    "title": "Problema",
+    "noDates": "Sin fechas registradas.",
+    "intensityTitle": "Intensidad a lo largo del tiempo",
+    "intensityDescription": "De las entradas del diario vinculadas a este problema (0 a 10).",
+    "intensity": "Intensidad",
+    "diary_one": "Diario ({{count}})",
+    "diary_other": "Diario ({{count}})",
+    "diaryEmpty": "Vincula entradas del diario a este problema para ver su evolución.",
+    "appointments_one": "Consultas ({{count}})",
+    "appointments_other": "Consultas ({{count}})",
+    "appointmentsEmpty": "Ninguna consulta vinculada.",
+    "medications_one": "Medicación ({{count}})",
+    "medications_other": "Medicación ({{count}})",
+    "medicationsEmpty": "Ningún medicamento vinculado.",
+    "taking": "Tomando",
+    "stopped": "Parado",
+    "illnesses_one": "Episodios ({{count}})",
+    "illnesses_other": "Episodios ({{count}})",
+    "illnessesEmpty": "Ningún episodio de enfermedad vinculado.",
+    "until": "hasta {{date}}",
+    "exams_one": "Pruebas ({{count}})",
+    "exams_other": "Pruebas ({{count}})",
+    "examsDescription": "Pruebas vinculadas a este problema, con sus imágenes.",
+    "examsEmpty": "Ninguna prueba vinculada. Vincúlalas desde el formulario de la prueba.",
+    "files": "Fotos y documentos",
+    "filesDescription": "Fotos de la lesión, informes y otros archivos de este problema."
+  },
+  "files": {
+    "add": "Añadir imágenes o PDF",
+    "uploading": "Subiendo…",
+    "uploaded_one": "Archivo guardado.",
+    "uploaded_other": "{{count}} archivos guardados.",
+    "hint": "JPG, PNG, WEBP, HEIC o PDF, hasta 25 MB cada uno.",
+    "caption": "Leyenda",
+    "captionPlaceholder": "Leyenda…",
+    "pick": "Comparar",
+    "compare": "Ver lado a lado",
+    "remove": "Borrar",
+    "confirmRemove": "Confirmar",
+    "zoomIn": "Acercar",
+    "zoomOut": "Alejar",
+    "rotate": "Girar",
+    "close": "Cerrar",
+    "count_one": "{{count}} archivo",
+    "count_other": "{{count}} archivos"
+  },
+  "day": {
+    "title": "Día",
+    "today": "Hoy",
+    "previous": "Día anterior",
+    "next": "Día siguiente",
+    "backToToday": "Volver a hoy",
+    "diarySaved": "Guardado en el diario.",
+    "summary": {
+      "water": "Agua",
+      "waterValue": "{{ml}} de {{goal}} ml",
+      "sleep": "Sueño",
+      "steps": "Pasos",
+      "doses": "Tomas",
+      "dosesValue": "{{done}} de {{count}}",
+      "workout": "Entreno",
+      "kcal": "kcal comidas / gastadas",
+      "intakes": "Cafeína · alcohol"
+    },
+    "quick": {
+      "label": "Registro rápido",
+      "water": "+ {{ml}} ml de agua",
+      "waterAdded": "+{{ml}} ml de agua.",
+      "diary": "Dolor, síntoma o nota",
+      "coffee": "Café o bebida",
+      "meal": "Comida",
+      "mood": "Ánimo",
+      "weight": "Peso"
+    },
+    "timeline": {
+      "title": "Línea de tiempo",
+      "description": "Todo lo que registraste o grabó el reloj este día, por hora.",
+      "empty": "Nada registrado este día. Usa el registro rápido de arriba.",
+      "noTime": "sin hora"
+    },
+    "items": {
+      "sleep": "Sueño",
+      "nap": "Siesta",
+      "wokeAt": "despertó a las {{time}}",
+      "weight": "Pesaje",
+      "fat": "{{value}}% grasa",
+      "water": "Agua",
+      "waterGroup_one": "{{ml}} ml · 1 registro ({{times}})",
+      "waterGroup_other": "{{ml}} ml · {{count}} registros ({{times}})",
+      "minutes_one": "{{count}} min",
+      "minutes_other": "{{count}} min",
+      "fastStart": "Inicio del ayuno",
+      "fastEnd": "Fin del ayuno",
+      "fastTarget_one": "objetivo {{count}} h",
+      "fastTarget_other": "objetivo {{count}} h",
+      "fastDone_one": "{{count}} h de {{target}} h",
+      "fastDone_other": "{{count}} h de {{target}} h",
+      "appointment": "Consulta: {{name}}",
+      "vaccine": "Vacuna: {{name}}"
+    },
+    "note": {
+      "title": "Cómo fue el día",
+      "placeholder": "Una nota para todo el día…",
+      "save": "Guardar nota",
+      "saved": "Nota del día guardada.",
+      "mood": "Ánimo {{mood}}/5 · energía {{energy}}/5 · motivación {{motivation}}/5",
+      "addMood": "Registrar el ánimo"
+    },
+    "habits": {
+      "title": "Hábitos",
+      "progress": "{{done}} de {{count}}",
+      "empty": "Aún sin hábitos. Añade uno para marcarlo cada día.",
+      "placeholder": "Nuevo hábito (p. ej.: estirar)",
+      "add": "Añadir"
+    },
+    "month": {
+      "previous": "Mes anterior",
+      "next": "Mes siguiente",
+      "dayLabel_one": "Día {{day}}, 1 tipo registrado",
+      "dayLabel_other": "Día {{day}}, {{count}} tipos registrados"
+    },
+    "kinds": {
+      "SLEEP": "Sueño",
+      "WATER": "Agua",
+      "MEAL": "Comidas",
+      "INTAKE": "Consumos",
+      "WORKOUT": "Entreno",
+      "MOOD": "Ánimo",
+      "DIARY": "Diario",
+      "WEIGHT": "Peso",
+      "VITAL": "Mediciones"
+    }
+  },
+  "today": {
+    "readiness": {
+      "title": "Preparación",
+      "GOOD": "Buen día para entrenar",
+      "EASY": "Con calma",
+      "REST": "Día de descanso",
+      "none": "Sin datos de hoy",
+      "noneHint": "Necesita el sueño de anoche y al menos 5 noches antes para comparar.",
+      "usual": "normal {{value}}"
+    },
+    "signals": {
+      "SLEEP": "Sueño",
+      "HRV": "VFC",
+      "RESTING_HR": "Reposo"
+    },
+    "todo": {
+      "title_one": "Falta hoy (1)",
+      "title_other": "Falta hoy ({{count}})",
+      "done": "Nada pendiente. ¡Bien!",
+      "dose": "Tomar {{name}} ({{time}})",
+      "doseMissed": "{{name}} de las {{time}} sin registrar",
+      "water": "Beber {{ml}} ml más de agua",
+      "mood": "Registrar el ánimo de hoy",
+      "stock_one": "{{name}}: stock para 1 día",
+      "stock_other": "{{name}}: stock para {{count}} días"
+    },
+    "next": {
+      "title": "Próximamente",
+      "empty": "Nada programado en los próximos 60 días."
+    },
+    "lastWorkout": "Último entreno: {{name}}, {{when}} ({{minutes}} min)",
+    "goals": {
+      "title": "Metas",
+      "edit": "Cambiar metas",
+      "hint": "Define metas de pasos, sueño, ejercicio y comida en los Ajustes de Salud.",
+      "waterMl": "Agua hoy (ml)",
+      "steps": "Pasos hoy",
+      "sleepMin": "Sueño de anoche",
+      "exerciseMinWeek": "Ejercicio en 7 días (min)",
+      "workoutsWeek": "Entrenos en 7 días",
+      "kcal": "kcal comidas hoy",
+      "proteinG": "Proteína hoy (g)",
+      "weightKg": "Peso",
+      "weightValue": "{{value}} · meta {{goal}}",
+      "intensityMinWeek": "Minutos de intensidad en 7 días (OMS)"
+    },
+    "streaks": {
+      "water": "{{count}} días seguidos con la meta de agua",
+      "mood": "{{count}} días seguidos registrando el ánimo"
+    },
+    "form": {
+      "title": "Forma",
+      "BUILD": "Puedes subir la carga",
+      "KEEP": "Carga en su punto",
+      "REST": "Subiste mucho de golpe: descansa",
+      "detail": "{{acute}} min en los últimos 7 días · media {{chronic}} min por semana (28 días)",
+      "none": "Necesita al menos 1 h de entreno por semana en las últimas 4 semanas."
+    },
+    "correlations": {
+      "title": "Lo que parece influir",
+      "CAFFEINE_SLEEP": "Días con 200 mg de cafeína o más → sueño de esa noche",
+      "ALCOHOL_SLEEP": "Días con alcohol → sueño de esa noche",
+      "ALCOHOL_RESTING_HR": "Días con alcohol → reposo del día siguiente",
+      "WORKOUT_MOOD": "Días con 20+ min de entreno → ánimo",
+      "SHORT_SLEEP_PAIN": "Noches con menos de 6 h 30 → dolor del día",
+      "values": "con: {{with}} ({{withDays}} días) · sin: {{without}} ({{withoutDays}} días)",
+      "caveat": "Comparaciones simples de los últimos 100 días: pueden ser casualidad.",
+      "none": "Aún sin datos suficientes (necesita al menos 4 días con y 4 sin cada factor)."
+    }
   }
 }

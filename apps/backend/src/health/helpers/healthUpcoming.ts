@@ -1,7 +1,8 @@
 import { addDays } from './addDays';
 import { localToday } from './localToday';
 
-export type UpcomingKind = 'APPOINTMENT' | 'FOLLOW_UP' | 'VACCINE' | 'LENS';
+export type UpcomingKind =
+  'APPOINTMENT' | 'FOLLOW_UP' | 'VACCINE' | 'LENS' | 'EXAM';
 
 export interface UpcomingItem {
   kind: UpcomingKind;
@@ -20,8 +21,21 @@ export interface UpcomingSources {
     doctor: string | null;
     followUpDate: Date | null;
   }[];
-  vaccines: { id: string; name: string; nextDueDate: Date | null }[];
+  /** As doses marcadas (PLANNED) com a data recomendada. */
+  vaccines: {
+    id: string;
+    name: string;
+    status: string;
+    dueDate: Date | null;
+  }[];
   lenses: { id: string; startDate: Date; replaceDays: number }[];
+  /** Os exames marcados (SCHEDULED). */
+  exams?: {
+    id: string;
+    title: string;
+    status: string;
+    scheduledAt: Date | null;
+  }[];
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -79,13 +93,27 @@ export function healthUpcoming(
       });
   }
   for (const vaccine of sources.vaccines) {
-    if (vaccine.nextDueDate)
+    if (vaccine.status === 'PLANNED' && vaccine.dueDate)
       add({
         kind: 'VACCINE',
         id: vaccine.id,
-        date: iso(vaccine.nextDueDate),
+        date: iso(vaccine.dueDate),
         at: null,
         title: vaccine.name,
+      });
+  }
+  for (const exam of sources.exams ?? []) {
+    if (
+      exam.status === 'SCHEDULED' &&
+      exam.scheduledAt &&
+      exam.scheduledAt >= now
+    )
+      add({
+        kind: 'EXAM',
+        id: exam.id,
+        date: localToday(exam.scheduledAt),
+        at: exam.scheduledAt,
+        title: exam.title,
       });
   }
   const lens = [...sources.lenses].sort(

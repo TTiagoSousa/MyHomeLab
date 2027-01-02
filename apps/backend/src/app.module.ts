@@ -27,6 +27,7 @@ import { ServiceMonitorModule } from './service-monitor/service-monitor.module';
 import { DiskHealthModule } from './disk-health/disk-health.module';
 import { EmailRuleProposalModule } from './email-rule-proposal/email-rule-proposal.module';
 import { HealthModule } from './health/health.module';
+import { ActivityModule } from './activity/activity.module';
 import { CronJobModule } from './cron-job/cron-job.module';
 import { DocsModule } from './docs/docs.module';
 import { TodoModule } from './todo/todo.module';
@@ -72,6 +73,7 @@ import { McpServerModule } from './mcp-server/mcp-server.module';
     DiskHealthModule,
     EmailRuleProposalModule,
     HealthModule,
+    ActivityModule,
     CronJobModule,
     DocsModule,
     TodoModule,

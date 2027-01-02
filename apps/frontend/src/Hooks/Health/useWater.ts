@@ -3,7 +3,7 @@ import { End_Points } from "../../Service/endPoints";
 import http from "../../Service/httpService";
 import { useAlert } from "../../Contexts/Alert_Context";
 import i18n from "../../i18n";
-import type { WaterAverages, WaterDay } from "./healthTypes";
+import type { WaterAverages, WaterDay, WaterGoal } from "./healthTypes";
 
 export interface WaterPayload {
   ml: number;
@@ -19,6 +19,7 @@ const errorMessage = (error: any): string => {
 export const useWater = (days: number) => {
   const [averages, setAverages] = useState<WaterAverages | null>(null);
   const [waterDays, setWaterDays] = useState<WaterDay[]>([]);
+  const [goal, setGoal] = useState<WaterGoal | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,6 +31,7 @@ export const useWater = (days: number) => {
       const response = await http.get(End_Points.Health_Water_Endpoint(), { params: { days }, withCredentials: true });
       setAverages(response.data.averages);
       setWaterDays(response.data.days);
+      setGoal(response.data.goal ?? null);
     } catch (error: any) {
       setError(errorMessage(error));
     } finally {
@@ -62,5 +64,5 @@ export const useWater = (days: number) => {
     }
   };
 
-  return { averages, waterDays, loading, saving, error, addWater, removeWater };
+  return { averages, waterDays, goal, loading, saving, error, addWater, removeWater };
 };

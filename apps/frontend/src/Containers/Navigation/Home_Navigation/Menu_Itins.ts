@@ -124,6 +124,14 @@ export const menuItems: MenuItem[] = [
     path: '/MyHomeLab/Health'
   },
   {
+    id: 'activities',
+    labelKey: 'menu.activities',
+    hintKey: 'hints.activities',
+    group: 'personal',
+    icon: Icon.Target,
+    path: '/MyHomeLab/Activities'
+  },
+  {
     id: 'settings',
     labelKey: 'menu.settings',
     hintKey: 'hints.settings',

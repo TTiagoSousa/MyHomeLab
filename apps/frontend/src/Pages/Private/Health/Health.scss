@@ -49,9 +49,45 @@
     }
   }
 
+  .Health_Data_Status{
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px;
+    border: 1px solid color-mix(in srgb, var(--health-amber) 45%, transparent);
+    border-left: 3px solid var(--health-amber);
+    border-radius: var(--ctrl-radius);
+    background: color-mix(in srgb, var(--health-amber) 8%, transparent);
+
+    .Health_Data_Status_Row{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+
+      @media (max-width: 600px){
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+
+    .Health_Data_Status_Title{
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    p{
+      margin: 4px 0 0;
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: var(--text-soft);
+    }
+  }
+
   .Health_Records{
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 12px;
 
     @media (max-width: 1300px){ grid-template-columns: repeat(2, minmax(0, 1fr)); }

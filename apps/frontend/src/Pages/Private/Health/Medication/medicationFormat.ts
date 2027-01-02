@@ -18,14 +18,31 @@ export const formatDose = (t: Translate, medication: Pick<Medication, 'doseAmoun
   return `${medication.doseAmount} ${medication.doseUnit ? t(`medication.units.${medication.doseUnit}`) : ''}`.trim();
 };
 
-export const formatFrequency = (t: Translate, medication: Pick<Medication, 'times' | 'timesPerDay'>) => {
+export const formatFrequency = (
+  t: Translate,
+  medication: Pick<Medication, 'times' | 'timesPerDay'> & Partial<Pick<Medication, 'asNeeded' | 'maxPerDay' | 'weekdays' | 'everyDays'>>,
+) => {
+  if (medication.asNeeded) {
+    return medication.maxPerDay ? t('doses.asNeededMax', { count: medication.maxPerDay }) : t('doses.asNeeded');
+  }
   const perDay = medication.times.length || medication.timesPerDay;
   if (!perDay) return '—';
   const count = t('medication.perDay', { count: perDay });
-  return medication.times.length ? `${count} · ${medication.times.join(', ')}` : count;
+  const parts = [medication.times.length ? `${count} · ${medication.times.join(', ')}` : count];
+  if (medication.weekdays?.length) {
+    const names = weekdayNames();
+    parts.push(medication.weekdays.map((day) => names[day]).join(', '));
+  }
+  if (medication.everyDays && medication.everyDays > 1) parts.push(t('doses.everyDays', { count: medication.everyDays }));
+  return parts.join(' · ');
 };
 
 export const todayInput = () => dateInput(new Date());
+
+export const weekdayNames = () =>
+  Array.from({ length: 7 }, (_, day) =>
+    new Date(Date.UTC(2027, 0, 3 + day)).toLocaleDateString(dateLocale(), { weekday: 'short', timeZone: 'UTC' }),
+  );
 
 export const isStillTaking = (medication: Pick<Medication, 'endDate'>) =>
   !medication.endDate || medication.endDate >= todayInput();
@@ -75,5 +92,13 @@ export const toPayload = (medication: Medication, changes: Partial<MedicationPay
   endDate: medication.endDate,
   notes: medication.notes,
   conditionId: medication.condition?.id ?? null,
+  weekdays: medication.weekdays,
+  everyDays: medication.everyDays,
+  asNeeded: medication.asNeeded,
+  maxPerDay: medication.maxPerDay,
+  reminders: medication.reminders,
+  unitsPerDose: medication.unitsPerDose,
+  stockUnits: medication.stockUnits,
+  stockAlertDays: medication.stockAlertDays,
   ...changes,
 });

@@ -3,6 +3,7 @@ import {
   IsArray,
   IsDateString,
   IsIn,
+  IsBoolean,
   IsInt,
   IsISO8601,
   IsNumber,
@@ -100,6 +101,13 @@ export class SaveHealthProfileDto {
   @MaxLength(120)
   fullName?: string | null;
 
+  /** A FC máxima (de um teste ou do relógio); null = estimar pela idade. */
+  @IsOptional()
+  @IsInt()
+  @Min(120)
+  @Max(230)
+  maxHeartRate?: number | null;
+
   @IsOptional()
   @IsDateString()
   birthDate?: string | null;
@@ -191,9 +199,59 @@ export class SaveMedicationDto {
   @IsOptional()
   @IsUUID()
   conditionId?: string | null;
+
+  /** Dias da semana (0 = domingo); vazio = todos. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(7)
+  @IsInt({ each: true })
+  @Min(0, { each: true })
+  @Max(6, { each: true })
+  weekdays?: number[];
+
+  /** De quantos em quantos dias (1 = todos, 2 = dia sim dia não). */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(31)
+  everyDays?: number;
+
+  /** SOS: sem horas, toma-se quando é preciso. */
+  @IsOptional()
+  @IsBoolean()
+  asNeeded?: boolean;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(24)
+  maxPerDay?: number | null;
+
+  @IsOptional()
+  @IsBoolean()
+  reminders?: boolean;
+
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  @Max(1000)
+  unitsPerDose?: number;
+
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100000)
+  stockUnits?: number | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(90)
+  stockAlertDays?: number;
 }
 
-export const CONDITION_KINDS = ['ALLERGY', 'CONDITION'] as const;
+/** Alergia, doença (crónica ou não) ou lesão (entorse, fratura…). */
+export const CONDITION_KINDS = ['ALLERGY', 'CONDITION', 'INJURY'] as const;
 
 /** Ativa (sem tratamento), em tratamento, controlada ou tratada (resolvida). */
 export const CONDITION_STATUSES = [
@@ -280,4 +338,9 @@ export class SaveDiaryEntryDto {
   @IsString()
   @MaxLength(4000)
   text?: string | null;
+
+  /** O problema (alergia, doença ou lesão do perfil) a que pertence. */
+  @IsOptional()
+  @IsUUID()
+  conditionId?: string | null;
 }

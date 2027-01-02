@@ -30,6 +30,7 @@ import { ExerciseService } from './exercise.service';
 import { StepsService } from './steps.service';
 import { SaveManualWorkoutDto } from './dto/save-manual-workout.dto';
 import { SetWorkoutPartsDto } from './dto/set-workout-parts.dto';
+import { SetWorkoutHiddenDto } from './dto/set-workout-hidden.dto';
 import { WeightService } from './weight.service';
 import { WaterService } from './water.service';
 import { SaveWeightDto } from './dto/save-weight.dto';
@@ -268,6 +269,15 @@ export class HealthController {
     @Req() req: AuthedRequest,
   ) {
     return this.exercise.setParts(req.user.id, id, dto);
+  }
+
+  @Put('exercise/workouts/:id/hidden')
+  setWorkoutHidden(
+    @Param('id') id: string,
+    @Body() dto: SetWorkoutHiddenDto,
+    @Req() req: AuthedRequest,
+  ) {
+    return this.exercise.setHidden(req.user.id, id, dto.hidden);
   }
 
   @Delete('exercise/workouts/:id/parent')

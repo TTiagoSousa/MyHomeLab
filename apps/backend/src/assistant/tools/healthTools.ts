@@ -17,6 +17,13 @@ import { IntakesService } from 'src/health/intakes.service';
 import { localMinute } from 'src/health/helpers/timeZone';
 import { COMPOSITION_FIELDS } from 'src/health/helpers/healthMetrics';
 import { JOURNAL_METRICS, journalMetric } from './healthJournalTools';
+import { HealthTodayService } from 'src/health/health-today.service';
+
+import { HealthDayService } from 'src/health/health-day.service';
+
+import { MedicationDosesService } from 'src/health/medication-doses.service';
+import { HealthVisitPrepService } from 'src/health/health-visit-prep.service';
+import { ActivityService } from 'src/activity/activity.service';
 
 /** Os serviços de saúde que o agente de saúde usa, sempre com os dados do próprio utilizador. */
 export interface HealthServices {
@@ -36,6 +43,11 @@ export interface HealthServices {
   wellbeing: WellbeingService;
   medical: MedicalService;
   intakes: IntakesService;
+  today: HealthTodayService;
+  day: HealthDayService;
+  doses: MedicationDosesService;
+  visitPrep: HealthVisitPrepService;
+  activities: ActivityService;
 }
 
 export const HEALTH_METRICS = [

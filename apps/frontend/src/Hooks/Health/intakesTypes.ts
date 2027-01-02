@@ -47,6 +47,42 @@ export interface IntakeSettings {
   hiddenPresets: string[];
 }
 
+export type IntakeLimitTarget = 'CAFFEINE' | 'ALCOHOL' | 'PRESET' | 'ITEM';
+export type IntakeLimitPeriod = 'DAY' | 'WEEK' | 'MONTH';
+
+export interface IntakeLimit {
+  id: string;
+  base: boolean;
+  target: IntakeLimitTarget;
+  ref: string | null;
+  label: string;
+  max: number;
+  period: IntakeLimitPeriod;
+  start: string;
+  end: string;
+  value: number;
+  remaining: number;
+  over: boolean;
+  overCount: number;
+}
+
+export interface IntakeLimitPayload {
+  target: IntakeLimitTarget;
+  ref?: string | null;
+  label: string;
+  max: number;
+  period: IntakeLimitPeriod;
+}
+
+export interface IntakeLimitWarning {
+  id: string;
+  label: string;
+  target: IntakeLimitTarget;
+  period: IntakeLimitPeriod;
+  max: number;
+  value: number;
+}
+
 export interface IntakesData {
   entries: IntakeEntry[];
   days: IntakeDay[];
@@ -60,6 +96,7 @@ export interface IntakesData {
   };
   presets: IntakePreset[];
   items: IntakeItem[];
+  limits: IntakeLimit[];
   settings: IntakeSettings;
 }
 

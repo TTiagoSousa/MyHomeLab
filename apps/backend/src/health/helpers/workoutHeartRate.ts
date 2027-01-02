@@ -1,26 +1,17 @@
 import { HeartRateDay } from 'src/generated/prisma/client/client';
 import { offsetMinutes } from './timeZone';
+import { HeartZoneLimits, HeartZoneSeconds, heartZonesOf } from './heartZones';
 
 export interface WorkoutHeartRate {
   heartRate: [number, number][];
   avg: number;
   min: number;
   max: number;
-  zones: { easy: number; moderate: number; hard: number; peak: number };
+  zones: HeartZoneSeconds;
 }
-
-/** As mesmas zonas dos treinos da Huawei: abaixo de 120, até 139, até 159 e daí para cima. */
-const ZONE_LIMITS = { moderate: 120, hard: 140, peak: 160 };
 
 /** Entre duas leituras do dia conta-se no máximo isto (o relógio não mede sempre ao minuto). */
 const MAX_GAP_SECONDS = 300;
-
-const zoneOf = (bpm: number) => {
-  if (bpm >= ZONE_LIMITS.peak) return 'peak';
-  if (bpm >= ZONE_LIMITS.hard) return 'hard';
-  if (bpm >= ZONE_LIMITS.moderate) return 'moderate';
-  return 'easy';
-};
 
 /**
  * O batimento importado (pontos por minuto do dia local) que cai dentro de um
@@ -34,6 +25,7 @@ export function workoutHeartRate(
     durationSec: number;
   },
   days: Pick<HeartRateDay, 'day' | 'points'>[],
+  limits: HeartZoneLimits,
 ): WorkoutHeartRate | null {
   const localStart =
     workout.startAt.getTime() + offsetMinutes(workout.timeZone) * 60_000;
@@ -54,12 +46,12 @@ export function workoutHeartRate(
   heartRate.sort((a, b) => a[0] - b[0]);
 
   const values = heartRate.map((point) => point[1]);
-  const zones = { easy: 0, moderate: 0, hard: 0, peak: 0 };
-  for (let index = 0; index < heartRate.length; index++) {
-    const next = heartRate[index + 1]?.[0] ?? workout.durationSec;
-    const gap = Math.min(next - heartRate[index][0], MAX_GAP_SECONDS);
-    zones[zoneOf(heartRate[index][1])] += Math.max(gap, 0);
-  }
+  const zones = heartZonesOf(
+    heartRate,
+    limits,
+    MAX_GAP_SECONDS,
+    workout.durationSec,
+  )!;
   return {
     heartRate,
     avg: Math.round(values.reduce((a, b) => a + b, 0) / values.length),

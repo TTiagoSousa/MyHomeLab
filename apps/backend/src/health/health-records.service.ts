@@ -19,10 +19,13 @@ import {
   SaveMedicationDto,
 } from './dto/save-health-records.dto';
 import { localDay } from './helpers/timeZone';
+import { ownedLinks } from './helpers/ownedLinks';
 import { roundTo } from './helpers/readings';
 import { ageOn } from './helpers/ageOn';
 import { AVERAGE_TABS } from './helpers/healthMetrics';
 import { localToday } from './helpers/localToday';
+import { heartZoneLimits } from './helpers/heartZones';
+import { stockDaysLeft } from './helpers/medicationStock';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -67,6 +70,15 @@ const toMedicationView = (
     notes: medication.notes,
     active: isTaking(medication, localToday()),
     condition: medication.condition ?? null,
+    weekdays: medication.weekdays,
+    everyDays: medication.everyDays,
+    asNeeded: medication.asNeeded,
+    maxPerDay: medication.maxPerDay,
+    reminders: medication.reminders,
+    unitsPerDose: medication.unitsPerDose,
+    stockUnits: medication.stockUnits,
+    stockAlertDays: medication.stockAlertDays,
+    stockDaysLeft: stockDaysLeft(medication),
   };
 };
 
@@ -116,6 +128,7 @@ const toDiaryView = (entry: HealthDiaryEntry) => ({
   intensity: entry.intensity,
   trigger: entry.trigger,
   text: entry.text,
+  conditionId: entry.conditionId,
 });
 
 /** Os tipos que precisam de texto: a nota e o registo do dia. */
@@ -165,6 +178,11 @@ export class HealthRecordsService {
       emergencyContact: profile?.emergencyContact ?? null,
       notes: profile?.notes ?? null,
       averageTabs: profile?.averageTabs ?? [],
+      maxHeartRate: profile?.maxHeartRate ?? null,
+      heartZones: heartZoneLimits({
+        maxHeartRate: profile?.maxHeartRate ?? null,
+        age: birthDate ? ageOn(birthDate, localToday()) : null,
+      }),
       heightCm,
       weightKg,
       bmi:
@@ -178,6 +196,7 @@ export class HealthRecordsService {
   async saveProfile(userId: string, dto: SaveHealthProfileDto) {
     const data: Record<string, unknown> = {};
     if (dto.heightCm !== undefined) data.heightCm = dto.heightCm;
+    if (dto.maxHeartRate !== undefined) data.maxHeartRate = dto.maxHeartRate;
     if (dto.birthDate !== undefined) data.birthDate = dateOnly(dto.birthDate);
     if (dto.sex !== undefined) data.sex = dto.sex;
     if (dto.bloodType !== undefined) data.bloodType = dto.bloodType;
@@ -296,7 +315,15 @@ export class HealthRecordsService {
 
   async createDiaryEntry(userId: string, dto: SaveDiaryEntryDto) {
     const entry = await this.prisma.healthDiaryEntry.create({
-      data: { userId, ...this.diaryData(dto) },
+      data: {
+        userId,
+        ...this.diaryData(dto),
+        conditionId: (
+          await ownedLinks(this.prisma, userId, {
+            conditionId: dto.conditionId,
+          })
+        ).conditionId,
+      },
     });
     return toDiaryView(entry);
   }
@@ -305,7 +332,14 @@ export class HealthRecordsService {
     await this.findOwned('diary', userId, id);
     const entry = await this.prisma.healthDiaryEntry.update({
       where: { id },
-      data: this.diaryData(dto),
+      data: {
+        ...this.diaryData(dto),
+        conditionId: (
+          await ownedLinks(this.prisma, userId, {
+            conditionId: dto.conditionId,
+          })
+        ).conditionId,
+      },
     });
     return toDiaryView(entry);
   }
@@ -365,6 +399,18 @@ export class HealthRecordsService {
       endDate,
       notes: dto.notes?.trim() || null,
       conditionId: dto.conditionId ?? null,
+      ...(dto.weekdays !== undefined && {
+        weekdays: [...new Set(dto.weekdays)].sort(),
+      }),
+      ...(dto.everyDays !== undefined && { everyDays: dto.everyDays }),
+      ...(dto.asNeeded !== undefined && { asNeeded: dto.asNeeded }),
+      ...(dto.maxPerDay !== undefined && { maxPerDay: dto.maxPerDay }),
+      ...(dto.reminders !== undefined && { reminders: dto.reminders }),
+      ...(dto.unitsPerDose !== undefined && { unitsPerDose: dto.unitsPerDose }),
+      ...(dto.stockUnits !== undefined && { stockUnits: dto.stockUnits }),
+      ...(dto.stockAlertDays !== undefined && {
+        stockAlertDays: dto.stockAlertDays,
+      }),
     };
   }
 

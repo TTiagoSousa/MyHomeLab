@@ -6,6 +6,8 @@ import type { HealthProfile, HealthProfileFields, Sex } from '../../../../Hooks/
 import { dateInput } from '../Shared/healthFormat';
 
 const SEXES: Sex[] = ['MALE', 'FEMALE', 'OTHER'];
+
+const estimatedMaxHeart = (profile: HealthProfile) => (profile.age ? Math.round(208 - 0.7 * profile.age) : 190);
 const BLOOD_TYPES = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 
 interface Profile_Form_Card_Props {
@@ -21,13 +23,16 @@ const Profile_Form_Card = ({ profile, saving, onSave }: Profile_Form_Card_Props)
   const [sex, setSex] = useState(profile.sex ?? '');
   const [bloodType, setBloodType] = useState(profile.bloodType ?? '');
   const [height, setHeight] = useState(profile.heightCm != null ? String(profile.heightCm) : '');
+  const [maxHeart, setMaxHeart] = useState(profile.maxHeartRate != null ? String(profile.maxHeartRate) : '');
   const [emergencyContact, setEmergencyContact] = useState(profile.emergencyContact ?? '');
   const [notes, setNotes] = useState(profile.notes ?? '');
   const [error, setError] = useState('');
 
   const heightCm = Number(height.replace(',', '.'));
   const heightValid = height.trim() === '' || (heightCm >= 50 && heightCm <= 250);
-  const canSave = !saving && heightValid;
+  const maxHeartRate = Number(maxHeart);
+  const maxHeartValid = maxHeart.trim() === '' || (Number.isInteger(maxHeartRate) && maxHeartRate >= 120 && maxHeartRate <= 230);
+  const canSave = !saving && heightValid && maxHeartValid;
 
   const handleSave = async () => {
     if (!canSave) return;
@@ -37,6 +42,7 @@ const Profile_Form_Card = ({ profile, saving, onSave }: Profile_Form_Card_Props)
       sex: (sex || null) as Sex | null,
       bloodType: bloodType || null,
       heightCm: height.trim() ? Math.round(heightCm * 10) / 10 : null,
+      maxHeartRate: maxHeart.trim() ? maxHeartRate : null,
       emergencyContact: emergencyContact.trim() || null,
       notes: notes.trim() || null,
     });
@@ -90,6 +96,20 @@ const Profile_Form_Card = ({ profile, saving, onSave }: Profile_Form_Card_Props)
         <div className='Health_Form_Field'>
           <label htmlFor='profile-height'>{t('profile.height')}</label>
           <Global_Input id='profile-height' value={height} placeholder='178' onChange={(e) => setHeight(e.target.value)} />
+        </div>
+        <div className='Health_Form_Field'>
+          <label htmlFor='profile-max-heart'>{t('personal.maxHeartRate')}</label>
+          <Global_Input
+            id='profile-max-heart'
+            value={maxHeart}
+            placeholder={String(profile.heartZones.maxHeartRate)}
+            onChange={(e) => setMaxHeart(e.target.value.replace(/\D/g, ''))}
+          />
+          <small className='Health_Form_Hint'>
+            {maxHeartValid
+              ? t('personal.maxHeartRateHint', { value: estimatedMaxHeart(profile) })
+              : t('personal.maxHeartRateInvalid')}
+          </small>
         </div>
         <div className='Health_Form_Field wide'>
           <label htmlFor='profile-emergency'>{t('personal.emergencyContact')}</label>

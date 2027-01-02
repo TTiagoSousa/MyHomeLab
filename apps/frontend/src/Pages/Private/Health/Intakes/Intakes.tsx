@@ -15,7 +15,7 @@ import { weekDrinks } from './intakesFormat';
 const Intakes = () => {
   const { t } = useTranslation('health');
   const [days, setDays] = useState(30);
-  const { data, loading, saving, error, saveEntry, removeEntry, saveItem, removeItem, saveSettings } = useIntakes(days);
+  const { data, loading, saving, error, saveEntry, removeEntry, saveItem, removeItem, saveSettings, saveLimit, removeLimit } = useIntakes(days);
   const now = new Date();
   const todayKey = dateInput(now);
   const today = data?.days.find((day) => day.day === todayKey) ?? null;
@@ -30,7 +30,7 @@ const Intakes = () => {
 
       {data && (
         <>
-          <Intakes_Today_Card today={today} weekDrinks={weekDrinks(data.days, now)} settings={data.settings} />
+          <Intakes_Today_Card today={today} weekDrinks={weekDrinks(data.days, now)} settings={data.settings} limits={data.limits ?? []} />
           <Intakes_Quick_Card data={data} saving={saving} onSave={saveEntry} />
           {data.entries.length > 0 && <Intakes_Stats_Card data={data} days={days} />}
           <Intakes_History_Card
@@ -47,6 +47,8 @@ const Intakes = () => {
             onSaveSettings={saveSettings}
             onSaveItem={saveItem}
             onRemoveItem={(id) => void removeItem(id)}
+            onSaveLimit={saveLimit}
+            onRemoveLimit={(id) => void removeLimit(id)}
           />
         </>
       )}

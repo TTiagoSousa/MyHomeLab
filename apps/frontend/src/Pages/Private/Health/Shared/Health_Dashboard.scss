@@ -506,6 +506,7 @@
 
   .Health_Form.profile{
     grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: start;
 
     .wide{ grid-column: span 2; }
 
@@ -721,11 +722,18 @@
     gap: 5px;
     min-width: 0;
 
-    .Global_Input{ height: 38px; }
+    .Global_Input,
+    .Dropdown_Field{ height: 38px; }
 
     label{
       font-size: 12px;
       font-weight: 700;
+    }
+
+    .Health_Form_Hint{
+      font-size: 11.5px;
+      line-height: 1.35;
+      color: var(--text-soft);
     }
   }
 

@@ -179,6 +179,7 @@
     "mail": "Email",
     "shortcuts": "Atalhos",
     "today": "Hoje",
+    "health": "Saúde",
     "calendar": "Calendário",
     "todos": "Tarefas"
   },
@@ -485,5 +486,58 @@
   "widget": {
     "jarvis": "Jarvis",
     "empty": "Sem atalhos. Toca para abrir a app."
+  },
+  "health": {
+    "channel": "Saúde: tomas e consultas",
+    "doseAt": "Toma das {{time}}",
+    "appointmentSoon": "Consulta às {{time}}",
+    "examSoon": "Exame às {{time}}",
+    "take": "Tomei",
+    "snooze": "Adiar {{count}} min",
+    "skip": "Saltar"
+  },
+  "healthDay": {
+    "today": "Hoje",
+    "previous": "Dia anterior",
+    "next": "Dia seguinte",
+    "backToToday": "Voltar a hoje",
+    "timeline": "O dia",
+    "empty": "Nada registado neste dia.",
+    "note": "Como foi o dia",
+    "addWater": "+{{ml}} ml",
+    "waterValue": "{{ml}} de {{goal}} ml",
+    "waterGroup_one": "{{ml}} ml · 1 registo",
+    "waterGroup_other": "{{ml}} ml · {{count}} registos",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "summary": {
+      "sleep": "Sono",
+      "steps": "Passos",
+      "doses": "Tomas",
+      "workout": "Treino"
+    },
+    "states": {
+      "TAKEN": "Tomado",
+      "SKIPPED": "Saltado",
+      "MISSED": "Falhou",
+      "DUE": "Agora",
+      "PENDING": "Por tomar"
+    },
+    "kinds": {
+      "SLEEP": "Sono",
+      "WEIGHT": "Pesagem",
+      "DOSE": "Toma",
+      "INTAKE": "Consumo",
+      "WATER": "Água",
+      "MEAL": "Refeição",
+      "WORKOUT": "Treino",
+      "DIARY": "Diário",
+      "FAST_START": "Início do jejum",
+      "FAST_END": "Fim do jejum",
+      "VITAL": "Medição",
+      "APPOINTMENT": "Consulta",
+      "EXAM": "Exame",
+      "VACCINE": "Vacina"
+    }
   }
 }

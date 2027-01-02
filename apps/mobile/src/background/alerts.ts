@@ -5,6 +5,7 @@ import { androidRelease } from '../api/endpoints';
 import i18n from '../i18n';
 import { appVersion, isNewer } from '../utils/version';
 import { prepareSession } from './session';
+import { scheduleHealthReminders } from './healthReminders';
 
 export const ALERTS_CHANNEL = 'alerts';
 
@@ -55,5 +56,5 @@ const checkRelease = async () => {
 
 export const checkAlerts = async () => {
   if (!(await prepareSession())) return;
-  await Promise.allSettled([checkNotifications(), checkRelease()]);
+  await Promise.allSettled([checkNotifications(), checkRelease(), scheduleHealthReminders()]);
 };

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { IntakeItemPayload, IntakeSettingsPayload, IntakesData } from '../../../../Hooks/Health/intakesTypes';
+import type { IntakeItemPayload, IntakeLimitPayload, IntakeSettingsPayload, IntakesData } from '../../../../Hooks/Health/intakesTypes';
+import Intakes_Custom_Limits from './Intakes_Custom_Limits';
 import Intakes_Items_Manager from './Intakes_Items_Manager';
 import Intakes_Limits_Form from './Intakes_Limits_Form';
 import Intakes_Presets_Visibility from './Intakes_Presets_Visibility';
@@ -11,9 +12,11 @@ interface Intakes_Settings_Card_Props {
   onSaveSettings: (payload: IntakeSettingsPayload) => Promise<string | null>;
   onSaveItem: (payload: IntakeItemPayload, id?: string) => Promise<string | null>;
   onRemoveItem: (id: string) => void;
+  onSaveLimit: (payload: IntakeLimitPayload, id?: string) => Promise<string | null>;
+  onRemoveLimit: (id: string) => void;
 }
 
-const Intakes_Settings_Card = ({ data, saving, onSaveSettings, onSaveItem, onRemoveItem }: Intakes_Settings_Card_Props) => {
+const Intakes_Settings_Card = ({ data, saving, onSaveSettings, onSaveItem, onRemoveItem, onSaveLimit, onRemoveLimit }: Intakes_Settings_Card_Props) => {
   const { t } = useTranslation('health');
   const [open, setOpen] = useState(false);
 
@@ -35,6 +38,12 @@ const Intakes_Settings_Card = ({ data, saving, onSaveSettings, onSaveItem, onRem
             <span className='Health_Section_Label'>{t('intakes.settings.limits')}</span>
             <Intakes_Limits_Form key={`${data.settings.caffeineLimitMg}-${data.settings.alcoholLimitWeek}`} settings={data.settings} saving={saving} onSave={onSaveSettings} />
             <p className='Intakes_Note'>{t('intakes.settings.note')}</p>
+          </div>
+
+          <div className='Intakes_Settings_Section'>
+            <span className='Health_Section_Label'>{t('intakes.limits.title')}</span>
+            <p className='Health_card_description'>{t('intakes.limits.description')}</p>
+            <Intakes_Custom_Limits data={data} saving={saving} onSave={onSaveLimit} onRemove={onRemoveLimit} />
           </div>
 
           <div className='Intakes_Settings_Section'>

@@ -18,9 +18,34 @@ import {
 } from 'class-validator';
 import { NotInFuture } from './notInFuture';
 
+export const VACCINE_STATUSES = ['PLANNED', 'TAKEN', 'SKIPPED'] as const;
+export const VACCINE_DUE_SOURCES = [
+  'BOOKLET',
+  'DOCTOR',
+  'NURSE',
+  'NATIONAL_PLAN',
+  'OTHER',
+] as const;
+export const VACCINE_SITES = [
+  'LEFT_ARM',
+  'RIGHT_ARM',
+  'LEFT_LEG',
+  'RIGHT_LEG',
+  'ORAL',
+  'OTHER',
+] as const;
+export const EXAM_STATUSES = ['REQUESTED', 'SCHEDULED', 'DONE'] as const;
+
 export const MEAL_TYPES = ['BREAKFAST', 'LUNCH', 'DINNER', 'SNACK'] as const;
 /** Os suplementos e vitaminas ficam na medicação. */
 export const INTAKE_KINDS = ['CAFFEINE', 'ALCOHOL'] as const;
+export const INTAKE_LIMIT_TARGETS = [
+  'CAFFEINE',
+  'ALCOHOL',
+  'PRESET',
+  'ITEM',
+] as const;
+export const INTAKE_LIMIT_PERIODS = ['DAY', 'WEEK', 'MONTH'] as const;
 export const PHOTO_POSES = ['FRONT', 'SIDE', 'BACK'] as const;
 export const VITAL_KINDS = [
   'BLOOD_PRESSURE',
@@ -208,6 +233,30 @@ export class SaveIntakeSettingsDto {
   @ArrayMaxSize(200)
   @IsString({ each: true })
   hiddenPresets?: string[];
+}
+
+/** Um limite próprio: cafeína (mg), álcool (bebidas padrão) ou doses de um predefinido/item, por dia, semana ou mês. */
+export class SaveIntakeLimitDto {
+  @IsIn([...INTAKE_LIMIT_TARGETS])
+  target!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  ref?: string | null;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(80)
+  label!: string;
+
+  @IsNumber({ maxDecimalPlaces: 1 })
+  @Min(0.5)
+  @Max(5000)
+  max!: number;
+
+  @IsIn([...INTAKE_LIMIT_PERIODS])
+  period!: string;
 }
 
 export class SaveBodyMeasurementDto {
@@ -400,16 +449,45 @@ export class SaveAppointmentDto extends TimedDto {
   @IsOptional()
   @IsDateString()
   followUpDate?: string | null;
+
+  /** Quanto dura (para o calendário); sem ela, 30 min. */
+  @IsOptional()
+  @IsInt()
+  @Min(5)
+  @Max(720)
+  durationMin?: number | null;
+
+  @IsOptional()
+  @IsUUID()
+  conditionId?: string | null;
 }
 
+/**
+ * Uma dose do boletim. TAKEN pede a data em que se tomou; PLANNED pede a data
+ * recomendada (dueDate). Numa dose tomada, nextDueDate cria logo a próxima
+ * como marcada.
+ */
 export class SaveVaccineDto {
   @IsString()
   @MinLength(1)
   @MaxLength(120)
   name!: string;
 
+  @IsOptional()
+  @IsIn([...VACCINE_STATUSES])
+  status?: (typeof VACCINE_STATUSES)[number];
+
+  @IsOptional()
   @IsDateString()
-  date!: string;
+  date?: string | null;
+
+  @IsOptional()
+  @IsDateString()
+  dueDate?: string | null;
+
+  @IsOptional()
+  @IsIn([...VACCINE_DUE_SOURCES])
+  dueSource?: string | null;
 
   @IsOptional()
   @IsString()
@@ -422,13 +500,69 @@ export class SaveVaccineDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
+  lot?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  place?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  administeredBy?: string | null;
+
+  @IsOptional()
+  @IsIn([...VACCINE_SITES])
+  site?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  reaction?: string | null;
+
+  @IsOptional()
+  @IsString()
   @MaxLength(1000)
   notes?: string | null;
 }
 
 export class SaveExamDto {
+  /** REQUESTED (pedido), SCHEDULED (marcado, com scheduledAt) ou DONE (feito, com date). */
+  @IsOptional()
+  @IsIn([...EXAM_STATUSES])
+  status?: (typeof EXAM_STATUSES)[number];
+
+  @IsOptional()
   @IsDateString()
-  date!: string;
+  date?: string | null;
+
+  @IsOptional()
+  @IsISO8601()
+  scheduledAt?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  bodyArea?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  requestedBy?: string | null;
+
+  @IsOptional()
+  @IsUUID()
+  appointmentId?: string | null;
+
+  @IsOptional()
+  @IsUUID()
+  conditionId?: string | null;
+
+  @IsOptional()
+  @IsUUID()
+  illnessId?: string | null;
 
   @IsIn([...EXAM_KINDS])
   kind!: string;
@@ -476,6 +610,10 @@ export class SaveIllnessDto {
   @IsString()
   @MaxLength(2000)
   medication?: string | null;
+
+  @IsOptional()
+  @IsUUID()
+  conditionId?: string | null;
 
   @IsOptional()
   @IsString()

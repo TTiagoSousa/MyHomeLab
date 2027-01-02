@@ -4,12 +4,23 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { IntakeEntry, IntakeItem } from 'src/generated/prisma/client/client';
+import {
+  IntakeEntry,
+  IntakeItem,
+  NotificationKind,
+} from 'src/generated/prisma/client/client';
+import { NotificationService } from 'src/notification/notification.service';
 import {
   SaveIntakeDto,
   SaveIntakeItemDto,
+  SaveIntakeLimitDto,
   SaveIntakeSettingsDto,
 } from './dto/save-health-logs.dto';
+import { intakeLimitAmount } from './helpers/intakeLimitAmount';
+import {
+  IntakeLimitLike,
+  intakeLimitStatus,
+} from './helpers/intakeLimitStatus';
 import { dayOf } from './helpers/dayOf';
 import { localDayDate } from './helpers/localDayDate';
 import { roundTo } from './helpers/readings';
@@ -68,6 +79,25 @@ const toItemView = (item: IntakeItem) => ({
   unit: item.unit,
 });
 
+interface LimitRow extends IntakeLimitLike {
+  id: string;
+  label: string;
+  base: boolean;
+}
+
+const LIMIT_UNIT: Record<string, string> = {
+  CAFFEINE: 'mg',
+  ALCOHOL: 'bebidas',
+};
+const LIMIT_PERIOD_WORD: Record<string, string> = {
+  DAY: 'hoje',
+  WEEK: 'esta semana',
+  MONTH: 'este mês',
+};
+
+/** Os dias de registos que chegam para o mês atual e os 30 dias de histórico. */
+const LIMIT_LOOKBACK_DAYS = 62;
+
 const times = (value: number | null, quantity: number, digits = 1) =>
   value == null ? null : roundTo(value * quantity, digits);
 
@@ -78,7 +108,10 @@ const times = (value: number | null, quantity: number, digits = 1) =>
  */
 @Injectable()
 export class IntakesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationService,
+  ) {}
 
   async intakes(userId: string, days: number) {
     // O período são os últimos `days` dias de calendário (hoje incluído), pelo dia local.
@@ -103,6 +136,8 @@ export class IntakesService {
         select: { day: true },
       }),
     ]);
+    const limitRows = await this.limitRows(userId, settings);
+    const limitEntries = await this.limitEntries(userId, today);
     const perDay = intakeDays(entries);
     const average = (values: number[]) =>
       values.length
@@ -145,6 +180,16 @@ export class IntakesService {
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       presets: INTAKE_PRESETS.map(({ aliases, ...preset }) => preset),
       items: items.map(toItemView),
+      limits: limitRows.map((limit) => ({
+        id: limit.id,
+        base: limit.base,
+        target: limit.target,
+        ref: limit.ref,
+        label: limit.label,
+        max: limit.max,
+        period: limit.period,
+        ...intakeLimitStatus(limit, limitEntries, today),
+      })),
       settings: {
         caffeineLimitMg: settings?.caffeineLimitMg ?? DEFAULT_CAFFEINE_LIMIT_MG,
         alcoholLimitWeek:
@@ -159,7 +204,7 @@ export class IntakesService {
     const entry = await this.prisma.intakeEntry.create({
       data: { userId, ...data },
     });
-    return toEntryView(entry);
+    return { ...toEntryView(entry), warnings: await this.warn(userId, entry) };
   }
 
   async update(userId: string, id: string, dto: SaveIntakeDto) {
@@ -168,7 +213,7 @@ export class IntakesService {
       where: { id },
       data: await this.entryData(userId, dto),
     });
-    return toEntryView(entry);
+    return { ...toEntryView(entry), warnings: await this.warn(userId, entry) };
   }
 
   async remove(userId: string, id: string) {
@@ -207,6 +252,159 @@ export class IntakesService {
     await this.findItem(userId, id);
     await this.prisma.intakeItem.delete({ where: { id } });
     return { deleted: true };
+  }
+
+  async saveLimit(userId: string, dto: SaveIntakeLimitDto, id?: string) {
+    const needsRef = dto.target === 'PRESET' || dto.target === 'ITEM';
+    if (needsRef && !dto.ref) {
+      throw new BadRequestException({
+        code: 'HEALTH_INTAKE_LIMIT_REF',
+        message: 'Escolhe o consumo a que o limite se aplica.',
+      });
+    }
+    if (dto.target === 'PRESET' && !INTAKE_PRESET_BY_ID.has(dto.ref ?? ''))
+      throw new BadRequestException({
+        code: 'HEALTH_INTAKE_PRESET',
+        message: 'Esse consumo predefinido não existe.',
+      });
+    if (dto.target === 'ITEM') await this.findItem(userId, dto.ref ?? '');
+    const data = {
+      target: dto.target,
+      ref: needsRef ? (dto.ref ?? null) : null,
+      label: dto.label.trim(),
+      max: dto.max,
+      period: dto.period,
+    };
+    if (id) {
+      await this.findLimit(userId, id);
+      return this.prisma.intakeLimit.update({ where: { id }, data });
+    }
+    const last = await this.prisma.intakeLimit.findFirst({
+      where: { userId },
+      orderBy: { position: 'desc' },
+      select: { position: true },
+    });
+    return this.prisma.intakeLimit.create({
+      data: { userId, position: (last?.position ?? 0) + 1, ...data },
+    });
+  }
+
+  async removeLimit(userId: string, id: string) {
+    await this.findLimit(userId, id);
+    await this.prisma.intakeLimit.delete({ where: { id } });
+    return { deleted: true };
+  }
+
+  /**
+   * Os limites: os dois principais das definições (cafeína por dia e álcool
+   * por semana, se forem maiores que zero) e os próprios.
+   */
+  private async limitRows(
+    userId: string,
+    settings?: {
+      caffeineLimitMg: number | null;
+      alcoholLimitWeek: number | null;
+    } | null,
+  ): Promise<LimitRow[]> {
+    const saved =
+      settings === undefined
+        ? await this.prisma.intakeSettings.findUnique({ where: { userId } })
+        : settings;
+    const caffeine = saved?.caffeineLimitMg ?? DEFAULT_CAFFEINE_LIMIT_MG;
+    const alcohol = saved?.alcoholLimitWeek ?? DEFAULT_ALCOHOL_LIMIT_WEEK;
+    const own = await this.prisma.intakeLimit.findMany({
+      where: { userId },
+      orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+    });
+    const base: LimitRow[] = [];
+    if (caffeine > 0)
+      base.push({
+        id: 'base-caffeine',
+        base: true,
+        target: 'CAFFEINE',
+        ref: null,
+        label: 'Cafeína',
+        max: caffeine,
+        period: 'DAY',
+      });
+    if (alcohol > 0)
+      base.push({
+        id: 'base-alcohol',
+        base: true,
+        target: 'ALCOHOL',
+        ref: null,
+        label: 'Álcool',
+        max: alcohol,
+        period: 'WEEK',
+      });
+    return [...base, ...own.map((limit) => ({ ...limit, base: false }))];
+  }
+
+  private limitEntries(userId: string, day: string) {
+    return this.prisma.intakeEntry.findMany({
+      where: {
+        userId,
+        day: {
+          gte: new Date(`${addDays(day, -LIMIT_LOOKBACK_DAYS)}T00:00:00Z`),
+          lte: new Date(`${addDays(day, 31)}T00:00:00Z`),
+        },
+      },
+      select: {
+        day: true,
+        presetId: true,
+        itemId: true,
+        quantity: true,
+        caffeineMg: true,
+        alcoholG: true,
+      },
+    });
+  }
+
+  /**
+   * Os limites que este registo passou (no período dele). Cada um abre também
+   * um aviso nas notificações (um por limite e período, para chegar à app).
+   */
+  private async warn(userId: string, entry: IntakeEntry) {
+    const day = dayOf(entry.day) ?? localToday();
+    const [limits, entries] = await Promise.all([
+      this.limitRows(userId),
+      this.limitEntries(userId, day),
+    ]);
+    const warnings = limits
+      .filter((limit) => intakeLimitAmount(limit, entry) > 0)
+      .map((limit) => ({
+        limit,
+        status: intakeLimitStatus(limit, entries, day),
+      }))
+      .filter(({ status }) => status.over)
+      .map(({ limit, status }) => ({
+        id: limit.id,
+        label: limit.label,
+        target: limit.target,
+        period: limit.period,
+        max: limit.max,
+        value: status.value,
+        start: status.start,
+      }));
+    for (const warning of warnings) {
+      const unit = LIMIT_UNIT[warning.target] ?? '';
+      await this.notifications.openUserSubject({
+        userId,
+        subject: `intake-limit:${warning.id}:${warning.start}`,
+        kind: NotificationKind.AGENT_NOTICE,
+        title: 'Limite passado',
+        message: `⚠️ ${warning.label}: ${warning.value}${unit ? ` ${unit}` : ''} ${LIMIT_PERIOD_WORD[warning.period] ?? ''}, acima do limite de ${warning.max}${unit ? ` ${unit}` : ''}.`,
+      });
+    }
+    return warnings;
+  }
+
+  private async findLimit(userId: string, id: string) {
+    const limit = await this.prisma.intakeLimit.findFirst({
+      where: { id, userId },
+      select: { id: true },
+    });
+    if (!limit) throw new NotFoundException('Limite não encontrado');
   }
 
   async saveSettings(userId: string, dto: SaveIntakeSettingsDto) {

@@ -16,7 +16,10 @@ export const useManualWorkout = () => {
       const response = id
         ? await http.put(End_Points.Health_Workout_By_Id_Endpoint(id), payload, { withCredentials: true })
         : await http.post(End_Points.Health_Workouts_Endpoint(), payload, { withCredentials: true });
-      return { error: null, sync: response.data?.sync ?? null };
+      return {
+        error: null,
+        sync: response.data?.sync ? { ...response.data.sync, linked: Boolean(response.data.linked) } : null,
+      };
     } catch (error) {
       return { error: healthErrorMessage(error), sync: null };
     } finally {

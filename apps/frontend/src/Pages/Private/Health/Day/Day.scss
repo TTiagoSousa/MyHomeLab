@@ -1,0 +1,373 @@
+@use '../../../../Styles/Mixins.scss' as Mixin;
+@use '../../../../Styles/Breakpoints.scss' as Breakpoint;
+
+.Day_Page{
+  .Day_Nav{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    > button:not(.Health_see_all){
+      @include Mixin.Ghost_Button;
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      font-size: 18px;
+    }
+
+    > span{
+      min-width: 110px;
+      font-size: 14px;
+      font-weight: 800;
+      text-align: center;
+      color: var(--card-global-header-title-color);
+    }
+  }
+
+  .Day_Summary{
+    display: grid;
+    grid-template-columns: minmax(220px, 1fr) 2fr;
+    gap: 18px;
+    align-items: center;
+
+    @media (max-width: Breakpoint.$compact){ grid-template-columns: 1fr; }
+  }
+
+  .Day_Water{
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .Day_Water_Head{
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--text-soft);
+  }
+
+  .Day_Tiles{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+
+    @media (max-width: 500px){ grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  .Day_Tile{
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px;
+    border: var(--card-border);
+    border-radius: var(--ctrl-radius);
+
+    span{
+      font-size: 11.5px;
+      color: var(--text-soft);
+    }
+
+    b{
+      font-size: 15px;
+      color: var(--card-global-header-title-color);
+    }
+  }
+
+  .Day_Quick{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+
+    button{
+      @include Mixin.Ghost_Button;
+      height: 34px;
+      padding: 0 14px;
+      font-size: 12.5px;
+
+      &.water{
+        border-color: #38bdf8;
+        color: #38bdf8;
+      }
+
+      &.active{
+        border-color: var(--accent);
+        color: var(--accent-bright);
+        background: var(--accent-soft);
+      }
+    }
+  }
+
+  .Day_Layout{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 16px;
+    align-items: start;
+
+    @media (max-width: 1100px){ grid-template-columns: 1fr; }
+  }
+
+  .Day_Side{
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .Day_Timeline{
+    ol{
+      display: flex;
+      flex-direction: column;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+  }
+
+  .Day_Row{
+    position: relative;
+    display: grid;
+    grid-template-columns: 52px 14px minmax(0, 1fr) auto;
+    align-items: start;
+    column-gap: 10px;
+    padding: 9px 0;
+    border-top: 1px solid var(--hud-line);
+
+    &:first-child{ border-top: 0; }
+
+    time{
+      padding-top: 1px;
+      font-size: 12.5px;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-soft);
+    }
+
+    &.state-missed .Day_State{ color: var(--danger-color); }
+    &.state-taken .Day_State{ color: #22c55e; }
+    &.state-due .Day_State{ color: #f59e0b; }
+  }
+
+  .Day_Dot{
+    width: 10px;
+    height: 10px;
+    margin-top: 4px;
+    border-radius: 50%;
+  }
+
+  .Day_Row_Body{
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .Day_Row_Title{
+    align-self: flex-start;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+    text-align: left;
+    color: var(--card-global-header-title-color);
+    cursor: pointer;
+
+    &:hover{ color: var(--accent-bright); }
+    &:focus-visible{ outline: 2px solid var(--accent); outline-offset: 2px; }
+  }
+
+  .Day_Row_Detail{
+    font-size: 12.5px;
+    color: var(--text-soft);
+    overflow-wrap: anywhere;
+  }
+
+  .Day_State{
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-soft);
+  }
+
+  .Day_Row_Actions{
+    grid-column: 3 / -1;
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+
+    button{
+      @include Mixin.Ghost_Button;
+      height: 28px;
+      padding: 0 12px;
+      font-size: 12px;
+
+      &.primary{
+        border-color: var(--accent);
+        color: var(--accent-bright);
+        background: var(--accent-soft);
+      }
+    }
+  }
+
+  .Day_Note{
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .Day_Mood{
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px;
+    border: var(--card-border);
+    border-radius: var(--ctrl-radius);
+    background: transparent;
+    font: inherit;
+    font-size: 12.5px;
+    text-align: left;
+    color: var(--text-main);
+    cursor: pointer;
+
+    small{ color: var(--text-soft); }
+    &:hover{ border-color: var(--accent); }
+  }
+
+  .Day_Habits{
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+
+    ul{
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    label{
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    input[type='checkbox']{
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+    }
+  }
+
+  .Day_Habits_Head{
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 12.5px;
+    color: var(--text-soft);
+  }
+
+  .Day_Habits_Add{
+    display: flex;
+    gap: 8px;
+
+    > :first-child{ flex: 1; }
+  }
+
+  .Day_Month{
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .Day_Month_Head{
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
+    .Health_card_title{ text-transform: capitalize; }
+
+    button{
+      @include Mixin.Ghost_Button;
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      font-size: 16px;
+    }
+  }
+
+  .Day_Month_Grid{
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .Day_Month_Weekday{
+    font-size: 11px;
+    text-align: center;
+    color: var(--text-faint);
+  }
+
+  .Day_Month_Day{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-height: 38px;
+    padding: 4px 0;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    font: inherit;
+    font-size: 12.5px;
+    color: var(--text-main);
+    cursor: pointer;
+
+    &:hover:not(:disabled){ border-color: var(--hud-line-strong); }
+    &:disabled{ color: var(--text-faint); cursor: default; }
+    &.today{ font-weight: 800; }
+
+    &.selected{
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent-bright);
+    }
+
+    &:focus-visible{ outline: 2px solid var(--accent); outline-offset: 1px; }
+  }
+
+  .Day_Month_Dots{
+    display: flex;
+    gap: 2px;
+    min-height: 5px;
+
+    i{
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+    }
+  }
+
+  .Day_Month_Legend{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    font-size: 11px;
+    color: var(--text-soft);
+
+    span{
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    i{
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+  }
+}

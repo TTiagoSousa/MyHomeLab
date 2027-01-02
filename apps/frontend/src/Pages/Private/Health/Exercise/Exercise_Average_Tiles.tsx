@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import '../Shared/Health_Dashboard.scss';
-import type { ExerciseAverages } from '../../../../Hooks/Health/healthTypes';
+import type { ExerciseAverages, HeartZoneLimits } from '../../../../Hooks/Health/healthTypes';
 import Health_Split_Bar from '../Shared/Health_Split_Bar';
 import Health_Stat from '../Shared/Health_Stat';
 import { formatDay, formatDistance, formatDuration, valueOrDash } from '../Shared/healthFormat';
@@ -9,9 +9,10 @@ import { SPORT_CLASSES, rankSports, typeName } from './exerciseFormat';
 interface Exercise_Average_Tiles_Props {
   averages: ExerciseAverages;
   detailed?: boolean;
+  zoneLimits?: HeartZoneLimits | null;
 }
 
-const Exercise_Average_Tiles = ({ averages, detailed = false }: Exercise_Average_Tiles_Props) => {
+const Exercise_Average_Tiles = ({ averages, detailed = false, zoneLimits }: Exercise_Average_Tiles_Props) => {
   const { t } = useTranslation('health');
   const sports = rankSports(averages.workoutsByType).map((code) => [code, averages.workoutsByType[code]] as const);
   const onDay = (day: string | null) => (day ? t('exercise.metrics.onDay', { date: formatDay(day, false) }) : undefined);
@@ -57,7 +58,7 @@ const Exercise_Average_Tiles = ({ averages, detailed = false }: Exercise_Average
           <Health_Stat
             label={t('exercise.metrics.intense')}
             value={formatDuration(averages.intenseMinutes)}
-            sub={t('exercise.metrics.intenseSub')}
+            sub={zoneLimits ? t('exercise.metrics.intenseSub', { bpm: zoneLimits.hard }) : undefined}
           />
           <Health_Stat
             label={t('exercise.metrics.longest')}

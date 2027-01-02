@@ -16,7 +16,8 @@
     "email": "Email",
     "today": "Hoje",
     "projects": "Projetos",
-    "workflows": "Workflows"
+    "workflows": "Workflows",
+    "activities": "Atividades"
   },
   "sidebar": {
     "theme": "Tema",
@@ -48,7 +49,8 @@
     "health": "Sono, atividade, refeições e saúde",
     "settings": "Língua, tema e preferências",
     "admin": "Utilizadores e versões do MyHomeLab",
-    "help": "Como ligar e usar cada parte"
+    "help": "Como ligar e usar cada parte",
+    "activities": "Piano, leitura, obrigações e o relógio"
   },
   "openHelp": "Abrir a ajuda",
   "intros": {

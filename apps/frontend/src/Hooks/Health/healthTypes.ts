@@ -108,7 +108,13 @@ export interface HeartDayDetail extends HeartDay {
   hrvPoints: [number, number][] | null;
 }
 
+export interface HealthImportStatus {
+  huawei: { key: string; lastDay: string }[];
+  openGym: { isActive: boolean; lastSuccessAt: string | null; lastError: string | null } | null;
+}
+
 export interface HealthSummary {
+  imports?: HealthImportStatus;
   metrics: Record<HealthMetric, MetricSummary | null>;
   sleep: {
     latestNight: SleepSessionDetail;
@@ -273,6 +279,11 @@ export interface HealthForm {
   name: string;
   fields: HealthFormField[];
   layout: HealthFormLayout;
+}
+
+export interface WaterGoal {
+  ml: number;
+  source: 'CHOSEN' | 'WEIGHT' | 'DEFAULT';
 }
 
 export interface WaterAverages {
@@ -584,6 +595,14 @@ export interface HeartZoneSeconds {
   peak: number;
 }
 
+export interface HeartZoneLimits {
+  maxHeartRate: number;
+  estimated: boolean;
+  moderate: number;
+  hard: number;
+  peak: number;
+}
+
 export interface Workout {
   id: string;
   source: string;
@@ -619,6 +638,7 @@ export interface Workout {
   exerciseCount?: number;
   parentId?: string | null;
   partRole?: WorkoutPartRole | null;
+  hidden?: boolean;
 }
 
 export type WorkoutPartRole = 'WARMUP' | 'COOLDOWN' | 'PART';
@@ -650,6 +670,7 @@ export interface WorkoutDetail extends Workout {
   parent: { id: string; typeId: string; startAt: string; day: string } | null;
   parts: Workout[];
   session: WorkoutSessionTotals | null;
+  zoneLimits: HeartZoneLimits;
 }
 
 export interface WorkoutSetLog {
@@ -712,6 +733,7 @@ export interface ManualWorkoutPayload extends WorkoutSession {
 export interface WorkoutSync {
   heart: boolean;
   calories: boolean;
+  linked?: boolean;
 }
 
 export interface WorkoutSaveResult {
@@ -849,10 +871,12 @@ export interface HealthProfileFields {
   emergencyContact: string | null;
   notes: string | null;
   heightCm: number | null;
+  maxHeartRate: number | null;
   averageTabs: string[];
 }
 
 export interface HealthProfile extends HealthProfileFields {
+  heartZones: HeartZoneLimits;
   age: number | null;
   weightKg: number | null;
   bmi: number | null;
@@ -875,9 +899,51 @@ export interface Medication {
   notes: string | null;
   active: boolean;
   condition: HealthConditionLink | null;
+  weekdays: number[];
+  everyDays: number;
+  asNeeded: boolean;
+  maxPerDay: number | null;
+  reminders: boolean;
+  unitsPerDose: number;
+  stockUnits: number | null;
+  stockAlertDays: number;
+  stockDaysLeft: number | null;
 }
 
-export type ConditionKind = 'ALLERGY' | 'CONDITION';
+export type DoseState = 'TAKEN' | 'SKIPPED' | 'MISSED' | 'DUE' | 'PENDING';
+
+export interface TodayDose {
+  medicationId: string;
+  name: string;
+  doseAmount: number | null;
+  doseUnit: string | null;
+  time: string;
+  scheduledAt: string;
+  state: DoseState;
+  doseId: string | null;
+  takenAt: string | null;
+}
+
+export interface AsNeededToday {
+  medicationId: string;
+  name: string;
+  doseAmount: number | null;
+  doseUnit: string | null;
+  maxPerDay: number | null;
+  takenToday: number;
+  lastTakenAt: string | null;
+  lastDoseId: string | null;
+}
+
+export interface MedicationToday {
+  day: string;
+  doses: TodayDose[];
+  asNeeded: AsNeededToday[];
+  lowStock: { medicationId: string; name: string; stockUnits: number | null; daysLeft: number | null }[];
+  adherence: Record<string, number | null>;
+}
+
+export type ConditionKind = 'ALLERGY' | 'CONDITION' | 'INJURY';
 
 export type ConditionStatus = 'ACTIVE' | 'TREATING' | 'CONTROLLED' | 'RESOLVED';
 
@@ -919,6 +985,14 @@ export interface MedicationPayload {
   endDate: string | null;
   notes: string | null;
   conditionId: string | null;
+  weekdays: number[];
+  everyDays: number;
+  asNeeded: boolean;
+  maxPerDay: number | null;
+  reminders: boolean;
+  unitsPerDose: number;
+  stockUnits: number | null;
+  stockAlertDays: number;
 }
 
 export type DiaryKind = 'PAIN' | 'SYMPTOM' | 'ALLERGY' | 'DAY' | 'NOTE';
@@ -933,6 +1007,7 @@ export interface DiaryEntry {
   intensity: number | null;
   trigger: string | null;
   text: string | null;
+  conditionId: string | null;
 }
 
 export interface DiaryPayload {
@@ -943,10 +1018,23 @@ export interface DiaryPayload {
   intensity: number | null;
   trigger: string | null;
   text: string | null;
+  conditionId?: string | null;
 }
 
 export interface OpenGymPendingDelete {
   id: string;
   title: string | null;
   startAt: string;
+}
+
+export type AgendaKind = 'DOSE' | 'APPOINTMENT' | 'FOLLOW_UP' | 'VACCINE' | 'LENS' | 'STOCK';
+
+export interface HealthSettings {
+  calendarName: string | null;
+  calendarReminders: number[];
+  disabledReminders: string[];
+  quietStart: string | null;
+  quietEnd: string | null;
+  waterGoalMl: number | null;
+  goals: Record<string, number | null>;
 }

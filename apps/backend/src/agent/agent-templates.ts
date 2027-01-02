@@ -228,7 +228,7 @@ const TEMPLATES: AgentTemplate[] = [
     key: 'health-data',
     name: 'Cientista de Dados de Saúde',
     description:
-      'Lê, cruza e regista os dados de saúde: sono, batimento, treinos, alimentação, corpo, análises e medicação.',
+      'Lê, cruza e regista os dados de saúde (sono, batimento, treinos, alimentação, corpo, análises e medicação) e as atividades pessoais com as obrigações (piano, leitura…).',
     prompt: HEALTH_DATA_PROMPT,
     model: 'SONNET',
     effort: 'LOW',
@@ -249,6 +249,7 @@ const TEMPLATES: AgentTemplate[] = [
       'health_overview',
       'health_metric',
       'health_detail',
+      'health_today',
       'health_log',
       ...toolsOf('opengym'),
       ...DOCS_READ,

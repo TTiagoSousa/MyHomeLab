@@ -5,6 +5,8 @@ import { Linking } from 'react-native';
 import i18n from '../i18n';
 import { freshShortcuts, showOnWidget } from '../widget/widgetData';
 import { ALERTS_CHANNEL, checkAlerts } from './alerts';
+import { answerDoseNotification, setupHealthNotifications } from './healthReminders';
+import { prepareSession } from './session';
 
 const ALERTS_TASK = 'mhl-alerts';
 const EVERY_MINUTES = 15;
@@ -28,9 +30,19 @@ Notifications.setNotificationHandler({
   }),
 });
 
-Notifications.addNotificationResponseReceivedListener((response) => {
+const answerResponse = async (response: Notifications.NotificationResponse) => {
   const url = response.notification.request.content.data?.url;
-  if (typeof url === 'string' && url.startsWith('https://')) Linking.openURL(url);
+  if (typeof url === 'string' && url.startsWith('https://')) {
+    Linking.openURL(url);
+    return;
+  }
+  if (!(await prepareSession())) return;
+  await answerDoseNotification(response).catch(() => undefined);
+  await Notifications.clearLastNotificationResponseAsync().catch(() => undefined);
+};
+
+Notifications.addNotificationResponseReceivedListener((response) => {
+  void answerResponse(response);
 });
 
 export const startBackgroundAlerts = async () => {
@@ -38,6 +50,9 @@ export const startBackgroundAlerts = async () => {
     name: i18n.t('alerts.channel'),
     importance: Notifications.AndroidImportance.HIGH,
   });
+  await setupHealthNotifications();
+  const pending = await Notifications.getLastNotificationResponseAsync();
+  if (pending) await answerResponse(pending);
   const permission = await Notifications.getPermissionsAsync();
   const granted = permission.granted || (permission.canAskAgain && (await Notifications.requestPermissionsAsync()).granted);
   if (!granted) return;

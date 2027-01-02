@@ -4,6 +4,7 @@ import UpdateBanner from '../components/UpdateBanner';
 import { useTab } from '../context/TabContext';
 import AssistantScreen from '../screens/assistant/AssistantScreen';
 import CalendarScreen from '../screens/calendar/CalendarScreen';
+import HealthScreen from '../screens/health/HealthScreen';
 import ConversationsScreen from '../screens/conversations/ConversationsScreen';
 import MailScreen from '../screens/mail/MailScreen';
 import ShortcutsScreen from '../screens/shortcuts/ShortcutsScreen';
@@ -48,6 +49,11 @@ const MainTabs = () => {
       {tab === 'today' && (
         <View style={styles.page}>
           <TodayScreen />
+        </View>
+      )}
+      {tab === 'health' && (
+        <View style={styles.page}>
+          <HealthScreen />
         </View>
       )}
       {tab === 'calendar' && (

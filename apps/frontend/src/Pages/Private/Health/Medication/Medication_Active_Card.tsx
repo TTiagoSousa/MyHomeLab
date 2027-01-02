@@ -1,19 +1,40 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Medication } from '../../../../Hooks/Health/healthTypes';
+import Global_Input from '../../../../Components/Inputs/Global_Input/Global_Input';
 import { formatAgo, formatDose, formatFrequency, formatFullDate, medicationDetail } from './medicationFormat';
 
 interface Medication_Active_Card_Props {
   medication: Medication;
   saving: boolean;
+  adherence: number | null;
+  restocking: boolean;
+  onRestock: (units: number) => Promise<boolean>;
   onEdit: () => void;
   onStop: () => void;
   onRemove: () => void;
 }
 
-const Medication_Active_Card = ({ medication, saving, onEdit, onStop, onRemove }: Medication_Active_Card_Props) => {
+const Medication_Active_Card = ({
+  medication,
+  saving,
+  adherence,
+  restocking,
+  onRestock,
+  onEdit,
+  onStop,
+  onRemove,
+}: Medication_Active_Card_Props) => {
   const { t } = useTranslation('health');
   const [confirm, setConfirm] = useState<'stop' | 'remove' | null>(null);
+  const [restockUnits, setRestockUnits] = useState<string | null>(null);
+  const units = Number((restockUnits ?? '').replace(',', '.'));
+  const lowStock = medication.stockDaysLeft !== null && medication.stockDaysLeft <= medication.stockAlertDays;
+
+  const handleRestock = async () => {
+    if (!(units > 0)) return;
+    if (await onRestock(units)) setRestockUnits(null);
+  };
   const detail = medicationDetail(medication);
 
   const handleStop = () => {
@@ -61,6 +82,41 @@ const Medication_Active_Card = ({ medication, saving, onEdit, onStop, onRemove }
       {medication.condition && (
         <span className='Medication_For'>{t('medicationStatus.forCondition', { name: medication.condition.name })}</span>
       )}
+      {adherence !== null && (
+        <span className='Medication_Adherence'>
+          {t('doses.adherence')} <b>{adherence}%</b>
+        </span>
+      )}
+      <div className={`Medication_Stock${lowStock ? ' low' : ''}`}>
+        <span>
+          {medication.stockUnits === null
+            ? t('doses.stockUnknown')
+            : medication.stockDaysLeft === null
+              ? t('doses.stockUnits', { count: medication.stockUnits })
+              : t('doses.stockDays', { units: medication.stockUnits, count: medication.stockDaysLeft })}
+        </span>
+        {restockUnits === null ? (
+          <button type='button' className='Health_see_all' onClick={() => setRestockUnits('')}>
+            {t('doses.restock')}
+          </button>
+        ) : (
+          <>
+            <Global_Input
+              type='number'
+              value={restockUnits}
+              placeholder={t('doses.restockPlaceholder')}
+              ariaLabel={t('doses.restockUnits')}
+              onChange={(e) => setRestockUnits(e.target.value)}
+            />
+            <button type='button' className='Health_see_all' disabled={!(units > 0) || restocking} onClick={() => void handleRestock()}>
+              {t('doses.restockAdd')}
+            </button>
+            <button type='button' className='Health_see_all' onClick={() => setRestockUnits(null)}>
+              {t('common:actions.cancel')}
+            </button>
+          </>
+        )}
+      </div>
       {medication.notes && <small className='Medication_Notes'>{medication.notes}</small>}
 
       <div className='Medication_Active_Actions'>

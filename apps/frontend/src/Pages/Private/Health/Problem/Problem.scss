@@ -1,0 +1,66 @@
+@use '../../../../Styles/Breakpoints.scss' as Breakpoint;
+
+.Health_Dashboard{
+  .Problem_Summary{
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .Problem_Tags{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .Problem_Dates{
+    margin: 0;
+    font-size: 13px;
+    color: var(--text-soft);
+  }
+
+  .Problem_Grid{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+
+    @media (max-width: Breakpoint.$compact){ grid-template-columns: 1fr; }
+
+    .Health_card{
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+  }
+
+  .Problem_List{
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li{
+      display: grid;
+      grid-template-columns: 96px minmax(0, 1fr);
+      column-gap: 10px;
+      row-gap: 2px;
+      font-size: 13px;
+    }
+
+    em{
+      font-style: normal;
+      color: var(--text-soft);
+    }
+
+    span{ font-weight: 700; }
+
+    small{
+      grid-column: 2;
+      font-size: 12px;
+      color: var(--text-soft);
+      white-space: pre-line;
+    }
+  }
+}

@@ -6,7 +6,7 @@ import './Exercise.scss';
 import { useExercise } from '../../../../Hooks/Health/useExercise';
 import Error_Boundary from '../../../../Components/Error_Boundary/Error_Boundary';
 import Health_Dashboard_Header from '../Shared/Health_Dashboard_Header';
-import { formatDay } from '../Shared/healthFormat';
+import { daysSince, formatDay } from '../Shared/healthFormat';
 import Exercise_Average_Tiles from './Exercise_Average_Tiles';
 import Exercise_Workouts_Chart from './Exercise_Workouts_Chart';
 import Exercise_Workouts_Panel from './Exercise_Workouts_Panel';
@@ -21,9 +21,10 @@ const Exercise = () => {
   const [days, setDays] = useState(30);
   const [allOpen, setAllOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
-  const { averages, workouts, moves, loading, syncing, syncResult, error, fetchExercise, syncWorkouts } = useExercise(days);
+  const { averages, workouts, moves, latestDay, zoneLimits, loading, syncing, syncResult, error, fetchExercise, syncWorkouts } = useExercise(days);
 
   const openWorkout = (id: string) => navigate(`/MyHomeLab/Health/Exercise/${id}`);
+  const lastAgo = latestDay ? daysSince(latestDay) : null;
 
   return (
     <div className='Health_Dashboard Exercise_Page'>
@@ -74,9 +75,24 @@ const Exercise = () => {
                   })}
                 </p>
               )}
+              {latestDay && lastAgo != null && (
+                <p className='Health_card_description'>
+                  {lastAgo === 0
+                    ? t('exercise.lastWorkoutToday')
+                    : t('exercise.lastWorkout', { day: formatDay(latestDay, false), count: lastAgo })}
+                </p>
+              )}
             </div>
           </div>
-          <Exercise_Average_Tiles averages={averages} detailed />
+          <Exercise_Average_Tiles averages={averages} detailed zoneLimits={zoneLimits} />
+          {zoneLimits && (
+            <p className='Health_card_description'>
+              {t('exercise.zonesHint', {
+                max: zoneLimits.maxHeartRate,
+                how: t(`exercise.zonesHow.${zoneLimits.estimated ? 'estimated' : 'set'}`),
+              })}
+            </p>
+          )}
         </section>
       )}
 

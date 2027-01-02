@@ -20,6 +20,7 @@ import { IntakesService } from './intakes.service';
 import {
   SaveIntakeDto,
   SaveIntakeItemDto,
+  SaveIntakeLimitDto,
   SaveIntakeSettingsDto,
 } from './dto/save-health-logs.dto';
 
@@ -48,6 +49,25 @@ export class IntakesController {
   @Put('settings')
   saveSettings(@Body() dto: SaveIntakeSettingsDto, @Req() req: AuthedRequest) {
     return this.intakes.saveSettings(req.user.id, dto);
+  }
+
+  @Post('limits')
+  createLimit(@Body() dto: SaveIntakeLimitDto, @Req() req: AuthedRequest) {
+    return this.intakes.saveLimit(req.user.id, dto);
+  }
+
+  @Put('limits/:id')
+  updateLimit(
+    @Param('id') id: string,
+    @Body() dto: SaveIntakeLimitDto,
+    @Req() req: AuthedRequest,
+  ) {
+    return this.intakes.saveLimit(req.user.id, dto, id);
+  }
+
+  @Delete('limits/:id')
+  removeLimit(@Param('id') id: string, @Req() req: AuthedRequest) {
+    return this.intakes.removeLimit(req.user.id, id);
   }
 
   @Post('items')

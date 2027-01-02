@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AiCredentialService } from 'src/ai-credential/ai-credential.service';
+import { HealthCalendarService } from './health-calendar.service';
 import { aiFailure } from 'src/ai-credential/ai-providers';
 import {
   ContactLensCycle,
@@ -26,6 +27,9 @@ import { dateOnly } from './helpers/dateOnly';
 import { dayOf } from './helpers/dayOf';
 import { healthUpcoming } from './helpers/healthUpcoming';
 import { requireAnthropic } from './helpers/requireAnthropic';
+import { ownedLinks } from './helpers/ownedLinks';
+import { HealthFilesService, toHealthFileView } from './health-files.service';
+import { HealthFile } from 'src/generated/prisma/client/client';
 
 type MedicalModel =
   'appointment' | 'vaccine' | 'exam' | 'illness' | 'vision' | 'lens';
@@ -51,18 +55,28 @@ const toAppointmentView = (appointment: MedicalAppointment) => ({
   reason: appointment.reason,
   notes: appointment.notes,
   followUpDate: dayOf(appointment.followUpDate),
+  durationMin: appointment.durationMin,
+  conditionId: appointment.conditionId,
 });
 
-const toVaccineView = (vaccine: Vaccine) => ({
+const toVaccineView = (vaccine: Vaccine & { files?: HealthFile[] }) => ({
   id: vaccine.id,
   name: vaccine.name,
+  status: vaccine.status,
   date: dayOf(vaccine.date),
+  dueDate: dayOf(vaccine.dueDate),
+  dueSource: vaccine.dueSource,
   dose: vaccine.dose,
-  nextDueDate: dayOf(vaccine.nextDueDate),
+  lot: vaccine.lot,
+  place: vaccine.place,
+  administeredBy: vaccine.administeredBy,
+  site: vaccine.site,
+  reaction: vaccine.reaction,
   notes: vaccine.notes,
+  files: (vaccine.files ?? []).map(toHealthFileView),
 });
 
-const toIllnessView = (illness: IllnessEpisode) => ({
+const toIllnessView = (illness: IllnessEpisode & { files?: HealthFile[] }) => ({
   id: illness.id,
   name: illness.name,
   startDate: dayOf(illness.startDate),
@@ -70,6 +84,8 @@ const toIllnessView = (illness: IllnessEpisode) => ({
   symptoms: illness.symptoms,
   medication: illness.medication,
   notes: illness.notes,
+  conditionId: illness.conditionId,
+  files: (illness.files ?? []).map(toHealthFileView),
 });
 
 const toVisionView = (vision: VisionPrescription) => ({
@@ -101,35 +117,63 @@ const toLensView = (lens: ContactLensCycle) => ({
 /** Sem o PDF: só se lê quando se abre. */
 const EXAM_SELECT = {
   id: true,
+  status: true,
   date: true,
+  scheduledAt: true,
   kind: true,
   title: true,
   bodyPart: true,
+  bodyArea: true,
+  requestedBy: true,
+  appointmentId: true,
+  conditionId: true,
+  illnessId: true,
   findings: true,
   summary: true,
   fileName: true,
+  files: { orderBy: { createdAt: 'asc' } },
 } as const;
 
 const toExamView = (exam: {
   id: string;
-  date: Date;
+  status: string;
+  date: Date | null;
+  scheduledAt: Date | null;
   kind: string;
   title: string;
   bodyPart: string | null;
+  bodyArea: string | null;
+  requestedBy: string | null;
+  appointmentId: string | null;
+  conditionId: string | null;
+  illnessId: string | null;
   findings: string | null;
   summary: string | null;
   fileName: string | null;
+  files: HealthFile[];
 }) => ({
   id: exam.id,
+  status: exam.status,
   date: dayOf(exam.date),
+  scheduledAt: exam.scheduledAt,
   kind: exam.kind,
   title: exam.title,
   bodyPart: exam.bodyPart,
+  bodyArea: exam.bodyArea,
+  requestedBy: exam.requestedBy,
+  appointmentId: exam.appointmentId,
+  conditionId: exam.conditionId,
+  illnessId: exam.illnessId,
   findings: exam.findings,
   summary: exam.summary,
   hasPdf: Boolean(exam.fileName),
   fileName: exam.fileName,
+  files: exam.files.map(toHealthFileView),
 });
+
+/** As doses tomadas primeiro pela data; as marcadas pela data recomendada. */
+const vaccineSortDate = (vaccine: Vaccine) =>
+  (vaccine.date ?? vaccine.dueDate ?? vaccine.createdAt).getTime();
 
 /**
  * O histórico médico: consultas, vacinas, exames (o PDF pode ser lido pelo
@@ -141,6 +185,8 @@ export class MedicalService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly aiCredentials: AiCredentialService,
+    private readonly calendar: HealthCalendarService,
+    private readonly files: HealthFilesService,
   ) {}
 
   async medical(userId: string) {
@@ -152,16 +198,17 @@ export class MedicalService {
         }),
         this.prisma.vaccine.findMany({
           where: { userId },
-          orderBy: { date: 'desc' },
+          include: { files: { orderBy: { createdAt: 'asc' } } },
         }),
         this.prisma.medicalExam.findMany({
           where: { userId },
-          orderBy: { date: 'desc' },
+          orderBy: [{ date: 'desc' }, { scheduledAt: 'desc' }],
           select: EXAM_SELECT,
         }),
         this.prisma.illnessEpisode.findMany({
           where: { userId },
           orderBy: { startDate: 'desc' },
+          include: { files: { orderBy: { createdAt: 'asc' } } },
         }),
         this.prisma.visionPrescription.findMany({
           where: { userId },
@@ -174,9 +221,14 @@ export class MedicalService {
       ]);
 
     return {
-      upcoming: healthUpcoming({ appointments, vaccines, lenses }, new Date()),
+      upcoming: healthUpcoming(
+        { appointments, vaccines, lenses, exams },
+        new Date(),
+      ),
       appointments: appointments.map(toAppointmentView),
-      vaccines: vaccines.map(toVaccineView),
+      vaccines: [...vaccines]
+        .sort((a, b) => vaccineSortDate(b) - vaccineSortDate(a))
+        .map(toVaccineView),
       exams: exams.map(toExamView),
       illnesses: illnesses.map(toIllnessView),
       vision: vision.map(toVisionView),
@@ -186,13 +238,16 @@ export class MedicalService {
 
   /** O que vem aí, para os lembretes (consultas, voltas, reforços e lentes). */
   async upcoming(userId: string, now: Date, aheadDays: number) {
-    const [appointments, vaccines, lenses] = await Promise.all([
+    const [appointments, vaccines, lenses, exams] = await Promise.all([
       this.prisma.medicalAppointment.findMany({ where: { userId } }),
       this.prisma.vaccine.findMany({ where: { userId } }),
       this.prisma.contactLensCycle.findMany({ where: { userId } }),
+      this.prisma.medicalExam.findMany({
+        where: { userId, status: 'SCHEDULED' },
+      }),
     ]);
     return healthUpcoming(
-      { appointments, vaccines, lenses },
+      { appointments, vaccines, lenses, exams },
       now,
       aheadDays,
       0,
@@ -201,8 +256,17 @@ export class MedicalService {
 
   async createAppointment(userId: string, dto: SaveAppointmentDto) {
     const appointment = await this.prisma.medicalAppointment.create({
-      data: { userId, ...this.appointmentData(dto) },
+      data: {
+        userId,
+        ...this.appointmentData(dto),
+        conditionId: (
+          await ownedLinks(this.prisma, userId, {
+            conditionId: dto.conditionId,
+          })
+        ).conditionId,
+      },
     });
+    await this.calendar.sync(userId);
     return toAppointmentView(appointment);
   }
 
@@ -210,8 +274,16 @@ export class MedicalService {
     await this.findOwned('appointment', userId, id);
     const appointment = await this.prisma.medicalAppointment.update({
       where: { id },
-      data: this.appointmentData(dto),
+      data: {
+        ...this.appointmentData(dto),
+        conditionId: (
+          await ownedLinks(this.prisma, userId, {
+            conditionId: dto.conditionId,
+          })
+        ).conditionId,
+      },
     });
+    await this.calendar.sync(userId);
     return toAppointmentView(appointment);
   }
 
@@ -219,16 +291,57 @@ export class MedicalService {
     const vaccine = await this.prisma.vaccine.create({
       data: { userId, ...this.vaccineData(dto) },
     });
+    await this.planNext(userId, vaccine, dto);
+    await this.calendar.sync(userId);
     return toVaccineView(vaccine);
   }
 
+  /**
+   * Muda uma dose — também "tomei" numa marcada (status TAKEN com a data). Com
+   * nextDueDate numa dose tomada, marca a seguinte.
+   */
   async updateVaccine(userId: string, id: string, dto: SaveVaccineDto) {
     await this.findOwned('vaccine', userId, id);
     const vaccine = await this.prisma.vaccine.update({
       where: { id },
       data: this.vaccineData(dto),
     });
+    await this.planNext(userId, vaccine, dto);
+    await this.calendar.sync(userId);
     return toVaccineView(vaccine);
+  }
+
+  /** A próxima dose recomendada de uma tomada fica como marcada (uma só por vacina). */
+  private async planNext(
+    userId: string,
+    vaccine: Vaccine,
+    dto: SaveVaccineDto,
+  ) {
+    const dueDate = dateOnly(dto.nextDueDate);
+    if (!dueDate || vaccine.status !== 'TAKEN') return;
+    if (vaccine.date && dueDate <= vaccine.date) {
+      throw new BadRequestException({
+        code: 'HEALTH_VACCINE_DATES',
+        message: 'A próxima dose tem de ser depois da data da vacina.',
+      });
+    }
+    const planned = await this.prisma.vaccine.findFirst({
+      where: {
+        userId,
+        name: { equals: vaccine.name, mode: 'insensitive' },
+        status: 'PLANNED',
+      },
+    });
+    const data = {
+      dueDate,
+      dueSource: dto.dueSource ?? planned?.dueSource ?? null,
+    };
+    if (planned)
+      await this.prisma.vaccine.update({ where: { id: planned.id }, data });
+    else
+      await this.prisma.vaccine.create({
+        data: { userId, name: vaccine.name, status: 'PLANNED', ...data },
+      });
   }
 
   /** Lê o PDF de um exame e devolve um rascunho para rever. Não guarda nada. */
@@ -247,9 +360,14 @@ export class MedicalService {
 
   async createExam(userId: string, dto: SaveExamDto) {
     const exam = await this.prisma.medicalExam.create({
-      data: { userId, ...this.examData(dto) },
+      data: {
+        userId,
+        ...this.examData(dto),
+        ...(await ownedLinks(this.prisma, userId, dto)),
+      },
       select: EXAM_SELECT,
     });
+    if (exam.status === 'SCHEDULED') await this.calendar.sync(userId);
     return toExamView(exam);
   }
 
@@ -257,9 +375,13 @@ export class MedicalService {
     await this.findOwned('exam', userId, id);
     const exam = await this.prisma.medicalExam.update({
       where: { id },
-      data: this.examData(dto),
+      data: {
+        ...this.examData(dto),
+        ...(await ownedLinks(this.prisma, userId, dto)),
+      },
       select: EXAM_SELECT,
     });
+    await this.calendar.sync(userId);
     return toExamView(exam);
   }
 
@@ -294,7 +416,15 @@ export class MedicalService {
 
   async createIllness(userId: string, dto: SaveIllnessDto) {
     const illness = await this.prisma.illnessEpisode.create({
-      data: { userId, ...this.illnessData(dto) },
+      data: {
+        userId,
+        ...this.illnessData(dto),
+        conditionId: (
+          await ownedLinks(this.prisma, userId, {
+            conditionId: dto.conditionId,
+          })
+        ).conditionId,
+      },
     });
     return toIllnessView(illness);
   }
@@ -303,7 +433,14 @@ export class MedicalService {
     await this.findOwned('illness', userId, id);
     const illness = await this.prisma.illnessEpisode.update({
       where: { id },
-      data: this.illnessData(dto),
+      data: {
+        ...this.illnessData(dto),
+        conditionId: (
+          await ownedLinks(this.prisma, userId, {
+            conditionId: dto.conditionId,
+          })
+        ).conditionId,
+      },
     });
     return toIllnessView(illness);
   }
@@ -342,6 +479,8 @@ export class MedicalService {
 
   async remove(model: MedicalModel, userId: string, id: string) {
     await this.findOwned(model, userId, id);
+    if (model === 'exam' || model === 'vaccine' || model === 'illness')
+      await this.files.removeOwned(userId, model, id);
     const where = { id };
     if (model === 'appointment')
       await this.prisma.medicalAppointment.delete({ where });
@@ -351,6 +490,8 @@ export class MedicalService {
     if (model === 'vision')
       await this.prisma.visionPrescription.delete({ where });
     if (model === 'lens') await this.prisma.contactLensCycle.delete({ where });
+    if (model === 'appointment' || model === 'vaccine' || model === 'exam')
+      await this.calendar.sync(userId);
     return { deleted: true };
   }
 
@@ -364,33 +505,66 @@ export class MedicalService {
       reason: text(dto.reason),
       notes: text(dto.notes),
       followUpDate: dateOnly(dto.followUpDate),
+      durationMin: dto.durationMin ?? null,
     };
   }
 
   private vaccineData(dto: SaveVaccineDto) {
-    const date = dateOnly(dto.date)!;
-    const nextDueDate = dateOnly(dto.nextDueDate);
-    if (nextDueDate && nextDueDate <= date) {
+    const status = dto.status ?? 'TAKEN';
+    const date = dateOnly(dto.date);
+    const dueDate = dateOnly(dto.dueDate);
+    if (status === 'TAKEN' && !date) {
       throw new BadRequestException({
-        code: 'HEALTH_VACCINE_DATES',
-        message: 'O próximo reforço tem de ser depois da data da vacina.',
+        code: 'HEALTH_VACCINE_DATE',
+        message: 'Indica a data em que tomaste a vacina.',
+      });
+    }
+    if (status === 'PLANNED' && !dueDate) {
+      throw new BadRequestException({
+        code: 'HEALTH_VACCINE_DUE',
+        message: 'Indica a data recomendada para a dose.',
       });
     }
     return {
       name: dto.name.trim(),
-      date,
+      status,
+      date: status === 'PLANNED' ? null : date,
+      dueDate,
+      dueSource: dto.dueSource ?? null,
       dose: text(dto.dose),
-      nextDueDate,
+      lot: text(dto.lot),
+      place: text(dto.place),
+      administeredBy: text(dto.administeredBy),
+      site: dto.site ?? null,
+      reaction: text(dto.reaction),
       notes: text(dto.notes),
     };
   }
 
   private examData(dto: SaveExamDto) {
+    const status = dto.status ?? 'DONE';
+    const date = dateOnly(dto.date);
+    if (status === 'DONE' && !date) {
+      throw new BadRequestException({
+        code: 'HEALTH_EXAM_DATE',
+        message: 'Indica a data em que fizeste o exame.',
+      });
+    }
+    if (status === 'SCHEDULED' && !dto.scheduledAt) {
+      throw new BadRequestException({
+        code: 'HEALTH_EXAM_SCHEDULED',
+        message: 'Indica quando está marcado o exame.',
+      });
+    }
     return {
-      date: dateOnly(dto.date)!,
+      status,
+      date,
+      scheduledAt: dto.scheduledAt ? new Date(dto.scheduledAt) : null,
       kind: dto.kind,
       title: dto.title.trim(),
       bodyPart: text(dto.bodyPart),
+      bodyArea: text(dto.bodyArea),
+      requestedBy: text(dto.requestedBy),
       findings: text(dto.findings),
       summary: text(dto.summary),
     };

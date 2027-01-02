@@ -1,0 +1,201 @@
+{
+  "title": "Atividades",
+  "loading": "A carregar as atividades…",
+  "actions": {
+    "edit": "Editar",
+    "remove": "Apagar",
+    "confirmRemove": "Confirmar",
+    "save": "Guardar",
+    "saving": "A guardar…",
+    "close": "Fechar"
+  },
+  "saved": {
+    "category": "Categoria guardada",
+    "activity": "Atividade guardada",
+    "goal": "Obrigação guardada",
+    "session": "Sessão guardada"
+  },
+  "timer": {
+    "start": "▶ Começar",
+    "stop": "Parar",
+    "tooShort": "Durou menos de 30 segundos: não ficou registada."
+  },
+  "units": {
+    "times_one": "{{count}} vez",
+    "times_other": "{{count}} vezes"
+  },
+  "when": {
+    "today": "Hoje",
+    "yesterday": "Ontem"
+  },
+  "summary": {
+    "time": "Tempo",
+    "thisWeek": "esta semana",
+    "sessions": "Sessões",
+    "goals": "Obrigações em dia",
+    "goalsHint": "no período atual",
+    "running": "A decorrer",
+    "noneRunning": "nenhum cronómetro"
+  },
+  "goals": {
+    "title": "Obrigações",
+    "description": "O que tens de fazer por dia, semana ou mês. Aparece o que falta e as vezes que falhaste.",
+    "summary": "{{met}} de {{total}} cumpridas no período atual",
+    "add": "+ Nova obrigação",
+    "empty": "Ainda não tens obrigações. Cria uma, por exemplo \"5 h de piano por semana\".",
+    "emptyNoActivity": "Cria primeiro uma atividade para lhe pores uma obrigação.",
+    "notToday": "Hoje não conta",
+    "met": "✓ Cumprido",
+    "missingToday": "Falta {{value}} hoje",
+    "missing_one": "Falta {{value}} · último dia",
+    "missing_other": "Falta {{value}} · {{count}} dias",
+    "periodOf": {
+      "DAY": "{{day}}",
+      "WEEK": "Semana de {{day}}",
+      "MONTH": "Mês de {{day}}"
+    },
+    "notCounted": "não contava",
+    "every": {
+      "DAY": "{{value}} por dia",
+      "WEEK": "{{value}} por semana",
+      "MONTH": "{{value}} por mês"
+    },
+    "history": "Histórico",
+    "rate": "Cumpriste {{value}}% dos períodos",
+    "noHistory": "Sem períodos fechados ainda",
+    "streak": {
+      "DAY_one": "{{count}} dia seguido",
+      "DAY_other": "{{count}} dias seguidos",
+      "WEEK_one": "{{count}} semana seguida",
+      "WEEK_other": "{{count}} semanas seguidas",
+      "MONTH_one": "{{count}} mês seguido",
+      "MONTH_other": "{{count}} meses seguidos"
+    }
+  },
+  "list": {
+    "title": "As tuas atividades",
+    "description": "Por categoria. Começa o cronómetro ou regista uma sessão que já fizeste.",
+    "addCategory": "+ Nova categoria",
+    "empty": "Começa por criar uma categoria, como Música ou Leitura.",
+    "week_one": "{{count}} sessão · {{time}} esta semana",
+    "week_other": "{{count}} sessões · {{time}} esta semana",
+    "weekNone": "nada esta semana",
+    "last": "última: {{when}} ({{time}})",
+    "addActivity": "+ Nova atividade",
+    "removeCategoryHint": "Apaga a categoria com as atividades, as sessões e as obrigações dela.",
+    "noActivities": "Sem atividades nesta categoria.",
+    "register": "Registar",
+    "goal": "+ Obrigação",
+    "registerSession": "+ Registar sessão"
+  },
+  "recent": {
+    "title": "Últimas sessões",
+    "description": "Abre uma para veres o batimento e o stress do relógio nessa altura.",
+    "heart": "♥ {{avg}} bpm · pico {{max}}",
+    "noHeart": "sem dados do relógio"
+  },
+  "category": {
+    "editTitle": "Editar categoria",
+    "addTitle": "Nova categoria",
+    "subtitle": "Agrupa as atividades (Música, Leitura, Saúde…).",
+    "name": "Nome",
+    "namePlaceholder": "Música",
+    "color": "Cor"
+  },
+  "activity": {
+    "editTitle": "Editar {{name}}",
+    "addTitle": "Nova atividade",
+    "subtitle": "Escolhe como a registas: das X às Y, ou às X durante algum tempo.",
+    "name": "Nome",
+    "namePlaceholder": "Piano",
+    "category": "Categoria",
+    "mode": "Como se regista",
+    "archived": "Arquivada (deixa de contar e de aparecer para começar)",
+    "confirmRemove": "Apagar com as sessões?"
+  },
+  "modes": {
+    "RANGE": {
+      "label": "Das X às Y",
+      "hint": "Piano das 18:00 às 19:00"
+    },
+    "DURATION": {
+      "label": "Às X, durante Y",
+      "hint": "Banho de água fria às 08:10, 3 min"
+    }
+  },
+  "goal": {
+    "editTitle": "Editar obrigação",
+    "addTitle": "Nova obrigação",
+    "subtitle": "Quanto tens de fazer e em que período.",
+    "activity": "Atividade",
+    "mustDo": "Tenho de fazer",
+    "amount": "Quantidade",
+    "units": {
+      "HOURS": "horas",
+      "MINUTES": "minutos",
+      "TIMES": "vezes"
+    },
+    "per": "por",
+    "periods": {
+      "DAY": "dia",
+      "WEEK": "semana",
+      "MONTH": "mês"
+    },
+    "weekdays": "Só nestes dias",
+    "weekdaysHint": "Sem nenhum escolhido, conta todos os dias.",
+    "remind": {
+      "DAY": "Avisar às 19h se ainda faltar nesse dia",
+      "WEEK": "Avisar ao domingo às 19h se ainda faltar",
+      "MONTH": "Avisar no último dia do mês às 19h se ainda faltar"
+    }
+  },
+  "weekdays": {
+    "0": "Seg",
+    "1": "Ter",
+    "2": "Qua",
+    "3": "Qui",
+    "4": "Sex",
+    "5": "Sáb",
+    "6": "Dom"
+  },
+  "session": {
+    "editTitle": "Editar sessão",
+    "addTitle": "Registar sessão",
+    "subtitle": "Uma vez que já fizeste a atividade.",
+    "activity": "Atividade",
+    "day": "Dia",
+    "from": "Das",
+    "at": "Às",
+    "to": "Às",
+    "duration": "Durou (min)",
+    "durationPlaceholder": "3",
+    "nextDay": "Acaba no dia seguinte.",
+    "notes": "Notas",
+    "future": "A sessão não pode acabar no futuro."
+  },
+  "detail": {
+    "title": "Sessão",
+    "loading": "A carregar a sessão…",
+    "series": {
+      "heart": "Batimento",
+      "stress": "Stress",
+      "hrv": "HRV",
+      "oxygen": "Oxigénio"
+    },
+    "during": "durante",
+    "margin_one": "Mostra {{count}} minuto antes e depois da sessão.",
+    "margin_other": "Mostra {{count}} minutos antes e depois da sessão.",
+    "noData": "Sem dados do relógio para esta hora. Se ainda não sincronizou, aparecem quando chegarem.",
+    "stats": {
+      "heart": "Batimento médio",
+      "heartRange": "de {{min}} a {{max}} bpm",
+      "before": "Antes",
+      "diff": "{{value}} bpm durante",
+      "stress": "Stress médio",
+      "max": "máximo {{value}}",
+      "hrv": "HRV média",
+      "oxygen": "Oxigénio médio",
+      "min": "mínimo {{value}}%"
+    }
+  }
+}

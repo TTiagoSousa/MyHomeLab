@@ -344,8 +344,51 @@
     flex-direction: column;
     gap: 6px;
   }
+
+  .Intakes_Custom_Limits{
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .Intakes_Custom_Limit{
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--hud-line);
+  }
+
+  .Intakes_Custom_Limit_Name{
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+
+    strong{ font-size: 13px; }
+    small{ font-size: 12px; color: var(--text-faint); }
+  }
+
+  .Intakes_Custom_Limit_Actions{
+    display: flex;
+    gap: 6px;
+  }
+
+  .Health_Form.intakes-custom-limit{
+    align-self: stretch;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) auto auto;
+
+    @media (max-width: Breakpoint.$compact){
+      grid-template-columns: 1fr 1fr;
+
+      .Health_Form_Save{ grid-column: 1 / -1; }
+    }
+  }
 }
 
 .intakes-caffeine{ background: #b45309; }
 .intakes-alcohol{ background: #a855f7; }
+.intakes-custom{ background: var(--accent); }
 .intakes-over{ background: var(--danger-color); }

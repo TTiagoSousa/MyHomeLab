@@ -59,7 +59,7 @@ const Condition_Modal = ({ kind, existing, saving, onSave, onClose }: Condition_
         <span className='Condition_Modal_Title'>
           {existing
             ? t('conditions.modal.editTitle', { name: existing.name })
-            : t(isAllergy ? 'conditions.modal.addAllergyTitle' : 'conditions.modal.addConditionTitle')}
+            : t(`conditions.modal.addTitles.${kind}`)}
         </span>
         <span className='Condition_Modal_Subtitle'>{t('conditions.modal.subtitle')}</span>
       </div>
@@ -70,7 +70,7 @@ const Condition_Modal = ({ kind, existing, saving, onSave, onClose }: Condition_
           id='condition-name'
           value={name}
           maxLength={120}
-          placeholder={t(isAllergy ? 'conditions.modal.allergyPlaceholder' : 'conditions.modal.conditionPlaceholder')}
+          placeholder={t(`conditions.modal.namePlaceholders.${kind}`)}
           onChange={(e) => setName(e.target.value)}
         />
       </div>
@@ -159,7 +159,7 @@ const Condition_Modal = ({ kind, existing, saving, onSave, onClose }: Condition_
           rows={2}
           maxLength={1000}
           value={treatment}
-          placeholder={t(isAllergy ? 'conditions.modal.allergyTreatmentPlaceholder' : 'conditions.modal.treatmentPlaceholder')}
+          placeholder={t(`conditions.modal.treatmentPlaceholders.${kind}`)}
           onChange={(e) => setTreatment(e.target.value)}
         />
       </div>

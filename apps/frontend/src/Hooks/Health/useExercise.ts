@@ -4,7 +4,7 @@ import http from "../../Service/httpService";
 import { useAlert } from "../../Contexts/Alert_Context";
 import i18n from "../../i18n";
 import { healthErrorMessage } from "./healthErrors";
-import type { ExerciseAverages, ExerciseTotal, Workout } from "./healthTypes";
+import type { ExerciseAverages, ExerciseTotal, HeartZoneLimits, Workout } from "./healthTypes";
 
 export interface WorkoutsSyncResult {
   checked: number;
@@ -16,6 +16,8 @@ export const useExercise = (days: number) => {
   const [averages, setAverages] = useState<ExerciseAverages | null>(null);
   const [workouts, setWorkouts] = useState<Workout[]>([]);
   const [moves, setMoves] = useState<ExerciseTotal[]>([]);
+  const [latestDay, setLatestDay] = useState<string | null>(null);
+  const [zoneLimits, setZoneLimits] = useState<HeartZoneLimits | null>(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [syncResult, setSyncResult] = useState<WorkoutsSyncResult | null>(null);
@@ -33,6 +35,8 @@ export const useExercise = (days: number) => {
       setAverages(response.data.averages);
       setWorkouts(response.data.workouts);
       setMoves(response.data.moves ?? []);
+      setLatestDay(response.data.latestDay ?? null);
+      setZoneLimits(response.data.zoneLimits ?? null);
     } catch (error: any) {
       setError(error?.response?.data?.message || error?.message || i18n.t('common:errors.generic'));
     } finally {
@@ -57,5 +61,5 @@ export const useExercise = (days: number) => {
     }
   };
 
-  return { averages, workouts, moves, loading, syncing, syncResult, error, fetchExercise, syncWorkouts };
+  return { averages, workouts, moves, latestDay, zoneLimits, loading, syncing, syncResult, error, fetchExercise, syncWorkouts };
 };

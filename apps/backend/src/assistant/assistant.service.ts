@@ -41,6 +41,11 @@ import { BodyService } from 'src/health/body.service';
 import { WellbeingService } from 'src/health/wellbeing.service';
 import { MedicalService } from 'src/health/medical.service';
 import { IntakesService } from 'src/health/intakes.service';
+import { HealthTodayService } from 'src/health/health-today.service';
+import { HealthDayService } from 'src/health/health-day.service';
+import { MedicationDosesService } from 'src/health/medication-doses.service';
+import { HealthVisitPrepService } from 'src/health/health-visit-prep.service';
+import { ActivityService } from 'src/activity/activity.service';
 import { EmailRuleProposalService } from 'src/email-rule-proposal/email-rule-proposal.service';
 import { aiFailure } from 'src/ai-credential/ai-providers';
 import { JwtPayload } from 'src/auth/jwt-payload.interface';
@@ -344,6 +349,11 @@ export class AssistantService implements OnModuleInit {
     private readonly wellbeing: WellbeingService,
     private readonly medical: MedicalService,
     private readonly intakes: IntakesService,
+    private readonly healthToday: HealthTodayService,
+    private readonly healthDay: HealthDayService,
+    private readonly medicationDoses: MedicationDosesService,
+    private readonly visitPrep: HealthVisitPrepService,
+    private readonly activities: ActivityService,
     private readonly emailProposals: EmailRuleProposalService,
     private readonly docs: DocsService,
     private readonly updates: AppUpdateService,
@@ -430,6 +440,11 @@ export class AssistantService implements OnModuleInit {
         wellbeing: this.wellbeing,
         medical: this.medical,
         intakes: this.intakes,
+        today: this.healthToday,
+        day: this.healthDay,
+        doses: this.medicationDoses,
+        visitPrep: this.visitPrep,
+        activities: this.activities,
       },
       turnId,
     };

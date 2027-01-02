@@ -162,6 +162,121 @@
     font-size: 10.5px;
   }
 
+  .Medication_Schedule .Medication_Dose,
+  .Medication_As_Needed .Medication_Dose{
+    grid-template-columns: 56px minmax(0, 1fr) auto;
+
+    span{
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+
+      small{ font-weight: 400; }
+    }
+
+    &.state-taken{
+      border-color: color-mix(in srgb, var(--health-green) 40%, transparent);
+      background: color-mix(in srgb, var(--health-green) 7%, transparent);
+
+      .Medication_Dose_State{ color: var(--health-green); }
+    }
+
+    &.state-skipped{
+      opacity: .7;
+    }
+
+    &.state-due{
+      border-color: var(--accent-deep);
+      background: var(--accent-soft);
+
+      .Medication_Dose_State{ color: var(--accent-bright); }
+    }
+
+    &.state-missed .Medication_Dose_State{ color: var(--danger-color); }
+
+    @media (max-width: 600px){
+      grid-template-columns: 48px minmax(0, 1fr);
+
+      .Medication_Dose_Actions{ grid-column: 1 / -1; }
+    }
+  }
+
+  .Medication_Dose_Actions{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+
+    .Health_see_all{
+      height: 30px;
+      padding: 0 12px;
+
+      &.primary{
+        border-color: var(--accent-deep);
+        background: var(--accent-soft);
+        color: var(--accent-bright);
+      }
+    }
+  }
+
+  .Medication_Dose_State{
+    min-width: 72px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-soft);
+    text-align: right;
+  }
+
+  .Medication_As_Needed{
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 12px;
+  }
+
+  .Medication_As_Needed_Title{
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--text-soft);
+  }
+
+  .Medication_Low_Stock{
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 10px;
+    padding: 10px 14px;
+    border: 1px solid color-mix(in srgb, var(--health-amber) 45%, transparent);
+    border-left: 3px solid var(--health-amber);
+    border-radius: var(--ctrl-radius);
+    background: color-mix(in srgb, var(--health-amber) 8%, transparent);
+    font-size: 12.5px;
+  }
+
+  .Medication_Stock{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    color: var(--text-soft);
+
+    &.low{ color: var(--health-amber); font-weight: 700; }
+
+    .Global_Input{ width: 90px; height: 30px; }
+
+    .Health_see_all{ height: 30px; padding: 0 12px; }
+  }
+
+  .Medication_Adherence{
+    font-size: 12.5px;
+    color: var(--text-soft);
+
+    b{ color: var(--text-main); }
+  }
+
   .Medication_Active_Actions{
     display: flex;
     flex-wrap: wrap;

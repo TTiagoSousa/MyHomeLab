@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { SPECIALTY_NAMES } from './helpers/specialtyNames';
+import { stockDaysLeft, stockIsLow } from './helpers/medicationStock';
 import { MedicalService } from './medical.service';
 import { localDay, localMinute } from './helpers/timeZone';
 
@@ -8,25 +10,21 @@ export type ReminderMoment = 'morning' | 'evening';
 export interface HealthReminder {
   key: string;
   text: string;
+  /** O tipo (o mesmo da agenda), para se poder desligar nas definições. */
+  kind?: string;
 }
-
-const SPECIALTY_NAMES: Record<string, string> = {
-  GENERAL: 'Medicina geral',
-  DENTIST: 'Dentista',
-  EYES: 'Oftalmologia',
-  DERMATOLOGY: 'Dermatologia',
-  CARDIOLOGY: 'Cardiologia',
-  ORTHOPEDICS: 'Ortopedia',
-  PHYSIOTHERAPY: 'Fisioterapia',
-  PSYCHOLOGY: 'Psicologia',
-  OTHER: 'Consulta',
-};
 
 /** Os lembretes saem à hora de Portugal; é também por aqui que se sabe que dia é hoje. */
 export const REMINDER_TIME_ZONE = 'Europe/Lisbon';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const pad = (value: number) => String(value).padStart(2, '0');
+
+/** A hora local (HH:MM) de um instante. */
+const clockOf = (at: Date, timeZone: string | null = null) => {
+  const minute = localMinute(at, timeZone);
+  return `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
+};
 const shortDate = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
 
 /**
@@ -79,11 +77,13 @@ export class HealthRemindersService {
       if (moment === 'morning' && day === today)
         reminders.push({
           key: `appointment:${appointment.id}:day`,
+          kind: 'APPOINTMENT',
           text: `📅 Hoje às ${clock}: ${what}.`,
         });
       if (moment === 'evening' && day === tomorrow)
         reminders.push({
           key: `appointment:${appointment.id}:eve`,
+          kind: 'APPOINTMENT',
           text: `📅 Amanhã às ${clock}: ${what}.`,
         });
     }
@@ -94,18 +94,27 @@ export class HealthRemindersService {
         if (item.kind === 'FOLLOW_UP' && days <= 7) {
           const name = SPECIALTY_NAMES[item.title] ?? item.title;
           reminders.push({
+            kind: 'FOLLOW_UP',
             key: `followup:${item.id}:${item.date}`,
             text: `🔁 Está na altura de marcar ${name} (era para voltar até ${shortDate(item.date)}).`,
           });
         }
+        if (item.kind === 'EXAM' && item.at && days <= 1)
+          reminders.push({
+            kind: 'APPOINTMENT',
+            key: `exam:${item.id}:${item.date}${days <= 0 ? ':day' : ''}`,
+            text: `🩻 Exame ${item.title} ${days <= 0 ? 'hoje' : 'amanhã'} às ${clockOf(item.at)}.`,
+          });
         if (item.kind === 'VACCINE' && days <= 14)
           reminders.push({
+            kind: 'VACCINE',
             key: `vaccine:${item.id}:${item.date}`,
             text: `💉 O reforço da vacina ${item.title} é a ${shortDate(item.date)}.`,
           });
         // o aviso do dia tem chave própria: com a da véspera ficava dado como já enviado
         if (item.kind === 'LENS' && days <= 1)
           reminders.push({
+            kind: 'LENS',
             key: `lens:${item.id}:${item.date}${days <= 0 ? ':day' : ''}`,
             text:
               days <= 0
@@ -115,13 +124,35 @@ export class HealthRemindersService {
       }
     }
 
-    if (!reminders.length) return [];
+    if (moment === 'morning') {
+      const medications = await this.prisma.medication.findMany({
+        where: { userId, stockUnits: { not: null } },
+      });
+      for (const medication of medications.filter((item) => stockIsLow(item))) {
+        const days = stockDaysLeft(medication);
+        reminders.push({
+          key: `stock:${medication.id}:${today}`,
+          kind: 'STOCK',
+          text: `💊 ${medication.name}: o stock dá para ${days === 1 ? '1 dia' : `${days} dias`}. Está na altura de comprar.`,
+        });
+      }
+    }
+
+    const settings = await this.prisma.healthSettings.findUnique({
+      where: { userId },
+      select: { disabledReminders: true },
+    });
+    const disabled = new Set(settings?.disabledReminders ?? []);
+    const wanted = reminders.filter(
+      (reminder) => !reminder.kind || !disabled.has(reminder.kind),
+    );
+    if (!wanted.length) return [];
     const sent = await this.prisma.healthReminderSent.findMany({
       where: { userId, key: { in: reminders.map((reminder) => reminder.key) } },
       select: { key: true },
     });
     const already = new Set(sent.map((reminder) => reminder.key));
-    return reminders.filter((reminder) => !already.has(reminder.key));
+    return wanted.filter((reminder) => !already.has(reminder.key));
   }
 
   async markSent(userId: string, keys: string[]) {

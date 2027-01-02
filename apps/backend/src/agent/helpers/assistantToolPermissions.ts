@@ -536,6 +536,17 @@ export function toolRequirements(
   if (toolName === 'health_overview' || toolName === 'health_detail') {
     return HEALTH_SUMMARY;
   }
+  // O dia junta tudo: sono, sinais, atividade, água, medicação e o diário.
+  if (toolName === 'health_today') return HEALTH_AREAS.map(read);
+  if (toolName === 'health_dose' || toolName === 'health_appointment') {
+    return [write('healthMedical')];
+  }
+  // As atividades pessoais (piano, leitura…) vivem com o diário e os hábitos.
+  if (toolName === 'activity_status') return [read('healthJournal')];
+  if (toolName === 'activity_log') return [write('healthJournal')];
+  if (toolName === 'health_visit_prep') {
+    return [read('healthMedical'), read('healthJournal')];
+  }
   if (toolName === 'health_metric') {
     const area = HEALTH_AREA[fields.metric ?? ''];
     return area ? [read(area)] : HEALTH_SUMMARY;
@@ -660,6 +671,13 @@ const CATALOG_WRITES = new Set(
 
 /** A ferramenta altera alguma coisa (escrita numa área), com qualquer pedido. */
 export function isWriteTool(toolName: string): boolean {
-  if (toolName === 'health_log' || toolName === 'health_change') return true;
+  if (
+    toolName === 'health_log' ||
+    toolName === 'health_change' ||
+    toolName === 'health_dose' ||
+    toolName === 'health_appointment' ||
+    toolName === 'activity_log'
+  )
+    return true;
   return CATALOG_WRITES.has(toolName) || FIXED[toolName]?.[1] === 'write';
 }

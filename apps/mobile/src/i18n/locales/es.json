@@ -179,6 +179,7 @@
     "mail": "Correo",
     "shortcuts": "Atajos",
     "today": "Hoy",
+    "health": "Salud",
     "calendar": "Calendario",
     "todos": "Tareas"
   },
@@ -485,5 +486,58 @@
   "widget": {
     "jarvis": "Jarvis",
     "empty": "Sin atajos. Toca para abrir la app."
+  },
+  "health": {
+    "channel": "Salud: tomas y citas",
+    "doseAt": "Toma de las {{time}}",
+    "appointmentSoon": "Cita a las {{time}}",
+    "examSoon": "Prueba a las {{time}}",
+    "take": "Tomado",
+    "snooze": "Posponer {{count}} min",
+    "skip": "Saltar"
+  },
+  "healthDay": {
+    "today": "Hoy",
+    "previous": "Día anterior",
+    "next": "Día siguiente",
+    "backToToday": "Volver a hoy",
+    "timeline": "El día",
+    "empty": "Nada registrado este día.",
+    "note": "Cómo fue el día",
+    "addWater": "+{{ml}} ml",
+    "waterValue": "{{ml}} de {{goal}} ml",
+    "waterGroup_one": "{{ml}} ml · 1 registro",
+    "waterGroup_other": "{{ml}} ml · {{count}} registros",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "summary": {
+      "sleep": "Sueño",
+      "steps": "Pasos",
+      "doses": "Tomas",
+      "workout": "Entreno"
+    },
+    "states": {
+      "TAKEN": "Tomado",
+      "SKIPPED": "Saltado",
+      "MISSED": "Olvidado",
+      "DUE": "Ahora",
+      "PENDING": "Por tomar"
+    },
+    "kinds": {
+      "SLEEP": "Sueño",
+      "WEIGHT": "Pesaje",
+      "DOSE": "Toma",
+      "INTAKE": "Consumo",
+      "WATER": "Agua",
+      "MEAL": "Comida",
+      "WORKOUT": "Entreno",
+      "DIARY": "Diario",
+      "FAST_START": "Inicio del ayuno",
+      "FAST_END": "Fin del ayuno",
+      "VITAL": "Medición",
+      "APPOINTMENT": "Consulta",
+      "EXAM": "Prueba",
+      "VACCINE": "Vacuna"
+    }
   }
 }

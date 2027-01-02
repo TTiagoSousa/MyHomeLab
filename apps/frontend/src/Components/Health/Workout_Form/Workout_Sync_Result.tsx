@@ -26,6 +26,12 @@ const Workout_Sync_Result = ({ sync, onClose }: Workout_Sync_Result_Props) => {
             {calories ? t('workoutForm.sync.calories') : t('workoutForm.sync.noCalories')}
           </li>
         )}
+        {sync?.linked && (
+          <li className='ok'>
+            <b>✓</b>
+            {t('workoutForm.sync.linked')}
+          </li>
+        )}
       </ul>
       <button type='button' className='Workout_Sync_Result_Close' onClick={onClose}>
         {t('workoutForm.sync.close')}

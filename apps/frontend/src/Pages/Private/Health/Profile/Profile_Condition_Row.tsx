@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import type { HealthCondition } from '../../../../Hooks/Health/healthTypes';
 import { formatFullDate } from '../Medication/medicationFormat';
 
@@ -12,6 +13,7 @@ interface Profile_Condition_Row_Props {
 const Profile_Condition_Row = ({ condition, onEdit, onRemove }: Profile_Condition_Row_Props) => {
   const { t } = useTranslation('health');
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const navigate = useNavigate();
   const dates = [
     condition.since ? t('conditions.since', { date: formatFullDate(condition.since) }) : null,
     condition.resolvedAt ? t('conditions.resolvedOn', { date: formatFullDate(condition.resolvedAt) }) : null,
@@ -35,6 +37,9 @@ const Profile_Condition_Row = ({ condition, onEdit, onRemove }: Profile_Conditio
           <span className='Profile_Condition_Severity'>{t(`conditions.severities.${condition.severity}`)}</span>
         )}
         <span className='Profile_Condition_Actions'>
+          <button type='button' className='Health_see_all' onClick={() => navigate(`/MyHomeLab/Health/Problems/${condition.id}`)}>
+            {t('problem.open')}
+          </button>
           <button type='button' className='Health_see_all' onClick={onEdit}>
             {t('conditions.edit')}
           </button>

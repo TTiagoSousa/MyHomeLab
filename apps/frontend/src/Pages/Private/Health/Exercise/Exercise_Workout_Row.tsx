@@ -24,6 +24,7 @@ const Exercise_Workout_Row = ({ workout, parts = [], onOpen }: Exercise_Workout_
         {workout.hasRoute && <em className='gps'>{t('exercise.gps')}</em>}
         {workout.source === 'MANUAL' && <em className='gps'>{t('exercise.manual.badge')}</em>}
         {workout.source === 'OPENGYM' && <em className='gps'>{t('exercise.openGym.badge')}</em>}
+        {workout.hidden && <em className='gps'>{t('exercise.hidden.badge')}</em>}
         {parts.length > 0 && (
           <small className='Exercise_Session_Parts'>
             {parts

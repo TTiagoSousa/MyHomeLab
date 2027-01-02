@@ -69,5 +69,5 @@ export const useMedications = () => {
     }
   };
 
-  return { medications, loading, saving, error, saveMedication, stopMedication, removeMedication };
+  return { medications, loading, saving, error, fetchMedications, saveMedication, stopMedication, removeMedication };
 };

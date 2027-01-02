@@ -4,6 +4,7 @@ import Global_Input from '../../../../Components/Inputs/Global_Input/Global_Inpu
 import Global_Dropdown from '../../../../Components/Inputs/Global_Dropdown/Global_Dropdown';
 import type { DiaryEntry, DiaryKind, DiaryPayload } from '../../../../Hooks/Health/healthTypes';
 import { browserTimeZone, dateInput, timeInput } from '../Shared/healthFormat';
+import { useHealthConditions } from '../../../../Hooks/Health/useHealthConditions';
 import { DIARY_KINDS, TEXT_KINDS, areaLabelKey, areasOf } from './diaryFormat';
 
 interface Diary_Form_Card_Props {
@@ -23,7 +24,9 @@ const Diary_Form_Card = ({ editing, saving, onSave, onCancel }: Diary_Form_Card_
   const [intensity, setIntensity] = useState(editing?.intensity ?? 5);
   const [trigger, setTrigger] = useState(editing?.trigger ?? '');
   const [text, setText] = useState(editing?.text ?? '');
+  const [conditionId, setConditionId] = useState(editing?.conditionId ?? '');
   const [error, setError] = useState('');
+  const { conditions } = useHealthConditions();
 
   const at = new Date(`${date}T${time}`);
   const areas = areasOf(kind);
@@ -42,6 +45,7 @@ const Diary_Form_Card = ({ editing, saving, onSave, onCancel }: Diary_Form_Card_
         intensity: needsText ? null : intensity,
         trigger: kind === 'ALLERGY' ? trigger.trim() || null : null,
         text: text.trim() || null,
+        conditionId: conditionId || null,
       },
       editing?.id,
     );
@@ -134,6 +138,25 @@ const Diary_Form_Card = ({ editing, saving, onSave, onCancel }: Diary_Form_Card_
           onChange={(e) => setText(e.target.value)}
         />
       </div>
+
+      {conditions.length > 0 && (
+        <div className='Health_Form_Field'>
+          <label htmlFor='diary-condition'>{t('diary.condition')}</label>
+          <Global_Dropdown
+            id='diary-condition'
+            value={conditionId}
+            onChange={setConditionId}
+            maxVisibleOptions={8}
+            options={[
+              { value: '', label: t('medical.links.none') },
+              ...conditions.map((condition) => ({
+                value: condition.id,
+                label: `${condition.name} · ${t(`conditions.kinds.${condition.kind}`)}`,
+              })),
+            ]}
+          />
+        </div>
+      )}
 
       {error && <p className='Health_Form_Error'>{error}</p>}
 

@@ -10,7 +10,7 @@ import Profile_Conditions_Card from '../Profile/Profile_Conditions_Card';
 
 type Editing = { kind: ConditionKind; condition: HealthCondition | null } | null;
 
-const CONDITION_KINDS: ConditionKind[] = ['CONDITION', 'ALLERGY'];
+const CONDITION_KINDS: ConditionKind[] = ['CONDITION', 'INJURY', 'ALLERGY'];
 
 const Conditions = () => {
   const { t } = useTranslation('health');

@@ -9,6 +9,9 @@ export const dateInput = (date: Date) => `${date.getFullYear()}-${pad(date.getMo
 
 export const timeInput = (date: Date) => `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 
+export const daysSince = (day: string) =>
+  Math.max(0, Math.round((Date.parse(dateInput(new Date())) - Date.parse(day)) / 86_400_000));
+
 export const isBeforePeriod = (at: string, days: number) =>
   days > 0 && new Date(at).getTime() < Date.now() - days * 24 * 60 * 60 * 1000;
 
