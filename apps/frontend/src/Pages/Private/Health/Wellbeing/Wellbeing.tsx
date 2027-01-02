@@ -13,7 +13,7 @@ import { splitByPeriod } from './wellbeingFormat';
 
 const Wellbeing = () => {
   const { t } = useTranslation('health');
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useState(90);
   const today = dateInput(new Date());
   const { data, loading, saving, error, saveFast } = useWellbeing(days, today);
   const moods = splitByPeriod(data?.moods ?? [], (entry) => entry.day, days, today);

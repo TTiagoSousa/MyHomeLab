@@ -13,6 +13,7 @@ interface Medical_Exams_Props {
   onFilesChange: () => void;
   onSave: (payload: ExamPayload, id: string | undefined, file: File | null) => Promise<string | null>;
   onRemove: (id: string) => void;
+  initialDraft?: { draft: ExtractedExam; file: File } | null;
 }
 
 interface Editor {
@@ -21,11 +22,11 @@ interface Editor {
   file: File | null;
 }
 
-const Medical_Exams = ({ exams, links, saving, onSave, onRemove, onFilesChange }: Medical_Exams_Props) => {
+const Medical_Exams = ({ exams, links, saving, onSave, onRemove, onFilesChange, initialDraft }: Medical_Exams_Props) => {
   const { t } = useTranslation('health');
   const fileRef = useRef<HTMLInputElement>(null);
   const { extracting, extract } = useExamReader();
-  const [editor, setEditor] = useState<Editor | null>(null);
+  const [editor, setEditor] = useState<Editor | null>(initialDraft ? { exam: null, ...initialDraft } : null);
   const [extractError, setExtractError] = useState('');
 
   const handleFile = async (file: File | undefined) => {

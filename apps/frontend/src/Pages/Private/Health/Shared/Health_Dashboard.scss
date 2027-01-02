@@ -80,9 +80,21 @@
     }
 
     &.metric .Health_Table_Row{
-      grid-template-columns: 1.6fr 1fr 1fr 1fr 120px;
+      grid-template-columns: 1.5fr .9fr .8fr 1fr 1.1fr 120px;
 
       @media (max-width: 1000px){ grid-template-columns: 1.6fr 1fr 1fr 120px; }
+    }
+
+    &.documents-labs .Health_Table_Row{
+      grid-template-columns: .9fr 1.2fr 1.3fr 1fr auto;
+
+      @media (max-width: 1000px){ grid-template-columns: .9fr 1.2fr auto; }
+    }
+
+    &.documents-others .Health_Table_Row{
+      grid-template-columns: .8fr .8fr 1.8fr 1fr auto;
+
+      @media (max-width: 1000px){ grid-template-columns: .8fr .8fr 1.6fr auto; }
     }
 
     &.metric.tape .Health_Table_Row{ grid-template-columns: 1.6fr 1fr 1fr 120px; }
@@ -224,6 +236,201 @@
       break-inside: avoid;
       margin-bottom: 16px;
     }
+  }
+
+  .Documents_Issuer{
+    display: block;
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--text-faint);
+  }
+
+  .History_Filters{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+
+    @media (max-width: 700px){ grid-template-columns: 1fr; }
+  }
+
+  .History_List{
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li + li{ border-top: var(--card-border); }
+  }
+
+  .History_Item{
+    display: grid;
+    grid-template-columns: 64px 10px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 10px 6px;
+    border: none;
+    background: transparent;
+    color: var(--card-global-header-title-color);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover{ background: var(--card-hover-background); }
+
+    &:focus-visible{ box-shadow: var(--focus-ring); outline: none; }
+
+    @media (max-width: 600px){
+      grid-template-columns: 56px 10px minmax(0, 1fr);
+
+      .History_Condition{ grid-column: 3; justify-self: start; }
+    }
+  }
+
+  .History_Day{
+    font-size: 12px;
+    color: var(--text-faint);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .History_Dot{
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--text-faint);
+
+    &.appointments{ background: var(--health-blue); }
+    &.exams{ background: var(--health-cyan); }
+    &.labs{ background: var(--health-sky); }
+    &.illnesses{ background: var(--health-red); }
+    &.vaccines{ background: var(--health-green); }
+    &.medication{ background: var(--health-mint); }
+    &.conditions{ background: var(--health-amber); }
+  }
+
+  .History_Main{
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+
+    strong{
+      font-size: 13px;
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    small{
+      font-size: 12px;
+      color: var(--text-soft);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  .History_Condition{
+    padding: 3px 8px;
+    border: var(--card-border);
+    border-radius: 999px;
+    font-size: 11px;
+    color: var(--text-soft);
+    white-space: nowrap;
+  }
+
+  .Lab_Table_Groups{
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .Lab_Table_Scroll{
+    overflow-x: auto;
+    border: var(--card-border);
+    border-radius: var(--ctrl-radius);
+  }
+
+  .Lab_Table{
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    color: var(--card-global-header-title-color);
+    font-variant-numeric: tabular-nums;
+
+    th, td{
+      padding: 9px 14px;
+      text-align: right;
+      white-space: nowrap;
+      border-bottom: var(--card-border);
+    }
+
+    tbody tr:last-child > *{ border-bottom: none; }
+
+    thead th{
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-faint);
+    }
+
+    tbody tr:hover > *{ background: var(--card-hover-background); }
+
+    .Lab_Table_Name{
+      position: sticky;
+      left: 0;
+      z-index: 1;
+      text-align: left;
+      background: var(--cards-background);
+      font-weight: 600;
+    }
+
+    td.flagged{
+      color: var(--health-red);
+      font-weight: 700;
+    }
+
+    .Lab_Table_Ref{
+      color: var(--text-faint);
+      font-size: 12px;
+    }
+  }
+
+  .Lab_Table_Name_inner{
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .Lab_Table_Open{
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover{ text-decoration: underline; }
+
+    &:focus-visible{ box-shadow: var(--focus-ring); outline: none; }
+  }
+
+  .Lab_Table_Info{
+    display: inline-grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    border: var(--card-border);
+    border-radius: 50%;
+    font-size: 10px;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--text-soft);
+    cursor: help;
+
+    &.pending{ opacity: .5; }
   }
 
   .Lab_Rows{
@@ -1109,6 +1316,8 @@
       gap: 2px;
       font-size: 11px;
       color: var(--text-soft);
+
+      &.current strong{ color: var(--accent-color); }
 
       strong{
         font-size: 13px;

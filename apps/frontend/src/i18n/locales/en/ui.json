@@ -10,5 +10,11 @@
       "warning": "Warning",
       "info": "Info"
     }
+  },
+  "pagination": {
+    "label": "Pages",
+    "info": "Page {{page}} of {{pages}} · {{total}} in total",
+    "previous": "Previous",
+    "next": "Next"
   }
 }

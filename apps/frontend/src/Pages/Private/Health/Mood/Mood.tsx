@@ -12,7 +12,7 @@ import Mood_Trend_Card from './Mood_Trend_Card';
 
 const Mood = () => {
   const { t } = useTranslation('health');
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useState(90);
   const today = dateInput(new Date());
   const [selectedDay, setSelectedDay] = useState(today);
   const formRef = useRef<HTMLDivElement>(null);

@@ -17,7 +17,7 @@ import type { MetricValuePayload } from '../../../../Hooks/Health/useHealthMetri
 
 const Metric_Dashboard = ({ metric }: { metric: HealthMetric }) => {
   const { t } = useTranslation('health');
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useState(90);
   const { averages, points, loading, saving, error, addValue, removeValue } = useHealthMetric(metric, days);
 
   const handleAdd = async (payload: MetricValuePayload) => {
@@ -77,7 +77,7 @@ const Metric_Dashboard = ({ metric }: { metric: HealthMetric }) => {
         </section>
       )}
 
-      {points.length > 0 && <Metric_Points_Panel metric={metric} points={points} onRemove={(id) => void removeValue(id)} />}
+      {points.length > 0 && <Metric_Points_Panel key={days} metric={metric} points={points} onRemove={(id) => void removeValue(id)} />}
     </div>
   );
 };

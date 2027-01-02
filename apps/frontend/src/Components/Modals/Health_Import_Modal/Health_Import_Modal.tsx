@@ -5,6 +5,7 @@ import { useHealthImport } from '../../../Hooks/Health/useHealthImport';
 import { useOpenGym } from '../../../Hooks/Health/useOpenGym';
 import Health_Import_OpenGym from './Health_Import_OpenGym';
 import Health_OpenGym_Status from './Health_OpenGym_Status';
+import Health_Import_Renpho from './Health_Import_Renpho';
 import Health_Forms_Panel from '../../Health_Forms/Health_Forms_Panel';
 import type {
   HuaweiHeartImportResult,
@@ -19,12 +20,12 @@ import { formatDay } from '../../../Pages/Private/Health/Shared/healthFormat';
 import { extractDetailReadings, extractExercise, extractSleepRecords, huaweiFilesOf } from './huaweiExport';
 import Modal_Shell from '../Modal_Shell/Modal_Shell';
 
-type Source = 'huawei' | 'openGym';
+type Source = 'huawei' | 'openGym' | 'renpho';
 type Mode = 'automatic' | 'manual';
 
 const MODES: Mode[] = ['automatic', 'manual'];
 
-const SOURCES: Source[] = ['huawei', 'openGym'];
+const SOURCES: Source[] = ['huawei', 'openGym', 'renpho'];
 const SOON_SOURCES = ['apple', 'samsung', 'google'];
 
 interface Health_Import_Modal_Props {
@@ -174,6 +175,8 @@ const Health_Import_Modal = ({ onClose, onImported }: Health_Import_Modal_Props)
         </span>
 
         {source === 'openGym' && <Health_Import_OpenGym openGym={openGym} onSynced={onImported} onClose={onClose} />}
+
+        {source === 'renpho' && <Health_Import_Renpho onSynced={onImported} onClose={onClose} />}
 
         {source === 'huawei' && (
           <div className='Health_Import_Modal_Body'>

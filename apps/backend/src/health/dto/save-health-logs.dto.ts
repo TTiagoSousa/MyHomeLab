@@ -422,7 +422,14 @@ export class SaveFastDto {
   notes?: string | null;
 }
 
-export class SaveAppointmentDto extends TimedDto {
+/** Uma consulta pode ser marcada para o futuro: não herda a regra do TimedDto. */
+export class SaveAppointmentDto {
+  @IsISO8601()
+  at!: string;
+
+  @Matches(TIME_ZONE)
+  timeZone!: string;
+
   @IsIn([...SPECIALTIES])
   specialty!: string;
 

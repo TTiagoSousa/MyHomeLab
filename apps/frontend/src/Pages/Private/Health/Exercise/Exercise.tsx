@@ -18,7 +18,7 @@ import Workout_Modal from '../../../../Components/Modals/Workout_Modal/Workout_M
 const Exercise = () => {
   const { t } = useTranslation('health');
   const navigate = useNavigate();
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useState(90);
   const [allOpen, setAllOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const { averages, workouts, moves, latestDay, zoneLimits, loading, syncing, syncResult, error, fetchExercise, syncWorkouts } = useExercise(days);

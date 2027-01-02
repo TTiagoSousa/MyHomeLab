@@ -167,6 +167,8 @@ model User {
   progressPhotos      ProgressPhoto[]
   vitalReadings       VitalReading[]
   openGymConnection   OpenGymConnection?
+  renphoConnection    RenphoConnection?
+  healthDocuments     HealthDocument[]
   intakeItems         IntakeItem[]
   agentLogs           AgentLog[]
   todayShortcuts      TodayShortcut[]
@@ -1392,6 +1394,31 @@ model OpenGymConnection {
   updatedAt DateTime @updatedAt
 }
 
+/// A ligação à conta RENPHO (as balanças), pela API não oficial da app. O email e a
+/// senha ficam cifrados com TOKEN_ENCRYPTION_KEY; o token dura 90 dias e guarda-se
+/// para não voltar a entrar (cada login termina a sessão da app no telemóvel).
+model RenphoConnection {
+  id             String       @id @default(uuid())
+  userId         String       @unique
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email          String       @db.Text // cifrado
+  password       String       @db.Text // cifrada
+  token          String?      @db.Text // cifrado
+  tokenExpiresAt DateTime?
+  renphoUserId   String? // o id da conta na RENPHO (grande demais para número)
+  accountName    String?
+  isActive       Boolean      @default(true) // falso = sincronização automática desligada
+  runFrequency   RunFrequency @default(EVERY_6_HOURS)
+
+  lastRunAt     DateTime?
+  lastSuccessAt DateTime?
+  lastError     String?
+  lastCreated   Int? // medições novas na última sincronização
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 /// Os exercícios do catálogo do openGym que já apareceram em treinos (o nome e o
 /// resto vêm do catalogue/ do repositório deles, guardados para não voltar a pedir).
 model OpenGymExercise {
@@ -1437,8 +1464,12 @@ model WeightEntry {
   proteinPct         Float? // proteína (%)
   proteinKg          Float? // massa de proteína (kg)
 
+  source     String? // de onde veio: nulo = à mão, RENPHO = sincronizada
+  externalId String? // o id da medição na origem, para não duplicar
+
   createdAt DateTime @default(now())
 
+  @@unique([userId, source, externalId])
   @@index([userId, measuredAt])
   @@index([deviceId])
 }
@@ -1464,6 +1495,8 @@ model MeasurementDevice {
   model     String?
   notes     String?
   isDefault Boolean               @default(false)
+  // o identificador do aparelho numa origem sincronizada (o MAC da balança na RENPHO)
+  externalId String?
   createdAt DateTime              @default(now())
 
   weightEntries WeightEntry[]
@@ -1541,6 +1574,8 @@ model LabReport {
   notes       String?
   fileName    String?
   pdf         Bytes? // o PDF original, para voltar a abrir
+  conditionId String? // o problema a que diz respeito
+  condition   HealthCondition? @relation(fields: [conditionId], references: [id], onDelete: SetNull)
 
   results LabResult[]
 
@@ -1573,6 +1608,40 @@ model LabResult {
 
   @@index([userId, key])
   @@index([reportId])
+}
+
+/// O que é um parâmetro das análises, em palavras simples, para o (i) da tabela. Igual
+/// para todos (não tem dados da pessoa): escrito pelo assistente na primeira vez que a
+/// chave aparece, e guardado para não voltar a gastar IA.
+model LabParameterInfo {
+  key         String   @id // a chave normalizada (hemoglobin…)
+  name        String // o nome com que apareceu
+  explanation String // o que mede e para que serve, em 1–2 frases
+  createdAt   DateTime @default(now())
+}
+
+/// Um documento de saúde que não é análise nem exame de imagem: relatório de alta,
+/// receita, atestado, declaração, credencial… com o ficheiro e o resumo do assistente.
+model HealthDocument {
+  id          String           @id @default(uuid())
+  userId      String
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind        String // REPORT, PRESCRIPTION, CERTIFICATE, REFERRAL, INVOICE ou OTHER
+  date        DateTime         @db.Date
+  title       String
+  issuer      String? // quem o passou (hospital, médico…)
+  summary     String? // em palavras simples
+  notes       String?
+  conditionId String?
+  condition   HealthCondition? @relation(fields: [conditionId], references: [id], onDelete: SetNull)
+  fileName    String?
+  mime        String?
+  file        Bytes?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, date])
 }
 
 /// Um medicamento, vitamina ou suplemento que se toma (ou tomou): a marca, o que tem,
@@ -1672,6 +1741,8 @@ model HealthCondition {
   illnesses    IllnessEpisode[]
   diaryEntries HealthDiaryEntry[]
   files        HealthFile[]
+  labReports   LabReport[]
+  documents    HealthDocument[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

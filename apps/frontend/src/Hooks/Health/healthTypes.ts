@@ -219,6 +219,7 @@ export interface WeightEntry extends Record<CompositionField, number | null> {
   measuredAt: string;
   timeZone: string | null;
   device: string | null;
+  source: string | null;
   weightKg: number | null;
   changeKg: number | null;
 }
@@ -243,6 +244,8 @@ export interface MetricPoint {
   at: string;
   timeZone: string | null;
   device: string | null;
+  source: string | null;
+  measurement: Partial<Record<HealthFormField, number>> | null;
   value: number;
   change: number | null;
 }
@@ -755,6 +758,24 @@ export interface OpenGymStatus {
   error: string | null;
 }
 
+export interface RenphoConnection {
+  connected: boolean;
+  email?: string;
+  accountName?: string | null;
+  isActive?: boolean;
+  runFrequency?: RunFrequency;
+  lastRunAt?: string | null;
+  lastSuccessAt?: string | null;
+  lastError?: string | null;
+  lastCreated?: number | null;
+  entries?: number;
+}
+
+export interface RenphoSyncResult {
+  created: number;
+  total: number;
+}
+
 export interface OpenGymConnection {
   connected: boolean;
   baseUrl?: string;
@@ -815,6 +836,8 @@ export interface LabReportSummary {
   hasPdf: boolean;
   results: number;
   outOfRange: number;
+  conditionId: string | null;
+  conditionName: string | null;
 }
 
 export interface LabReport {
@@ -825,6 +848,7 @@ export interface LabReport {
   notes: string | null;
   fileName: string | null;
   hasPdf: boolean;
+  conditionId: string | null;
   results: LabResult[];
 }
 
@@ -832,8 +856,29 @@ export interface LabParameter extends LabResult {
   reportId: string;
   date: string;
   count: number;
+  info: string | null;
   previousValue: number | null;
   previousDate: string | null;
+}
+
+export interface LabTableValue {
+  value: number | null;
+  valueText: string | null;
+  flag: LabFlag | null;
+}
+
+export interface LabTableRow {
+  key: string;
+  name: string;
+  unit: string | null;
+  refText: string | null;
+  info: string | null;
+  values: Record<string, LabTableValue>;
+}
+
+export interface LabTable {
+  reports: { id: string; date: string; lab: string | null }[];
+  groups: { name: string; rows: LabTableRow[] }[];
 }
 
 export interface LabHistoryPoint extends LabResult {
@@ -858,6 +903,7 @@ export interface LabReportPayload {
   lab: string | null;
   source: 'PDF' | 'MANUAL';
   notes: string | null;
+  conditionId: string | null;
   results: Partial<LabResult>[];
 }
 
@@ -1037,4 +1083,66 @@ export interface HealthSettings {
   quietEnd: string | null;
   waterGoalMl: number | null;
   goals: Record<string, number | null>;
+}
+
+export type HealthDocumentKind = 'REPORT' | 'PRESCRIPTION' | 'CERTIFICATE' | 'REFERRAL' | 'INVOICE' | 'OTHER';
+
+export interface HealthDocument {
+  id: string;
+  kind: HealthDocumentKind;
+  date: string;
+  title: string;
+  issuer: string | null;
+  summary: string | null;
+  notes: string | null;
+  conditionId: string | null;
+  conditionName: string | null;
+  fileName: string | null;
+  mime: string | null;
+  hasFile: boolean;
+}
+
+export interface HealthDocumentPayload {
+  kind: HealthDocumentKind;
+  date: string;
+  title: string;
+  issuer: string | null;
+  summary: string | null;
+  notes: string | null;
+  conditionId: string | null;
+}
+
+export interface HealthDocumentRead {
+  type: 'LAB' | 'IMAGING' | 'OTHER';
+  kind: string;
+  title: string | null;
+  date: string | null;
+  issuer: string | null;
+  summary: string | null;
+  conditionId: string | null;
+}
+
+export type HealthHistoryKind =
+  | 'APPOINTMENT'
+  | 'EXAM'
+  | 'LAB'
+  | 'ILLNESS'
+  | 'VACCINE'
+  | 'MEDICATION_START'
+  | 'MEDICATION_END'
+  | 'DOCUMENT'
+  | 'CONDITION_START'
+  | 'CONDITION_END';
+
+export interface HealthHistoryItem {
+  id: string;
+  kind: HealthHistoryKind;
+  date: string;
+  title: string;
+  code: string | null;
+  detail: string | null;
+  endDate: string | null;
+  outOfRange: number | null;
+  conditionId: string | null;
+  conditionName: string | null;
 }

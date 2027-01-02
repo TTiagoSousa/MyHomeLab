@@ -8,6 +8,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
   MinLength,
   ValidateNested,
@@ -84,6 +85,11 @@ export class SaveLabReportDto {
   @IsString()
   @MaxLength(2000)
   notes?: string | null;
+
+  /** O problema a que diz respeito (null tira a ligação). */
+  @IsOptional()
+  @IsUUID()
+  conditionId?: string | null;
 
   @IsArray()
   @ArrayMinSize(1)

@@ -14,7 +14,7 @@ const DEFAULT_GOAL = 2000;
 
 const Water = () => {
   const { t } = useTranslation('health');
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useState(90);
   const { averages, waterDays, goal: waterGoal, loading, saving, error, addWater, removeWater } = useWater(days);
   const goal = waterGoal?.ml ?? averages?.goalMl ?? DEFAULT_GOAL;
   const todayKey = dateInput(new Date());

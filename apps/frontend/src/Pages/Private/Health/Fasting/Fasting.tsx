@@ -14,7 +14,7 @@ import { fastDay, lastTarget, openFast } from './fastingFormat';
 
 const Fasting = () => {
   const { t } = useTranslation('health');
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useState(90);
   const today = dateInput(new Date());
   const { data, loading, saving, error, saveFast, removeFast } = useWellbeing(days, today);
   const fasts = data?.fasts ?? [];

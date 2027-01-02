@@ -15,7 +15,7 @@ import Nutrition_Days_Panel from './Nutrition_Days_Panel';
 
 const Nutrition = () => {
   const { t } = useTranslation('health');
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useState(90);
   const [editing, setEditing] = useState<Meal | null>(null);
   const { data, loading, saving, estimating, error, estimateMeal, saveMeal, removeMeal } = useNutrition(days);
   const todayKey = dateInput(new Date());

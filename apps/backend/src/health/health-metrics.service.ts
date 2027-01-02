@@ -22,6 +22,9 @@ interface MetricRow extends MetricPoint {
   id: string;
   timeZone: string | null;
   device: string | null;
+  source: string | null;
+  // os valores todos da mesma pesagem (a medição conjunta de onde veio este)
+  measurement: Record<string, number> | null;
 }
 
 /**
@@ -125,6 +128,8 @@ export class HealthMetricsService {
           at: row.at,
           timeZone: row.timeZone,
           device: row.device,
+          source: row.source,
+          measurement: row.measurement,
           value: row.value,
           change:
             index > 0
@@ -185,6 +190,8 @@ export class HealthMetricsService {
         at: new Date(`${dayOf(row.day)}T12:00:00Z`),
         timeZone: null,
         device: null,
+        source: null,
+        measurement: null,
         value: row[metric]!,
       }));
     }
@@ -199,6 +206,12 @@ export class HealthMetricsService {
       at: row.measuredAt,
       timeZone: row.timeZone,
       device: row.device?.name ?? null,
+      source: row.source,
+      measurement: Object.fromEntries(
+        (['weightKg', ...COMPOSITION_FIELDS] as const)
+          .filter((field) => row[field] != null)
+          .map((field) => [field, row[field]!]),
+      ),
       value: row[metric]!,
     }));
   }

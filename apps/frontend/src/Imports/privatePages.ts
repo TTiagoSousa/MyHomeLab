@@ -124,6 +124,8 @@ export const Conditions = lazy(() => import('../Pages/Private/Health/Conditions/
 export const Vitals = lazy(() => import('../Pages/Private/Health/Vitals/Vitals'));
 export const HealthDevices = lazy(() => import('../Pages/Private/Health/Devices/Devices'));
 export const Medical = lazy(() => import('../Pages/Private/Health/Medical/Medical'));
+export const HealthDocuments = lazy(() => import('../Pages/Private/Health/Documents/Documents'));
+export const HealthHistory = lazy(() => import('../Pages/Private/Health/History/History'));
 export const HealthProblem = lazy(() => import('../Pages/Private/Health/Problem/Problem'));
 export const HealthDay = lazy(() => import('../Pages/Private/Health/Day/Day'));
 export const HealthSettings = lazy(() => import('../Pages/Private/Health/Settings/Health_Settings'));

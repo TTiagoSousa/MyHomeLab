@@ -1,4 +1,4 @@
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import '../Shared/Health_Dashboard.scss';
 import '../Medical/Medical.scss';
@@ -15,6 +15,7 @@ import type { DiaryKind } from '../../../../Hooks/Health/healthTypes';
 const Problem = () => {
   const { t } = useTranslation('health');
   const { problemId = '' } = useParams();
+  const navigate = useNavigate();
   const { problem, loading, error, fetchProblem } = useHealthProblem(problemId);
 
   return (
@@ -166,6 +167,42 @@ const Problem = () => {
               </div>
             ) : (
               <p className='Health_card_description'>{t('problem.examsEmpty')}</p>
+            )}
+          </section>
+
+          <section className='Health_card'>
+            <div className='Health_card_head'>
+              <div>
+                <span className='Health_card_title'>{t('problem.documents', { count: problem.labs.length + problem.documents.length })}</span>
+                <p className='Health_card_description'>{t('problem.documentsDescription')}</p>
+              </div>
+              <div className='Health_card_actions'>
+                <button type='button' className='Health_see_all' onClick={() => navigate('/MyHomeLab/Health/Documents')}>
+                  {t('problem.openDocuments')}
+                </button>
+              </div>
+            </div>
+            {problem.labs.length + problem.documents.length ? (
+              <ul className='Problem_List'>
+                {problem.labs.map((report) => (
+                  <li key={report.id}>
+                    <em>{formatDate(report.collectedAt)}</em>
+                    <button type='button' className='Problem_Link' onClick={() => navigate(`/MyHomeLab/Health/Labs/${report.id}`)}>
+                      {t('problem.labReport', { lab: report.lab ?? t('labs.title') })}
+                    </button>
+                    <small>{report.outOfRange ? t('labs.outCount', { count: report.outOfRange }) : t('history.allInRange')}</small>
+                  </li>
+                ))}
+                {problem.documents.map((document) => (
+                  <li key={document.id}>
+                    <em>{formatDate(document.date)}</em>
+                    <span>{`${t(`documents.kinds.${document.kind}`)} · ${document.title}`}</span>
+                    {document.summary && <small>{document.summary}</small>}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className='Health_card_description'>{t('problem.documentsEmpty')}</p>
             )}
           </section>
 

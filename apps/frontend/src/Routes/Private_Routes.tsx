@@ -49,6 +49,8 @@ const Private_Routes = () => {
       <Route path='MyHomeLab/Health/Devices' element={ <Private_Page.HealthDevices /> } />
       <Route path='MyHomeLab/Health/Settings' element={ <Private_Page.HealthSettings /> } />
       <Route path='MyHomeLab/Health/Medical' element={ <Private_Page.Medical /> } />
+      <Route path='MyHomeLab/Health/Documents' element={ <Private_Page.HealthDocuments /> } />
+      <Route path='MyHomeLab/Health/History' element={ <Private_Page.HealthHistory /> } />
       <Route path='MyHomeLab/Health/Day' element={ <Private_Page.HealthDay /> } />
       <Route path='MyHomeLab/Health/Problems/:problemId' element={ <Private_Page.HealthProblem /> } />
       <Route path='MyHomeLab/Servers' element={ <Private_Page.Servers /> } />

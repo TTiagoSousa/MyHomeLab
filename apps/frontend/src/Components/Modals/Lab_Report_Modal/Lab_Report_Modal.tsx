@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import './Lab_Report_Modal.scss';
 import Global_Input from '../../Inputs/Global_Input/Global_Input';
+import Global_Dropdown from '../../Inputs/Global_Dropdown/Global_Dropdown';
+import { useHealthConditions } from '../../../Hooks/Health/useHealthConditions';
 import { useLabEditor } from '../../../Hooks/Health/useLabEditor';
 import type { LabResult } from '../../../Hooks/Health/healthTypes';
 import {
@@ -16,6 +18,7 @@ export interface Lab_Report_Initial {
   collectedAt: string | null;
   lab: string | null;
   notes: string | null;
+  conditionId?: string | null;
   results: LabResult[];
 }
 
@@ -58,6 +61,8 @@ const Lab_Report_Modal = ({ initial, source, file, reportId, onSaved, onClose }:
   const [collectedAt, setCollectedAt] = useState(initial.collectedAt ?? '');
   const [lab, setLab] = useState(initial.lab ?? '');
   const [notes, setNotes] = useState(initial.notes ?? '');
+  const [conditionId, setConditionId] = useState(initial.conditionId ?? '');
+  const { conditions } = useHealthConditions();
   const [rows, setRows] = useState<ResultRow[]>(initial.results.length ? initial.results.map(toRow) : [EMPTY_ROW]);
   const [error, setError] = useState('');
 
@@ -82,6 +87,7 @@ const Lab_Report_Modal = ({ initial, source, file, reportId, onSaved, onClose }:
         lab: lab.trim() || null,
         source,
         notes: notes.trim() || null,
+        conditionId: conditionId || null,
         results: filled.map((row) => ({
           key: row.key || undefined,
           name: row.name.trim(),
@@ -160,6 +166,20 @@ const Lab_Report_Modal = ({ initial, source, file, reportId, onSaved, onClose }:
         <button type='button' className='Lab_Report_Modal_Add' onClick={() => setRows([...rows, EMPTY_ROW])}>
           {t('labs.modal.addResult')}
         </button>
+      </div>
+
+      <div className='Lab_Report_Modal_Field'>
+        <label htmlFor='lab-condition'>{t('labs.modal.condition')}</label>
+        <Global_Dropdown
+          id='lab-condition'
+          value={conditionId}
+          maxVisibleOptions={8}
+          onChange={setConditionId}
+          options={[
+            { value: '', label: t('medical.links.none') },
+            ...conditions.map((condition) => ({ value: condition.id, label: condition.name })),
+          ]}
+        />
       </div>
 
       <div className='Lab_Report_Modal_Field'>

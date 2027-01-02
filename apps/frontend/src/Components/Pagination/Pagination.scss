@@ -1,0 +1,33 @@
+.Pagination{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 2px 0;
+  font-size: 12px;
+  color: var(--text-soft);
+
+  .Pagination_buttons{
+    display: flex;
+    gap: 6px;
+  }
+
+  button{
+    padding: 6px 12px;
+    border: var(--card-border);
+    border-radius: var(--ctrl-radius);
+    background: transparent;
+    color: var(--text-main);
+    font: inherit;
+    cursor: pointer;
+
+    &:hover:not(:disabled){ background: var(--card-hover-background); }
+
+    &:disabled{
+      opacity: .45;
+      cursor: default;
+    }
+
+    &:focus-visible{ box-shadow: var(--focus-ring); outline: none; }
+  }
+}

@@ -25,6 +25,15 @@ import { IntakesController } from './intakes.controller';
 import { OpenGymController } from './opengym/opengym.controller';
 import { OpenGymService } from './opengym/opengym.service';
 import { OpenGymScheduler } from './opengym/opengym.scheduler';
+import { RenphoController } from './renpho/renpho.controller';
+import {
+  HealthDocumentsController,
+  HealthHistoryController,
+} from './documents/health-documents.controller';
+import { HealthDocumentsService } from './documents/health-documents.service';
+import { HealthHistoryService } from './documents/health-history.service';
+import { RenphoService } from './renpho/renpho.service';
+import { RenphoScheduler } from './renpho/renpho.scheduler';
 import { HealthRemindersService } from './health-reminders.service';
 import { AiCredentialModule } from 'src/ai-credential/ai-credential.module';
 import { NotificationModule } from 'src/notification/notification.module';
@@ -59,6 +68,9 @@ import { HealthProblemsService } from './health-problems.service';
     MedicalController,
     IntakesController,
     OpenGymController,
+    RenphoController,
+    HealthDocumentsController,
+    HealthHistoryController,
     HealthMetricsController,
     HealthAgendaController,
     HealthFilesController,
@@ -82,6 +94,10 @@ import { HealthProblemsService } from './health-problems.service';
     IntakesService,
     OpenGymService,
     OpenGymScheduler,
+    RenphoService,
+    RenphoScheduler,
+    HealthDocumentsService,
+    HealthHistoryService,
     HealthRemindersService,
     HealthReminderScheduler,
     HealthMetricsService,

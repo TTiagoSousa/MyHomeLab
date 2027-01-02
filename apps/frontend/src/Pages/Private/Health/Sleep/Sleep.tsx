@@ -14,7 +14,7 @@ import Sleep_All_Nights_Modal from './Sleep_All_Nights_Modal';
 const Sleep = () => {
   const { t } = useTranslation('health');
   const detailRef = useRef<HTMLDivElement>(null);
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useState(90);
   const [showNaps, setShowNaps] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [allOpen, setAllOpen] = useState(false);

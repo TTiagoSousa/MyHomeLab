@@ -14,7 +14,7 @@ import Heart_All_Days_Modal from './Heart_All_Days_Modal';
 const Heart = () => {
   const { t } = useTranslation('health');
   const detailRef = useRef<HTMLDivElement>(null);
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useState(90);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [allOpen, setAllOpen] = useState(false);
   const { averages, heartDays, loading, error } = useHeartDays(days);

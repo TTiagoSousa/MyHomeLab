@@ -7,7 +7,7 @@ import { useLabEditor } from '../../../../Hooks/Health/useLabEditor';
 import Lab_Report_Modal, { type Lab_Report_Initial } from '../../../../Components/Modals/Lab_Report_Modal/Lab_Report_Modal';
 import Lab_Reports_Panel from './Lab_Reports_Panel';
 import Lab_Summary_Card from './Lab_Summary_Card';
-import Lab_Categories from './Lab_Categories';
+import Lab_Table from './Lab_Table';
 import Lab_Parameter_Modal from './Lab_Parameter_Modal';
 
 interface Editor {
@@ -22,7 +22,7 @@ const Labs = () => {
   const { t } = useTranslation('health');
   const navigate = useNavigate();
   const fileRef = useRef<HTMLInputElement>(null);
-  const { reports, parameters, loading, error } = useLabs();
+  const { reports, parameters, table, loading, error } = useLabs();
   const { extracting, extract } = useLabEditor();
   const [editor, setEditor] = useState<Editor | null>(null);
   const [extractError, setExtractError] = useState('');
@@ -90,7 +90,7 @@ const Labs = () => {
 
       {reports.length > 0 && <Lab_Summary_Card reports={reports} parameters={parameters} onOpen={setParameterKey} />}
 
-      {parameters.length > 0 && <Lab_Categories results={parameters} onOpen={setParameterKey} />}
+      {table.groups.length > 0 && <Lab_Table table={table} onOpen={setParameterKey} />}
 
       {reports.length > 0 && <Lab_Reports_Panel reports={reports} />}
 

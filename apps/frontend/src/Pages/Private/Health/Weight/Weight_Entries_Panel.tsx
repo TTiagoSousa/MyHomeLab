@@ -6,6 +6,8 @@ import { formatDay, localClock } from '../Shared/healthFormat';
 import { changeClass, formatKg, formatKgChange } from './weightFormat';
 import { COMPOSITION_METRICS, formatField } from '../Metrics/metricCatalog';
 import Confirm_Button from '../../../../Components/Buttons/Confirm_Button/Confirm_Button';
+import Pagination from '../../../../Components/Pagination/Pagination';
+import { pageOf } from '../../../../Components/Pagination/pageOf';
 
 interface Weight_Entries_Panel_Props {
   entries: WeightEntry[];
@@ -17,6 +19,8 @@ const compositionCount = (entry: WeightEntry) => COMPOSITION_METRICS.filter((fie
 const Weight_Entries_Panel = ({ entries, onRemove }: Weight_Entries_Panel_Props) => {
   const { t } = useTranslation('health');
   const [openId, setOpenId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const shown = pageOf(entries, page);
 
   return (
     <section className='Health_card'>
@@ -39,7 +43,7 @@ const Weight_Entries_Panel = ({ entries, onRemove }: Weight_Entries_Panel_Props)
           ]}
         />
         <div className='Health_Table_Body'>
-          {entries.map((entry) => (
+          {shown.items.map((entry) => (
             <Fragment key={entry.id}>
             <div className='Health_Table_Row static'>
               <button
@@ -54,7 +58,7 @@ const Weight_Entries_Panel = ({ entries, onRemove }: Weight_Entries_Panel_Props)
               </button>
               <span className='Health_Table_Strong'>{formatKg(entry.weightKg)}</span>
               <span className={`Health_Change ${changeClass(entry.changeKg)}`}>{formatKgChange(entry.changeKg)}</span>
-              <span className='Health_Table_Optional'>{entry.device ?? '—'}</span>
+              <span className='Health_Table_Optional'>{entry.device ?? entry.source ?? '—'}</span>
               <span className='Health_Table_Optional'>{compositionCount(entry) ? t('weight.compositionCount', { count: compositionCount(entry) }) : '—'}</span>
               <span className='Health_Table_Actions'>
                 <Confirm_Button className='Health_see_all danger' label={t('weight.remove')} confirmLabel={t('weight.confirmRemove')} onConfirm={() => onRemove(entry.id)} />
@@ -74,6 +78,7 @@ const Weight_Entries_Panel = ({ entries, onRemove }: Weight_Entries_Panel_Props)
           ))}
         </div>
       </div>
+      <Pagination page={shown.current} pages={shown.pages} total={entries.length} onPage={setPage} />
     </section>
   );
 };

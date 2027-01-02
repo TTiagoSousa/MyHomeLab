@@ -150,7 +150,8 @@
       "openGym": "openGym",
       "apple": "Apple Health",
       "samsung": "Samsung Health",
-      "google": "Health Connect"
+      "google": "Health Connect",
+      "renpho": "RENPHO"
     },
     "huaweiHelp": "Choose the whole export folder (HUAWEI_HEALTH_…). Only what the dashboard uses is uploaded, already reduced in the browser — including the workouts' GPS routes, for the map.",
     "chooseFolder": "Choose folder",
@@ -220,12 +221,30 @@
     },
     "sourceHints": {
       "huawei": "Sleep, heart rate, temperature, oxygen, stress, steps and workouts",
-      "openGym": "Gym workouts, synced automatically"
+      "openGym": "Gym workouts, synced automatically",
+      "renpho": "Scale weigh-ins, with body composition"
     },
     "soonSources": "Coming soon: {{sources}}",
     "modes": {
       "automatic": "Automatic",
       "manual": "Manual"
+    },
+    "renpho": {
+      "help": "Sign in with the email and password of the RENPHO Health app. MyHomeLab stores them encrypted and fetches the scale measurements on its own. Accounts created only with Google or Apple have no password and will not work.",
+      "email": "RENPHO email",
+      "password": "Password",
+      "sessionWarning": "Connecting signs the RENPHO app on your phone out. After that MyHomeLab reuses the same access for 90 days.",
+      "connecting": "Connecting to RENPHO…",
+      "connect": "Connect",
+      "entries_one": "{{count}} synced weigh-in",
+      "entries_other": "{{count}} synced weigh-ins",
+      "result": "{{created}} new measurements (of {{total}} in RENPHO).",
+      "unchanged": "No new measurements ({{total}} in RENPHO).",
+      "matchHint": "Each measurement becomes one weigh-in with all its values (weight, fat, muscle, water…), linked to the scale it came from in Weight → Devices. A weigh-in you delete does not come back.",
+      "removeEntries_one": "Also delete the {{count}} weigh-in that came from RENPHO",
+      "removeEntries_other": "Also delete the {{count}} weigh-ins that came from RENPHO",
+      "disconnect": "Disconnect",
+      "confirmDisconnect": "Confirm disconnect"
     }
   },
   "periods": {
@@ -873,6 +892,22 @@
     "settings": {
       "title": "Settings",
       "text": "Reminders, quiet hours, agenda and calendar."
+    },
+    "documents": {
+      "title": "Documents",
+      "text": "Lab results, imaging and other documents in one place; upload a file and the assistant tells what it is."
+    },
+    "history": {
+      "title": "History",
+      "text": "Your health story on a timeline, filtered by year, type and problem."
+    },
+    "devices": {
+      "title": "Devices",
+      "text": "Scales, blood pressure monitors and other devices, with the default of each type."
+    },
+    "activities": {
+      "title": "Activities",
+      "text": "Everyday activities with a timer, goals and the heart rate of each session."
     }
   },
   "labs": {
@@ -945,7 +980,8 @@
       "notes": "Notes (optional)",
       "saving": "Saving…",
       "save_one": "Save {{count}} result",
-      "save_other": "Save {{count}} results"
+      "save_other": "Save {{count}} results",
+      "condition": "Problem"
     },
     "summary": {
       "title": "Latest lab results",
@@ -1054,6 +1090,13 @@
       "urine_leukocytes": "Leukocytes",
       "urine_erythrocytes": "Red blood cells",
       "urine_epithelial_cells": "Epithelial cells"
+    },
+    "table": {
+      "parameter": "Parameter",
+      "reference": "Reference",
+      "infoPending": "The assistant is still writing this explanation. Check again in a moment.",
+      "outLatest_one": "{{count}} out of range in the latest test",
+      "outLatest_other": "{{count}} out of range in the latest test"
     }
   },
   "profile": {
@@ -2035,7 +2078,8 @@
     "historyTape": "Newest first, with the change from the previous measurement.",
     "columns": {
       "value": "Value",
-      "device": "Device"
+      "device": "Device",
+      "measurement": "Measurement"
     },
     "emptyTitle": "No values yet",
     "basedOn_one": "{{count}} entry · {{from}} – {{to}}",
@@ -2059,7 +2103,10 @@
     "valuesCount_one": "{{count}} value",
     "valuesCount_other": "{{count}} values",
     "alreadyHas": "already has this",
-    "joiningHint": "The value joins that measurement (with its date, time and device). If it already had this value, it is replaced."
+    "joiningHint": "The value joins that measurement (with its date, time and device). If it already had this value, it is replaced.",
+    "measurementOf_one": "Weigh-in with {{count}} value",
+    "measurementOf_other": "Weigh-in with {{count}} values",
+    "measurementSingle": "Only this value"
   },
   "devices": {
     "title": "Devices",
@@ -2631,7 +2678,13 @@
     "examsDescription": "Exams linked to this problem, with their images.",
     "examsEmpty": "No linked exams. Link them from the exam form.",
     "files": "Photos and documents",
-    "filesDescription": "Photos of the injury, reports and other files for this problem."
+    "filesDescription": "Photos of the injury, reports and other files for this problem.",
+    "documents_one": "Lab tests and documents ({{count}})",
+    "documents_other": "Lab tests and documents ({{count}})",
+    "documentsDescription": "The lab tests and documents linked to this problem.",
+    "openDocuments": "Open documents",
+    "labReport": "Lab tests · {{lab}}",
+    "documentsEmpty": "No lab test or document linked."
   },
   "files": {
     "add": "Add images or PDF",
@@ -2808,5 +2861,107 @@
       "caveat": "Simple comparisons over the last 100 days: they may be coincidence.",
       "none": "Not enough data yet (needs at least 4 days with and 4 without each factor)."
     }
+  },
+  "documents": {
+    "title": "Health documents",
+    "description": "Upload a PDF or a photo: the assistant tells whether it is a lab result, an imaging exam or another document, reads it and suggests the problem it relates to. You review before saving.",
+    "upload": "Upload file",
+    "reading": {
+      "title": "Reading the document…",
+      "text": "The assistant is working out what it is and pulling out the essentials. It takes a few seconds."
+    },
+    "tabs": {
+      "labs": "Lab tests",
+      "imaging": "Imaging",
+      "others": "Other"
+    },
+    "labs": {
+      "title_one": "{{count}} lab test",
+      "title_other": "{{count}} lab tests",
+      "description": "Each lab report, with the values out of range and the linked problem.",
+      "openTable": "See the lab table",
+      "values_one": "{{count}} value",
+      "values_other": "{{count}} values",
+      "empty": "No lab tests yet. Upload the lab PDF."
+    },
+    "columns": {
+      "date": "Date",
+      "lab": "Lab",
+      "values": "Values",
+      "condition": "Problem",
+      "kind": "Type",
+      "title": "Title"
+    },
+    "open": "Open",
+    "edit": "Edit",
+    "saved": "Document saved.",
+    "others": {
+      "title_one": "{{count}} document",
+      "title_other": "{{count}} documents",
+      "description": "Discharge notes, prescriptions, certificates, referrals and invoices, with a plain summary.",
+      "add": "Add manually",
+      "empty": "No other documents yet."
+    },
+    "kinds": {
+      "REPORT": "Report",
+      "PRESCRIPTION": "Prescription",
+      "CERTIFICATE": "Certificate",
+      "REFERRAL": "Referral",
+      "INVOICE": "Invoice",
+      "OTHER": "Other"
+    },
+    "form": {
+      "addTitle": "New document",
+      "editTitle": "Edit document",
+      "reviewTitle": "Review the document",
+      "reviewHint": "The assistant filled this in from the file. Check it before saving.",
+      "kind": "Type",
+      "title": "Title",
+      "titlePlaceholder": "E.g. Emergency discharge note",
+      "issuer": "Issued by",
+      "condition": "Problem",
+      "summary": "Summary",
+      "notes": "Notes",
+      "file": "File",
+      "keepFile": "Keeps the file {{name}}",
+      "noFile": "No file"
+    }
+  },
+  "history": {
+    "title": "Health history",
+    "description": "Everything that happened, newest first: visits, exams, lab tests, illnesses, vaccines, medication, documents and problems. Click a row to open it.",
+    "filters": {
+      "year": "Year",
+      "kind": "Type",
+      "condition": "Problem",
+      "all": "All"
+    },
+    "groups": {
+      "appointments": "Visits",
+      "exams": "Exams",
+      "labs": "Lab tests",
+      "illnesses": "Illnesses",
+      "vaccines": "Vaccines",
+      "medication": "Medication",
+      "documents": "Documents",
+      "conditions": "Problems"
+    },
+    "kinds": {
+      "APPOINTMENT": "Visit",
+      "EXAM": "Exam",
+      "LAB": "Lab tests",
+      "ILLNESS": "Illness",
+      "VACCINE": "Vaccine",
+      "MEDICATION_START": "Started",
+      "MEDICATION_END": "Stopped",
+      "DOCUMENT": "Document",
+      "CONDITION_START": "Problem since",
+      "CONDITION_END": "Problem resolved"
+    },
+    "allInRange": "All within range",
+    "until": "until {{day}}",
+    "noMatch": "Nothing matches the filters.",
+    "emptyTitle": "No history yet",
+    "emptyText": "Add visits, exams, lab tests or vaccines and they show up here."
   }
 }

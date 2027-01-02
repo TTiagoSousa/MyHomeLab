@@ -16,7 +16,7 @@ import { useMeasurementDevices } from '../../../../Hooks/Health/useMeasurementDe
 
 const Weight = () => {
   const { t } = useTranslation('health');
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useState(90);
   const { averages, entries, loading, saving, error, addWeight, removeWeight } = useWeight(days);
   const devices = useMeasurementDevices();
 
@@ -85,7 +85,7 @@ const Weight = () => {
         </section>
       )}
 
-      {entries.length > 0 && <Weight_Entries_Panel entries={entries} onRemove={removeWeight} />}
+      {entries.length > 0 && <Weight_Entries_Panel key={days} entries={entries} onRemove={removeWeight} />}
     </div>
   );
 };

@@ -14,7 +14,7 @@ import { weekDrinks } from './intakesFormat';
 
 const Intakes = () => {
   const { t } = useTranslation('health');
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useState(90);
   const { data, loading, saving, error, saveEntry, removeEntry, saveItem, removeItem, saveSettings, saveLimit, removeLimit } = useIntakes(days);
   const now = new Date();
   const todayKey = dateInput(now);

@@ -170,6 +170,7 @@ const toView = (entry: EntryWithDevice, earlier: WeightEntry[]) => {
     measuredAt: entry.measuredAt,
     timeZone: entry.timeZone,
     device: entry.device?.name ?? null,
+    source: entry.source,
     weightKg: entry.weightKg,
     changeKg:
       entry.weightKg != null && previous?.weightKg != null

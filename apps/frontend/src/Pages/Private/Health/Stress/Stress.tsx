@@ -14,7 +14,7 @@ import Stress_All_Days_Modal from './Stress_All_Days_Modal';
 const Stress = () => {
   const { t } = useTranslation('health');
   const detailRef = useRef<HTMLDivElement>(null);
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useState(90);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [allOpen, setAllOpen] = useState(false);
   const { averages, stressDays, loading, error } = useStressDays(days);

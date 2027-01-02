@@ -14,7 +14,7 @@ import Oxygen_All_Days_Modal from './Oxygen_All_Days_Modal';
 const Oxygen = () => {
   const { t } = useTranslation('health');
   const detailRef = useRef<HTMLDivElement>(null);
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useState(90);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [allOpen, setAllOpen] = useState(false);
   const { averages, oxygenDays, loading, error } = useBloodOxygenDays(days);

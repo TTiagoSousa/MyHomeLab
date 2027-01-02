@@ -65,6 +65,11 @@ export class HealthRecordsController {
     return this.labs.reports(req.user.id);
   }
 
+  @Get('labs/table')
+  labsTable(@Req() req: AuthedRequest) {
+    return this.labs.table(req.user.id);
+  }
+
   @Get('labs/parameters')
   labParameters(@Req() req: AuthedRequest) {
     return this.labs.parameters(req.user.id);

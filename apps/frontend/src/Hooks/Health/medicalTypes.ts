@@ -186,4 +186,6 @@ export interface HealthProblem {
   illnesses: Pick<IllnessEpisode, 'id' | 'name' | 'startDate' | 'endDate'>[];
   medications: { id: string; name: string; startDate: string | null; endDate: string | null; active: boolean }[];
   files: HealthFile[];
+  labs: { id: string; collectedAt: string; lab: string | null; results: number; outOfRange: number }[];
+  documents: { id: string; date: string; kind: string; title: string; issuer: string | null; summary: string | null; hasFile: boolean }[];
 }

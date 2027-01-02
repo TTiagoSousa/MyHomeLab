@@ -10,7 +10,7 @@ import Body_Vitals_Section from '../Body/Body_Vitals_Section';
 
 const Vitals = () => {
   const { t } = useTranslation('health');
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useState(90);
   const body = useBody(days);
 
   const handleAdd = async (payload: VitalPayload) => {

@@ -64,3 +64,16 @@
     }
   }
 }
+
+.Problem_Link{
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+
+  &:focus-visible{ box-shadow: var(--focus-ring); outline: none; }
+}

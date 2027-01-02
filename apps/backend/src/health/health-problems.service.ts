@@ -22,6 +22,27 @@ export class HealthProblemsService {
         appointments: { orderBy: { at: 'desc' } },
         illnesses: { orderBy: { startDate: 'desc' } },
         files: { orderBy: { createdAt: 'desc' } },
+        labReports: {
+          orderBy: { collectedAt: 'desc' },
+          select: {
+            id: true,
+            collectedAt: true,
+            lab: true,
+            results: { select: { flag: true } },
+          },
+        },
+        documents: {
+          orderBy: { date: 'desc' },
+          select: {
+            id: true,
+            date: true,
+            kind: true,
+            title: true,
+            issuer: true,
+            summary: true,
+            fileName: true,
+          },
+        },
         exams: {
           orderBy: [{ date: 'desc' }, { scheduledAt: 'desc' }],
           include: { files: { orderBy: { createdAt: 'asc' } } },
@@ -92,6 +113,22 @@ export class HealthProblemsService {
           (!medication.endDate || dayOf(medication.endDate)! >= today),
       })),
       files: condition.files.map(toHealthFileView),
+      labs: condition.labReports.map((report) => ({
+        id: report.id,
+        collectedAt: dayOf(report.collectedAt),
+        lab: report.lab,
+        results: report.results.length,
+        outOfRange: report.results.filter((result) => result.flag).length,
+      })),
+      documents: condition.documents.map((document) => ({
+        id: document.id,
+        date: dayOf(document.date),
+        kind: document.kind,
+        title: document.title,
+        issuer: document.issuer,
+        summary: document.summary,
+        hasFile: document.fileName != null,
+      })),
     };
   }
 }

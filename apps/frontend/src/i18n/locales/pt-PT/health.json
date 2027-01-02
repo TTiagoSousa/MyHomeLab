@@ -150,7 +150,8 @@
       "openGym": "openGym",
       "apple": "Apple Health",
       "samsung": "Samsung Health",
-      "google": "Health Connect"
+      "google": "Health Connect",
+      "renpho": "RENPHO"
     },
     "huaweiHelp": "Escolhe a pasta inteira do export (HUAWEI_HEALTH_…). Só é enviado o que o dashboard usa, já reduzido no browser — incluindo a rota GPS dos treinos, para o mapa.",
     "chooseFolder": "Escolher pasta",
@@ -220,12 +221,30 @@
     },
     "sourceHints": {
       "huawei": "Sono, batimento, temperatura, oxigénio, stress, passos e treinos",
-      "openGym": "Os treinos do ginásio, sincronizados sozinhos"
+      "openGym": "Os treinos do ginásio, sincronizados sozinhos",
+      "renpho": "As pesagens da balança, com a composição corporal"
     },
     "soonSources": "Brevemente: {{sources}}",
     "modes": {
       "automatic": "Automáticos",
       "manual": "Manual"
+    },
+    "renpho": {
+      "help": "Entra com o email e a senha da app RENPHO Health. O MyHomeLab guarda-os cifrados e vai buscar as medições da balança sozinho. As contas criadas só com Google ou Apple não têm senha e não dão.",
+      "email": "Email da RENPHO",
+      "password": "Senha",
+      "sessionWarning": "Ao ligar, a app RENPHO no telemóvel pede para voltar a entrar. Depois disso o MyHomeLab usa o mesmo acesso durante 90 dias.",
+      "connecting": "A ligar à RENPHO…",
+      "connect": "Ligar",
+      "entries_one": "{{count}} pesagem sincronizada",
+      "entries_other": "{{count}} pesagens sincronizadas",
+      "result": "{{created}} medições novas (de {{total}} na RENPHO).",
+      "unchanged": "Sem medições novas ({{total}} na RENPHO).",
+      "matchHint": "Cada medição entra como uma pesagem com todos os valores (peso, gordura, músculo, água…) e fica ligada à balança de onde veio, em Peso → Aparelhos. Uma pesagem que apagues não volta.",
+      "removeEntries_one": "Apagar também a {{count}} pesagem que veio da RENPHO",
+      "removeEntries_other": "Apagar também as {{count}} pesagens que vieram da RENPHO",
+      "disconnect": "Desligar",
+      "confirmDisconnect": "Confirmar desligar"
     }
   },
   "periods": {
@@ -873,6 +892,22 @@
     "settings": {
       "title": "Definições",
       "text": "Lembretes, horas de silêncio, agenda e calendário."
+    },
+    "documents": {
+      "title": "Documentos",
+      "text": "Análises, exames de imagem e outros documentos num só sítio; carrega um ficheiro e o assistente diz o que é."
+    },
+    "history": {
+      "title": "Histórico",
+      "text": "A tua história de saúde numa linha do tempo, com filtros por ano, tipo e problema."
+    },
+    "devices": {
+      "title": "Aparelhos",
+      "text": "Balanças, medidores de tensão e outros aparelhos, com o predefinido de cada tipo."
+    },
+    "activities": {
+      "title": "Atividades",
+      "text": "As atividades do dia a dia com temporizador, metas e o batimento de cada sessão."
     }
   },
   "labs": {
@@ -945,7 +980,8 @@
       "notes": "Notas (opcional)",
       "saving": "A guardar…",
       "save_one": "Guardar {{count}} resultado",
-      "save_other": "Guardar {{count}} resultados"
+      "save_other": "Guardar {{count}} resultados",
+      "condition": "Problema"
     },
     "summary": {
       "title": "Última análise",
@@ -1054,6 +1090,13 @@
       "urine_leukocytes": "Leucócitos",
       "urine_erythrocytes": "Glóbulos vermelhos",
       "urine_epithelial_cells": "Células epiteliais"
+    },
+    "table": {
+      "parameter": "Parâmetro",
+      "reference": "Referência",
+      "infoPending": "A explicação ainda está a ser escrita pelo assistente. Volta a abrir daqui a pouco.",
+      "outLatest_one": "{{count}} fora na última análise",
+      "outLatest_other": "{{count}} fora na última análise"
     }
   },
   "profile": {
@@ -2035,7 +2078,8 @@
     "historyTape": "Do mais recente para o mais antigo, com a diferença para a medida anterior.",
     "columns": {
       "value": "Valor",
-      "device": "Aparelho"
+      "device": "Aparelho",
+      "measurement": "Medição"
     },
     "emptyTitle": "Ainda sem valores",
     "basedOn_one": "{{count}} registo · {{from}} – {{to}}",
@@ -2059,7 +2103,10 @@
     "valuesCount_one": "{{count}} valor",
     "valuesCount_other": "{{count}} valores",
     "alreadyHas": "já tem este",
-    "joiningHint": "O valor entra nessa medição (fica com a data, a hora e o aparelho dela). Se já tinha este valor, é substituído."
+    "joiningHint": "O valor entra nessa medição (fica com a data, a hora e o aparelho dela). Se já tinha este valor, é substituído.",
+    "measurementOf_one": "Pesagem com {{count}} valor",
+    "measurementOf_other": "Pesagem com {{count}} valores",
+    "measurementSingle": "Só este valor"
   },
   "devices": {
     "title": "Aparelhos",
@@ -2631,7 +2678,13 @@
     "examsDescription": "Exames ligados a este problema, com as imagens.",
     "examsEmpty": "Nenhum exame ligado. Liga-os no formulário do exame.",
     "files": "Fotos e documentos",
-    "filesDescription": "Fotos da lesão, relatórios e outros ficheiros deste problema."
+    "filesDescription": "Fotos da lesão, relatórios e outros ficheiros deste problema.",
+    "documents_one": "Análises e documentos ({{count}})",
+    "documents_other": "Análises e documentos ({{count}})",
+    "documentsDescription": "As análises e os documentos ligados a este problema.",
+    "openDocuments": "Abrir documentos",
+    "labReport": "Análises · {{lab}}",
+    "documentsEmpty": "Nenhuma análise ou documento ligado."
   },
   "files": {
     "add": "Juntar imagens ou PDF",
@@ -2808,5 +2861,107 @@
       "caveat": "Comparações simples dos últimos 100 dias: podem ser coincidência.",
       "none": "Ainda sem dados que cheguem (precisa de pelo menos 4 dias com e 4 sem cada fator)."
     }
+  },
+  "documents": {
+    "title": "Documentos de saúde",
+    "description": "Carrega um PDF ou uma fotografia: o assistente diz se é uma análise, um exame de imagem ou outro documento, lê-o e propõe o problema a que diz respeito. Revês antes de guardar.",
+    "upload": "Carregar ficheiro",
+    "reading": {
+      "title": "A ler o documento…",
+      "text": "O assistente está a ver o que é e a tirar o essencial. Demora uns segundos."
+    },
+    "tabs": {
+      "labs": "Análises",
+      "imaging": "Imagiologia",
+      "others": "Outros"
+    },
+    "labs": {
+      "title_one": "{{count}} análise",
+      "title_other": "{{count}} análises",
+      "description": "Cada relatório de análises, com os valores fora da referência e o problema ligado.",
+      "openTable": "Ver a tabela das análises",
+      "values_one": "{{count}} valor",
+      "values_other": "{{count}} valores",
+      "empty": "Ainda não há análises. Carrega o PDF do laboratório."
+    },
+    "columns": {
+      "date": "Data",
+      "lab": "Laboratório",
+      "values": "Valores",
+      "condition": "Problema",
+      "kind": "Tipo",
+      "title": "Título"
+    },
+    "open": "Abrir",
+    "edit": "Editar",
+    "saved": "Documento guardado.",
+    "others": {
+      "title_one": "{{count}} documento",
+      "title_other": "{{count}} documentos",
+      "description": "Altas, receitas, atestados, credenciais e faturas, com o resumo em palavras simples.",
+      "add": "Adicionar à mão",
+      "empty": "Ainda não há outros documentos."
+    },
+    "kinds": {
+      "REPORT": "Relatório",
+      "PRESCRIPTION": "Receita",
+      "CERTIFICATE": "Atestado",
+      "REFERRAL": "Credencial",
+      "INVOICE": "Fatura",
+      "OTHER": "Outro"
+    },
+    "form": {
+      "addTitle": "Novo documento",
+      "editTitle": "Editar documento",
+      "reviewTitle": "Rever o documento",
+      "reviewHint": "O assistente preencheu isto a partir do ficheiro. Confirma antes de guardar.",
+      "kind": "Tipo",
+      "title": "Título",
+      "titlePlaceholder": "Ex.: Nota de alta da urgência",
+      "issuer": "Quem o passou",
+      "condition": "Problema",
+      "summary": "Resumo",
+      "notes": "Notas",
+      "file": "Ficheiro",
+      "keepFile": "Fica o ficheiro {{name}}",
+      "noFile": "Sem ficheiro"
+    }
+  },
+  "history": {
+    "title": "Histórico de saúde",
+    "description": "Tudo o que aconteceu, do mais recente para o mais antigo: consultas, exames, análises, doenças, vacinas, medicação, documentos e problemas. Carrega numa linha para abrir.",
+    "filters": {
+      "year": "Ano",
+      "kind": "Tipo",
+      "condition": "Problema",
+      "all": "Todos"
+    },
+    "groups": {
+      "appointments": "Consultas",
+      "exams": "Exames",
+      "labs": "Análises",
+      "illnesses": "Doenças",
+      "vaccines": "Vacinas",
+      "medication": "Medicação",
+      "documents": "Documentos",
+      "conditions": "Problemas"
+    },
+    "kinds": {
+      "APPOINTMENT": "Consulta",
+      "EXAM": "Exame",
+      "LAB": "Análises",
+      "ILLNESS": "Doença",
+      "VACCINE": "Vacina",
+      "MEDICATION_START": "Começou",
+      "MEDICATION_END": "Parou",
+      "DOCUMENT": "Documento",
+      "CONDITION_START": "Problema desde",
+      "CONDITION_END": "Problema tratado"
+    },
+    "allInRange": "Tudo dentro da referência",
+    "until": "até {{day}}",
+    "noMatch": "Nada corresponde aos filtros.",
+    "emptyTitle": "Ainda não há histórico",
+    "emptyText": "Regista consultas, exames, análises ou vacinas e aparecem aqui."
   }
 }

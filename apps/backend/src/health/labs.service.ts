@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
@@ -11,6 +12,8 @@ import { SaveLabReportDto } from './dto/save-lab-report.dto';
 import { extractLabReport } from './labs/extractLabReport';
 import { LAB_ANALYTES, resolveAnalyteKey } from './labs/labAnalytes';
 import { labFlag } from './labs/labFlag';
+import { explainLabParameters } from './labs/explainLabParameters';
+import { ownedLinks } from './helpers/ownedLinks';
 
 const dayOf = (date: Date) => date.toISOString().slice(0, 10);
 
@@ -44,6 +47,10 @@ const toResultView = (result: LabResult) => ({
  */
 @Injectable()
 export class LabsService {
+  private readonly logger = new Logger(LabsService.name);
+  // uma explicação de cada vez: dois pedidos seguidos não pagam a mesma IA duas vezes
+  private explaining = false;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly aiCredentials: AiCredentialService,
@@ -77,9 +84,15 @@ export class LabsService {
       data: {
         userId,
         ...this.reportData(dto),
+        conditionId: (
+          await ownedLinks(this.prisma, userId, {
+            conditionId: dto.conditionId,
+          })
+        ).conditionId,
         results: { create: this.resultsData(userId, dto) },
       },
     });
+    this.explainInBackground(userId);
     return { id: report.id };
   }
 
@@ -90,9 +103,15 @@ export class LabsService {
       where: { id },
       data: {
         ...this.reportData(dto),
+        conditionId: (
+          await ownedLinks(this.prisma, userId, {
+            conditionId: dto.conditionId,
+          })
+        ).conditionId,
         results: { deleteMany: {}, create: this.resultsData(userId, dto) },
       },
     });
+    this.explainInBackground(userId);
     return { id };
   }
 
@@ -149,11 +168,14 @@ export class LabsService {
         source: true,
         fileName: true,
         notes: true,
+        conditionId: true,
+        condition: { select: { name: true } },
         results: { select: { flag: true } },
       },
     });
-    return reports.map(({ results, collectedAt, ...report }) => ({
+    return reports.map(({ results, collectedAt, condition, ...report }) => ({
       ...report,
+      conditionName: condition?.name ?? null,
       collectedAt: dayOf(collectedAt),
       hasPdf: report.fileName != null,
       results: results.length,
@@ -173,6 +195,7 @@ export class LabsService {
       lab: report.lab,
       source: report.source,
       notes: report.notes,
+      conditionId: report.conditionId,
       fileName: report.fileName,
       hasPdf: report.fileName != null,
       results: report.results.map(toResultView),
@@ -194,6 +217,8 @@ export class LabsService {
     for (const result of results) {
       byKey.set(result.key, [...(byKey.get(result.key) ?? []), result]);
     }
+    const infos = await this.infos([...byKey.keys()]);
+    if (infos.size < byKey.size) this.explainInBackground(userId);
     return [...byKey.values()]
       .map((history) => {
         history.sort(
@@ -206,6 +231,7 @@ export class LabsService {
           reportId: result.report.id,
           date: dayOf(result.report.collectedAt),
           count: history.length,
+          info: infos.get(result.key) ?? null,
           previousValue: previous?.value ?? null,
           previousDate: previous ? dayOf(previous.report.collectedAt) : null,
         };
@@ -241,6 +267,88 @@ export class LabsService {
       }));
   }
 
+  /**
+   * A tabela da página: as análises em colunas (da mais recente para a mais antiga) e
+   * os parâmetros em linhas, por grupo. O grupo e a referência são os da análise mais
+   * recente do parâmetro; um grupo novo num relatório aparece sozinho.
+   */
+  async table(userId: string) {
+    const reports = await this.prisma.labReport.findMany({
+      where: { userId },
+      orderBy: { collectedAt: 'desc' },
+      select: {
+        id: true,
+        collectedAt: true,
+        lab: true,
+        results: { orderBy: { position: 'asc' } },
+      },
+    });
+    const rows = new Map<
+      string,
+      {
+        key: string;
+        name: string;
+        group: string;
+        unit: string | null;
+        refText: string | null;
+        order: number;
+        values: Record<
+          string,
+          {
+            value: number | null;
+            valueText: string | null;
+            flag: string | null;
+          }
+        >;
+      }
+    >();
+    reports.forEach((report, reportIndex) => {
+      for (const result of report.results) {
+        const row = rows.get(result.key) ?? {
+          key: result.key,
+          name: result.name,
+          group: result.group || result.section || 'Outros',
+          unit: result.unit,
+          refText: result.refText,
+          order: reportIndex * 1000 + result.position,
+          values: {},
+        };
+        row.values[report.id] ??= {
+          value: result.value,
+          valueText: result.valueText,
+          flag: result.flag,
+        };
+        rows.set(result.key, row);
+      }
+    });
+    const infos = await this.infos([...rows.keys()]);
+    if (infos.size < rows.size) this.explainInBackground(userId);
+    const groups = new Map<
+      string,
+      { name: string; order: number; rows: unknown[] }
+    >();
+    for (const row of [...rows.values()].sort((a, b) => a.order - b.order)) {
+      const group = groups.get(row.group) ?? {
+        name: row.group,
+        order: row.order,
+        rows: [],
+      };
+      const { order: _order, group: _group, ...view } = row;
+      group.rows.push({ ...view, info: infos.get(row.key) ?? null });
+      groups.set(row.group, group);
+    }
+    return {
+      reports: reports.map((report) => ({
+        id: report.id,
+        date: dayOf(report.collectedAt),
+        lab: report.lab,
+      })),
+      groups: [...groups.values()]
+        .sort((a, b) => a.order - b.order)
+        .map(({ name, rows: groupRows }) => ({ name, rows: groupRows })),
+    };
+  }
+
   /** O catálogo das chaves normalizadas, para meter análises à mão. */
   analytes() {
     return Object.entries(LAB_ANALYTES).map(([key, name]) => ({ key, name }));
@@ -274,6 +382,57 @@ export class LabsService {
         position,
       };
       return { ...data, flag: labFlag({ ...data, flag: result.flag }) };
+    });
+  }
+
+  private async infos(keys: string[]) {
+    const found = await this.prisma.labParameterInfo.findMany({
+      where: { key: { in: keys } },
+      select: { key: true, explanation: true },
+    });
+    return new Map(found.map((info) => [info.key, info.explanation]));
+  }
+
+  /**
+   * Escreve, em segundo plano, a explicação dos parâmetros do utilizador que ainda não
+   * a têm (40 de cada vez). Sem IA configurada ou com erro fica para a próxima.
+   */
+  private explainInBackground(userId: string) {
+    if (this.explaining) return;
+    this.explaining = true;
+    void this.explainMissing(userId)
+      .catch((error: unknown) =>
+        this.logger.warn(
+          `Sem explicação dos parâmetros: ${error instanceof Error ? error.message : String(error)}`,
+        ),
+      )
+      .finally(() => {
+        this.explaining = false;
+      });
+  }
+
+  private async explainMissing(userId: string) {
+    const results = await this.prisma.labResult.findMany({
+      where: { userId },
+      distinct: ['key'],
+      select: { key: true, name: true, unit: true },
+    });
+    const known = await this.infos(results.map((result) => result.key));
+    const missing = results
+      .filter((result) => !known.has(result.key))
+      .slice(0, 40);
+    if (!missing.length) return;
+    const ai = await this.aiCredentials.requireClient(userId);
+    const explanations = await explainLabParameters(ai, missing);
+    await this.prisma.labParameterInfo.createMany({
+      data: missing
+        .filter((result) => explanations.has(result.key))
+        .map((result) => ({
+          key: result.key,
+          name: result.name,
+          explanation: explanations.get(result.key)!,
+        })),
+      skipDuplicates: true,
     });
   }
 
