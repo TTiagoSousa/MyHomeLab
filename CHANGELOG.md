@@ -7,6 +7,12 @@ Portuguese and Spanish, in [`releases/`](./releases).
 
 <!-- The release script (npm run release -- --prepare) adds new versions below this line. -->
 
+## [2.18.0] — 2027-01-02
+
+### Features
+- **health**: RENPHO scale connection with automatic sync, a paginated measurement table per body metric with the weigh-in and device of each row, a 3-month default period, future dates for new appointments, lab results in one table per group with AI explanations of each parameter, lab reports and documents linked to a problem, a Documents page that reads any uploaded file, and a health History timeline
+
+
 ## [2.17.0] — 2027-01-02
 
 ### Features
@@ -493,3 +499,4 @@ First public release of MyHomeLab.
 [2.15.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.15.0
 [2.16.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.16.0
 [2.17.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.17.0
+[2.18.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.18.0
