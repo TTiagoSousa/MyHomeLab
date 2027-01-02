@@ -7,7 +7,7 @@ import {
 import { manualStop } from '../helpers/manualStop';
 import { renderTemplate } from '../helpers/renderTemplate';
 import { NodeResult } from '../workflow.types';
-import { NodeContext, configText } from './nodeContext';
+import { NodeContext, configList, configText } from './nodeContext';
 
 /**
  * As operações do nó "Proxmox" sobre um servidor só: os nós, os CTs e VMs (estado,
@@ -423,6 +423,42 @@ async function listTasks(context: NodeContext): Promise<NodeResult> {
   };
 }
 
+/**
+ * "Saúde dos discos": o SMART dos discos físicos, as pools ZFS e o storage quase
+ * cheio de cada servidor. Com "Avisar" (por omissão) abre um aviso por problema —
+ * "Homelab: disco … em pve" / "17 setores pendentes." —, que fecha sozinho quando
+ * passa. Sem este passo ligado num workflow, os problemas dos discos não avisam.
+ */
+async function diskHealth(context: NodeContext): Promise<NodeResult> {
+  const result = await context.deps.diskHealth.checkForWorkflow(
+    context.userId,
+    configList(context, 'serverIds'),
+    {
+      workflowId: context.workflow.id,
+      notify: context.node.config.notify !== false,
+    },
+  );
+  const problems = result.alerts.filter((alert) => alert.level === 'problem');
+  return {
+    output: {
+      count: result.alerts.length,
+      problems: problems.length,
+      warnings: result.alerts.length - problems.length,
+      alerts: result.alerts,
+      failed: result.failed,
+      text: result.alerts
+        .map((alert) => `${alert.title}: ${alert.message}`)
+        .join('\n'),
+    },
+    summary: result.alerts.length
+      ? `${result.alerts.length} problema(s): ${result.alerts
+          .map((alert) => alert.title)
+          .join(', ')
+          .slice(0, 200)}`
+      : `Discos bem em ${result.servers} servidor(es)${result.failed.length ? ` (${result.failed.length} sem resposta)` : ''}`,
+  };
+}
+
 async function listPhysicalDisks(context: NodeContext): Promise<NodeResult> {
   const { name, client } = await serverOf(context);
   const disks: {
@@ -550,6 +586,8 @@ export function runProxmoxMore(
       return listTasks(context);
     case 'physicalDisks.list':
       return listPhysicalDisks(context);
+    case 'disks.check':
+      return diskHealth(context);
     case 'zfs.list':
       return listZfs(context);
     default:

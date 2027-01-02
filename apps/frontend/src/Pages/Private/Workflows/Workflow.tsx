@@ -245,6 +245,7 @@ const Workflow_Editor = ({ workflowId }: { workflowId?: string }) => {
       case 'stop':
         return t(`panel.stop.${configString(config, 'status') || 'done'}`);
       case 'notify':
+        return configString(config, 'action') === 'close' ? t('subtitle.closeNotice', { key: configString(config, 'dedupeKey') }) : configString(config, 'title');
       case 'chat':
         return configString(config, 'title');
       case 'ping':

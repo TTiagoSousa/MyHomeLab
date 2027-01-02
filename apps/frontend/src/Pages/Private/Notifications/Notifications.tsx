@@ -25,7 +25,7 @@ const formatDateTime = (date: string) =>
 const Notifications = () => {
   const { t } = useTranslation('notifications');
   const navigate = useNavigate();
-  const { active, resolved, loading, clearResolved, dismiss } = useNotifications();
+  const { active, resolved, loading, clearResolved, dismiss, dismissAll } = useNotifications();
   const { checkingId, checkMonitor } = useCheckMonitor();
   const [showResolved, setShowResolved] = useState(false);
 
@@ -76,8 +76,13 @@ const Notifications = () => {
         ))}
         <span className='Notifications_time'>
           {t('since', { date: formatDateTime(notification.createdAt) })}
-          {notification.resolvedAt && ` · ${t('resolvedAt', { date: formatDateTime(notification.resolvedAt) })}`}
+          {notification.dismissedAt
+            ? ` · ${t('dismissedAt', { date: formatDateTime(notification.dismissedAt) })}`
+            : notification.resolvedAt && ` · ${t('resolvedAt', { date: formatDateTime(notification.resolvedAt) })}`}
         </span>
+        {notification.workflow && (
+          <span className='Notifications_source'>{t('fromWorkflow', { name: notification.workflow.name })}</span>
+        )}
       </div>
 
       {isActive && (
@@ -91,15 +96,17 @@ const Notifications = () => {
               {checkingId === notification.monitorId ? t('checking') : t('checkNow')}
             </button>
           )}
+          {notification.workflow && (
+            <button type='button' onClick={() => navigate(`/MyHomeLab/Workflows/${notification.workflow!.id}`)}>
+              {t('openWorkflow')}
+            </button>
+          )}
           {notification.kind === 'AGENT_NOTICE' ? (
-            <>
+            !notification.workflow && (
               <button type='button' onClick={() => navigate('/MyHomeLab/Projects?view=triggers')}>
                 {t('openSchedules')}
               </button>
-              <button type='button' onClick={() => void dismiss(notification.id)}>
-                {t('dismiss')}
-              </button>
-            </>
+            )
           ) : appPage(notification) ? (
             <button type='button' onClick={() => navigate(appPage(notification)!)}>
               {t('openApp')}
@@ -110,6 +117,18 @@ const Notifications = () => {
             </button>
           )}
         </div>
+      )}
+
+      {isActive && (
+        <button
+          type='button'
+          className='Notifications_dismiss'
+          aria-label={t('dismiss')}
+          title={t('dismissHint')}
+          onClick={() => void dismiss(notification.id)}
+        >
+          <Icon.Close />
+        </button>
       )}
     </div>
   );
@@ -139,7 +158,14 @@ const Notifications = () => {
 
       {warnings.length > 0 && (
         <section className='Notifications_list'>
-          <span className='Notifications_label'>{t('warnings', { count: warnings.length })}</span>
+          <div className='Notifications_resolved_head'>
+            <span className='Notifications_label'>{t('warnings', { count: warnings.length })}</span>
+            {warnings.length > 1 && (
+              <button type='button' className='Notifications_clear' title={t('dismissHint')} onClick={() => void dismissAll()}>
+                {t('dismissAll')}
+              </button>
+            )}
+          </div>
           {warnings.map((notification) => renderCard(notification, true))}
         </section>
       )}

@@ -8,6 +8,7 @@ import { CalendarService } from 'src/calendar/calendar.service';
 import { BoardService } from 'src/board/board.service';
 import { PrismaConnectedAccountRepository } from 'src/connected-account/repositories/prisma/prisma-connected-account-repository';
 import { ConnectedAccountService } from 'src/connected-account/connected-account.service';
+import { DiskHealthService } from 'src/disk-health/disk-health.service';
 import {
   NotificationKind,
   Prisma,
@@ -237,6 +238,7 @@ export class WorkflowEngine implements OnModuleInit {
     private readonly updates: AppUpdateService,
     private readonly updateFlow: UpdateWorkflowService,
     private readonly connected: ConnectedAccountService,
+    private readonly diskHealth: DiskHealthService,
   ) {}
 
   /** O serviço dos workflows (e as ferramentas do Jarvis) simulam pelo motor. */
@@ -1468,6 +1470,7 @@ export class WorkflowEngine implements OnModuleInit {
       updates: this.updates,
       updateFlow: this.updateFlow,
       connected: this.connected,
+      diskHealth: this.diskHealth,
     };
   }
 

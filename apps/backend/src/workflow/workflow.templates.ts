@@ -1137,7 +1137,7 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
     key: 'zigbee-dongle-ping',
     name: 'Ping do dongle Zigbee',
     description:
-      'De 10 em 10 minutos testa o SONOFF Dongle (o coordenador Zigbee): se não responder, abre um aviso «em baixo» (fecha sozinho quando volta). Se responder mas o Home Assistant/Zigbee2MQTT não estiver ligado a ele, avisa também. Só lê: nada se muda no dongle.',
+      'De 10 em 10 minutos testa o SONOFF Dongle (o coordenador Zigbee): se não responder, abre um aviso «em baixo» (fecha sozinho quando volta). Se responder mas o Home Assistant/Zigbee2MQTT não estiver ligado a ele, avisa também — e fecha esse aviso quando voltar a ligar. Só lê: nada se muda no dongle.',
     nodes: [
       {
         id: 'quando',
@@ -1197,13 +1197,47 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
           skipIfExists: true,
         },
       },
+      {
+        id: 'fechar',
+        x: 1200,
+        y: 100,
+        type: 'notify',
+        name: 'Fechar o aviso: o Home Assistant voltou',
+        config: { action: 'close', dedupeKey: 'ha-{{estado.ieee}}' },
+      },
     ],
     edges: [
       { from: 'quando', to: 'ping' },
       { from: 'ping', to: 'estado' },
       { from: 'estado', to: 'semHa' },
       { from: 'semHa', port: 'sim', to: 'avisar' },
+      { from: 'semHa', port: 'nao', to: 'fechar' },
     ],
+  },
+  {
+    key: 'disk-health',
+    name: 'Discos com problemas',
+    description:
+      'De hora a hora lê a saúde dos discos físicos (SMART), das pools ZFS e do storage de cada servidor Proxmox: cada problema abre um aviso («Homelab: disco … em pve» — «17 setores pendentes.»), que se atualiza quando muda e fecha sozinho quando passa. Sem este workflow ligado, os discos não avisam. Só lê: nada muda no Proxmox.',
+    nodes: [
+      {
+        id: 'quando',
+        x: 0,
+        y: 0,
+        type: 'trigger',
+        name: 'De hora a hora',
+        config: { mode: 'interval', everyMinutes: 60 },
+      },
+      {
+        id: 'discos',
+        x: 300,
+        y: 0,
+        type: 'proxmox',
+        name: 'Saúde dos discos',
+        config: { operation: 'disks.check', serverIds: [], notify: true },
+      },
+    ],
+    edges: [{ from: 'quando', to: 'discos' }],
   },
   {
     key: 'netbird-peer-down',

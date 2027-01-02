@@ -47,6 +47,7 @@ const GMAIL_ENTRIES: Picker_Entry[] = GMAIL_OPERATIONS.map((operation) =>
 
 const PROXMOX_ENTRY_CONFIG: Record<string, { key: string; config: Record<string, unknown> }> = {
   'disks.list': { key: 'proxmox-list', config: { serverIds: [], vmids: '' } },
+  'disks.check': { key: 'proxmox-disk-check', config: { serverIds: [], notify: true } },
   'disk.grow': { key: 'proxmox-grow', config: { target: '', growGb: 20 } },
   'updates.list': { key: 'proxmox-updates', config: { serverIds: [], kinds: [] } },
   'updates.open': { key: 'proxmox-open', config: { serverIds: [], kinds: [] } },

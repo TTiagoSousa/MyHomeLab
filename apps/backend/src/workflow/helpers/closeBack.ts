@@ -63,7 +63,8 @@ export async function closeBack(
     prisma.notification.findMany({
       where: {
         userId: context.userId,
-        resolvedAt: null,
+        // As tiradas com o X também: com o serviço de volta deixam de estar silenciadas.
+        AND: [{ OR: [{ resolvedAt: null }, { muted: true }] }],
         OR: [
           ...ours,
           ...(accountIds.length
@@ -127,6 +128,10 @@ export async function closeBack(
       await prisma.notification.updateMany({
         where: { id: { in: noticeIds }, resolvedAt: null },
         data: { resolvedAt: new Date() },
+      });
+      await prisma.notification.updateMany({
+        where: { id: { in: noticeIds }, muted: true },
+        data: { muted: false },
       });
     }
     let tasks = 0;

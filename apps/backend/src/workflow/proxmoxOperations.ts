@@ -24,6 +24,7 @@ export const PROXMOX_OPERATIONS = {
   'disks.list': { label: 'Ler discos', write: false },
   'disk.grow': { label: 'Aumentar disco', write: true },
   'physicalDisks.list': { label: 'Discos físicos', write: false },
+  'disks.check': { label: 'Saúde dos discos', write: false },
   'zfs.list': { label: 'Pools ZFS', write: false },
   'updates.list': { label: 'Ver atualizações', write: false },
   'updates.open': { label: 'Abrir para estudo', write: true },

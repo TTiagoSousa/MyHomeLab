@@ -19,6 +19,8 @@ export interface AppNotification {
   connectedAccount: { provider: string } | null;
   createdAt: string;
   resolvedAt: string | null;
+  dismissedAt: string | null;
+  workflow: { id: string; name: string } | null;
   related?: AppNotification[];
   proposals?: AppNotification[];
   options?: QuestionOption[] | null;
@@ -75,5 +77,16 @@ export const useNotifications = () => {
     }
   };
 
-  return { active, resolved, loading, fetchNotifications, clearResolved, dismiss };
+  const dismissAll = async () => {
+    try {
+      await http.post(End_Points.Notifications_Dismiss_All_Endpoint(), {}, { withCredentials: true });
+      await fetchNotifications();
+      announceNotificationsChanged();
+    } catch (error: any) {
+      const msg = error.response?.data?.message || error.message || i18n.t('common:errors.generic');
+      setAlert({ open: true, message: msg, type: 'error' });
+    }
+  };
+
+  return { active, resolved, loading, fetchNotifications, clearResolved, dismiss, dismissAll };
 };

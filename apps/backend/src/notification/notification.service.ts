@@ -1,16 +1,18 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { NotificationKind, Prisma } from 'src/generated/prisma/client/client';
 import {
   foldUpdateNotices,
   waitingUpdateId,
 } from './helpers/foldUpdateNotices';
+import { isDecision, stillMuted } from './helpers/mutedNotice';
 
 const RESOLVED_SHOWN = 30;
 
 /** A app de um aviso de app ligada, para o botão abrir a página certa. */
 const APP_OF_NOTIFICATION = {
   connectedAccount: { select: { provider: true } },
+  workflow: { select: { id: true, name: true } },
 } as const;
 
 /**
@@ -46,6 +48,14 @@ export class NotificationService {
         });
         return;
       }
+      if (
+        await stillMuted(
+          tx,
+          { monitorId: input.monitorId, kind: input.kind },
+          input,
+        )
+      )
+        return;
       await tx.notification.create({ data: input });
     });
   }
@@ -54,11 +64,20 @@ export class NotificationService {
     await this.resolveWhere({ monitorId, kind, resolvedAt: null });
   }
 
-  /** Fecha os alertas. */
+  /**
+   * Fecha os alertas. Quem os fecha é quem sabe que o problema acabou, por isso os
+   * que estavam silenciados com o X (já fechados) também deixam de o estar: se o
+   * problema voltar, volta a avisar.
+   */
   private async resolveWhere(where: Prisma.NotificationWhereInput) {
+    const { resolvedAt: _active, ...same } = where;
     await this.prisma.notification.updateMany({
       where,
       data: { resolvedAt: new Date() },
+    });
+    await this.prisma.notification.updateMany({
+      where: { ...same, muted: true },
+      data: { muted: false },
     });
   }
 
@@ -73,6 +92,7 @@ export class NotificationService {
     kind: NotificationKind;
     title: string;
     message: string;
+    workflowId?: string;
   }): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`server|${input.serverConnectionId}|${input.subject}|${input.kind}`}))`;
@@ -87,10 +107,26 @@ export class NotificationService {
       if (existing) {
         await tx.notification.update({
           where: { id: existing.id },
-          data: { title: input.title, message: input.message },
+          data: {
+            title: input.title,
+            message: input.message,
+            ...(input.workflowId ? { workflowId: input.workflowId } : {}),
+          },
         });
         return;
       }
+      if (
+        await stillMuted(
+          tx,
+          {
+            serverConnectionId: input.serverConnectionId,
+            subject: input.subject,
+            kind: input.kind,
+          },
+          input,
+        )
+      )
+        return;
       await tx.notification.create({ data: input });
     });
   }
@@ -107,6 +143,8 @@ export class NotificationService {
     kind: NotificationKind;
     title: string;
     message: string;
+    /** O workflow que o abriu (aparece no aviso). */
+    workflowId?: string;
   }): Promise<void> {
     // Dois crons ao mesmo tempo não criam dois avisos iguais: o bloqueio (até ao fim da
     // transação) põe-nos em fila para o mesmo utilizador, assunto e tipo.
@@ -123,10 +161,22 @@ export class NotificationService {
       if (existing) {
         await tx.notification.update({
           where: { id: existing.id },
-          data: { title: input.title, message: input.message },
+          data: {
+            title: input.title,
+            message: input.message,
+            ...(input.workflowId ? { workflowId: input.workflowId } : {}),
+          },
         });
         return;
       }
+      if (
+        await stillMuted(
+          tx,
+          { userId: input.userId, subject: input.subject, kind: input.kind },
+          input,
+        )
+      )
+        return;
       await tx.notification.create({ data: input });
     });
   }
@@ -137,6 +187,30 @@ export class NotificationService {
     kind: NotificationKind,
   ): Promise<void> {
     await this.resolveWhere({ userId, subject, kind, resolvedAt: null });
+  }
+
+  /**
+   * O "Fechar aviso" de um workflow: fecha os avisos que os passos Notificar deste
+   * workflow abriram com a chave dada (em qualquer passo). Devolve quantos fechou.
+   */
+  async resolveWorkflowKey(
+    userId: string,
+    workflowId: string,
+    key: string,
+  ): Promise<number> {
+    const where = {
+      userId,
+      subject: { startsWith: `workflow:${workflowId}:`, endsWith: `:${key}` },
+    };
+    const { count } = await this.prisma.notification.updateMany({
+      where: { ...where, resolvedAt: null },
+      data: { resolvedAt: new Date() },
+    });
+    await this.prisma.notification.updateMany({
+      where: { ...where, muted: true },
+      data: { muted: false },
+    });
+    return count;
   }
 
   /** Fecha os avisos ativos de um utilizador (de qualquer tipo) cujo assunto começa por um dos prefixos. */
@@ -258,14 +332,34 @@ export class NotificationService {
     return foldUpdateNotices(opened, targets);
   }
 
-  /** "Visto": só os recados (avisos dos agendamentos); os problemas fecham-se sozinhos. */
+  /**
+   * O X: tira qualquer aviso. Um problema que continua não volta igual a cada
+   * verificação — fica silenciado até mudar o texto ou até acabar (ver stillMuted).
+   */
   async dismiss(userId: string, id: string): Promise<void> {
-    await this.resolveWhere({
-      id,
-      userId,
-      kind: NotificationKind.AGENT_NOTICE,
-      resolvedAt: null,
+    const now = new Date();
+    const { count } = await this.prisma.notification.updateMany({
+      where: { id, userId, resolvedAt: null },
+      data: { resolvedAt: now, dismissedAt: now, muted: true },
     });
+    if (!count) throw new NotFoundException('Aviso não encontrado');
+  }
+
+  /** Tira todos os avisos ativos de uma vez (os pedidos de decisão ficam). */
+  async dismissAll(userId: string): Promise<{ dismissed: number }> {
+    const opened = await this.prisma.notification.findMany({
+      where: { userId, resolvedAt: null },
+      select: { id: true, subject: true },
+    });
+    const ids = opened
+      .filter((notification) => !isDecision(notification.subject))
+      .map((notification) => notification.id);
+    const now = new Date();
+    const { count } = await this.prisma.notification.updateMany({
+      where: { id: { in: ids } },
+      data: { resolvedAt: now, dismissedAt: now, muted: true },
+    });
+    return { dismissed: count };
   }
 
   /** Limpa o histórico das resolvidas; as ativas só saem quando o problema passa. */

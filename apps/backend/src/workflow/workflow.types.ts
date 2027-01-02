@@ -408,8 +408,12 @@ export function isWriteNode(node: Pick<WorkflowNode, 'type' | 'config'>) {
     const operation = GMAIL_OPERATIONS[node.config.operation as GmailOperation];
     return !operation || operation.write;
   }
-  if (node.type === 'proxmox')
+  if (node.type === 'proxmox') {
+    // A "Saúde dos discos" só lê, mas com "Avisar" abre avisos (como o Ping).
+    if (node.config.operation === 'disks.check')
+      return node.config.notify !== false;
     return proxmoxOperation(node.config.operation)?.write !== false;
+  }
   if (node.type === 'homeassistant')
     return haOperation(node.config.operation)?.write !== false;
   if (node.type === 'opengym')

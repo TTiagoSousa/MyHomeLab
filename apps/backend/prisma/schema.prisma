@@ -1036,12 +1036,19 @@ model Notification {
   connectedAccount   ConnectedAccount? @relation(fields: [connectedAccountId], references: [id], onDelete: Cascade)
   createdAt          DateTime          @default(now())
   resolvedAt         DateTime?
+  // Tirado com o X: fica silenciado (não volta igual) até o problema acabar.
+  dismissedAt        DateTime?
+  muted              Boolean           @default(false)
+  // O workflow que o abriu (a página mostra-o e abre-o).
+  workflowId         String?
+  workflow           Workflow?         @relation(fields: [workflowId], references: [id], onDelete: SetNull)
 
   @@index([userId, resolvedAt])
   @@index([monitorId])
   @@index([serverConnectionId])
   @@index([connectedAccountId])
   @@index([userId, subject, kind])
+  @@index([workflowId])
 }
 
 /// Uma leitura por dia de cada disco físico de um nó Proxmox (a última do dia
@@ -3464,6 +3471,7 @@ model Workflow {
   versions       WorkflowVersion[]
   sendCounts     WorkflowSendCount[]
   pingResults    PingResult[]
+  notifications  Notification[]
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
 

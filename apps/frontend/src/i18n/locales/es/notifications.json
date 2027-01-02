@@ -1,7 +1,7 @@
 {
   "title": "Notificaciones",
   "allGood": "Todo bien",
-  "allGoodText": "Ningún agente te necesita y no hay avisos. Aquí aparecen las preguntas de los agentes (p. ej.: un estudio que recomienda instalar) y los avisos de servicios, discos y certificados. Las versiones nuevas quedan como tareas en Proyectos.",
+  "allGoodText": "Ningún agente te necesita y no hay avisos. Aquí aparecen las preguntas de los agentes (p. ej. un estudio que recomienda instalar) y los avisos que abren tus workflows: servicios caídos, discos, actualizaciones fallidas. En Workflows eliges qué avisa.",
   "active_one": "{{count}} activa",
   "active_other": "{{count}} activas",
   "resolved_one": "{{count}} resuelta",
@@ -14,7 +14,7 @@
   "clearResolved": "Borrar historial",
   "openApp": "Abrir la app",
   "openSchedules": "Ver disparos",
-  "dismiss": "Visto",
+  "dismiss": "Quitar",
   "summaryFrom": "Desde",
   "summaryTo": "Hasta",
   "summaryLoading": "Cargando…",
@@ -41,5 +41,10 @@
     "approve": "Aprobar",
     "installing": "Aprobado: la instalación empieza ya.",
     "answered": "Respuesta enviada al agente."
-  }
+  },
+  "dismissHint": "Quita el aviso. Si el problema sigue, solo vuelve cuando cambie (p. ej. más sectores) o después de pasar y volver.",
+  "dismissAll": "Quitar todos",
+  "dismissedAt": "quitada por ti {{date}}",
+  "fromWorkflow": "Abierto por el workflow «{{name}}»",
+  "openWorkflow": "Abrir el workflow"
 }

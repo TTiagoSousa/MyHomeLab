@@ -8,6 +8,7 @@ import { BoardModule } from 'src/board/board.module';
 import { ConnectedAccountModule } from 'src/connected-account/connected-account.module';
 import { ServerConnectionModule } from 'src/server-connection/server-connection.module';
 import { AppUpdateModule } from 'src/app-update/app-update.module';
+import { DiskHealthModule } from 'src/disk-health/disk-health.module';
 import { WorkflowModule } from './workflow.module';
 import { WorkflowEngine } from './engine/workflow.engine';
 import { WorkflowRunner } from './engine/workflow.runner';
@@ -29,6 +30,7 @@ import { WorkflowTestController } from './workflow-test.controller';
     ConnectedAccountModule,
     ServerConnectionModule,
     AppUpdateModule,
+    DiskHealthModule,
   ],
   controllers: [WorkflowTestController],
   providers: [WorkflowEngine, WorkflowRunner],

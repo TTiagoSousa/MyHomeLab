@@ -120,7 +120,7 @@ export const GMAIL_OPERATIONS: Gmail_Operation[] = [
   { op: 'rules.doc', group: 'rules', write: true, fields: ['accounts'], outputs: ['written'] },
 ];
 
-export type Proxmox_Field = 'servers' | 'server' | 'guest' | 'search' | 'status' | 'snapshot' | 'description' | 'storage' | 'vmids' | 'disk' | 'growGb' | 'kinds';
+export type Proxmox_Field = 'servers' | 'server' | 'guest' | 'search' | 'status' | 'snapshot' | 'description' | 'storage' | 'vmids' | 'disk' | 'growGb' | 'kinds' | 'notify';
 
 export type Proxmox_Group = 'nodes' | 'guests' | 'snapshots' | 'storage' | 'disks' | 'updates';
 
@@ -159,6 +159,7 @@ export const PROXMOX_OPERATIONS: Proxmox_Operation[] = [
   { op: 'disk.grow', group: 'disks', write: true, fields: ['disk', 'growGb'], outputs: ['grown', 'disk', 'storage', 'storageFreeGb'] },
   { op: 'physicalDisks.list', group: 'disks', write: false, fields: ['server'], outputs: ['count', 'failing', 'disks', 'text'] },
   { op: 'zfs.list', group: 'disks', write: false, fields: ['server'], outputs: ['count', 'degraded', 'pools', 'text'] },
+  { op: 'disks.check', group: 'disks', write: false, fields: ['servers', 'notify'], outputs: ['count', 'problems', 'warnings', 'alerts', 'failed', 'text'] },
   { op: 'updates.list', group: 'updates', write: false, fields: ['servers', 'kinds'], outputs: ['count', 'pending', 'servers', 'text'] },
   { op: 'updates.open', group: 'updates', write: true, fields: ['servers', 'kinds'], outputs: ['opened', 'tasks', 'updates'] },
 ];
@@ -426,6 +427,7 @@ export const isWriteNode = (node: Pick<WorkflowNode, 'type' | 'config'>) =>
   (node.type === 'zigbeedongle' && zigbeeDongleOperation(node.config.operation).write) ||
   (node.type === 'netbird' && netbirdOperation(node.config.operation).write) ||
   (node.type === 'ping' && (node.config.notify !== false || node.config.todo !== false)) ||
+  (node.type === 'proxmox' && node.config.operation === 'disks.check' && node.config.notify !== false) ||
   (node.type === 'update' && node.config.operation !== 'update.hasMore') ||
   (node.type === 'calendar' && node.config.operation !== 'events.list') ||
   ['notify', 'chat', 'todo', 'board', 'agent', 'subworkflow', 'doc'].includes(node.type);

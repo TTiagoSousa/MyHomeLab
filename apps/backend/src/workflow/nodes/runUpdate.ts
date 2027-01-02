@@ -1,5 +1,6 @@
 import { UpdateWithAccount } from 'src/app-update/app-update.types';
 import { updateLabel } from 'src/app-update/helpers/updateFields';
+import { outcomeNotice } from 'src/app-update/helpers/outcomeNotice';
 import {
   STATUS_NAMES,
   STUDY_RETRIES,
@@ -403,6 +404,8 @@ async function installStep(
     'a instalar e a verificar',
     saved,
   );
+  if (result.port === 'feito' || result.port === 'falhou')
+    await noticeOutcome(context, saved);
   return result.port === ''
     ? {
         ...result,
@@ -410,6 +413,24 @@ async function installStep(
         summary: 'a instalação não acabou a tempo',
       }
     : result;
+}
+
+/**
+ * "Avisar no fim" (ligado por omissão): o aviso "Instalado: …" ou "Falhou: …" nas
+ * Notificações, com o workflow que o abriu.
+ */
+async function noticeOutcome(
+  context: NodeContext,
+  saved?: Record<string, unknown>,
+) {
+  if (context.node.config.notify === false) return;
+  const notice = outcomeNotice(await chosen(context, saved));
+  if (!notice) return;
+  await context.deps.notifications.openUserSubject({
+    userId: context.userId,
+    ...notice,
+    workflowId: context.workflow.id,
+  });
 }
 
 /** "Atualização": a fase escolhida. */

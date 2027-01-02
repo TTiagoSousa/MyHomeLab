@@ -7,6 +7,7 @@ import { CalendarService } from 'src/calendar/calendar.service';
 import { BoardService } from 'src/board/board.service';
 import { PrismaConnectedAccountRepository } from 'src/connected-account/repositories/prisma/prisma-connected-account-repository';
 import { ConnectedAccountService } from 'src/connected-account/connected-account.service';
+import { DiskHealthService } from 'src/disk-health/disk-health.service';
 import { ServerConnectionService } from 'src/server-connection/server-connection.service';
 import { AppUpdateService } from 'src/app-update/app-update.service';
 import { UpdateWorkflowService } from 'src/app-update/update-workflow.service';
@@ -58,6 +59,7 @@ export interface NodeContext {
     updates: AppUpdateService;
     updateFlow: UpdateWorkflowService;
     connected: ConnectedAccountService;
+    diskHealth: DiskHealthService;
   };
 }
 

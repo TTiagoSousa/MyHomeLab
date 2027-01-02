@@ -1,7 +1,7 @@
 {
   "title": "Notifications",
   "allGood": "All good",
-  "allGoodText": "No agent needs you and there are no warnings. This is where agent questions appear (e.g. a study recommending an install) and warnings about services, disks and certificates. New versions become tasks in Projects.",
+  "allGoodText": "No agent needs you and there are no notices. Here you see the agents' questions (e.g. a study that recommends installing) and the notices your workflows open: services down, disks, failed updates. In Workflows you choose what notifies.",
   "active_one": "{{count}} active",
   "active_other": "{{count}} active",
   "resolved_one": "{{count}} resolved",
@@ -14,7 +14,7 @@
   "clearResolved": "Clear history",
   "openApp": "Open the app",
   "openSchedules": "See triggers",
-  "dismiss": "Seen",
+  "dismiss": "Dismiss",
   "summaryFrom": "From",
   "summaryTo": "To",
   "summaryLoading": "Loading…",
@@ -41,5 +41,10 @@
     "approve": "Approve",
     "installing": "Approved: the install starts now.",
     "answered": "Answer sent to the agent."
-  }
+  },
+  "dismissHint": "Dismisses the notice. If the problem continues, it only comes back when it changes (e.g. more sectors) or after it clears and returns.",
+  "dismissAll": "Dismiss all",
+  "dismissedAt": "dismissed by you {{date}}",
+  "fromWorkflow": "Opened by the «{{name}}» workflow",
+  "openWorkflow": "Open the workflow"
 }

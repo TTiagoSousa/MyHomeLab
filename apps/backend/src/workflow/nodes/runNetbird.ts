@@ -140,6 +140,7 @@ async function peersCheck(
       subject: subject(peer),
       kind: NotificationKind.SERVICE_DOWN,
       connectedAccountId: account.id,
+      workflowId: context.workflow.id,
       title: `${peer.name} em baixo no NetBird`,
       message: [
         `Peer: ${peer.name} (${peer.ip})`,

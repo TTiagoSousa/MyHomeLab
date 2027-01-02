@@ -167,6 +167,7 @@ export const End_Points = {
     Notifications_Count_Endpoint:  () => '/notifications/count',
     Notifications_Resolved_Endpoint: () => '/notifications/resolved',
     Notification_Dismiss_Endpoint: (id: string) => `/notifications/${id}/dismiss`,
+    Notifications_Dismiss_All_Endpoint: () => '/notifications/dismiss-all',
     Service_Monitors_Endpoint:     () => '/service-monitors',
     Service_Monitor_By_Id_Endpoint: (id: string) => `/service-monitors/${id}`,
     Service_Monitor_Check_Endpoint: (id: string) => `/service-monitors/${id}/check`,

@@ -22,6 +22,7 @@ import {
   UPDATE_INCLUDE,
 } from './app-update.constants';
 import { StepState, StepTask, UpdateWithAccount } from './app-update.types';
+import { resultSubject } from './helpers/outcomeNotice';
 import { readSetting } from './helpers/readSetting';
 import { answeredNote, replyTodoSubject } from './helpers/replyTodo';
 import { LogMessage, logContent, logTitle } from './helpers/logContent';
@@ -49,10 +50,6 @@ import { updatesAgentKey } from 'src/agent/helpers/updatesAgentKey';
 /** A notificação da pergunta de uma atualização: "update-waiting:<atualização>:<tarefa>". */
 export const waitingSubject = (update: Pick<AppUpdate, 'id' | 'boardTaskId'>) =>
   `update-waiting:${update.id}:${update.boardTaskId ?? ''}`;
-
-/** O aviso do fim de uma atualização (instalada ou falhada): "update-result:<atualização>:<tarefa>". */
-export const resultSubject = (update: Pick<AppUpdate, 'id' | 'boardTaskId'>) =>
-  `update-result:${update.id}:${update.boardTaskId ?? ''}`;
 
 // O aviso pode ter nascido antes da tarefa (sem ela no assunto): fecha-se também esse.
 const withoutTask = (update: Pick<AppUpdate, 'id' | 'boardTaskId'>) =>
@@ -283,8 +280,8 @@ export class UpdateRecordService {
   }
 
   /**
-   * Quando acaba (Done ou Failed), ele recebe um aviso com o que se fez: é assim que
-   * sabe das que se instalaram sozinhas. Um Failed é vermelho; um Done, azul.
+   * Uma falha que se tenta outra vez (ou que acabou bem) fecha o "Falhou". Abrir o
+   * aviso do fim ("Instalado"/"Falhou") é do passo "Instalar" do workflow (outcomeNotice).
    */
   private async followResult(before: AppUpdate, after: UpdateWithAccount) {
     if (before.status === after.status) return;
@@ -299,31 +296,6 @@ export class UpdateRecordService {
             NotificationKind.APP_PROBLEM,
           )
           .catch(() => undefined);
-    }
-    const done = after.status === AppUpdateStatus.DONE;
-    if (!done && after.status !== AppUpdateStatus.FAILED) return;
-    // Fechar uma que nunca se instalou (ex.: já estava instalada) não é notícia.
-    if (done && !after.installStartedAt && !after.verifyStartedAt) return;
-    const label = `${updateLabel(after)} ${after.toVersion}${after.boardTaskKey ? ` (${after.boardTaskKey})` : ''}`;
-    try {
-      await this.notifications.openUserSubject({
-        userId: after.userId,
-        subject: resultSubject(after),
-        kind: done
-          ? NotificationKind.AGENT_NOTICE
-          : NotificationKind.APP_PROBLEM,
-        title: done ? `Instalado: ${label}` : `Falhou: ${label}`,
-        message: (
-          (done
-            ? `${updateLabel(after)} está na ${after.toVersion} e verificado.`
-            : 'A instalação falhou; vê a tarefa.') +
-          (after.result ? `\n\n${after.result.split('\n')[0]}` : '')
-        ).slice(0, 1000),
-      });
-    } catch (error) {
-      this.logger.warn(
-        `Aviso do fim: ${error instanceof Error ? error.message : String(error)}`,
-      );
     }
   }
 

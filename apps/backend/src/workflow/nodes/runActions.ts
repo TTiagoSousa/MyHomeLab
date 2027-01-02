@@ -21,8 +21,9 @@ const sameTitle = (title: string) => ({
 const skipIfExists = (context: NodeContext) =>
   context.node.config.skipIfExists === true;
 
-/** "Notificar": um aviso nas Notificações (um por execução e por nó). */
+/** "Notificar": um aviso nas Notificações (um por execução e por nó), ou fechá-lo. */
 export const runNotify: NodeRunner = async (context) => {
+  if (configText(context, 'action') === 'close') return closeNotice(context);
   // "Serviço em baixo" aparece como queda de serviço (na app Android e nas Notificações).
   const kind =
     configText(context, 'kind') === 'serviceDown'
@@ -57,12 +58,34 @@ export const runNotify: NodeRunner = async (context) => {
     kind,
     title: title.slice(0, 200),
     message: message.slice(0, 4000),
+    workflowId: context.workflow.id,
   });
   return {
     output: { title, message },
     summary: `aviso "${title.slice(0, 80)}"`,
   };
 };
+
+/**
+ * "Notificar" → "Fechar": fecha o aviso que um Notificar deste workflow abriu com
+ * a mesma chave ("Um aviso por"), por exemplo quando o problema passou.
+ */
+async function closeNotice(context: NodeContext): Promise<NodeResult> {
+  const key = render(context, 'dedupeKey').slice(0, 120);
+  if (!key)
+    throw new Error(
+      'Põe em "Um aviso por" a mesma chave do passo Notificar que abre o aviso.',
+    );
+  const closed = await context.deps.notifications.resolveWorkflowKey(
+    context.userId,
+    context.workflow.id,
+    key,
+  );
+  return {
+    output: { closed, key },
+    summary: closed ? `fechou ${closed} aviso(s)` : 'nada para fechar',
+  };
+}
 
 /** "Pôr no chat": uma conversa nova do Jarvis com a mensagem. */
 export const runChat: NodeRunner = async (context) => {

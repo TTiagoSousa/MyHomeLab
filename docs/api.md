@@ -564,7 +564,10 @@ three minutes and normal work for one; the Email page carries on.
 | GET | `/notifications` | Active and recently resolved notifications |
 | GET | `/notifications/count` | Active count (menu badge) |
 | DELETE | `/notifications/resolved` | Clear the resolved history |
-| POST | `/notifications/:id/dismiss` | Mark an agent notice as seen |
+| POST | `/notifications/:id/dismiss` | Dismiss any active notice (the X). A problem that continues does not come back on every check: it stays muted until its text changes (times and dates aside, so 17 → 20 sectors counts) or until the problem clears and returns |
+| POST | `/notifications/dismiss-all` | Dismiss every active notice except the ones that need a decision; returns `{ dismissed }` |
+
+Each notice has `dismissedAt` and `workflow { id, name }` (the workflow that opened it). Service-down, disk and update-result notices come from workflows: Ping, the "Disk problems" workflow (Proxmox step "Disk health", `disks.check`) and the update "Install" step ("Notify at the end"). The Notify step can also close a notice it opened, by the same key (`action: "close"`). The hourly disk check keeps reading the disks and closes notices that no longer apply, but only the workflow opens them.
 
 ## Today · `/today`
 

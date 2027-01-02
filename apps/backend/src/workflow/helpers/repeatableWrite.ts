@@ -22,6 +22,8 @@ const REPEATABLE_GMAIL = new Set([
 
 const REPEATABLE_APP = new Set([
   'updates.open',
+  // A "Saúde dos discos": voltar a abrir o mesmo aviso não muda nada.
+  'disks.check',
   'blocklists.refresh',
   'allowlists.refresh',
   // GitHub: fechar ou reabrir uma issue que já está assim não muda nada.

@@ -87,6 +87,21 @@ interface Alert {
   issues: DiskIssue[];
 }
 
+/** Quem abre os avisos: só o workflow "Discos com problemas" (o cron só os fecha). */
+interface AlertOpener {
+  workflowId: string;
+}
+
+/** Um problema de um disco, pool ou armazenamento, como o workflow o recebe. */
+export interface DiskAlertView {
+  server: string;
+  serverId: string;
+  subject: string;
+  level: 'problem' | 'warning';
+  title: string;
+  message: string;
+}
+
 /** O dia (guardado à meia-noite UTC) é o de Portugal: no verão a 00:30 já é amanhã. */
 const startOfDay = (offsetDays = 0) => {
   const date = new Date(`${lisbonToday()}T00:00:00Z`);
@@ -100,13 +115,20 @@ const statusOf = (issues: DiskIssue[], known = true): Status => {
   return known ? 'ok' : 'unknown';
 };
 
+/** "17 setores pendentes; temperatura alta." — o texto do aviso. */
+const alertMessage = (alert: Alert) => {
+  const text = alert.issues.map((issue) => issue.text).join('; ');
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
+};
+
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
 /**
  * A saúde dos discos dos servidores Proxmox: lê o SMART de cada disco físico,
  * guarda uma leitura por dia (a última do dia fica), compara com os dias
- * anteriores e abre/fecha os alertas — vermelho para o que está a falhar,
+ * anteriores e fecha os alertas que já não se aplicam. Abri-los é do workflow
+ * "Discos com problemas" (checkForWorkflow) — vermelho para o que está a falhar,
  * laranja para o que pede atenção.
  */
 @Injectable()
@@ -179,7 +201,53 @@ export class DiskHealthService {
     });
   }
 
-  private async checkServer(server: ServerConnection): Promise<DisksOverview> {
+  /**
+   * O passo "Saúde dos discos" de um workflow: lê os servidores escolhidos (todos
+   * sem escolha), devolve os problemas e, com `notify`, abre um aviso por cada um
+   * (o mesmo assunto de sempre, por isso um aviso antigo continua com a data dele).
+   */
+  async checkForWorkflow(
+    userId: string,
+    serverIds: string[],
+    options: { workflowId: string; notify: boolean },
+  ) {
+    const servers = await this.prisma.serverConnection.findMany({
+      where: { userId, ...(serverIds.length ? { id: { in: serverIds } } : {}) },
+      orderBy: { createdAt: 'asc' },
+    });
+    const alerts: DiskAlertView[] = [];
+    const failed: { server: string; error: string }[] = [];
+    for (const server of servers) {
+      try {
+        const found: (Alert & { level: 'problem' | 'warning' })[] = [];
+        await this.checkServer(
+          server,
+          options.notify ? { workflowId: options.workflowId } : null,
+          (level, list) =>
+            found.push(...list.map((item) => ({ ...item, level }))),
+        );
+        for (const alert of found) {
+          alerts.push({
+            server: server.name,
+            serverId: server.id,
+            subject: alert.subject,
+            level: alert.level,
+            title: alert.title.replace(/\s+/g, ' '),
+            message: alertMessage(alert),
+          });
+        }
+      } catch (error) {
+        failed.push({ server: server.name, error: errorText(error) });
+      }
+    }
+    return { servers: servers.length, alerts, failed };
+  }
+
+  private async checkServer(
+    server: ServerConnection,
+    opener: AlertOpener | null = null,
+    report?: (level: 'problem' | 'warning', alerts: Alert[]) => void,
+  ): Promise<DisksOverview> {
     const connection = await this.servers.connectionById(server.id);
     if (!connection) throw new NotFoundException('Servidor não encontrado');
     const client = createProxmoxClient(connection);
@@ -245,17 +313,21 @@ export class DiskHealthService {
       }
     }
 
+    report?.('problem', alerts.problem);
+    report?.('warning', alerts.warning);
     await this.notify(
       server,
       NotificationKind.DISK_PROBLEM,
       alerts.problem,
       complete,
+      opener,
     );
     await this.notify(
       server,
       NotificationKind.DISK_WARNING,
       alerts.warning,
       complete,
+      opener,
     );
 
     return { checkedAt: new Date(), nodes };
@@ -419,25 +491,26 @@ export class DiskHealthService {
   }
 
   /**
-   * Abre (ou atualiza) um alerta por assunto e fecha os que já não se aplicam —
-   * só quando todos os nós foram lidos, para um nó que não respondeu não fechar
-   * alertas que continuam válidos.
+   * Com um workflow a pedir, abre (ou atualiza) um alerta por assunto; sempre, fecha
+   * os que já não se aplicam — só quando todos os nós foram lidos, para um nó que
+   * não respondeu não fechar alertas que continuam válidos.
    */
   private async notify(
     server: ServerConnection,
     kind: NotificationKind,
     alerts: Alert[],
     complete: boolean,
+    opener: AlertOpener | null,
   ) {
-    for (const alert of alerts) {
-      const text = alert.issues.map((issue) => issue.text).join('; ');
+    for (const alert of opener ? alerts : []) {
       await this.notifications.openForSubject({
         userId: server.userId,
         serverConnectionId: server.id,
         subject: alert.subject,
         kind,
         title: alert.title.replace(/\s+/g, ' '),
-        message: `${text.charAt(0).toUpperCase()}${text.slice(1)}.`,
+        message: alertMessage(alert),
+        workflowId: opener?.workflowId,
       });
     }
     if (complete) {

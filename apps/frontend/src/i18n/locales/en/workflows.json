@@ -332,7 +332,8 @@
     "waitUpTo_one": "waits up to {{count}} h",
     "waitUpTo_other": "waits up to {{count}} h",
     "moveTo": "to {{column}}",
-    "timerTo": "timer → {{column}}"
+    "timerTo": "timer → {{column}}",
+    "closeNotice": "Closes: {{key}}"
   },
   "agenda": {
     "intro": "Everything that runs at a set time: workflows, agent triggers and runs paused on a Wait.",
@@ -566,7 +567,16 @@
       "kinds": {
         "notice": "Notice",
         "serviceDown": "Service down"
-      }
+      },
+      "action": "What it does",
+      "actions": {
+        "open": "Open notice",
+        "close": "Close notice"
+      },
+      "openHint": "Opens (or updates, with \"One notice per\") a notice in Notifications.",
+      "closeHint": "Closes the notice a Notify step in this workflow opened with the same key. Put it on the branch where the problem cleared.",
+      "closeKey": "Notice key",
+      "closeKeyHint": "The same as the \"One notice per\" of the step that opens the notice."
     },
     "todo": {
       "list": "List",
@@ -789,7 +799,8 @@
           "list": "The storages with used and free space, fullest first."
         },
         "disks": {
-          "list": "The disk usage of each CT and VM, with the free space on the storage."
+          "list": "The disk usage of each CT and VM, with the free space on the storage.",
+          "check": "SMART for the physical disks, ZFS pools and nearly full storage on each server. With \"Notify\", each problem opens a notice that closes itself when it clears."
         },
         "disk": {
           "grow": "Grows the disk of a CT or VM (an item from \"Read disks\")."
@@ -804,7 +815,9 @@
           "list": "Only Proxmox itself (the host), not the apps: the new Proxmox VE version and the system packages, each on its own.",
           "open": "Puts the Proxmox VE version and/or the packages in Waiting for study, in the server project, each in its own task. Installs nothing."
         }
-      }
+      },
+      "notify": "Notify",
+      "notifyHint": "One notice per disk, pool or storage with a problem (\"17 pending sectors.\"), updated when it changes and closed when it clears. It is the only place that notifies about disks."
     },
     "doc": {
       "hint": "Creates a log in Documents, in the folder you write (missing folders are created).",
@@ -906,7 +919,9 @@
       "onProblemOptions": {
         "ask": "Ask",
         "fail": "Failed"
-      }
+      },
+      "notify": "Notify at the end",
+      "notifyHint": "Opens \"Installed: …\" or \"Failed: …\" in Notifications when the install finishes."
     },
     "ha": {
       "hints": {
@@ -1890,7 +1905,8 @@
   },
   "proxmoxOps": {
     "disks": {
-      "list": "Read disks"
+      "list": "Read disks",
+      "check": "Disk health"
     },
     "disk": {
       "grow": "Grow disk"

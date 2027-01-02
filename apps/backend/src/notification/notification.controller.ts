@@ -36,6 +36,11 @@ export class NotificationController {
     await this.service.clearResolved(req.user.id);
   }
 
+  @Post('dismiss-all')
+  dismissAll(@Req() req: AuthedRequest) {
+    return this.service.dismissAll(req.user.id);
+  }
+
   @Post(':id/dismiss')
   @HttpCode(204)
   async dismiss(@Param('id') id: string, @Req() req: AuthedRequest) {

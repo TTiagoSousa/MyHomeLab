@@ -309,6 +309,7 @@ export const runPing: NodeRunner = async (context) => {
         kind: NotificationKind.SERVICE_DOWN,
         title,
         message: details,
+        workflowId: context.workflow.id,
         ...(target.accountId ? { connectedAccountId: target.accountId } : {}),
         ...(target.serverConnectionId
           ? { serverConnectionId: target.serverConnectionId }

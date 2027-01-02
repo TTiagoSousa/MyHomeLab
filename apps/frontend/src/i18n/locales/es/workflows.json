@@ -332,7 +332,8 @@
     "waitUpTo_one": "espera hasta {{count}} h",
     "waitUpTo_other": "espera hasta {{count}} h",
     "moveTo": "a {{column}}",
-    "timerTo": "temporizador → {{column}}"
+    "timerTo": "temporizador → {{column}}",
+    "closeNotice": "Cierra: {{key}}"
   },
   "agenda": {
     "intro": "Todo lo que se ejecuta a una hora: los workflows, los disparos de los agentes y las ejecuciones paradas en un Esperar.",
@@ -566,7 +567,16 @@
       "kinds": {
         "notice": "Aviso",
         "serviceDown": "Servicio caído"
-      }
+      },
+      "action": "Qué hace",
+      "actions": {
+        "open": "Abrir aviso",
+        "close": "Cerrar aviso"
+      },
+      "openHint": "Abre (o actualiza, con \"Un aviso por\") un aviso en Notificaciones.",
+      "closeHint": "Cierra el aviso que un Notificar de este workflow abrió con la misma clave. Ponlo en la rama en la que el problema pasó.",
+      "closeKey": "Clave del aviso",
+      "closeKeyHint": "La misma del \"Un aviso por\" del paso que abre el aviso."
     },
     "todo": {
       "list": "Lista",
@@ -789,7 +799,8 @@
           "list": "Los storages con el espacio usado y libre, del más lleno al menos."
         },
         "disks": {
-          "list": "El uso del disco de cada CT y VM, con el espacio libre en el storage."
+          "list": "El uso del disco de cada CT y VM, con el espacio libre en el storage.",
+          "check": "El SMART de los discos físicos, los pools ZFS y el storage casi lleno de cada servidor. Con \"Avisar\", cada problema abre un aviso que se cierra solo cuando pasa."
         },
         "disk": {
           "grow": "Amplía el disco de un CT o VM (un elemento de \"Leer discos\")."
@@ -804,7 +815,9 @@
           "list": "Solo el propio Proxmox (el host), no las apps: la versión nueva de Proxmox VE y los paquetes del sistema, cada uno por separado.",
           "open": "Pone en Espera de estudio, en el proyecto del servidor, la versión de Proxmox VE y/o los paquetes, cada uno en su tarea. No instala nada."
         }
-      }
+      },
+      "notify": "Avisar",
+      "notifyHint": "Un aviso por disco, pool o storage con problema (\"17 sectores pendientes.\"), actualizado cuando cambia y cerrado cuando pasa. Es el único sitio que avisa de los discos."
     },
     "doc": {
       "hint": "Crea un registro en Documentos, en la carpeta que escribas (las carpetas que faltan se crean).",
@@ -906,7 +919,9 @@
       "onProblemOptions": {
         "ask": "Preguntar",
         "fail": "Failed"
-      }
+      },
+      "notify": "Avisar al final",
+      "notifyHint": "Abre \"Instalado: …\" o \"Falló: …\" en Notificaciones cuando termina la instalación."
     },
     "ha": {
       "hints": {
@@ -1890,7 +1905,8 @@
   },
   "proxmoxOps": {
     "disks": {
-      "list": "Leer discos"
+      "list": "Leer discos",
+      "check": "Salud de los discos"
     },
     "disk": {
       "grow": "Ampliar disco"

@@ -530,6 +530,9 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
             </>
           </Field>
         )}
+        {has('notify') && (
+          <Check_Field id={field('notify')} label={t('panel.proxmox.notify')} hint={t('panel.proxmox.notifyHint')} checked={config.notify !== false} onChange={(notify) => set({ notify })} />
+        )}
         {operation.write && <p className='Workflow_Warning'>{t('panel.proxmox.writeWarning')}</p>}
       </>
     );
@@ -1294,6 +1297,9 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
             <Segmented options={['ask', 'fail'].map((value) => ({ value, label: t(`panel.update.onProblemOptions.${value}`) }))} value={config.onProblem === 'fail' ? 'fail' : 'ask'} onChange={(value) => set({ onProblem: value })} />
           </Field>
         )}
+        {operation.op === 'update.install' && (
+          <Check_Field id={field('notify')} label={t('panel.update.notify')} hint={t('panel.update.notifyHint')} checked={config.notify !== false} onChange={(notify) => set({ notify })} />
+        )}
         {['update.study', 'update.ask', 'update.install'].includes(operation.op) && (
           <Field label={t('panel.update.waitHours')} hint={t('panel.update.waitHoursHint')} id={field('waitHours')}>
             {numberInput('waitHours', operation.op === 'update.ask' ? 72 : operation.op === 'update.install' ? 12 : 24, 1, 720)}
@@ -1485,18 +1491,29 @@ const Node_Params = ({ node, sources, emailSources, options, workflowAgent, onCh
             )}
           </>
         );
-      case 'notify':
+      case 'notify': {
+        const closing = text('action') === 'close';
         return (
           <>
-            <Field label={t('panel.message.kind')} hint={t('panel.message.kindHint')}>
-              <Segmented options={['notice', 'serviceDown'].map((value) => ({ value, label: t(`panel.message.kinds.${value}`) }))} value={text('kind') || 'notice'} onChange={(kind) => set({ kind })} />
+            <Field label={t('panel.message.action')} hint={t(closing ? 'panel.message.closeHint' : 'panel.message.openHint')}>
+              <Segmented options={['open', 'close'].map((value) => ({ value, label: t(`panel.message.actions.${value}`) }))} value={closing ? 'close' : 'open'} onChange={(action) => set({ action })} />
             </Field>
-            {template('title', t('panel.message.title'), 1)}
-            {template('message', t('panel.message.message'), 6)}
-            {template('dedupeKey', t('panel.message.dedupeKey'), 1, t('panel.message.dedupeKeyHint'))}
-            <Check_Field id={field('skipIfExists')} label={t('panel.skipIfExists.label')} hint={t('panel.skipIfExists.notify')} checked={config.skipIfExists === true} onChange={(skipIfExists) => set({ skipIfExists })} />
+            {closing ? (
+              template('dedupeKey', t('panel.message.closeKey'), 1, t('panel.message.closeKeyHint'), 'ha-{{estado.ieee}}')
+            ) : (
+              <>
+                <Field label={t('panel.message.kind')} hint={t('panel.message.kindHint')}>
+                  <Segmented options={['notice', 'serviceDown'].map((value) => ({ value, label: t(`panel.message.kinds.${value}`) }))} value={text('kind') || 'notice'} onChange={(kind) => set({ kind })} />
+                </Field>
+                {template('title', t('panel.message.title'), 1)}
+                {template('message', t('panel.message.message'), 6)}
+                {template('dedupeKey', t('panel.message.dedupeKey'), 1, t('panel.message.dedupeKeyHint'))}
+                <Check_Field id={field('skipIfExists')} label={t('panel.skipIfExists.label')} hint={t('panel.skipIfExists.notify')} checked={config.skipIfExists === true} onChange={(skipIfExists) => set({ skipIfExists })} />
+              </>
+            )}
           </>
         );
+      }
       case 'chat':
         return (
           <>
