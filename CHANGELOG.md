@@ -7,6 +7,12 @@ Portuguese and Spanish, in [`releases/`](./releases).
 
 <!-- The release script (npm run release -- --prepare) adds new versions below this line. -->
 
+## [2.17.0] — 2027-01-02
+
+### Features
+- **notifications**: dismiss any notice with an X that stays muted until the problem changes or clears, dismiss all, the workflow that opened each notice, a Notify step that can close a notice by key, a Disk problems workflow with a Proxmox disk health step, update results notified by the Install step, and the Zigbee dongle workflow closing its Home Assistant notice
+
+
 ## [2.16.0] — 2027-01-02
 
 ### Features
@@ -486,3 +492,4 @@ First public release of MyHomeLab.
 [2.14.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.14.0
 [2.15.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.15.0
 [2.16.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.16.0
+[2.17.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.17.0
