@@ -7,6 +7,12 @@ Portuguese and Spanish, in [`releases/`](./releases).
 
 <!-- The release script (npm run release -- --prepare) adds new versions below this line. -->
 
+## [2.16.0] — 2027-01-02
+
+### Features
+- **health**: phone health reminders with Taken, Snooze and Skip actions and quiet hours, a Health calendar synced with appointments, follow-ups, vaccines and exams, a vaccine booklet, exam files and images linked to a problem page, a day page with timeline and quick log, a medication dose log with flexible schedules and stock, a water goal, heart zones from max heart rate, hidden and merged workouts, readiness, training form and WHO intensity minutes, health settings for goals and notifications, Jarvis tools for the day, doses and visit prep with direct delegation, a new Activities page with categories, timers, daily, weekly or monthly commitments with history and reminders and the watch heart rate, stress and HRV for each session, and custom intake limits with warnings
+
+
 ## [2.15.0] — 2027-01-01
 
 ### Features
@@ -479,3 +485,4 @@ First public release of MyHomeLab.
 [2.13.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.13.0
 [2.14.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.14.0
 [2.15.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.15.0
+[2.16.0]: https://github.com/TTiagoSousa/MyHomeLab/releases/tag/v2.16.0
